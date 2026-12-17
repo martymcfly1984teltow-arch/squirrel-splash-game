@@ -120,3 +120,13 @@ Für jede zukünftige Testversion gilt verbindlich folgender Ablauf:
 - **Bitte testen:** Achte auf den HUD-Text LEICHT/MITTEL/SCHWER und die Übergänge nach 30 und 60 Sekunden. Gefahren sollen regelmäßig vorkommen, aber Ausweichwege, Rampen und sichere Landungen müssen erhalten bleiben. Das Grundtempo bleibt gleich.
 - **Status:** Repository-Dateien gespeichert; GitHub-Pages-Auslieferung nicht unabhängig bestätigt. Bitte prüfen, ob im HUD TESTVERSION 18 angezeigt wird.
 - **Testlink:** https://martymcfly1984teltow-arch.github.io/squirrel-splash-game/gameplay.html?v=18
+
+
+### Testversion 19
+
+- **Veröffentlicht:** 17.12.2026 (Europe/Berlin)
+- **Änderung 1 – Levelwechsel:** Beim Übergang nach jeweils 30 Sekunden aktiver Spielzeit erscheint eine große, kurz eingeblendete Anzeige: MITTEL · LEVEL 2 und anschließend SCHWER · LEVEL 3. Die aktuelle Stufe bleibt zusätzlich dauerhaft im HUD sichtbar. Der erste Wechsel erfolgt bei 30 Sekunden, der zweite bei 60 Sekunden; spätere Stufen bleiben SCHWER und werden weiter nummeriert.
+- **Änderung 2 – frühere Objektsichtbarkeit:** Alle Streckenobjekte eines Abschnitts werden weiter voraus erzeugt. Die Spawnposition wurde von 24 auf 58 Welteinheiten vor dem Spieler verschoben; dadurch sollen Münzen, Rampen, Haie und TNT früher am Horizont erkennbar werden und mehr Beobachtungs-/Reaktionszeit bieten. Spieltempo, Abschnittslänge, Kollisionsregeln und Schwierigkeitszeitpunkte bleiben unverändert.
+- **Bitte testen:** Auf dem iPhone Safari prüfen, ob die Levelwechsel bei 30 und 60 Sekunden klar auffallen. Beobachte außerdem, ob alle vier Objekttypen schon weit vorne am Horizont sichtbar sind, ob sie beim Näherkommen gleichmäßig größer werden und ob die Streckenabschnitte weiterhin flüssig ineinander übergehen. Bitte auch prüfen, ob die zusätzliche Vorlaufdistanz Objekte nicht zu früh/zu klein oder außerhalb der sinnvollen Sichtlinie erscheinen lässt.
+- **Prüfstatus:** Quelltext in GitHub gespeichert und anschließend zurückgelesen. Kein Browserlauf und kein iPhone-Test durch mich; GitHub-Pages-Auslieferung nicht unabhängig bestätigt. Bitte beim Öffnen prüfen, ob im HUD TESTVERSION 19 steht.
+- **Testlink:** https://martymcfly1984teltow-arch.github.io/squirrel-splash-game/gameplay.html?v=19
