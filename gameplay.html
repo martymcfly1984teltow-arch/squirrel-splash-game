@@ -92,12 +92,12 @@ function update(dt,now){if(state!=='playing'&&state!=='countdown')return;waterMa
  if(jumpTime>0){jumpTime=Math.max(0,jumpTime-dt);const p=1-jumpTime/jumpDuration;craft.position.y=Math.sin(p*Math.PI)*2.5;if(jumpTime===0){craft.position.y=0;score+=5;jumps++}}else craft.position.y=.04+Math.sin(now*.003)*.07;
  if(invuln>0)invuln=Math.max(0,invuln-dt);
  spawnClock+=dt;if(spawnClock>(Math.max(1.15,2.25-(difficulty-1)*.09))){spawnClock=0;spawnPattern()}
- const snapshot=[...objects].sort((a,b)=>(a.type==='coin'?0:1)-(b.type==='coin'?0:1));for(const o of snapshot){o.group.position.z+=speed*dt;if(o.type==='shark'){o.group.position.x=o.x+Math.sin(now*.001*o.speed+o.phase)*o.range;o.group.rotation.y=Math.sin(now*.001*o.speed+o.phase)*.18}if(o.type==='coin')o.group.rotation.z+=dt*2.4;
+ const snapshot=[...objects].sort((a,b)=>(a.type==='coin'?0:1)-(b.type==='coin'?0:1));for(const o of snapshot){o.group.position.z+=speed*dt;o.group.updateMatrixWorld(true);if(o.type==='shark'){o.group.position.x=o.x+Math.sin(now*.001*o.speed+o.phase)*o.range;o.group.rotation.y=Math.sin(now*.001*o.speed+o.phase)*.18}if(o.type==='coin')o.group.rotation.z+=dt*2.4;
  const dz=Math.abs(o.group.position.z-craft.position.z),dx=Math.abs(o.group.position.x-playerX);
  if(o.type==='coin'&&dz<1.6&&dx<1.05&&Math.abs(craft.position.y-o.group.position.y)<2.1){collect(o);continue}
  if(o.type==='ramp'&&dz<1.4&&dx<1.55&&jumpTime<=0){jumpDuration=o.medium?2:1;jumpTime=jumpDuration;for(let i=0;i<(o.medium?2:1);i++)makeObject('coin',o.x+(i?1.0:0),o.group.position.z-3-i*2,{value:1,y:2.1});removeObject(o);continue}
  if((o.type==='shark'||o.type==='tnt')&&dz<2.1&&dx<1.35&&jumpTime<=0){collide(o);if(state==='over')return}
- if(o.z>18)removeObject(o)}
+ if(o.group.position.z>18)removeObject(o)}
  // scenery loops toward player for continuous shoreline
  for(const p of scenery){p.position.z+=speed*dt;if(p.position.z>22)p.position.z-=117}
  camera.position.x+=(playerX*.14-camera.position.x)*Math.min(1,dt*2);camera.lookAt(playerX*.08,1,-12);
