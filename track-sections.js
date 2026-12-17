@@ -2,42 +2,67 @@ export const TRACK_LANES = Object.freeze([-3.8, 0, 3.8]);
 const clamp = (v, lo, hi) => Math.max(lo, Math.min(hi, v));
 const roundGrid = v => Math.round(v * 10) / 10;
 
-const TEMPLATES = Object.freeze([
-  {id:'coin-river', weight:3, events:['coins','coins','coins']},
-  {id:'open-slalom', weight:3, events:['hazard-coins','coins','hazard-coins']},
-  {id:'ramp-flight', weight:2, events:['ramp','coins','coins']},
-  {id:'mixed-crossing', weight:2, events:['hazard-coins','ramp','coins']},
-  {id:'double-crossing', weight:1, events:['hazard-coins','coins','hazard-coins']},
-  {id:'calm-recovery', weight:2, events:['coins','coins','coins']}
-]);
+export function getDifficultyProfile(difficulty=1) {
+  const level=Math.max(1,Math.floor(Number(difficulty)||1));
+  const pressure=1-Math.exp(-(level-1)/7);
+  return {
+    level, pressure,
+    coinRiverWeight:Math.max(1.2,3-.9*pressure),
+    calmRecoveryWeight:Math.max(1.2,2-.65*pressure),
+    openSlalomWeight:3+1.1*pressure,
+    rampFlightWeight:2+.4*pressure,
+    mixedCrossingWeight:2+1.1*pressure,
+    doubleCrossingWeight:1+1.8*pressure,
+    doubleHazardChance:.05+.45*pressure,
+    mediumRampChance:.2+.2*pressure,
+    tntChance:.2+.12*pressure,
+    coinWeaveChance:.05+.45*pressure
+  };
+}
+function templatesFor(profile) {
+  return [
+    {id:'coin-river',weight:profile.coinRiverWeight,events:['coins','coins','coins']},
+    {id:'open-slalom',weight:profile.openSlalomWeight,events:['hazard-coins','coins','hazard-coins']},
+    {id:'ramp-flight',weight:profile.rampFlightWeight,events:['ramp','coins','coins']},
+    {id:'mixed-crossing',weight:profile.mixedCrossingWeight,events:['hazard-coins','ramp','coins']},
+    {id:'double-crossing',weight:profile.doubleCrossingWeight,events:['hazard-coins','coins','hazard-coins']},
+    {id:'calm-recovery',weight:profile.calmRecoveryWeight,events:['coins','coins','coins']}
+  ];
+}
 
 function chooseLane(random, exclude=[]) {
   const options=TRACK_LANES.filter(lane=>!exclude.includes(lane));
   return options[Math.floor(random()*options.length)];
 }
-function makeEvent(kind, offset, random, difficulty) {
+function makeEvent(kind, offset, random, profile) {
   if(kind==='coins') {
     const lane=chooseLane(random);
-    return {kind,offset,coins:[{lane,value:random()<.1?10:random()<.28?5:1},{lane,value:1,delta:2.8},{lane,value:1,delta:5.6}]};
+    const lanes=random()<profile.coinWeaveChance?TRACK_LANES:[lane,lane,lane];
+    return {kind,offset,coins:[
+      {lane:lanes[0],value:random()<.1?10:random()<.28?5:1},
+      {lane:lanes[1],value:1,delta:2.8},
+      {lane:lanes[2],value:1,delta:5.6}
+    ]};
   }
-  if(kind==='ramp') return {kind,offset,lane:chooseLane(random),medium:random()<.2};
-  const lane=chooseLane(random);
-  const event={kind:'hazard-coins',offset,hazard:{type:random()<Math.min(.2+difficulty*.025,.42)?'tnt':'shark',lane},coins:[]};
-  const safeLanes=TRACK_LANES.filter(x=>x!==lane);
-  event.coins=[{lane:safeLanes[Math.floor(random()*safeLanes.length)],value:1}];
-  return event;
+  if(kind==='ramp') return {kind,offset,lane:chooseLane(random),medium:random()<profile.mediumRampChance};
+  const firstLane=chooseLane(random),lanes=[firstLane];
+  if(random()<profile.doubleHazardChance) lanes.push(chooseLane(random,[firstLane]));
+  const hazards=lanes.map(lane=>({type:random()<profile.tntChance?'tnt':'shark',lane}));
+  const safeLanes=TRACK_LANES.filter(x=>!lanes.includes(x));
+  const coins=safeLanes.length?[{lane:safeLanes[Math.floor(random()*safeLanes.length)],value:1}]:[];
+  return {kind:'hazard-coins',offset,hazards,coins};
 }
 
 /** Weighted, reusable section patterns. Randomness is injectable for deterministic tests. */
 export function buildSectionPlan({random=Math.random,difficulty=1,sectionLength=42}={}) {
-  const total=TEMPLATES.reduce((sum,t)=>sum+t.weight,0);
-  let roll=random()*total,template=TEMPLATES[TEMPLATES.length-1];
-  for(const candidate of TEMPLATES){roll-=candidate.weight;if(roll<0){template=candidate;break}}
+  const profile=getDifficultyProfile(difficulty),templates=templatesFor(profile);
+  const total=templates.reduce((sum,t)=>sum+t.weight,0);
+  let roll=random()*total,template=templates[templates.length-1];
+  for(const candidate of templates){roll-=candidate.weight;if(roll<0){template=candidate;break}}
   const step=sectionLength/3;
   return {
-    template:template.id,
-    length:sectionLength,
-    events:template.events.map((kind,index)=>makeEvent(kind,index*step,random,difficulty))
+    template:template.id,difficulty:profile.level,length:sectionLength,
+    events:template.events.map((kind,index)=>makeEvent(kind,index*step,random,profile))
   };
 }
 
@@ -52,8 +77,8 @@ function hazardEvents(plan, activeHazards, {playerZ,worldSpeed,nowMs}) {
     if(event.kind!=='hazard-coins')continue;
     const z=-24-event.offset;
     const time=(playerZ-z)/worldSpeed;
-    const lane=event.hazard.lane;
-    events.push({time,hazards:[{type:event.hazard.type,x:lane,z,radius:event.hazard.type==='shark'?1.15:1.05,phase:0,speed:.8,range:event.hazard.type==='shark'?1.3:0}]});
+    const plannedHazards=event.hazards||[event.hazard];
+    events.push({time,hazards:plannedHazards.map(h=>({type:h.type,x:h.lane,z,radius:h.type==='shark'?1.15:1.05,phase:0,speed:.8,range:h.type==='shark'?1.3:0}))});
   }
   for(const event of plan.events) {
     if(event.kind!=='ramp')continue;
@@ -62,7 +87,16 @@ function hazardEvents(plan, activeHazards, {playerZ,worldSpeed,nowMs}) {
     events.push({time:launch,hazards:[],checkpoint:'ramp-launch',requiredX:event.lane});
     events.push({time:launch+(event.medium?2:1),hazards:[],checkpoint:'ramp-landing'});
   }
-  return events.filter(e=>e.time>=0).sort((a,b)=>a.time-b.time);
+  const sorted=events.filter(e=>e.time>=0).sort((a,b)=>a.time-b.time);
+  const grouped=[];
+  for(const event of sorted){
+    const previous=grouped[grouped.length-1];
+    if(previous&&Math.abs(previous.time-event.time)<1e-8){
+      previous.hazards.push(...event.hazards);
+      if(event.requiredX!==undefined)previous.requiredX=event.requiredX;
+    }else grouped.push({...event,hazards:[...event.hazards]});
+  }
+  return grouped;
 }
 
 /**
