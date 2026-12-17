@@ -1,0 +1,74 @@
+<!doctype html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
+<meta name="theme-color" content="#057d9b">
+<title>Squirrel Splash – Kollisions-Test</title>
+<style>
+*{box-sizing:border-box}html,body{margin:0;width:100%;height:100%;overflow:hidden;background:#087f99;font-family:system-ui,-apple-system,sans-serif;touch-action:none}canvas{display:block;width:100%;height:100%}
+.hud{position:fixed;top:max(12px,env(safe-area-inset-top));left:12px;right:12px;display:flex;justify-content:space-between;align-items:start;color:#fff;pointer-events:none;text-shadow:0 2px 5px #003344}.panel{background:#033246d9;border:1px solid #ffffff66;border-radius:14px;padding:9px 12px}.title{font-weight:1000;font-size:13px;letter-spacing:.08em}.sub{font-size:10px;opacity:.8}.status{font-weight:900;font-size:14px;text-align:right}
+.controls{position:fixed;bottom:max(18px,env(safe-area-inset-bottom));left:14px;right:14px;display:flex;justify-content:space-between;align-items:end}.pad{display:flex;gap:12px}.btn{width:72px;height:72px;border-radius:20px;border:2px solid #fff9;background:#ffffff3d;color:white;font-size:30px;font-weight:900;touch-action:none}.restart{height:48px;padding:0 16px;border:1px solid #fff9;border-radius:14px;background:#033246dd;color:white;font-weight:800}
+.message{position:fixed;left:50%;top:43%;transform:translate(-50%,-50%);width:min(90vw,380px);padding:17px 18px;text-align:center;border-radius:18px;background:#033246ed;color:#fff;border:2px solid #fff9;box-shadow:0 10px 40px #001b2b88;font-weight:900;font-size:20px;pointer-events:none}.message small{display:block;font-size:12px;font-weight:600;margin-top:7px;opacity:.9}.hidden{display:none}
+.flash{position:fixed;inset:0;pointer-events:none;border:0 solid #ff243b;opacity:0}.flash.hit{animation:flash .55s ease-out}@keyframes flash{0%{opacity:0;border-width:0}20%{opacity:1;border-width:18px}100%{opacity:0;border-width:0}}
+@media(min-width:700px){.controls{max-width:760px;left:50%;right:auto;width:calc(100% - 28px);transform:translateX(-50%)}}
+</style>
+<script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.187.0/build/three.module.js"}}</script>
+</head>
+<body>
+<div class="hud"><div class="panel"><div class="title">🐿️ SQUIRREL SPLASH</div><div class="sub">KOLLISIONS-TEST · EIN HINDERNIS</div></div><div class="panel status"><div id="lives">LEBEN: ♥ ♥ ♥</div><div class="sub" id="distance">HAI: 30 m</div></div></div>
+<div class="message" id="message">TEST BEREIT<small>Der Hai kommt geradeaus auf Sammy zu.<br>Weiche mit ◀ oder ▶ aus.</small></div><div class="flash" id="flash"></div>
+<div class="controls"><div class="pad"><button class="btn" id="left">‹</button><button class="btn" id="right">›</button></div><button class="restart" id="restart">NEU STARTEN</button></div>
+<script type="module">
+import * as THREE from 'three';
+const $=id=>document.getElementById(id);
+const scene=new THREE.Scene();scene.background=new THREE.Color(0x9be8ed);
+const camera=new THREE.PerspectiveCamera(54,innerWidth/innerHeight,.1,220);camera.position.set(0,8.5,18);camera.lookAt(0,1,-12);
+const renderer=new THREE.WebGLRenderer({antialias:true,powerPreference:'high-performance'});renderer.setPixelRatio(Math.min(devicePixelRatio||1,1.5));renderer.setSize(innerWidth,innerHeight);renderer.outputColorSpace=THREE.SRGBColorSpace;renderer.toneMapping=THREE.ACESFilmicToneMapping;renderer.toneMappingExposure=1.1;document.body.appendChild(renderer.domElement);
+scene.add(new THREE.HemisphereLight(0xd8fbff,0x126078,2.1));const sun=new THREE.DirectionalLight(0xffedc1,2.4);sun.position.set(-12,22,8);scene.add(sun);
+const waterMat=new THREE.MeshStandardMaterial({color:0x079bb0,roughness:.32,metalness:.08});const water=new THREE.Mesh(new THREE.PlaneGeometry(150,230),waterMat);water.rotation.x=-Math.PI/2;water.position.y=-.12;scene.add(water);
+const sand=new THREE.Mesh(new THREE.PlaneGeometry(150,26),new THREE.MeshStandardMaterial({color:0xd9c38b,roughness:1}));sand.rotation.x=-Math.PI/2;sand.position.set(0,-.28,-104);scene.add(sand);
+const palmMat=new THREE.MeshStandardMaterial({color:0x80502e}),leafMat=new THREE.MeshStandardMaterial({color:0x167b54});
+function palm(x,z){const g=new THREE.Group(),tr=new THREE.Mesh(new THREE.CylinderGeometry(.18,.34,7,7),palmMat);tr.position.y=3;g.add(tr);for(let i=0;i<7;i++){const a=i*Math.PI*2/7,l=new THREE.Mesh(new THREE.ConeGeometry(.42,5,5),leafMat);l.position.set(Math.cos(a)*1.8,6.1,Math.sin(a)*1.8);l.rotation.z=-Math.cos(a)*.75;l.rotation.x=Math.sin(a)*.75;g.add(l)}g.position.set(x,0,z);scene.add(g);return g}
+const trees=[];for(let i=0;i<8;i++){trees.push(palm(-15,-25-i*16),palm(17,-32-i*16))}
+const mat=(c,r=.5,m=0)=>new THREE.MeshStandardMaterial({color:c,roughness:r,metalness:m});
+const craft=new THREE.Group();scene.add(craft);
+const hull=new THREE.Mesh(new THREE.CapsuleGeometry(.72,2.2,5,12),mat(0xff7939,.3,.2));hull.rotation.x=Math.PI/2;hull.scale.set(.72,.72,1);hull.position.y=.35;craft.add(hull);
+const nose=new THREE.Mesh(new THREE.ConeGeometry(.68,1.5,10),mat(0xf7f4e9));nose.rotation.x=-Math.PI/2;nose.position.set(0,.35,-1.7);craft.add(nose);
+const seat=new THREE.Mesh(new THREE.BoxGeometry(1,.38,1.05),mat(0x12394b));seat.position.set(0,.95,.25);craft.add(seat);
+const body=new THREE.Mesh(new THREE.SphereGeometry(.66,18,14),mat(0xb96b32));body.position.set(0,1.65,.45);body.scale.set(.85,1.25,.8);craft.add(body);
+const head=new THREE.Mesh(new THREE.SphereGeometry(.58,20,16),mat(0xb96b32));head.position.set(0,2.55,.1);craft.add(head);
+for(const x of [-.38,.38]){const ear=new THREE.Mesh(new THREE.SphereGeometry(.22,12,10),mat(0xb96b32));ear.position.set(x,3.02,.16);craft.add(ear)}
+const muzzle=new THREE.Mesh(new THREE.SphereGeometry(.29,14,10),mat(0xf3d4a3));muzzle.position.set(0,2.42,-.39);craft.add(muzzle);
+for(const x of [-.22,.22]){const eye=new THREE.Mesh(new THREE.SphereGeometry(.075,10,8),mat(0x172b32));eye.position.set(x,2.68,-.43);craft.add(eye)}
+craft.position.set(0,0,6);
+const hazard=new THREE.Group();scene.add(hazard);hazard.position.set(0,.62,-24);
+const sharkMat=mat(0x6d8995,.45),dark=mat(0x304f5d,.4);
+const sharkBody=new THREE.Mesh(new THREE.ConeGeometry(.82,3.1,10),sharkMat);sharkBody.rotation.x=Math.PI/2;hazard.add(sharkBody);
+const dorsal=new THREE.Mesh(new THREE.ConeGeometry(.48,1.05,5),dark);dorsal.position.set(0,.83,-.05);hazard.add(dorsal);
+const tail=new THREE.Mesh(new THREE.ConeGeometry(.48,1.05,5),dark);tail.position.z=1.75;tail.rotation.x=.45;hazard.add(tail);
+const finL=new THREE.Mesh(new THREE.ConeGeometry(.28,.95,5),dark);finL.position.set(-.82,-.05,.05);finL.rotation.z=-1.05;hazard.add(finL);
+const finR=finL.clone();finR.position.x=.82;finR.rotation.z=1.05;hazard.add(finR);
+const tagCanvas=document.createElement('canvas');tagCanvas.width=512;tagCanvas.height=128;const ctx=tagCanvas.getContext('2d');ctx.fillStyle='#102f40';ctx.beginPath();ctx.roundRect(8,8,496,112,26);ctx.fill();ctx.strokeStyle='white';ctx.lineWidth=8;ctx.stroke();ctx.fillStyle='#ff7777';ctx.font='900 70px system-ui';ctx.textAlign='center';ctx.textBaseline='middle';ctx.fillText('HAI – GEFAHR',256,66);const tag=new THREE.Sprite(new THREE.SpriteMaterial({map:new THREE.CanvasTexture(tagCanvas),depthTest:false}));tag.scale.set(5.5,1.38,1);tag.position.y=2.3;hazard.add(tag);
+let state='ready',lives=3,playerX=0,hit=false,elapsed=0;const input={left:false,right:false};let last=performance.now();
+function reset(){state='playing';lives=3;playerX=0;hit=false;elapsed=0;hazard.position.set(0,.62,-24);craft.position.set(0,0,6);$('lives').textContent='LEBEN: ♥ ♥ ♥';$('message').classList.add('hidden')}
+function bind(id,key){const el=$(id);const down=e=>{e.preventDefault();input[key]=true;try{el.setPointerCapture(e.pointerId)}catch{}};const up=e=>{e.preventDefault();input[key]=false};el.addEventListener('pointerdown',down);['pointerup','pointercancel','lostpointercapture'].forEach(n=>el.addEventListener(n,up))}
+bind('left','left');bind('right','right');
+$('restart').addEventListener('click',reset);
+addEventListener('keydown',e=>{if(e.key==='ArrowLeft'||e.key==='a')input.left=true;if(e.key==='ArrowRight'||e.key==='d')input.right=true});
+addEventListener('keyup',e=>{if(e.key==='ArrowLeft'||e.key==='a')input.left=false;if(e.key==='ArrowRight'||e.key==='d')input.right=false});
+addEventListener('blur',()=>input.left=input.right=false);
+function collision(){if(hit)return;hit=true;lives--; $('lives').textContent='LEBEN: '+('♥ '.repeat(lives).trim()||'–');$('flash').classList.remove('hit');void $('flash').offsetWidth;$('flash').classList.add('hit');if(lives>0){$('message').innerHTML='KONTAKT! −1 LEBEN<small>Der Hai hat Sammy sichtbar erreicht.<br>Der Test läuft weiter – starte bei Bedarf neu.</small>'}else{$('message').innerHTML='TEST BEENDET<small>Alle 3 Leben verloren.<br>Tippe auf NEU STARTEN.</small>';state='over'}$('message').classList.remove('hidden')}
+function update(dt){if(state!=='playing')return;elapsed+=dt;playerX+=(Number(input.right)-Number(input.left))*dt*5.2;playerX=THREE.MathUtils.clamp(playerX,-5.3,5.3);craft.position.x=playerX;craft.rotation.z=-(Number(input.right)-Number(input.left))*.12;
+hazard.position.z+=8*dt;hazard.position.x=0;
+const dz=Math.abs(hazard.position.z-craft.position.z),dx=Math.abs(hazard.position.x-playerX);
+$('distance').textContent='HAI: '+Math.max(0,Math.round(dz))+' m';
+if(!hit&&dz<2.1&&dx<1.35){collision()}
+if(hazard.position.z>15&&state==='playing'){hazard.position.z=-24;hit=false}
+for(const p of trees){p.position.z+=8*dt;if(p.position.z>22)p.position.z-=144}
+camera.position.x+=(playerX*.14-camera.position.x)*Math.min(1,dt*2);camera.lookAt(playerX*.08,1,-12);
+}
+function frame(now){requestAnimationFrame(frame);const dt=Math.min((now-last)/1000,.04);last=now;update(dt);renderer.render(scene,camera)}requestAnimationFrame(frame);
+function resize(){camera.aspect=innerWidth/innerHeight;camera.updateProjectionMatrix();renderer.setSize(innerWidth,innerHeight)}addEventListener('resize',resize);
+</script>
+</body></html>
