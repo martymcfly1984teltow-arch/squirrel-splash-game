@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {buildSectionPlan,validateSectionPlan,createSafeFallbackSection} from './track-sections.js';
+import {buildSectionPlan,validateSectionPlan,createSafeFallbackSection,getDifficultyProfile} from './track-sections.js';
 
 const fixed=(value)=>()=>value;
 test('builder creates a three-event reusable section',()=>{
@@ -24,11 +24,19 @@ test('section validator preserves a path through a timed slalom',()=>{
  const plan={length:42,events:[{kind:'hazard-coins',offset:0,hazard:{type:'tnt',lane:-3.8},coins:[]},{kind:'hazard-coins',offset:18,hazard:{type:'tnt',lane:3.8},coins:[]}]};
  assert.equal(validateSectionPlan(plan),true);
 });
-test('fallback section contains only safe coin events',()=>{
+test('fallback prefers a reduced section that still contains a hazard',()=>{
  const plan=createSafeFallbackSection({random:fixed(.2)});
  assert.equal(plan.events.length,3);
- assert.ok(plan.events.every(e=>e.kind==='coins'));
+ assert.ok(plan.events.some(e=>e.kind==='hazard-coins'));
  assert.equal(validateSectionPlan(plan),true);
+});
+test('difficulty stages are explicitly light, medium and hard',()=>{
+ const light=getDifficultyProfile(1),medium=getDifficultyProfile(2),hard=getDifficultyProfile(3);
+ assert.equal(light.stage,1);assert.equal(medium.stage,2);assert.equal(hard.stage,3);
+ assert.ok(medium.doubleCrossingWeight>light.doubleCrossingWeight);
+ assert.ok(hard.doubleCrossingWeight>medium.doubleCrossingWeight);
+ assert.ok(medium.doubleHazardChance>light.doubleHazardChance);
+ assert.ok(hard.doubleHazardChance>medium.doubleHazardChance);
 });
 
 test('ramp lane must be reachable at launch',()=>{
@@ -43,13 +51,13 @@ test('moving shark range is included in the safe-lane margin',()=>{
  assert.equal(validateSectionPlan(plan,[],{playerX:0,lateralSpeed:5.2}),true);
 });
 
-import {getDifficultyProfile} from './track-sections.js';
+
 
 test('difficulty profile increases challenge as levels rise',()=>{
  const early=getDifficultyProfile(1),middle=getDifficultyProfile(5),late=getDifficultyProfile(12);
  assert.ok(middle.doubleHazardChance>early.doubleHazardChance);
  assert.ok(late.doubleHazardChance>middle.doubleHazardChance);
- assert.ok(middle.openSlalomWeight>early.openSlalomWeight);
+ assert.ok(middle.mixedCrossingWeight>early.mixedCrossingWeight);
  assert.ok(middle.calmRecoveryWeight<=early.calmRecoveryWeight);
  assert.equal(early.level,1);
  assert.equal(late.level,12);
