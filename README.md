@@ -99,3 +99,14 @@ Für jede zukünftige Testversion gilt verbindlich folgender Ablauf:
 - **Bitte testen:** Mehrere Runden fahren und darauf achten, ob die Strecke abwechslungsreich in erkennbaren Abschnitten kommt, Münzfolgen und Gefahrenkombinationen sinnvoll zusammenpassen und vor sowie nach jeder Schanze eine tatsächlich erreichbare sichere Route bleibt. Auch auf abrupte Lücken oder Überschneidungen zwischen Abschnitten achten.
 - **Status:** Dateien im öffentlichen Repository gespeichert. GitHub-Pages-Auslieferung nicht unabhängig bestätigt.
 - **Testlink:** https://martymcfly1984teltow-arch.github.io/squirrel-splash-game/gameplay.html?v=16
+
+
+### Testversion 17
+
+- **Veröffentlicht:** 17.12.2026 (Europe/Berlin)
+- **Dateien:** `gameplay.html`, `track-sections.js`; ergänzend `track-sections.test.mjs`.
+- **Änderung:** Die Streckenkomplexität passt sich jetzt der aktiven 30-Sekunden-Schwierigkeitsstufe an. Mit steigender Stufe werden Slalom-, Misch- und Doppelkreuzungs-Abschnitte stärker gewichtet; Doppelgefahren, mittlere Rampen und mehrspurige Münzformationen werden wahrscheinlicher. Bei Doppelgefahren bleibt eine dritte Spur für eine Münze frei. Zeitgleiche Gefahren werden gemeinsam durch den Fairnessvalidator geprüft. Das Grundtempo bleibt unverändert; Boost ist weiterhin die einzige temporäre Tempoerhöhung.
+- **Automatisierte Prüfung:** Zehn isolierte Node.js-Tests bestanden (10/10), einschließlich steigender Schwierigkeitsprofile, Doppelgefahren mit freier Spur und weiterhin abgelehnter vollständig blockierter Strecken. `node --check` für das Generator-Modul bestanden. Kein vollständiger Browser-/Three.js-Integrationstest und kein iPhone-Test durchgeführt.
+- **Bitte testen:** Mehrere Abschnitte ab Spielbeginn sowie nach etwa 30, 60 und 90 Sekunden beobachten. Achte darauf, ob die Strecke schrittweise anspruchsvoller wird, ohne unfair oder überladen zu wirken. Prüfe besonders Doppelgefahren, freie Ausweichspur, Rampenerreichbarkeit und sichere Landungen. Das Grundtempo soll sich außerhalb des Boosts nicht verändern.
+- **Status:** Dateien im öffentlichen Repository gespeichert. GitHub-Pages-Auslieferung nicht unabhängig bestätigt; bitte nach dem Öffnen prüfen, ob im HUD `TESTVERSION 17` steht.
+- **Testlink:** https://martymcfly1984teltow-arch.github.io/squirrel-splash-game/gameplay.html?v=17
