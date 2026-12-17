@@ -53,7 +53,7 @@ function hazardEvents(plan, activeHazards, {playerZ,worldSpeed,nowMs}) {
     const z=-24-event.offset;
     const time=(playerZ-z)/worldSpeed;
     const lane=event.hazard.lane;
-    events.push({time,hazards:[{type:event.hazard.type,x:lane,z,radius:event.hazard.type==='shark'?1.15:1.05,phase:0,speed:0,range:0}]});
+    events.push({time,hazards:[{type:event.hazard.type,x:lane,z,radius:event.hazard.type==='shark'?1.15:1.05,phase:0,speed:.8,range:event.hazard.type==='shark'?1.3:0}]});
   }
   for(const event of plan.events) {
     if(event.kind!=='ramp')continue;
@@ -93,7 +93,7 @@ export function validateSectionPlan(plan, activeHazards=[], {
       const hx=h.type==='shark'
         ? h.x+Math.sin((nowMs+event.time*1000)*.001*(h.speed||0)+(h.phase||0))*(h.range||0)
         : h.x;
-      return Math.abs(hx-x)>=collisionRadius+(h.radius||0)*.15;
+      return Math.abs(hx-x)>=collisionRadius+(h.radius||0)*.15+(h.type==='shark'?(h.range||1.3):0);
     }));
     reachable=new Set(safe);
     if(!reachable.size)return false;
