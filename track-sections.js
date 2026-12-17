@@ -4,19 +4,25 @@ const roundGrid = v => Math.round(v * 10) / 10;
 
 export function getDifficultyProfile(difficulty=1) {
   const level=Math.max(1,Math.floor(Number(difficulty)||1));
-  const pressure=1-Math.exp(-(level-1)/7);
+  const stage=Math.min(level,3);
+  const hardPressure=1-Math.exp(-Math.max(0,level-3)/5);
+  const weights=[
+    {coin:1.7,calm:1.2,slalom:4.3,ramp:1.8,mixed:2.5,double:1.0},
+    {coin:1.2,calm:.8,slalom:3.7,ramp:1.7,mixed:3.1,double:2.3},
+    {coin:.8,calm:.6,slalom:3.4,ramp:1.4,mixed:3.8,double:3.4}
+  ][stage-1];
   return {
-    level, pressure,
-    coinRiverWeight:Math.max(1.2,3-.9*pressure),
-    calmRecoveryWeight:Math.max(1.2,2-.65*pressure),
-    openSlalomWeight:3+1.1*pressure,
-    rampFlightWeight:2+.4*pressure,
-    mixedCrossingWeight:2+1.1*pressure,
-    doubleCrossingWeight:1+1.8*pressure,
-    doubleHazardChance:.05+.45*pressure,
-    mediumRampChance:.2+.2*pressure,
-    tntChance:.2+.12*pressure,
-    coinWeaveChance:.05+.45*pressure
+    level,stage,hardPressure,
+    coinRiverWeight:Math.max(.8,weights.coin-.35*hardPressure),
+    calmRecoveryWeight:Math.max(.65,weights.calm-.25*hardPressure),
+    openSlalomWeight:weights.slalom+.35*hardPressure,
+    rampFlightWeight:weights.ramp+.15*hardPressure,
+    mixedCrossingWeight:weights.mixed+.45*hardPressure,
+    doubleCrossingWeight:weights.double+.7*hardPressure,
+    doubleHazardChance:[.04,.12,.22][stage-1]+.08*hardPressure,
+    mediumRampChance:[.18,.25,.32][stage-1]+.05*hardPressure,
+    tntChance:[.2,.25,.3][stage-1]+.04*hardPressure,
+    coinWeaveChance:[.05,.2,.35][stage-1]+.08*hardPressure
   };
 }
 function templatesFor(profile) {
@@ -136,7 +142,18 @@ export function validateSectionPlan(plan, activeHazards=[], {
   return reachable.size>0;
 }
 
-export function createSafeFallbackSection({sectionLength=42,random=Math.random}={}) {
+export function createSafeFallbackSection({sectionLength=42,random=Math.random,activeHazards=[],validationOptions={}}={}) {
+  // First try a reduced, readable pattern: one isolated TNT hazard plus two coin events.
+  for(const lane of TRACK_LANES){
+    const events=[
+      {kind:'coins',offset:0,coins:[{lane:TRACK_LANES[(TRACK_LANES.indexOf(lane)+1)%3],value:1}]},
+      {kind:'hazard-coins',offset:sectionLength/3,hazard:{type:'tnt',lane},coins:[{lane:TRACK_LANES[(TRACK_LANES.indexOf(lane)+1)%3],value:1}]},
+      {kind:'coins',offset:2*sectionLength/3,coins:[{lane:TRACK_LANES[(TRACK_LANES.indexOf(lane)+2)%3],value:1}]}
+    ];
+    const candidate={template:'reduced-safe-hazard',length:sectionLength,events};
+    if(validateSectionPlan(candidate,activeHazards,validationOptions))return candidate;
+  }
+  // Coin-only fallback is the last resort, not the normal response to a rejected plan.
   const events=[];
   for(let i=0;i<3;i++){
     const lane=chooseLane(random);
