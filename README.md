@@ -110,3 +110,13 @@ Für jede zukünftige Testversion gilt verbindlich folgender Ablauf:
 - **Bitte testen:** Mehrere Abschnitte ab Spielbeginn sowie nach etwa 30, 60 und 90 Sekunden beobachten. Achte darauf, ob die Strecke schrittweise anspruchsvoller wird, ohne unfair oder überladen zu wirken. Prüfe besonders Doppelgefahren, freie Ausweichspur, Rampenerreichbarkeit und sichere Landungen. Das Grundtempo soll sich außerhalb des Boosts nicht verändern.
 - **Status:** Dateien im öffentlichen Repository gespeichert. GitHub-Pages-Auslieferung nicht unabhängig bestätigt; bitte nach dem Öffnen prüfen, ob im HUD `TESTVERSION 17` steht.
 - **Testlink:** https://martymcfly1984teltow-arch.github.io/squirrel-splash-game/gameplay.html?v=17
+
+
+### Testversion 18
+
+- **Änderung:** Die Schwierigkeit ist nun klar in **LEICHT (Stufe 1), MITTEL (Stufe 2) und SCHWER (ab Stufe 3)** sichtbar. Die Stufe steigt weiterhin nach jeweils 30 Sekunden aktiver Spielzeit; spätere Stufen erhöhen die Komplexität innerhalb der schweren Phase weiter. Die Abschnittsgewichte wurden plausibilisiert: reine Münzabschnitte sind seltener, Gefahren- und Mischabschnitte häufiger.
+- **Fairness-Fallback:** Wird ein anspruchsvollerer Abschnitt abgelehnt, versucht der Generator zuerst einen reduzierten, weiterhin lesbaren Abschnitt mit einer einzelnen TNT-Gefahr und Münzen. Ein reiner Münz-Fallback bleibt nur die letzte Sicherheitsoption.
+- **Prüfung:** 11/11 isolierte Node.js-Tests bestanden; Syntaxprüfung des Generatormoduls bestanden. Zusätzlich wurden je 2.000 Abschnitte pro Stufe simuliert (ohne bereits aktive Gefahren): Stufe 1 ca. 1,11, Stufe 2 ca. 1,29, Stufe 3 ca. 1,59 Gefahren pro Abschnitt im Mittel; reine Münzvorlagen sanken von ca. 22,6 % über 14,3 % auf 10,8 %. Der reduzierte Fallback wurde in diesen Simulationen nur in unter 1 % der Abschnitte benötigt; der reine Münz-Fallback kein einziges Mal. Das sind Generator-Simulationen, keine iPhone-/Browsermessungen.
+- **Bitte testen:** Achte auf den HUD-Text LEICHT/MITTEL/SCHWER und die Übergänge nach 30 und 60 Sekunden. Gefahren sollen regelmäßig vorkommen, aber Ausweichwege, Rampen und sichere Landungen müssen erhalten bleiben. Das Grundtempo bleibt gleich.
+- **Status:** Repository-Dateien gespeichert; GitHub-Pages-Auslieferung nicht unabhängig bestätigt. Bitte prüfen, ob im HUD TESTVERSION 18 angezeigt wird.
+- **Testlink:** https://martymcfly1984teltow-arch.github.io/squirrel-splash-game/gameplay.html?v=18
