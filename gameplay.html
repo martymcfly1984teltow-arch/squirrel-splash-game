@@ -16,7 +16,7 @@
 </head>
 <body>
 <div class="hud">
- <div class="brand"><div class="logo">🐿️ SQUIRREL SPLASH</div><div class="tiny">Three.js · TESTVERSION 13 · 17.12.2026</div></div>
+ <div class="brand"><div class="logo">🐿️ SQUIRREL SPLASH</div><div class="tiny">Three.js · TESTVERSION 14</div></div>
  <div class="stats"><div class="stat"><span class="tiny">Punkte</span><strong id="score">0</strong></div><div class="stat"><span class="tiny">Leben</span><strong id="lives">♥ ♥ ♥</strong></div><div class="stat"><span class="tiny">Serie</span><strong id="streak">0 · x1</strong></div></div>
  <div class="boostbox"><div class="tiny">BOOST <b id="boostText">100%</b></div><div class="bar"><div class="fill" id="boostFill"></div></div></div>
 </div>
@@ -28,6 +28,7 @@
 <div class="overlay" id="overlay"><div class="card"><h1 id="overlayTitle">SQUIRREL SPLASH</h1><p id="overlayText">Sammy wartet auf dich! Sammle Münzen, springe über die Wellen und weiche Haien und TNT aus.</p><p><b>3 Leben · Endlosfahrt · Boost auf Knopfdruck</b></p><button class="primary" id="start">JETZT LOSFAHREN</button></div></div>
 <script type="module">
 import * as THREE from 'three';
+import {isHazardType,isHazardTouching,updateHazardContact,resolveJumpLanding} from './hazard-collision.js';
 const $=id=>document.getElementById(id);
 const scene=new THREE.Scene();scene.background=new THREE.Color(0x9be8ed);
 const camera=new THREE.PerspectiveCamera(54,innerWidth/innerHeight,.1,220);camera.position.set(0,8.5,18);camera.lookAt(0,1,-12);
@@ -65,6 +66,8 @@ function makeObject(type,x,z,extra={}){const g=new THREE.Group();let radius=.8;
 let state='ready',score=0,lives=3,energy=100,streak=0,mult=1,coins=0,jumps=0,hits=0,highest=1,difficulty=1,elapsed=0,jumpTime=0,jumpDuration=0,invuln=0,boosting=false,spawnClock=0,worldTravel=0;
 const input={left:false,right:false,boost:false};let playerX=0;
 function multiplier(n){return n>=20?4:n>=10?3:n>=5?2:1}
+// Sprung-Zusatzmünzen: gleichmäßige Zufallsauswahl als Startwert; Gewichtung bleibt Balanceparameter.
+function randomCoinValue(){return [1,5,10][Math.floor(Math.random()*3)]}
 function hud(){$('score').textContent=score.toLocaleString('de-DE');$('lives').textContent='♥ '.repeat(lives).trim()||'–';$('streak').textContent=streak+' · x'+mult;$('boostText').textContent=Math.round(energy)+'%';$('boostFill').style.width=energy+'%'}
 function clearObjects(){for(const o of objects)scene.remove(o.group);objects.length=0}
 function spawnPattern(){const level=difficulty;const roll=Math.random();if(roll<.46){const lane=[-3.8,0,3.8][Math.floor(Math.random()*3)];const value=Math.random()<.08?10:Math.random()<.28?5:1;makeObject('coin',lane,-24,{value});if(Math.random()<.5)for(let i=1;i<4;i++)makeObject('coin',lane,-24-i*2.5,{value:1})}
@@ -83,20 +86,21 @@ addEventListener('keydown',e=>{if(e.key==='ArrowLeft'||e.key==='a')input.left=tr
 addEventListener('keyup',e=>{if(e.key==='ArrowLeft'||e.key==='a')input.left=false;if(e.key==='ArrowRight'||e.key==='d')input.right=false;if(e.code==='Space')input.boost=false});addEventListener('blur',()=>{input.left=input.right=input.boost=false});
 function removeObject(o){scene.remove(o.group);const i=objects.indexOf(o);if(i>=0)objects.splice(i,1)}
 function collect(o){streak++;mult=multiplier(streak);highest=Math.max(highest,mult);score+=o.value*mult;coins++;energy=Math.min(100,energy+(o.value===10?5:o.value===5?3:1));removeObject(o);hud()}
-function collide(o){if(invuln>0||o.hit)return;o.hit=true;lives--;hits++;streak=0;mult=1;invuln=2;const label=o.type==='shark'?'HAI!':'TNT!';$('hitToast').textContent=label+'  −1 LEBEN';$('hitToast').classList.remove('show');$('hitFlash').classList.remove('active');void $('hitToast').offsetWidth;$('hitToast').classList.add('show');$('hitFlash').classList.add('active');$('hint').textContent='GETROFFEN! Kurz unverwundbar';setTimeout(()=>{if(state==='playing')$('hint').textContent='Sammle Münzen · weiche Gefahren aus'},1100);hud();if(lives<=0){state='over';input.left=input.right=input.boost=false;setOverlay('RUNDE BEENDET','Punkte: '+score+' · Münzen: '+coins+' · Sprünge: '+jumps+' · Kollisionen: '+hits+' · Höchster Multiplikator: x'+highest,'NEUE RUNDE')}}
+function collide(o){if(invuln>0)return false;lives--;hits++;streak=0;mult=1;invuln=2;const label=o.type==='shark'?'HAI!':'TNT!';$('hitToast').textContent=label+'  −1 LEBEN';$('hitToast').classList.remove('show');$('hitFlash').classList.remove('active');void $('hitToast').offsetWidth;$('hitToast').classList.add('show');$('hitFlash').classList.add('active');$('hint').textContent='GETROFFEN! Kurz unverwundbar';setTimeout(()=>{if(state==='playing')$('hint').textContent='Sammle Münzen · weiche Gefahren aus'},1100);hud();if(lives<=0){state='over';input.left=input.right=input.boost=false;setOverlay('RUNDE BEENDET','Punkte: '+score+' · Münzen: '+coins+' · Sprünge: '+jumps+' · Kollisionen: '+hits+' · Höchster Multiplikator: x'+highest,'NEUE RUNDE')}return true}
+function resolveLanding(speed,dt,now){return resolveJumpLanding(objects,craft.position.z,playerX,speed,dt,now,()=>invuln,collide,()=>{score+=5;jumps++;hud()})}
 function update(dt,now){if(state!=='playing'&&state!=='countdown')return;waterMat.uniforms.uTime.value=now*.001;
  if(state==='countdown'){elapsed+=dt;worldTravel+=dt*14;playerX+=(Number(input.right)-Number(input.left))*dt*5.2;playerX=THREE.MathUtils.clamp(playerX,-5.3,5.3);craft.position.x=playerX;if(elapsed>=3){state='playing';elapsed=0;input.boost=false;$('hint').textContent='Sammle Münzen · weiche Gefahren aus'}return}
  elapsed+=dt;difficulty=1+Math.floor(elapsed/30);const activeBoost=input.boost&&energy>0&&state==='playing';boosting=activeBoost;const speed=14*(boosting?2:1);worldTravel+=dt*speed;
  if(boosting)energy=Math.max(0,energy-dt*100/3);else energy=Math.min(100,energy+dt*20);
  playerX+= (Number(input.right)-Number(input.left))*dt*5.2;playerX=THREE.MathUtils.clamp(playerX,-5.3,5.3);craft.position.x=playerX;craft.rotation.z=-(Number(input.right)-Number(input.left))*.12;
- if(jumpTime>0){jumpTime=Math.max(0,jumpTime-dt);const p=1-jumpTime/jumpDuration;craft.position.y=Math.sin(p*Math.PI)*2.5;if(jumpTime===0){craft.position.y=0;score+=5;jumps++}}else craft.position.y=.04+Math.sin(now*.003)*.07;
+ if(jumpTime>0){jumpTime=Math.max(0,jumpTime-dt);const p=1-jumpTime/jumpDuration;craft.position.y=Math.sin(p*Math.PI)*2.5;if(jumpTime===0){craft.position.y=0;resolveLanding(speed,dt,now)}}else craft.position.y=.04+Math.sin(now*.003)*.07;
  if(invuln>0)invuln=Math.max(0,invuln-dt);
  spawnClock+=dt;if(spawnClock>(Math.max(1.15,2.25-(difficulty-1)*.09))){spawnClock=0;spawnPattern()}
  const snapshot=[...objects].sort((a,b)=>(a.type==='coin'?0:1)-(b.type==='coin'?0:1));for(const o of snapshot){o.group.position.z+=speed*dt;o.group.updateMatrixWorld(true);if(o.type==='shark'){o.group.position.x=o.x+Math.sin(now*.001*o.speed+o.phase)*o.range;o.group.rotation.y=Math.sin(now*.001*o.speed+o.phase)*.18}if(o.type==='coin')o.group.rotation.z+=dt*2.4;
  const dz=Math.abs(o.group.position.z-craft.position.z),dx=Math.abs(o.group.position.x-playerX);
  if(o.type==='coin'&&dz<1.6&&dx<1.05&&Math.abs(craft.position.y-o.group.position.y)<2.1){collect(o);continue}
- if(o.type==='ramp'&&dz<1.4&&dx<1.55&&jumpTime<=0){jumpDuration=o.medium?2:1;jumpTime=jumpDuration;for(let i=0;i<(o.medium?2:1);i++)makeObject('coin',o.x+(i?1.0:0),o.group.position.z-3-i*2,{value:1,y:2.1});removeObject(o);continue}
- if((o.type==='shark'||o.type==='tnt')&&dz<2.1&&dx<1.35&&jumpTime<=0){collide(o);if(state==='over')return}
+ if(o.type==='ramp'&&dz<1.4&&dx<1.55&&jumpTime<=0){jumpDuration=o.medium?2:1;jumpTime=jumpDuration;for(let i=0;i<(o.medium?2:1);i++)makeObject('coin',playerX,o.group.position.z-7-i*11,{value:randomCoinValue(),y:2.1});removeObject(o);continue}
+ if(isHazardType(o.type)&&jumpTime<=0){const touching=isHazardTouching(o,craft.position.z,playerX,0,0,now);const didCollide=updateHazardContact(o,touching,()=>invuln,collide);if(didCollide&&state==='over')return}
  if(o.group.position.z>18)removeObject(o)}
  // scenery loops toward player for continuous shoreline
  for(const p of scenery){p.position.z+=speed*dt;if(p.position.z>22)p.position.z-=117}
