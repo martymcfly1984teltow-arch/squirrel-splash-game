@@ -92,10 +92,10 @@ Für jede zukünftige Testversion gilt verbindlich folgender Ablauf:
 
 ### Testversion 16
 
-- **Veröffentlicht:** 17.12.2026, 15:32 Uhr (Europe/Berlin)
+- **Veröffentlicht:** 17.12.2026, 15:28 Uhr (Europe/Berlin)
 - **Dateien:** `gameplay.html`, `track-sections.js`; ergänzend `track-sections.test.mjs`.
-- **Änderung:** Die isolierte Zufallsauswahl einzelner Hindernisse wurde durch einen abschnittsbasierten Generator mit wiederverwendbaren Vorlagen ersetzt. Abschnitte verbinden Münzfolgen, Slalom-/Gefahrenkombinationen und Rampen. Ein Erreichbarkeitsvalidator prüft zeitlich aufeinanderfolgende Gefahren, die Erreichbarkeit der Rampenspur sowie Rampenstart und Landung. Unfaire Abschnitte werden durch einen Münz-Fallback ersetzt.
-- **Automatisierte Prüfung:** Sieben isolierte Node.js-Tests bestanden (7/7). Kein vollständiger Browser-/Three.js-Integrationstest und kein iPhone-Test durchgeführt.
+- **Änderung:** Die isolierte Zufallsauswahl einzelner Hindernisse wurde durch einen abschnittsbasierten Generator mit wiederverwendbaren Vorlagen ersetzt. Abschnitte verbinden Münzfolgen, Slalom-/Gefahrenkombinationen und Rampen. Ein Erreichbarkeitsvalidator prüft zeitlich aufeinanderfolgende Gefahren, die Erreichbarkeit der Rampenspur sowie Rampenstart und Landung. Die seitliche Bewegungsreichweite der Haie wird konservativ in den Sicherheitsabstand eingerechnet. Unfaire Abschnitte werden durch einen Münz-Fallback ersetzt.
+- **Automatisierte Prüfung:** Acht isolierte Node.js-Tests bestanden (8/8). Kein vollständiger Browser-/Three.js-Integrationstest und kein iPhone-Test durchgeführt.
 - **Bitte testen:** Mehrere Runden fahren und darauf achten, ob die Strecke abwechslungsreich in erkennbaren Abschnitten kommt, Münzfolgen und Gefahrenkombinationen sinnvoll zusammenpassen und vor sowie nach jeder Schanze eine tatsächlich erreichbare sichere Route bleibt. Auch auf abrupte Lücken oder Überschneidungen zwischen Abschnitten achten.
 - **Status:** Dateien im öffentlichen Repository gespeichert. GitHub-Pages-Auslieferung nicht unabhängig bestätigt.
 - **Testlink:** https://martymcfly1984teltow-arch.github.io/squirrel-splash-game/gameplay.html?v=16
