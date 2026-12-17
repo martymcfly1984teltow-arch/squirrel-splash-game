@@ -1,0 +1,56 @@
+<!doctype html>
+<html lang="de">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#057d9b"><title>Squirrel Splash – Kollisionsprüfung K2</title>
+<style>
+*{box-sizing:border-box}body{margin:0;min-height:100vh;padding:22px 16px 40px;background:linear-gradient(160deg,#087d91,#032e43);font-family:system-ui,-apple-system,sans-serif;color:#fff}
+main{max-width:620px;margin:auto}.tag{font-size:11px;letter-spacing:.14em;font-weight:900;color:#b9f4e9}h1{font-size:27px;margin:8px 0}p{line-height:1.5;color:#d5edf0}.panel{margin:16px 0;padding:16px;border:1px solid #ffffff35;border-radius:18px;background:#032b40a8}.case{display:flex;gap:12px;align-items:flex-start;padding:12px 0;border-bottom:1px solid #ffffff20}.case:last-child{border:0}.num{font-size:23px}.name{font-weight:850}.desc{font-size:13px;color:#c5e1e6;margin-top:3px}.result{margin-left:auto;font-weight:900;white-space:nowrap}.pass{color:#7ef0ba}.fail{color:#ff9b9b}button{width:100%;border:0;border-radius:14px;padding:15px;margin-top:12px;background:linear-gradient(135deg,#ffe47d,#ff9b4a);font-size:15px;font-weight:950;color:#432a17}#summary{font-weight:900;font-size:17px;text-align:center;margin-top:15px}.note{font-size:12px;color:#b8d5dc}
+</style></head>
+<body><main>
+<div class="tag">SQUIRREL SPLASH · TEST K2</div><h1>Prüfung der echten Kollisionsregeln</h1>
+<p>Diese Seite importiert dasselbe <code>hazard-collision.js</code>-Modul wie das Three.js-Hauptspiel. Geprüft werden Landekollision, Unverwundbarkeit und das erneute Scharfstellen nach Verlassen des Hindernisses.</p>
+<div class="panel" id="cases">
+<div class="case"><div class="num">1</div><div><div class="name">Sichere Landung</div><div class="desc">Kein Hindernis im Landebereich: Sprungbonus +5.</div></div><div class="result" id="r1">OFFEN</div></div>
+<div class="case"><div class="num">2</div><div><div class="name">Landung auf Hai</div><div class="desc">Ein Leben Verlust, kein Sprungbonus.</div></div><div class="result" id="r2">OFFEN</div></div>
+<div class="case"><div class="num">3</div><div><div class="name">TNT während Unverwundbarkeit</div><div class="desc">Kein weiteres Leben verloren, Landung bleibt unsicher, kein Bonus.</div></div><div class="result" id="r3">OFFEN</div></div>
+<div class="case"><div class="num">4</div><div><div class="name">Hindernis verlassen und erneut berühren</div><div class="desc">Zwei getrennte Kontakte lösen zwei Treffer aus.</div></div><div class="result" id="r4">OFFEN</div></div>
+</div>
+<button id="run">ALLE VIER TESTS AUSFÜHREN</button><div id="summary">Noch nicht ausgeführt</div>
+<p class="note">Prüfversion K2 · Gemeinsames Produktionsmodul, kein Ersatz für den anschließenden iPhone-Test des vollständigen 3D-Spiels.</p>
+</main>
+<script type="module">
+import {resolveJumpLanding,updateHazardContact} from './hazard-collision.js';
+const $=id=>document.getElementById(id);
+function hazard(type,z,x=0){return{type,group:{position:{z,x}},x,speed:0,phase:0,range:0,hit:false}}
+function setResult(i,ok){const el=$('r'+i);el.textContent=ok?'BESTANDEN':'FEHLGESCHLAGEN';el.className='result '+(ok?'pass':'fail');return ok}
+function run(){
+ let passed=0;
+ const playerZ=6,playerX=0,speed=14,dt=.016,now=1000;
+ // 1: the production landing resolver awards the jump bonus only through its safe callback.
+ let score=0,lives=3;
+ let safe=resolveJumpLanding([],playerZ,playerX,speed,dt,now,()=>0,()=>{lives--},()=>{score+=5});
+ if(setResult(1,safe&&score===5&&lives===3))passed++;
+ // 2: predicted hazard position overlaps the player at the end of this exact simulation step.
+ score=0;lives=3;
+ const shark=hazard('shark',playerZ-speed*dt);
+ safe=resolveJumpLanding([shark],playerZ,playerX,speed,dt,now,()=>0,()=>{lives--},()=>{score+=5});
+ if(setResult(2,!safe&&lives===2&&score===0&&shark.hit))passed++;
+ // 3: invulnerability blocks life loss but does not make the landing safe.
+ score=0;lives=3;let invuln=1.4;
+ const tnt=hazard('tnt',playerZ-speed*dt);
+ safe=resolveJumpLanding([tnt],playerZ,playerX,speed,dt,now,()=>invuln,()=>{lives--},()=>{score+=5});
+ if(setResult(3,!safe&&lives===3&&score===0&&tnt.hit))passed++;
+ // 4: same hazard is armed again only after a non-touching step.
+ lives=3;let protection=0;const sameHazard=hazard('shark',playerZ);
+ updateHazardContact(sameHazard,true,()=>protection,()=>{lives--;protection=2});
+ updateHazardContact(sameHazard,true,()=>protection,()=>{lives--;protection=2});
+ updateHazardContact(sameHazard,false,()=>protection,()=>{lives--;protection=2});
+ protection=0;
+ updateHazardContact(sameHazard,true,()=>protection,()=>{lives--;protection=2});
+ if(setResult(4,lives===1&&sameHazard.hit))passed++;
+ $('summary').textContent=passed===4?'4 von 4 Tests bestanden':'Nur '+passed+' von 4 Tests bestanden';
+ $('summary').style.color=passed===4?'#7ef0ba':'#ffb1b1';
+}
+$('run').addEventListener('click',run);
+</script></body></html>
