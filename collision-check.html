@@ -1,0 +1,31 @@
+<!doctype html>
+<html lang="de"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover"><meta name="theme-color" content="#057d9b"><title>Squirrel Splash – Kollisionsprüfung</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:linear-gradient(#8de1e7,#087c98 48%,#03445b);color:#fff;font-family:system-ui,-apple-system,sans-serif;min-height:100vh;padding:16px}.wrap{max-width:620px;margin:auto}.top,.panel{background:#032e43c9;border:1px solid #ffffff44;border-radius:18px;padding:14px;margin-bottom:12px}.top h1{font-size:20px;margin:0 0 5px}.muted{opacity:.8;font-size:13px;line-height:1.45}.scene{height:245px;border-radius:18px;position:relative;overflow:hidden;background:linear-gradient(#64d2db 0%,#16a4ad 52%,#05738b 100%);border:2px solid #ffffff55;margin:12px 0}.lane{position:absolute;left:50%;top:0;bottom:0;border-left:2px dashed #ffffff45}.player{position:absolute;left:50%;bottom:25px;transform:translateX(-50%);font-size:44px;filter:drop-shadow(0 5px 3px #00334466)}.hazard{position:absolute;left:50%;top:55px;transform:translateX(-50%);font-size:45px;display:none}.label{position:absolute;left:50%;top:12px;transform:translateX(-50%);background:#032e43c9;border-radius:10px;padding:5px 10px;font-size:12px;font-weight:800;white-space:nowrap}.actions{display:grid;grid-template-columns:1fr 1fr;gap:8px}.actions button{border:0;border-radius:12px;padding:12px 8px;font-weight:800;background:#ffe18a;color:#482b12;font-size:13px}.actions button.secondary{background:#ffffff24;color:#fff;border:1px solid #ffffff66}.status{font-size:15px;font-weight:850;margin:7px 0}.pass{color:#74f1c1}.fail{color:#ffaaaa}.log{font-size:12px;line-height:1.5;white-space:pre-wrap;min-height:38px}.pill{display:inline-block;background:#ffffff20;border-radius:99px;padding:4px 8px;font-size:11px;margin:2px}
+</style></head><body><main class="wrap">
+<section class="top"><h1>🐿️ SQUIRREL SPLASH · KOLLISIONSCHECK</h1><div class="muted">Gezielter Funktionstest für Sprunglandung, Unverwundbarkeit und erneuten Kontakt. Dies ist eine separate Prüfseite – nicht die nächste vollständige Spielversion.</div><div><span class="pill">Prüfstand K1</span><span class="pill">iPhone Safari</span><span class="pill">Vier Szenarien</span></div></section>
+<div class="scene"><div class="lane"></div><div class="label" id="sceneLabel">Wähle ein Testszenario</div><div class="hazard" id="hazard">🦈</div><div class="player">🛥️</div></div>
+<section class="panel"><div class="status" id="status">Noch kein Test gestartet</div><div class="log" id="log">Tippe unten auf ein Szenario. Das Ergebnis wird direkt angezeigt.</div></section>
+<section class="panel"><div class="actions">
+<button onclick="run('safe')">1 · Sichere Landung</button><button onclick="run('shark')">2 · Landung auf Hai</button><button onclick="run('protected')">3 · TNT bei Schutzzeit</button><button onclick="run('reentry')">4 · Erneuter Kontakt</button>
+<button class="secondary" onclick="runAll()">Alle vier Tests</button><button class="secondary" onclick="reset()">Zurücksetzen</button>
+</div></section>
+<section class="panel muted"><b>Was geprüft wird</b><br>1. Freie Landung: +5 Punkte, kein Lebensverlust.<br>2. Hai bei Landung: ein Leben Verlust, kein Sprungbonus.<br>3. TNT bei aktiver Unverwundbarkeit: kein weiteres Leben verloren, kein Sprungbonus.<br>4. Hazard verlassen und erneut betreten: zweiter Kontakt zählt wieder, sofern Schutzzeit abgelaufen ist.</section>
+</main>
+<script>
+const $=id=>document.getElementById(id);
+let lives=3,score=0,invuln=0,hitArmed=true,results=[];
+function reset(){lives=3;score=0;invuln=0;hitArmed=true;results=[];$('hazard').style.display='none';$('sceneLabel').textContent='Wähle ein Testszenario';$('status').textContent='Zurückgesetzt';$('status').className='status';$('log').textContent='Leben: 3 · Punkte: 0 · Schutzzeit: aus';}
+function hazardContact(type){if(invuln>0)return false;if(!hitArmed)return false;hitArmed=false;lives--;invuln=2;return true}
+function hazardExit(){hitArmed=true}
+function landing(type){let safe=true;if(type!=='water'){safe=false;hazardContact(type)}if(safe)score+=5;return safe}
+function show(ok,title,detail,emoji){$('hazard').textContent=emoji||'🦈';$('hazard').style.display=emoji?'block':'none';$('sceneLabel').textContent=title;$('status').textContent=(ok?'BESTANDEN · ':'FEHLGESCHLAGEN · ')+title;$('status').className='status '+(ok?'pass':'fail');$('log').textContent=detail+'\nAktueller Stand: '+lives+' Leben · '+score+' Punkte · Schutzzeit '+(invuln>0?'aktiv':'aus');results.push({title,ok});}
+function run(which){
+if(which==='safe'){reset();const safe=landing('water');show(safe&&score===5&&lives===3,'Sichere Landung','Erwartet: +5 Punkte, 3 Leben. Tatsächlich: '+score+' Punkte, '+lives+' Leben.','🌊');}
+if(which==='shark'){reset();const safe=landing('shark');show(!safe&&lives===2&&score===0,'Landung auf Hai','Erwartet: −1 Leben, kein Sprungbonus. Tatsächlich: '+lives+' Leben, '+score+' Punkte.','🦈');}
+if(which==='protected'){reset();invuln=1.5;const safe=landing('tnt');show(!safe&&lives===3&&score===0,'TNT während Schutzzeit','Erwartet: kein weiteres Leben verloren und kein Sprungbonus. Tatsächlich: '+lives+' Leben, '+score+' Punkte.','🧨');}
+if(which==='reentry'){reset();const first=hazardContact('shark');const afterFirst=lives;hazardExit();invuln=0;const second=hazardContact('shark');show(first&&second&&lives===1,'Erneuter Kontakt','Erwartet: erster Kontakt 3→2 Leben, nach Verlassen und erneutem Eintritt 2→1. Tatsächlich: '+afterFirst+' danach '+lives+' Leben.','🦈');}
+}
+function runAll(){const tests=['safe','shark','protected','reentry'];let passed=0;for(const t of tests){run(t);if(results[results.length-1].ok)passed++;} $('status').textContent=passed+'/4 Tests bestanden';$('status').className='status '+(passed===4?'pass':'fail');$('sceneLabel').textContent='Testlauf abgeschlossen';}
+reset();
+</script></body></html>
