@@ -69,3 +69,11 @@ Für jede zukünftige Testversion gilt verbindlich folgender Ablauf:
 - **Testlink:** https://martymcfly1984teltow-arch.github.io/squirrel-splash-game/collision-integration.html?v=K2
 - **Lokaler Modultest:** 4/4 bestanden mit Node.js 22.16.0; wiederholbare Tests liegen im Entwicklungsrepository unter `prototypes/threejs-gameplay/hazard-collision.test.mjs`.
 - **Noch offen:** K2 im iPhone-Safari ausführen und anschließend das vollständige Spiel in Testversion 14 praktisch prüfen.
+
+
+### Testergebnis Testversion 14 und K2
+
+- **Bestätigt:** 17.12.2026 durch den Nutzer auf dem iPhone.
+- **K2:** Alle vier Kollisionsprüfungen bestanden.
+- **Testversion 14:** Anschließend im vollständigen Spiel ausprobiert; Nutzerfeedback: „Alles perfekt, wunderbar, so soll es sein.“
+- **Abnahmeumfang:** Die gemeinsame Kollisionslogik und die vier gezielten Fälle (sichere Landung, Hai-Landung, TNT während Unverwundbarkeit, Verlassen und erneuter Eintritt) sind damit praktisch bestätigt. Dies ist keine vollständige Abnahme aller Gameplay-Spezifikationskapitel.
