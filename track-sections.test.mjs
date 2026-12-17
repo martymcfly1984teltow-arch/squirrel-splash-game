@@ -36,3 +36,9 @@ test('ramp lane must be reachable at launch',()=>{
  assert.equal(validateSectionPlan(plan,[],{playerX:0,lateralSpeed:0}),false);
  assert.equal(validateSectionPlan(plan,[],{playerX:0,lateralSpeed:5.2}),true);
 });
+
+test('moving shark range is included in the safe-lane margin',()=>{
+ const plan={length:42,events:[{kind:'hazard-coins',offset:0,hazard:{type:'shark',lane:0},coins:[]}]};
+ assert.equal(validateSectionPlan(plan,[],{playerX:0,lateralSpeed:0}),false);
+ assert.equal(validateSectionPlan(plan,[],{playerX:0,lateralSpeed:5.2}),true);
+});
