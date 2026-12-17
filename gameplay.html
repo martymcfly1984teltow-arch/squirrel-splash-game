@@ -16,7 +16,7 @@
 </head>
 <body>
 <div class="hud">
- <div class="brand"><div class="logo">🐿️ SQUIRREL SPLASH</div><div class="tiny">Three.js · TESTVERSION 15</div></div>
+ <div class="brand"><div class="logo">🐿️ SQUIRREL SPLASH</div><div class="tiny">Three.js · TESTVERSION 16</div></div>
  <div class="stats"><div class="stat"><span class="tiny">Punkte</span><strong id="score">0</strong></div><div class="stat"><span class="tiny">Leben</span><strong id="lives">♥ ♥ ♥</strong></div><div class="stat"><span class="tiny">Serie</span><strong id="streak">0 · x1</strong></div></div>
  <div class="boostbox"><div class="tiny">BOOST <b id="boostText">100%</b></div><div class="bar"><div class="fill" id="boostFill"></div></div></div>
 </div>
@@ -30,7 +30,7 @@
 <script type="module">
 import * as THREE from 'three';
 import {isHazardType,isHazardTouching,updateHazardContact,resolveJumpLanding} from './hazard-collision.js';
-import {findSafeLandingPosition,isHazardWaveFair,hasRampReservation} from './track-fairness.js';
+import {buildSectionPlan,validateSectionPlan,createSafeFallbackSection} from './track-sections.js';
 const $=id=>document.getElementById(id);
 const scene=new THREE.Scene();scene.background=new THREE.Color(0x9be8ed);
 const camera=new THREE.PerspectiveCamera(54,innerWidth/innerHeight,.1,220);camera.position.set(0,8.5,18);camera.lookAt(0,1,-12);
@@ -72,31 +72,27 @@ function multiplier(n){return n>=20?4:n>=10?3:n>=5?2:1}
 function randomCoinValue(){return [1,5,10][Math.floor(Math.random()*3)]}
 function hud(){$('score').textContent=score.toLocaleString('de-DE');$('lives').textContent='♥ '.repeat(lives).trim()||'–';$('streak').textContent=streak+' · x'+mult;$('boostText').textContent=Math.round(energy)+'%';$('boostFill').style.width=energy+'%'}
 function clearObjects(){for(const o of objects)scene.remove(o.group);objects.length=0}
-function spawnPattern(){
- const level=difficulty,roll=Math.random(),lane=()=>[-3.8,0,3.8][Math.floor(Math.random()*3)];
- const forecastSpeed=14*(input.boost&&energy>0?2:1);
- const coinFallback=()=>{const x=lane(),value=Math.random()<.08?10:Math.random()<.28?5:1;makeObject('coin',x,-24,{value});if(Math.random()<.5)for(let i=1;i<4;i++)makeObject('coin',x,-24-i*2.5,{value:1})};
- if(roll<.46){coinFallback();return}
- if(roll<.65){
-  const x=lane(),medium=Math.random()<.22,flight=medium?2:1;
-  const timeToRamp=Math.max(0,(craft.position.z-(-24))/forecastSpeed);
-  const hazards=objects.filter(o=>o.type==='shark'||o.type==='tnt').map(o=>({type:o.type,x:o.group.position.x,z:o.group.position.z,radius:o.radius,phase:o.phase,speed:o.speed,range:o.range}));
-  const safeLanding=findSafeLandingPosition({hazards,playerX,playerZ:craft.position.z,worldSpeed:forecastSpeed,timeToRamp,flightDuration:flight,lateralSpeed:5.2,lateralBounds:5.3,nowMs:performance.now()});
-  if(safeLanding!==null){makeObject('ramp',x,-24,{medium});return}
-  coinFallback();return
+function spawnTrackSection(){
+ const speed=14*(input.boost&&energy>0?2:1);
+ const activeHazards=objects.filter(o=>o.type==='shark'||o.type==='tnt').map(o=>({
+  type:o.type,x:o.x,z:o.group.position.z,radius:o.radius,phase:o.phase,speed:o.speed||0,range:o.range||0
+ }));
+ let plan=buildSectionPlan({difficulty,sectionLength:42});
+ const options={playerX,playerZ:craft.position.z,worldSpeed:speed,lateralSpeed:5.2,lateralBounds:5.3,nowMs:performance.now()};
+ if(!validateSectionPlan(plan,activeHazards,options))plan=createSafeFallbackSection({sectionLength:42});
+ for(const event of plan.events){
+  const z=-24-event.offset;
+  if(event.kind==='coins'){
+   for(const coin of event.coins)makeObject('coin',coin.lane,z-(coin.delta||0),{value:coin.value});
+  }else if(event.kind==='ramp'){
+   makeObject('ramp',event.lane,z,{medium:event.medium});
+  }else if(event.kind==='hazard-coins'){
+   const h=event.hazard;
+   if(h.type==='shark')makeObject('shark',h.lane,z,{speed:.4+Math.random()*.8,range:1.3,phase:Math.random()*6.28});
+   else makeObject('tnt',h.lane,z);
+   for(const coin of event.coins)makeObject('coin',coin.lane,z,{value:coin.value});
+  }
  }
- if(roll<.82){
-  if(hasRampReservation(objects,craft.position.z)){coinFallback();return}
-  const x=lane(),candidate={type:'shark',x,z:-24,radius:1.15,phase:Math.random()*6.28,speed:.4+Math.random()*.8,range:1.3};
-  const existing=objects.filter(o=>o.type==='shark'||o.type==='tnt').map(o=>({type:o.type,x:o.group.position.x,z:o.group.position.z,radius:o.radius,phase:o.phase,speed:o.speed,range:o.range}));
-  if(isHazardWaveFair(existing,candidate,{playerX,playerZ:craft.position.z,worldSpeed:forecastSpeed,lateralSpeed:5.2,lateralBounds:5.3,nowMs:performance.now()})){makeObject('shark',x,-24,{speed:candidate.speed,range:candidate.range,phase:candidate.phase});return}
-  coinFallback();return
- }
- if(hasRampReservation(objects,craft.position.z)){coinFallback();return}
- const x=lane(),candidate={type:'tnt',x,z:-24,radius:1.05};
- const existing=objects.filter(o=>o.type==='shark'||o.type==='tnt').map(o=>({type:o.type,x:o.group.position.x,z:o.group.position.z,radius:o.radius,phase:o.phase,speed:o.speed,range:o.range}));
- if(isHazardWaveFair(existing,candidate,{playerX,playerZ:craft.position.z,worldSpeed:forecastSpeed,lateralSpeed:5.2,lateralBounds:5.3,nowMs:performance.now()}))makeObject('tnt',x,-24);else coinFallback();
- if(level>=2&&Math.random()<Math.min(.15+level*.025,.42)){const extraLane=lane();makeObject('coin',extraLane,-24,{value:Math.random()<.12?10:5})}
 }
 function startGame(){clearObjects();score=0;lives=3;energy=100;streak=0;mult=1;coins=0;jumps=0;hits=0;highest=1;difficulty=1;elapsed=0;jumpTime=0;jumpDuration=0;invuln=0;boosting=false;spawnClock=0;worldTravel=0;playerX=0;craft.position.set(0,0,6);input.left=input.right=input.boost=false;state='countdown';$('overlay').classList.add('hidden');$('hint').textContent='Startphase · bereit machen!';hud()}
 function setOverlay(title,text,button){$('overlayTitle').textContent=title;$('overlayText').textContent=text;$('start').textContent=button;$('overlay').classList.remove('hidden')}
@@ -118,7 +114,7 @@ function update(dt,now){if(state!=='playing'&&state!=='countdown')return;waterMa
  playerX+= (Number(input.right)-Number(input.left))*dt*5.2;playerX=THREE.MathUtils.clamp(playerX,-5.3,5.3);craft.position.x=playerX;craft.rotation.z=-(Number(input.right)-Number(input.left))*.12;
  if(jumpTime>0){jumpTime=Math.max(0,jumpTime-dt);const p=1-jumpTime/jumpDuration;craft.position.y=Math.sin(p*Math.PI)*2.5;if(jumpTime===0){craft.position.y=0;resolveLanding(speed,dt,now)}}else craft.position.y=.04+Math.sin(now*.003)*.07;
  if(invuln>0)invuln=Math.max(0,invuln-dt);
- spawnClock+=dt;if(spawnClock>(Math.max(1.15,2.25-(difficulty-1)*.09))){spawnClock=0;spawnPattern()}
+ spawnClock+=dt;const sectionInterval=42/speed;if(spawnClock>=sectionInterval){spawnClock-=sectionInterval;spawnTrackSection()}
  const snapshot=[...objects].sort((a,b)=>(a.type==='coin'?0:1)-(b.type==='coin'?0:1));for(const o of snapshot){o.group.position.z+=speed*dt;o.group.updateMatrixWorld(true);if(o.type==='shark'){o.group.position.x=o.x+Math.sin(now*.001*o.speed+o.phase)*o.range;o.group.rotation.y=Math.sin(now*.001*o.speed+o.phase)*.18}if(o.type==='coin')o.group.rotation.z+=dt*2.4;
  const dz=Math.abs(o.group.position.z-craft.position.z),dx=Math.abs(o.group.position.x-playerX);
  if(o.type==='coin'&&dz<1.6&&dx<1.05&&Math.abs(craft.position.y-o.group.position.y)<2.1){collect(o);continue}
