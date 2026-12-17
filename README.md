@@ -25,3 +25,17 @@ In den Repository-Einstellungen unter **Settings → Pages** die Quelle **Deploy
 ## Hinweis
 
 Dies ist ein Prototyp. Die Darstellung und Steuerung sollten zusätzlich auf einem echten iPhone in Safari getestet werden.
+
+
+## Vereinbarung für Testversionen
+
+Für jede zukünftige Testversion gilt verbindlich folgender Ablauf:
+
+1. Jede Testversion erhält eine fortlaufende, eindeutige Versionsnummer (die nächste geplante Testversion ist **Testversion 13**).
+2. Zu jeder Version werden das Veröffentlichungsdatum mit Uhrzeit und Zeitzone sowie die Änderungen und die konkreten Testhinweise dokumentiert.
+3. Vor dem Versenden des Testlinks wird geprüft, dass der neue Stand im öffentlichen Repository gespeichert ist und die öffentlich ausgelieferte Datei den erwarteten Versionsstand enthält. Der GitHub-Pages-Deployment-Status wird, soweit verfügbar, ebenfalls geprüft.
+4. Jeder Testlink erhält einen eindeutigen Versionszusatz (zum Beispiel einen Query-Parameter), damit möglichst nicht versehentlich eine zwischengespeicherte ältere Fassung geladen wird.
+5. Falls GitHub Pages die neue Fassung noch nicht ausliefert, wird das ausdrücklich vermerkt. In diesem Fall wird nicht behauptet, die neue Version sei bereits live.
+6. Der Nutzer testet ausschließlich den zuletzt mitgeteilten Versionslink. Rückmeldungen werden der entsprechenden Versionsnummer zugeordnet.
+
+**Ziel:** Beide Seiten können jederzeit nachvollziehen, welcher Code veröffentlicht wurde und welche konkrete Version auf dem iPhone getestet wird. Eine Version gilt erst dann als erfolgreich getestet, wenn der Nutzer das Ergebnis auf seinem Gerät bestätigt hat.
