@@ -16,7 +16,7 @@
 </head>
 <body>
 <div class="hud">
- <div class="brand"><div class="logo">🐿️ SQUIRREL SPLASH</div><div class="tiny">Three.js · TESTVERSION 17</div></div>
+ <div class="brand"><div class="logo">🐿️ SQUIRREL SPLASH</div><div class="tiny">Three.js · TESTVERSION 18</div><div class="tiny" id="difficultyLabel">LEICHT · STUFE 1</div></div>
  <div class="stats"><div class="stat"><span class="tiny">Punkte</span><strong id="score">0</strong></div><div class="stat"><span class="tiny">Leben</span><strong id="lives">♥ ♥ ♥</strong></div><div class="stat"><span class="tiny">Serie</span><strong id="streak">0 · x1</strong></div></div>
  <div class="boostbox"><div class="tiny">BOOST <b id="boostText">100%</b></div><div class="bar"><div class="fill" id="boostFill"></div></div></div>
 </div>
@@ -65,12 +65,13 @@ function makeObject(type,x,z,extra={}){const g=new THREE.Group();let radius=.8;
  if(type==='tnt'){const box=new THREE.Mesh(new THREE.BoxGeometry(1.9,1.55,1.6),mat(0xc73538,.6));g.add(box);const band=new THREE.Mesh(new THREE.BoxGeometry(1.98,.3,1.66),mat(0xf4d45a));g.add(band);const label=new THREE.Mesh(new THREE.BoxGeometry(1.05,.42,.06),mat(0x38252a));label.position.set(0,.03,-.55);g.add(label);radius=1.05;g.position.y=.65;g.scale.setScalar(1.45);g.add(makeTag('TNT','#ffe36b'))}
  if(type==='shark'){const bodyS=new THREE.Mesh(new THREE.ConeGeometry(.82,3.1,10),mat(0x6e8790,.5));bodyS.rotation.x=Math.PI/2;g.add(bodyS);const fin=new THREE.Mesh(new THREE.ConeGeometry(.48,1.05,5),mat(0x405e6a));fin.position.y=.53;g.add(fin);const tailS=new THREE.Mesh(new THREE.ConeGeometry(.48,1.05,5),mat(0x405e6a));tailS.position.z=1.2;tailS.rotation.x=.45;g.add(tailS);radius=1.15;g.position.y=.55;g.scale.setScalar(1.8);g.add(makeTag('HAI!','#ff7777'))}
  g.position.x=x;g.position.z=z;scene.add(g);const o={type,group:g,x,z,radius,hit:false,phase:Math.random()*6.28,...extra};objects.push(o);return o}
-let state='ready',score=0,lives=3,energy=100,streak=0,mult=1,coins=0,jumps=0,hits=0,highest=1,difficulty=1,elapsed=0,jumpTime=0,jumpDuration=0,invuln=0,boosting=false,spawnClock=0,worldTravel=0;
+let state='ready',score=0,lives=3,energy=100,streak=0,mult=1,coins=0,jumps=0,hits=0,highest=1,difficulty=1,shownDifficulty=0,elapsed=0,jumpTime=0,jumpDuration=0,invuln=0,boosting=false,spawnClock=0,worldTravel=0;
 const input={left:false,right:false,boost:false};let playerX=0;
 function multiplier(n){return n>=20?4:n>=10?3:n>=5?2:1}
 // Sprung-Zusatzmünzen: gleichmäßige Zufallsauswahl als Startwert; Gewichtung bleibt Balanceparameter.
 function randomCoinValue(){return [1,5,10][Math.floor(Math.random()*3)]}
-function hud(){$('score').textContent=score.toLocaleString('de-DE');$('lives').textContent='♥ '.repeat(lives).trim()||'–';$('streak').textContent=streak+' · x'+mult;$('boostText').textContent=Math.round(energy)+'%';$('boostFill').style.width=energy+'%'}
+function difficultyText(level){return (level===1?'LEICHT':level===2?'MITTEL':'SCHWER')+' · STUFE '+level}
+function hud(){$('score').textContent=score.toLocaleString('de-DE');$('lives').textContent='♥ '.repeat(lives).trim()||'–';$('streak').textContent=streak+' · x'+mult;$('boostText').textContent=Math.round(energy)+'%';$('boostFill').style.width=energy+'%';$('difficultyLabel').textContent=difficultyText(difficulty);shownDifficulty=difficulty}
 function clearObjects(){for(const o of objects)scene.remove(o.group);objects.length=0}
 function spawnTrackSection(){
  const speed=14*(input.boost&&energy>0?2:1);
@@ -79,7 +80,7 @@ function spawnTrackSection(){
  }));
  let plan=buildSectionPlan({difficulty,sectionLength:42});
  const options={playerX,playerZ:craft.position.z,worldSpeed:speed,lateralSpeed:5.2,lateralBounds:5.3,nowMs:performance.now()};
- if(!validateSectionPlan(plan,activeHazards,options))plan=createSafeFallbackSection({sectionLength:42});
+ if(!validateSectionPlan(plan,activeHazards,options))plan=createSafeFallbackSection({sectionLength:42,activeHazards,validationOptions:options});
  for(const event of plan.events){
   const z=-24-event.offset;
   if(event.kind==='coins'){
@@ -110,7 +111,7 @@ function collide(o){if(invuln>0)return false;lives--;hits++;streak=0;mult=1;invu
 function resolveLanding(speed,dt,now){return resolveJumpLanding(objects,craft.position.z,playerX,speed,dt,now,()=>invuln,collide,()=>{score+=5;jumps++;hud()})}
 function update(dt,now){if(state!=='playing'&&state!=='countdown')return;waterMat.uniforms.uTime.value=now*.001;
  if(state==='countdown'){elapsed+=dt;worldTravel+=dt*14;playerX+=(Number(input.right)-Number(input.left))*dt*5.2;playerX=THREE.MathUtils.clamp(playerX,-5.3,5.3);craft.position.x=playerX;if(elapsed>=3){state='playing';elapsed=0;input.boost=false;$('hint').textContent='Sammle Münzen · weiche Gefahren aus'}return}
- elapsed+=dt;difficulty=1+Math.floor(elapsed/30);const activeBoost=input.boost&&energy>0&&state==='playing';boosting=activeBoost;const speed=14*(boosting?2:1);worldTravel+=dt*speed;
+ elapsed+=dt;difficulty=1+Math.floor(elapsed/30);if(difficulty!==shownDifficulty){$('difficultyLabel').textContent=difficultyText(difficulty);shownDifficulty=difficulty}const activeBoost=input.boost&&energy>0&&state==='playing';boosting=activeBoost;const speed=14*(boosting?2:1);worldTravel+=dt*speed;
  if(boosting)energy=Math.max(0,energy-dt*100/3);else energy=Math.min(100,energy+dt*20);
  playerX+= (Number(input.right)-Number(input.left))*dt*5.2;playerX=THREE.MathUtils.clamp(playerX,-5.3,5.3);craft.position.x=playerX;craft.rotation.z=-(Number(input.right)-Number(input.left))*.12;
  if(jumpTime>0){jumpTime=Math.max(0,jumpTime-dt);const p=1-jumpTime/jumpDuration;craft.position.y=Math.sin(p*Math.PI)*2.5;if(jumpTime===0){craft.position.y=0;resolveLanding(speed,dt,now)}}else craft.position.y=.04+Math.sin(now*.003)*.07;
