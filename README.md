@@ -67,5 +67,5 @@ Für jede zukünftige Testversion gilt verbindlich folgender Ablauf:
 - **Seite:** `collision-integration.html`
 - **Gemeinsames Modul:** `hazard-collision.js` (wird auch vom Hauptspiel importiert)
 - **Testlink:** https://martymcfly1984teltow-arch.github.io/squirrel-splash-game/collision-integration.html?v=K2
-- **Lokaler Modultest:** 4/4 bestanden mit Node.js 22.16.0.
+- **Lokaler Modultest:** 4/4 bestanden mit Node.js 22.16.0; wiederholbare Tests liegen im Entwicklungsrepository unter `prototypes/threejs-gameplay/hazard-collision.test.mjs`.
 - **Noch offen:** K2 im iPhone-Safari ausführen und anschließend das vollständige Spiel in Testversion 14 praktisch prüfen.
