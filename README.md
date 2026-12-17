@@ -31,7 +31,7 @@ Dies ist ein Prototyp. Die Darstellung und Steuerung sollten zusätzlich auf ein
 
 Für jede zukünftige Testversion gilt verbindlich folgender Ablauf:
 
-1. Jede Testversion erhält eine fortlaufende, eindeutige Versionsnummer (aktuelle Veröffentlichung: **Testversion 13**).
+1. Jede Testversion erhält eine fortlaufende, eindeutige Versionsnummer (aktuelle Veröffentlichung: **Testversion 14**).
 2. Zu jeder Version werden das Veröffentlichungsdatum mit Uhrzeit und Zeitzone sowie die Änderungen und die konkreten Testhinweise dokumentiert.
 3. Vor dem Versenden des Testlinks wird geprüft, dass der neue Stand im öffentlichen Repository gespeichert ist und die öffentlich ausgelieferte Datei den erwarteten Versionsstand enthält. Der GitHub-Pages-Deployment-Status wird, soweit verfügbar, ebenfalls geprüft.
 4. Jeder Testlink erhält einen eindeutigen Versionszusatz (zum Beispiel einen Query-Parameter), damit möglichst nicht versehentlich eine zwischengespeicherte ältere Fassung geladen wird.
@@ -50,3 +50,22 @@ Für jede zukünftige Testversion gilt verbindlich folgender Ablauf:
 - **Änderung gegenüber dem vorherigen Stand:** sichtbare Kennzeichnung der Testversion im HUD; der veröffentlichte Gameplay-Code enthält außerdem die zuletzt vorgenommenen Korrekturen an der Bewegung, Weltmatrix-Aktualisierung und Entfernung von Objekten.
 - **Bitte testen:** Auf dem iPhone in Safari prüfen, ob Haie, TNT, Rampen und Münzen sichtbar auf Sammy zufahren, ihn passieren und Kollisionen zeitlich nachvollziehbar sind. Besonders auf sichtbare Bewegung der Hindernisse achten.
 - **Status:** Veröffentlichung im öffentlichen Repository gespeichert; Auslieferung durch GitHub Pages und iPhone-Test noch zu bestätigen.
+
+
+### Testversion 14
+
+- **Veröffentlicht:** 17.12.2026, 14:56 Uhr (Europe/Berlin)
+- **Datei:** `gameplay.html` plus `hazard-collision.js`
+- **Änderung:** Die Hai-/TNT-Kollisionsregeln sind in ein gemeinsames JavaScript-Modul ausgelagert. Das eigentliche Three.js-Spiel verwendet dasselbe Modul für normale Wasserkollisionen, Landekollisionen und das erneute Scharfstellen nach Verlassen des Hindernisses. Der Sprungbonus wird nur nach sicherer Landung vergeben.
+- **Versionskennung im HUD:** `TESTVERSION 14`
+- **Testlink:** https://martymcfly1984teltow-arch.github.io/squirrel-splash-game/gameplay.html?v=14
+- **Bitte testen:** Zunächst die K2-Prüfseite öffnen und „Alle vier Tests“ ausführen. Danach Testversion 14 auf dem iPhone starten. Besonders prüfen: sichere Landung, Treffer bei Landung auf Hai/TNT, kein weiterer Lebensverlust während der Schutzzeit sowie erneuter Treffer desselben Hindernisses erst nach Verlassen und Wiedereintritt.
+- **Status:** Dateien im öffentlichen Repository gespeichert und zurückgelesen. GitHub-Pages-Auslieferung noch nicht bestätigt; iPhone-Test steht aus.
+
+### Kollisionsprüfung K2
+
+- **Seite:** `collision-integration.html`
+- **Gemeinsames Modul:** `hazard-collision.js` (wird auch vom Hauptspiel importiert)
+- **Testlink:** https://martymcfly1984teltow-arch.github.io/squirrel-splash-game/collision-integration.html?v=K2
+- **Lokaler Modultest:** 4/4 bestanden mit Node.js 22.16.0.
+- **Noch offen:** K2 im iPhone-Safari ausführen und anschließend das vollständige Spiel in Testversion 14 praktisch prüfen.
