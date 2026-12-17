@@ -31,7 +31,7 @@ Dies ist ein Prototyp. Die Darstellung und Steuerung sollten zusätzlich auf ein
 
 Für jede zukünftige Testversion gilt verbindlich folgender Ablauf:
 
-1. Jede Testversion erhält eine fortlaufende, eindeutige Versionsnummer (aktuelle Veröffentlichung: **Testversion 15**).
+1. Jede Testversion erhält eine fortlaufende, eindeutige Versionsnummer (aktuelle Veröffentlichung: **Testversion 16**).
 2. Zu jeder Version werden das Veröffentlichungsdatum mit Uhrzeit und Zeitzone sowie die Änderungen und die konkreten Testhinweise dokumentiert.
 3. Vor dem Versenden des Testlinks wird geprüft, dass der neue Stand im öffentlichen Repository gespeichert ist und die öffentlich ausgelieferte Datei den erwarteten Versionsstand enthält. Der GitHub-Pages-Deployment-Status wird, soweit verfügbar, ebenfalls geprüft.
 4. Jeder Testlink erhält einen eindeutigen Versionszusatz (zum Beispiel einen Query-Parameter), damit möglichst nicht versehentlich eine zwischengespeicherte ältere Fassung geladen wird.
@@ -88,3 +88,14 @@ Für jede zukünftige Testversion gilt verbindlich folgender Ablauf:
 - **Bitte testen:** Auf dem iPhone in Safari mehrere Runden fahren. Besonders auf Rampen achten: Gibt es beim Anfahren und nach dem Sprung immer mindestens eine erkennbare Ausweich-/Landemöglichkeit? Treten während eines Rampen-Anflugs oder Sprungs neue Haie/TNT auf? Werden gefährliche Mehrfachkombinationen vermieden?
 - **Status:** Dateien im öffentlichen Repository gespeichert. GitHub-Pages-Auslieferung wurde von uns nicht unabhängig bestätigt; erst der Aufruf des Links zeigt, ob die neue Fassung bereits bereitsteht.
 - **Testlink:** https://martymcfly1984teltow-arch.github.io/squirrel-splash-game/gameplay.html?v=15
+
+
+### Testversion 16
+
+- **Veröffentlicht:** 17.12.2026, 15:32 Uhr (Europe/Berlin)
+- **Dateien:** `gameplay.html`, `track-sections.js`; ergänzend `track-sections.test.mjs`.
+- **Änderung:** Die isolierte Zufallsauswahl einzelner Hindernisse wurde durch einen abschnittsbasierten Generator mit wiederverwendbaren Vorlagen ersetzt. Abschnitte verbinden Münzfolgen, Slalom-/Gefahrenkombinationen und Rampen. Ein Erreichbarkeitsvalidator prüft zeitlich aufeinanderfolgende Gefahren, die Erreichbarkeit der Rampenspur sowie Rampenstart und Landung. Unfaire Abschnitte werden durch einen Münz-Fallback ersetzt.
+- **Automatisierte Prüfung:** Sieben isolierte Node.js-Tests bestanden (7/7). Kein vollständiger Browser-/Three.js-Integrationstest und kein iPhone-Test durchgeführt.
+- **Bitte testen:** Mehrere Runden fahren und darauf achten, ob die Strecke abwechslungsreich in erkennbaren Abschnitten kommt, Münzfolgen und Gefahrenkombinationen sinnvoll zusammenpassen und vor sowie nach jeder Schanze eine tatsächlich erreichbare sichere Route bleibt. Auch auf abrupte Lücken oder Überschneidungen zwischen Abschnitten achten.
+- **Status:** Dateien im öffentlichen Repository gespeichert. GitHub-Pages-Auslieferung nicht unabhängig bestätigt.
+- **Testlink:** https://martymcfly1984teltow-arch.github.io/squirrel-splash-game/gameplay.html?v=16
