@@ -130,3 +130,14 @@ Für jede zukünftige Testversion gilt verbindlich folgender Ablauf:
 - **Bitte testen:** Auf dem iPhone Safari prüfen, ob die Levelwechsel bei 30 und 60 Sekunden klar auffallen. Beobachte außerdem, ob alle vier Objekttypen schon weit vorne am Horizont sichtbar sind, ob sie beim Näherkommen gleichmäßig größer werden und ob die Streckenabschnitte weiterhin flüssig ineinander übergehen. Bitte auch prüfen, ob die zusätzliche Vorlaufdistanz Objekte nicht zu früh/zu klein oder außerhalb der sinnvollen Sichtlinie erscheinen lässt.
 - **Prüfstatus:** Quelltext in GitHub gespeichert und anschließend zurückgelesen. Kein Browserlauf und kein iPhone-Test durch mich; GitHub-Pages-Auslieferung nicht unabhängig bestätigt. Bitte beim Öffnen prüfen, ob im HUD TESTVERSION 19 steht.
 - **Testlink:** https://martymcfly1984teltow-arch.github.io/squirrel-splash-game/gameplay.html?v=19
+
+
+### Testversion 20
+
+- **Veröffentlicht:** 17.12.2026, 23:10 Uhr (Europe/Berlin)
+- **Datei:** `gameplay.html`.
+- **Änderung – Grafik und Design:** Die tropische Szene erhält mehr räumliche Tiefe durch entfernte Insel-Silhouetten, weiche Wolken, einen Sonnenhalo und atmosphärischen Dunst. Wasser- und Sonnenlicht wurden etwas kräftiger abgestimmt. Eine dezente Schaumspur folgt dem Jetski. HUD, Boost-Anzeige, Touch-Steuerung und Startkarte wurden visuell überarbeitet und für schmale iPhone-Bildschirme kompakter gestaltet.
+- **Spielbarkeit:** Streckengenerator, 30-Sekunden-Levelwechsel, Spawn-Distanz, Grundtempo, Boost-Verhalten, Kollisionen und Steuerungslogik bleiben unverändert. Die neuen Dekorationen sind rein visuell.
+- **Bitte testen:** Auf dem iPhone in Safari starten. Achte auf die Gesamtwirkung, Sichtbarkeit der Objekte am Horizont, Lesbarkeit des HUD, Bedienbarkeit der Tasten und darauf, ob die zusätzlichen Effekte flüssig laufen oder das Gerät spürbar belasten.
+- **Prüfstatus:** Code im Repository gespeichert; kein Browser-/iPhone-Test und keine unabhängige Bestätigung der GitHub-Pages-Auslieferung. Im HUD muss `TESTVERSION 20` stehen.
+- **Testlink:** https://martymcfly1984teltow-arch.github.io/squirrel-splash-game/gameplay.html?v=20
