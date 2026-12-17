@@ -31,7 +31,7 @@ Dies ist ein Prototyp. Die Darstellung und Steuerung sollten zusätzlich auf ein
 
 Für jede zukünftige Testversion gilt verbindlich folgender Ablauf:
 
-1. Jede Testversion erhält eine fortlaufende, eindeutige Versionsnummer (aktuelle Veröffentlichung: **Testversion 14**).
+1. Jede Testversion erhält eine fortlaufende, eindeutige Versionsnummer (aktuelle Veröffentlichung: **Testversion 15**).
 2. Zu jeder Version werden das Veröffentlichungsdatum mit Uhrzeit und Zeitzone sowie die Änderungen und die konkreten Testhinweise dokumentiert.
 3. Vor dem Versenden des Testlinks wird geprüft, dass der neue Stand im öffentlichen Repository gespeichert ist und die öffentlich ausgelieferte Datei den erwarteten Versionsstand enthält. Der GitHub-Pages-Deployment-Status wird, soweit verfügbar, ebenfalls geprüft.
 4. Jeder Testlink erhält einen eindeutigen Versionszusatz (zum Beispiel einen Query-Parameter), damit möglichst nicht versehentlich eine zwischengespeicherte ältere Fassung geladen wird.
@@ -77,3 +77,14 @@ Für jede zukünftige Testversion gilt verbindlich folgender Ablauf:
 - **K2:** Alle vier Kollisionsprüfungen bestanden.
 - **Testversion 14:** Anschließend im vollständigen Spiel ausprobiert; Nutzerfeedback: „Alles perfekt, wunderbar, so soll es sein.“
 - **Abnahmeumfang:** Die gemeinsame Kollisionslogik und die vier gezielten Fälle (sichere Landung, Hai-Landung, TNT während Unverwundbarkeit, Verlassen und erneuter Eintritt) sind damit praktisch bestätigt. Dies ist keine vollständige Abnahme aller Gameplay-Spezifikationskapitel.
+
+
+### Testversion 15
+
+- **Veröffentlicht:** 17.12.2026, 15:18 Uhr (Europe/Berlin)
+- **Dateien:** `gameplay.html`, `track-fairness.js`; ergänzend `track-fairness.test.mjs`.
+- **Änderung:** Erste Fairness-Sicherung der Streckengenerierung. Vor Rampen wird geprüft, ob zum erwarteten Rampenkontakt und zur Landung mindestens eine erreichbare sichere Position frei bleibt. Wenn nicht, wird statt der Rampe ein Münzmuster erzeugt. Während des Rampen-Anflugs und des Sprungs werden keine neuen Haie/TNT erzeugt. Neue Gefahrenwellen werden anhand ihrer voraussichtlichen Ankunftszeit gegen bereits aktive Gefahren geprüft.
+- **Automatisierte Prüfung:** Fünf isolierte Node.js-Tests bestanden (5/5). Kein Browser-/Three.js-Integrationstest und kein iPhone-Test durchgeführt.
+- **Bitte testen:** Auf dem iPhone in Safari mehrere Runden fahren. Besonders auf Rampen achten: Gibt es beim Anfahren und nach dem Sprung immer mindestens eine erkennbare Ausweich-/Landemöglichkeit? Treten während eines Rampen-Anflugs oder Sprungs neue Haie/TNT auf? Werden gefährliche Mehrfachkombinationen vermieden?
+- **Status:** Dateien im öffentlichen Repository gespeichert. GitHub-Pages-Auslieferung wurde von uns nicht unabhängig bestätigt; erst der Aufruf des Links zeigt, ob die neue Fassung bereits bereitsteht.
+- **Testlink:** https://martymcfly1984teltow-arch.github.io/squirrel-splash-game/gameplay.html?v=15
