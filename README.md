@@ -1,3 +1,11 @@
+# Squirrel Splash – Testversion 35 🐿️
+
+**Stand 18.12.2026 · Testversion 35.** Hauptmenü mit vier Kacheln: links Freies Spiel, rechts Story (erste Reihe); links Race, rechts Zombie Run (zweite Reihe). Race und Zombie Run sind bis zur Nutzerdefinition deaktiviert und als „In Vorbereitung“ gekennzeichnet. Keine neue Spiellogik; Freies Spiel, Story-Level 1/2, Fortschritt, Steuerung, Assets und sämtliche Laufzeitmodule entsprechen V34.
+
+**Smartphone/Safari:** https://squirrel-splash-21.enthusiastichelix.chatgpt.site/v35/
+
+## Historischer Stand V34 und früher
+
 # Squirrel Splash – Testversion 34 🐿️
 
 **Stand 18.12.2026 · Testversion 34.** Im Story-Modus sind die ersten zwei Missionen in Florida Keys spielbar: Level 1 = 50 Eicheln; Level 2 = 100 Eicheln + 3 sichere Sprünge. Freischaltung nacheinander, Wiederholung mit Bestleistung; Level 3 nach Erfolg sichtbar freigeschaltet, Mission folgt. Speicherung lokal und getrennt vom freien Spiel. Im freien Spiel keine Sammelbanner, kleinere transparente Übergangsmeldung, Sammy jubelt beim Sprung mit linkem Arm und „Yippie!“. Freies Spiel weiterhin mit Weltgrenzen 60/120/180 s.
