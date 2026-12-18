@@ -12,6 +12,10 @@ Status: Konzeptentwurf, noch nicht implementiert.
 ## Spielablauf
 Das Eichhörnchen fährt mit seinem Jet-Ski in den Looping, vollzieht eine vollständige vertikale Drehung und verlässt die Bahn über die kleine Sprungausfahrt. Anschließend landet es mit Wasserspritzern wieder auf der Wasseroberfläche.
 
+## Belohnung pro Looping-Durchgang
+- Eicheln im Verhältnis 3:2:1 anbieten: drei goldene, zwei silberne und eine normale Eichel je sechs Eicheln (50 %, 33⅓ %, 16⅔ %).
+- Beispiel für einen vollständigen Durchgang: 3 goldene, 2 silberne und 1 normale Eichel. Die absolute Anzahl kann später angepasst werden, das Verhältnis bleibt erhalten.
+
 ## Spätere Umsetzung
 - 3D-Konzeptansichten von oben, beiden Seiten, vorne, hinten und perspektivisch erstellen.
 - Fahrbahn und Bewegungsbahn aufeinander abstimmen; gleichmäßige Bewegung und Orientierung entlang der Bahn testen.
