@@ -16,6 +16,20 @@ Das Eichhörnchen fährt mit seinem Jet-Ski in den Looping, vollzieht eine volls
 - Eicheln im Verhältnis 3:2:1 anbieten: drei goldene, zwei silberne und eine normale Eichel je sechs Eicheln (50 %, 33⅓ %, 16⅔ %).
 - Beispiel für einen vollständigen Durchgang: 3 goldene, 2 silberne und 1 normale Eichel. Die absolute Anzahl kann später angepasst werden, das Verhältnis bleibt erhalten.
 
+## Verbindliche Anforderungen: Animation, Steuerung und Fairness
+- Sobald Sammy den Looping antritt, übernimmt das Spiel automatisch die vollständige Bewegung entlang der Fahrbahn einschließlich Ausfahrt, Sprung und Landung. Der Spieler muss weder lenken noch boosten oder andere Eingaben machen.
+- Während der eigentlichen Looping-Animation erscheint bei Sammy eine gut lesbare Sprechblase mit dem exakten Text: „jippieayeah du Schweinebacke“. Sie erscheint nicht erst nach der Landung. Position und Anzeigedauer so wählen, dass der Text auf dem Smartphone lesbar bleibt. Vorerst keine Sprachausgabe erforderlich.
+- Die normale Spielersteuerung wird erst nach abgeschlossener Landung im regulären Spielfeld wieder freigegeben. Eingaben während der automatischen Sequenz dürfen keine ungewollte Aktion bei der Rückgabe auslösen.
+- Fairness-Regel: Ausfahrt, Sprungbahn, Landepunkt und anschließender Reaktionsbereich müssen frei von gefährlichen Hindernissen sein. Auch bereits vorhandene oder bewegliche Hindernisse dürfen dort keinen unmittelbaren Treffer verursachen.
+- Während der automatischen Sequenz darf Sammy keinen Schaden durch Hindernisse erleiden. Nach der Landung muss ausreichend Zeit zum Reagieren und Ausweichen bestehen, bevor eine Kollision wieder möglich ist. Als vorläufige Umsetzung einen konfigurierbaren Sicherheitsbereich bzw. eine kurze Schutzzeit vorsehen; genaue Dauer und Distanz später im Spieltest bestimmen.
+- Die vorgesehenen Eichel-Belohnungen bleiben während der automatischen Durchfahrt einsammelbar; die Fairness-Regel darf deren Erhalt nicht verhindern.
+
+## Abnahmekriterien
+- Vollständiger Looping samt Landung ohne Spielereingabe möglich.
+- Sprechblase mit exaktem Text während der Looping-Animation sichtbar.
+- Steuerung erst nach Landung zurückgegeben.
+- Kein unvermeidbarer Treffer während der Sequenz oder unmittelbar nach der Landung, auch bei ungünstigem Objekt-Spawning.
+
 ## Spätere Umsetzung
 - 3D-Konzeptansichten von oben, beiden Seiten, vorne, hinten und perspektivisch erstellen.
 - Fahrbahn und Bewegungsbahn aufeinander abstimmen; gleichmäßige Bewegung und Orientierung entlang der Bahn testen.
