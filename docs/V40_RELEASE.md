@@ -17,7 +17,7 @@ Testpfad: /v40/; historische Versionen /v37/, /v38/ und /v39/ bleiben erhalten.
 - Geräteabnahme bleibt offen: iPhone-/Android-WebGL, optischer Feinschliff, tatsächliche FPS und Spielgefühl, erreichbare Balance bei hohen Story-Zielen. 2,2 s Einstieg, 2 s Ausstieg, 5,6 s Looping, 2,5 s Rückkehrschutz und Radialbewegungsparameter sind erste technische Testwerte, keine zusätzlich freigegebenen endgültigen Balancing-Werte.
 - V39-Workshop und V37-Runtime unverändert erhalten. GitHub- und Veröffentlichungsstatus sind getrennt zu bestätigen.
 
-## Veröffentlichung
+## Veröffentlichung und Synchronisation
 - [V40 live testen](https://squirrel-splash-21.enthusiastichelix.chatgpt.site/v40/), erfolgreich veröffentlicht am 19.12.2026 (Sites Revision 24, Quellcommit 5c2c773c75e1dbf51f0cd9256024bd1c012c0bef).
 - Die öffentliche URL antwortete mit HTTP 200 und dem korrekten V40-Titel. Cloud-Browser besitzt keinen WebGL-Kontext (GL_VENDOR und GL_RENDERER deaktiviert); realer Gerätetest deshalb noch offen.
-- GitHub-Konzept und Plan aktualisiert. Der vollständige Laufzeit- und Binärmodell-Abgleich mit beiden GitHub-Repositories ist noch ausstehend; der funktionsfertige Source-Stand liegt bereits gesichert im Sites-Quellrepository.
+- GitHub-Laufzeitspiegel inkl. 8 optimierter Binärmodelle und notwendigem V39-Loader vollständig erstellt: private Hauptquelle f3c01551bbc13b028d64f8e6dc39c1f721899d5f (64 Dateien inkl. Tests/Blender-Skripte), öffentlicher Spiegel a6791bb636e3c4a64c729a28af2893fb851442d3 (59 Runtime-Dateien). Uploads gegen lokale Blob-SHAs geprüft; 14 Stichproben auf main inkl. V40-Index, Story, Loader, Modell und historischem V37-Index bestanden. V38-/V39-Designwerkstatt bleibt in der Site separat erhalten; vollständiger historischer Workshop-GitHub-Abgleich ist nicht Teil dieses V40-Runtime-Spiegels.
