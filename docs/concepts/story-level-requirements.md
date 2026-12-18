@@ -14,6 +14,27 @@ Status: Verbesserungswunsch / Konzept, noch nicht implementiert.
 - Die Anzeige soll aus demselben levelspezifischen Regelset gespeist werden wie die spätere Prüfung der Levelerreichung, damit Anzeige und Spiellogik übereinstimmen.
 - Das Regelset muss für neue Zieltypen und individuelle Anforderungen je Level erweiterbar sein. Konkrete neue Regeln, Mengen, Zählweise und Kombinationen werden später definiert.
 
+## Florida Keys – Map 1, Levelziele 1–10
+
+| Level | Normale Eicheln | Silberne Eicheln | Goldene Eicheln | Schanzen | Deep Dive |
+|---|---:|---:|---:|---:|---|
+| 1 | offen | offen | offen | offen | offen |
+| 2 | offen | offen | offen | offen | offen |
+| 3 | 50 | 25 | 25 | 5 | nicht neu festgelegt |
+| 4 | offen | offen | offen | offen | 1 Versuch |
+| 5 | offen | offen | offen | offen | offen |
+| 6 | offen | offen | offen | offen | offen |
+| 7 | offen | offen | offen | offen | offen |
+| 8 | offen | offen | offen | offen | offen |
+| 9 | offen | offen | offen | offen | offen |
+| 10 | offen | offen | offen | offen | offen |
+
+- Offen bedeutet hier nicht neu spezifiziert; bestehende Ziele werden dadurch nicht aufgehoben.
+- Level 3: alle vier genannten Ziele erreichen.
+- Level 4: einen Deep Dive tatsächlich antreten und durchlaufen; auch ein vorzeitiges Ausscheiden zählt als Versuch. Bloßes Erscheinen der Schanze zählt nicht. Ein erfolgreicher Abschluss ist für dieses Ziel nicht erforderlich.
+- Neuer separater Zieltyp: Deep Dive erfolgreich überwunden. Bei erfolgreichem Abschluss zusätzlich 15 goldene Eicheln als Bonus; nicht für einen bloßen Versuch oder vorzeitiges Ausscheiden. Die konkrete Erfolgsbedingung und spätere Levelzuordnung dieses Erfolgsziels bleiben offen. Bonus ist keine zusätzliche Sammelanforderung für Level 4.
+- Die Kartenanzeige unterscheidet Versuch, erfolgreichen Abschluss und Bonus klar.
+
 ## Abnahmekriterien
 - Jedes Level 1–10 kann seine eigenen Anforderungen anzeigen.
 - Zweites Antippen desselben Levels schließt die Anzeige.
