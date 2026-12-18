@@ -1,0 +1,46 @@
+<!doctype html>
+<html lang="de">
+<head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,viewport-fit=cover,user-scalable=no"><meta name="theme-color" content="#06304a"><title>Squirrel Splash – Race · Testversion 41</title><link rel="stylesheet" href="./race.css"></head>
+<body>
+<main id="raceMenu" class="race-menu">
+ <div class="menu-shell">
+  <header class="race-header"><div><a class="back" href="./index.html">Hauptmenü</a><h1>RACE<span>SQUIRREL SPLASH</span></h1></div><div class="menu-record">BESTZEIT · FLORIDA KEYS<strong id="menuBest">–</strong></div></header>
+  <div class="race-selection">
+   <button id="training" class="training"><div class="training-text"><div class="training-kicker">ZEITFAHREN · 3 RUNDEN</div><h2>Freies Training</h2><p>Florida Keys</p><div class="play-cta">STARTEN</div></div></button>
+   <div class="cup-list" aria-label="Vier Cups">
+    <button class="cup" disabled><img class="cup-art" src="./story-maps/florida-keys.webp" alt="" draggable="false"><span>Cup 1</span><strong>Florida Keys</strong><small>In Vorbereitung</small></button>
+    <button class="cup" disabled><img class="cup-art" src="./story-maps/miami-beach.webp" alt="" draggable="false"><span>Cup 2</span><strong>Miami Beach</strong><small>In Vorbereitung</small></button>
+    <button class="cup" disabled><img class="cup-art" src="./story-maps/everglades.webp" alt="" draggable="false"><span>Cup 3</span><strong>Everglades</strong><small>In Vorbereitung</small></button>
+    <button class="cup" disabled><img class="cup-art" src="./story-maps/gulf-coast.webp" alt="" draggable="false"><span>Cup 4</span><strong>Gulf Coast Sunset</strong><small>In Vorbereitung</small></button>
+   </div>
+  </div>
+  <footer class="race-footer"><span>Freies Training im Hochformat</span><span>TESTVERSION 41</span></footer>
+ </div>
+</main>
+<section id="game" class="hidden" aria-label="Florida Keys Zeitfahren">
+ <div id="viewport"></div><div id="speedFx" aria-hidden="true"></div>
+ <div id="raceHud">
+  <div class="hud-left">
+   <div class="lap-stat"><span>RUNDE</span><strong id="lap">1<small>/3</small></strong></div>
+   <div class="time-stat"><span>RENNZEIT</span><strong id="time">00:00.00</strong><small id="bestLine">BESTZEIT –</small></div>
+  </div>
+  <div class="hud-right">
+   <div class="map-frame"><canvas id="minimap" width="228" height="156" aria-label="Streckenkarte"></canvas></div>
+   <button id="pause" class="mini-button" aria-label="Pause">Ⅱ</button>
+   <button id="sound" class="mini-button sound" aria-label="Ton">TON AN</button>
+  </div>
+ </div>
+ <div id="countdown" aria-live="polite"></div><div id="notice" role="status"></div>
+ <div class="bottom">
+  <div class="steer-controls"><button id="left" class="control steer" aria-label="Nach links lenken">◀</button><button id="right" class="control steer" aria-label="Nach rechts lenken">▶</button></div>
+  <div class="speed-stat"><strong id="speed">0</strong><span>KM/H</span><div class="charge" aria-label="Boost-Ladung"><i id="boostFill"></i></div></div>
+  <button id="brake" class="control brake" aria-label="Bremsen">BREMSE</button><div class="power-controls"><button id="jump" class="control jump" aria-label="Mini-Sprung"><span>SPRUNG</span><small>↑</small></button><button id="boost" class="control boost"><span>BOOST</span><small>ϟ</small></button></div>
+ </div>
+ <div id="startHint" class="race-hint">Sprung antippen, dann lenken = Drift</div>
+</section>
+<div id="rotate" class="overlay hidden" role="dialog" aria-modal="true" aria-labelledby="rotateTitle"><div class="dialog"><div class="device" aria-hidden="true">▯</div><h2 id="rotateTitle">Halte dein iPhone hochkant</h2><p>Das Rennen ist im Hochformat spielbar.</p><button id="rotateBack" class="secondary">Zur Race-Auswahl</button></div></div>
+<div id="pauseLayer" class="overlay hidden" role="dialog" aria-modal="true" aria-labelledby="pauseTitle"><div class="dialog"><h2 id="pauseTitle">Rennen pausiert</h2><p id="pauseTime"></p><button id="resume" class="primary">Weiterfahren</button><button id="restart" class="secondary">Training neu starten</button><button id="backRace" class="secondary">Zur Race-Auswahl</button><a class="secondary" href="./index.html">Hauptmenü</a></div></div>
+<div id="finish" class="overlay hidden" role="dialog" aria-modal="true" aria-labelledby="finishTitle"><div class="dialog result"><div class="finish-tag">FLORIDA KEYS · 3 RUNDEN</div><h2 id="finishTitle">ZIEL ERREICHT!</h2><strong id="finalTime"></strong><p id="recordNote"></p><div class="splits" id="splits"></div><button id="retry" class="primary">Noch einmal fahren</button><button id="finishBack" class="secondary">Zur Race-Auswahl</button><a class="secondary" href="./index.html">Hauptmenü</a></div></div>
+<div id="error" class="overlay hidden" role="alertdialog" aria-modal="true"><div class="dialog"><h2>3D-Rennen nicht verfügbar</h2><p>Auf diesem Gerät konnte WebGL nicht gestartet werden. Versuche es in Safari erneut.</p><button id="errorBack" class="secondary">Zur Race-Auswahl</button></div></div>
+<script type="module" src="./race-ui.js"></script>
+</body></html>

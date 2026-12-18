@@ -1,3 +1,15 @@
+# Squirrel Splash – Testversion 41 🐿️
+
+**Stand 19.12.2026:** V41 ist der aktuelle veröffentlichte **Teststand** mit kleinen technischen Optimierungen (267/267 Tests, 8/8 Modelle separat geprüft). V40 bleibt der bestätigte Meilenstein und unveränderter Rückkehrpunkt. Keine Balancing-, Physik-, Steuerungs-, Modell- oder Speicheränderung. Geräte-/FPS-Prüfung bleibt offen.
+
+Die UI aktualisiert Texte nur bei Änderungen, Partikel- und Strudel-Puffer werden nur bei tatsächlichen Änderungen hochgeladen, statische Special-Geometrien werden wiederverwendet; Schutzanzeige nach Special-Rückkehr und Versionslabels korrigiert.
+
+[V41 spielen](https://squirrel-splash-21.enthusiastichelix.chatgpt.site/v41/) · [V40-Meilenstein spielen](https://squirrel-splash-21.enthusiastichelix.chatgpt.site/v40/) · [V41-Release](docs/V41_RELEASE.md) · [V40-Meilenstein](docs/MILESTONE_V40.md)
+
+## Historisch: bestätigter Meilenstein V40 und frühere Stände
+
+---
+
 # Squirrel Splash – Meilenstein V40 🐿️
 
 **Stand: 19.12.2026 · Freigegebener Zwischenstand / Meilenstein V40.** Boss hat V40 nach seinem Spieltest ausdrücklich positiv bewertet („mega“) und die dauerhafte Sicherung als Grundlage der weiteren Entwicklung beauftragt. Die Freigabe betrifft den Zwischenstand, nicht eine abschließende Abnahme aller Geräte, Level oder Balancing-Werte.
