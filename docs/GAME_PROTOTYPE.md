@@ -1,26 +1,17 @@
-# Squirrel Splash – Testversion 31
+# Squirrel Splash – Testversion 32
 
-**Stand:** 18.12.2026 · einschließlich der zuletzt bestätigten Küstenkorrektur.
+**Stand 18.12.2026 · Testversion 32.** Neues Hauptmenü mit **Freies Spiel** und **Story**. Freies Spiel startet direkt die aus Version 31 bekannte Fahrt. Story öffnet einen getrennten Bildschirm, der noch nicht spielbar ist und ohne Punkte, Zeit oder Spielstandsänderung zum Hauptmenü zurückführt. Keine Handlung, Levels oder Story-Spielmechanik vorweggenommen. Fortschritt, Jetski-Lackierungen, Audio, Grafik, Küstenkorrektur und alle 27 V31-Module/Assets sind unverändert; dieselben Speicherschlüssel auf derselben Origin. Hauptmenü ist aus Pause und Ergebnis erreichbar; aus Pause wird die Runde nach Bestätigung beendet und bereits erzielter Fortschritt gespeichert.
+
+131/131 automatisierte Tests bestanden. Keine direkte visuelle iPhone-Prüfung oder FPS-Messung, da lokale Preview-Verbindung nicht verfügbar. V32 noch nicht vom Boss abgenommen.
 
 ## Spielen
+- [Aktuelle Testversion 32](../dist/v32/index.html)
+- [GitHub Pages (nach erfolgreicher Auslieferung)](https://martymcfly1984teltow-arch.github.io/squirrel-splash-game/dist/v32/?v=32)
+- [Bereits veröffentlichte ChatGPT-Sites-Spielseite](https://squirrel-splash-21.enthusiastichelix.chatgpt.site/v32/)
+- [Testversion 31 – unveränderte Referenz](../dist/v31/index.html)
 
-- [Aktuelle Testversion 31](../dist/v31/index.html)
-- [Öffentliche Spielseite (GitHub Pages, nach erfolgreicher Bereitstellung)](https://martymcfly1984teltow-arch.github.io/squirrel-splash-game/dist/v31/?v=31.1)
-- [Bereits veröffentlichte ChatGPT-Sites-Spielseite](https://squirrel-splash-21.enthusiastichelix.chatgpt.site/v31/)
+## Freies Spiel – bestehende V31-Spielweise
 
-Sammy fährt automatisch auf seinem Jetski. Sammle schwimmende und fliegende Eicheln, nutze Schanzen, weiche Gefahren aus und überlebe mit drei Leben möglichst lange.
+Sammy fährt automatisch auf seinem Jetski. Sammle schwimmende und fliegende Eicheln, nutze Schanzen, weiche Gefahren aus und überlebe möglichst lange. Mobil: links/rechts, Boost halten, Pause und Ton. Desktop: Pfeiltasten bzw. A/D, Leertaste für Boost, Escape für Pause. Vier Welten, 75/20/5 Prozent normale/silberne/goldene Eicheln, Haie, TNT, Alligatoren und seltene Kraken in letzter Stufe. Die statische Grafik läuft mit Three.js (MIT, Lizenz: [dist/LICENSE.txt](../dist/LICENSE.txt)).
 
-- Mobil: links/rechts lenken, Boost gedrückt halten, Pause und Ton über die Schaltflächen.
-- Desktop: Pfeiltasten bzw. A/D, Leertaste für Boost, Escape für Pause.
-- Florida Keys (0–60 s), Miami Beach (60–120 s), Everglades (120–180 s), Gulf Coast Sunset (ab 180 s, endlos).
-- Eicheln: 75 % normal, 20 % Silber, 5 % Gold. Haie, TNT-Kisten, Alligatoren und seltene größere Kraken im Endlosbereich.
-- Neue Water-Shader, adaptive Reflexionen, Gischt, animierte 3D-Figur, Whee-Sprungjubel, musikalische Themen und kosmetischer Fortschritt. Dekorative Boote bleiben auf freien Wasserbahnen.
-- Fortschritt bleibt geräte-/browserlokal. Kein Konto, keine Online-Rangliste.
-
-## Technik, Rechte und Prüfung
-
-Die statische Version läuft mit HTML/JavaScript und Three.js (WebGL); alle Laufzeitdateien befinden sich in `dist/`. Third-party-Lizenzhinweise zu Three.js bleiben in [dist/LICENSE.txt](../dist/LICENSE.txt) erhalten (MIT). Die eigenen prozeduralen Modelle und ursprünglichen Spielinhalte sowie die lokal generierten Musikloops sind Teil des Projekts. Keine kommerzielle Rechtegarantie oder Markenprüfung.
-
-125 automatisierte Tests der synchronisierten Spielversion bestanden. Der Nutzer bewertete die V31 einschließlich Küstenkorrektur positiv. Direkte iPhone-/FPS-Messung durch den Assistenten und GitHub-Pages-Auslieferung sind getrennt zu prüfen. Ein Commit allein beweist noch keine Pages-Veröffentlichung.
-
-Frühere Spielstände sind unter `dist/v22/` bis `dist/v30/` weiterhin vorhanden; ursprüngliche Prototypen bleiben ebenfalls im Repository.
+Frühere freigegebene Versionen, insbesondere V31 mit Bootskorrektur, bleiben erhalten.

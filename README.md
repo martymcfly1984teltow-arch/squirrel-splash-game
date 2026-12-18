@@ -1,3 +1,17 @@
+# Squirrel Splash – Testversion 32 🐿️
+
+**Stand 18.12.2026 · Testversion 32.** Neues Hauptmenü mit **Freies Spiel** und **Story**. Freies Spiel startet direkt die aus Version 31 bekannte Fahrt. Story öffnet einen getrennten Bildschirm, der noch nicht spielbar ist und ohne Punkte, Zeit oder Spielstandsänderung zum Hauptmenü zurückführt. Keine Handlung, Levels oder Story-Spielmechanik vorweggenommen. Fortschritt, Jetski-Lackierungen, Audio, Grafik, Küstenkorrektur und alle 27 V31-Module/Assets sind unverändert; dieselben Speicherschlüssel auf derselben Origin. Hauptmenü ist aus Pause und Ergebnis erreichbar; aus Pause wird die Runde nach Bestätigung beendet und bereits erzielter Fortschritt gespeichert.
+
+131/131 automatisierte Tests bestanden. Keine direkte visuelle iPhone-Prüfung oder FPS-Messung, da lokale Preview-Verbindung nicht verfügbar. V32 noch nicht vom Boss abgenommen.
+
+[Spiel starten – V32](https://martymcfly1984teltow-arch.github.io/squirrel-splash-game/dist/v32/?v=32) (nach GitHub-Pages-Bereitstellung). Alternativer bestätigter Smartphone-Testlink: https://squirrel-splash-21.enthusiastichelix.chatgpt.site/v32/.
+
+[Spielbeschreibung](docs/GAME_PROTOTYPE.md) · [Three.js MIT-Lizenz](dist/LICENSE.txt).
+
+---
+
+## Historische Referenz V31 (vor Menüumbau)
+
 # Squirrel Splash 🐿️🌴
 
 **Aktuell: Testversion 31, 18.12.2026 – inklusive Küstenkorrektur.**
