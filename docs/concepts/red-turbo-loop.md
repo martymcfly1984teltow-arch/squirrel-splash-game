@@ -30,7 +30,15 @@ Das Eichhörnchen fährt mit seinem Jet-Ski in den Looping, vollzieht eine volls
 - Erst nach abgeschlossener Wasserlandung im regulären Spielfeld werden Spielersteuerung und Spielzeit gleichzeitig wieder freigegeben. Der Timer läuft vom zuvor eingefrorenen Wert weiter, ohne Zeitsprung oder Abzug der Animationsdauer.
 - Die bestehende Fairness-Regel für den sicheren Landebereich und die anschließende Reaktionszeit bleibt erhalten.
 
+## Auftreten pro Level (verbindlich)
+- Der Red Turbo Loop erscheint zunächst genau einmal pro Level bzw. Map in der regulären Spielroutine.
+- Zeitpunkt: exakt 20 Sekunden aktive Spielzeit nach Beginn des jeweiligen Levels, nicht 20 Sekunden nach Beginn des gesamten Spiels.
+- Für jede neue Map beginnt die Zeitmessung und die einmalige Looping-Auslösung erneut. Pausierte Spielzeit und Map-Zwischensequenzen zählen nicht zu den 20 Sekunden.
+- Kein erneutes Auftreten innerhalb desselben Level-Durchgangs. Die Häufigkeit und der Zeitpunkt sollen später anpassbar sein.
+- Das Erscheinen des Loopings löst noch keine automatische Fahrt oder Timer-Pause aus; diese beginnen wie bisher erst bei tatsächlicher Einfahrt.
+
 ## Abnahmekriterien
+- Genau ein Looping pro Level bei 20 Sekunden aktiver Level-Spielzeit; keine doppelte Auslösung.
 - Spielzeit bleibt ab Steuerungsentzug bis zur Landung unverändert und läuft bei Rückgabe der Steuerung ohne Verlust der Animationszeit weiter.
 - Vollständiger Looping samt Landung ohne Spielereingabe möglich.
 - Sprechblase mit exaktem Text während der Looping-Animation sichtbar.
