@@ -1,5 +1,13 @@
 # Squirrel Splash – Übergabe an den Entwicklungschat
 
+## Freigabe vom 19. Dezember 2026 – verbindlich
+
+- 40 Sekunden aktive Bewegung und Sammeln im Deep Dive, ohne Abtauch- und Auftauchsequenz und ohne die 4 Sekunden geschützte Einführung. Der reguläre Haupttimer bleibt während des gesamten Specials angehalten.
+- Erfolg: bis zum Ablauf der aktiven 40 Sekunden mindestens ein temporäres Leben behalten (auch bei Eintritt mit nur 1 oder 2 Leben). Bei Verlust aller temporären Leben endet der Strudel sofort erfolglos. Rückkehr in beiden Fällen mit exakt dem beim Eintritt vorhandenen Haupt-Lebensstand.
+- Genau 15 goldene Bonuseicheln bei Erfolg, einschließlich Anrechnung auf das Gold-Story-Sammelziel und regulärer Punktwertung; bei Misserfolg kein Abschlussbonus. Gesammelte Eicheln bleiben erhalten. Versuch und Erfolg werden bei Abschluss bzw. Abbruch getrennt verbucht.
+- Alle übrigen Punkte der gemeinsamen Übersicht sind zur Optimierung, Implementierung und Dokumentation freigegeben. Technische Startwerte bleiben Spieltestwerte.
+
+
 Status: Konzeptplanung, keine Implementierungsfreigabe durch diese Übergabe. Vorhandene Aufgaben und aktuellen Entwicklungsstand zuerst abgleichen; nichts ungeprüft überschreiben.
 
 ## Neue Anforderungen aus dem Konzeptchat
@@ -13,6 +21,6 @@ Status: Konzeptplanung, keine Implementierungsfreigabe durch diese Übergabe. Vo
 ## Offene Punkte und Abgleich
 
 - Balancing ist rechnerischer Entwurf, nicht durch Spieltests bestätigt. Spawnraten, tatsächliche Sammelleistung, Sprunggelegenheiten, Wiederholungsbedarf und Fairness testen.
-- Deep-Dive-Dauer und genaue Erfolgsbedingung sowie Anrechnung der 15 Gold auf Sammelziele offen. Technische Speicherzeitpunkte und Special-Zufallsfenster abstimmen.
+- Deep-Dive-Dauer, genaue Erfolgsbedingung und Anrechnung der 15 Gold auf Sammelziele sind mit Freigabe vom 19.12.2026 geklärt (oben). Technische Speicherzeitpunkte und Special-Zufallsfenster werden als V40-Testwerte geprüft.
 - Die verlinkten Detaildokumente sind maßgeblich; bei widersprüchlichen älteren Formulierungen die neueste ausdrücklich festgelegte Regel beachten und Unklarheiten vor Implementierung klären.
 - Bestehende Aufgaben, Versionen und funktionierende Mechaniken im Entwicklungschat berücksichtigen. Diese Übergabe ist ausschließlich Dokumentation; kein Spielcode wurde im Konzeptchat geändert.
