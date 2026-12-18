@@ -1,3 +1,12 @@
+# Squirrel Splash – Testversion 36 🐿️
+
+**Stand 18.12.2026 · Testversion 36.** Race ist spielbar: Freies Training in Florida Keys, drei Runden Zeitfahren auf eigener kurviger 3D-Wasserstrecke mit Schanzen, TNT, Haien und Alligatoren. Kollision reduziert das Tempo, kein Lebensabzug; Schanzen geben Extra-Boost. Automatisches Gas, kontinuierliche Lenkung, Bremse, Drift (Lenken+Bremse) und Hold-Boost. Querformat im Spiel, Countdown, Pause, Neustart, Race-Auswahl/Hauptmenü, Rundenzeiten und lokaler Zeitrekord. Die vier Cups Florida Keys, Miami Beach, Everglades, Gulf Coast Sunset bleiben bis zur Nutzerdefinition deaktiviert; Gegner folgen erst in Cups. Freies Spiel, Story und Zombie Run unverändert.
+
+**Smartphone/Safari:** https://squirrel-splash-21.enthusiastichelix.chatgpt.site/v36/  
+**Direkt zu Race:** https://squirrel-splash-21.enthusiastichelix.chatgpt.site/v36/race.html
+
+## Historischer Stand V35 und früher
+
 # Squirrel Splash – Testversion 35 🐿️
 
 **Stand 18.12.2026 · Testversion 35.** Hauptmenü mit vier Kacheln: links Freies Spiel, rechts Story (erste Reihe); links Race, rechts Zombie Run (zweite Reihe). Race und Zombie Run sind bis zur Nutzerdefinition deaktiviert und als „In Vorbereitung“ gekennzeichnet. Keine neue Spiellogik; Freies Spiel, Story-Level 1/2, Fortschritt, Steuerung, Assets und sämtliche Laufzeitmodule entsprechen V34.
