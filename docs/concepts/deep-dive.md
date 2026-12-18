@@ -1,5 +1,13 @@
 # Squirrel Splash – Special 02: Deep Dive
 
+## Freigabe vom 19. Dezember 2026 – verbindlich
+
+- 40 Sekunden aktive Bewegung und Sammeln im Deep Dive, ohne Abtauch- und Auftauchsequenz und ohne die 4 Sekunden geschützte Einführung. Der reguläre Haupttimer bleibt während des gesamten Specials angehalten.
+- Erfolg: bis zum Ablauf der aktiven 40 Sekunden mindestens ein temporäres Leben behalten (auch bei Eintritt mit nur 1 oder 2 Leben). Bei Verlust aller temporären Leben endet der Strudel sofort erfolglos. Rückkehr in beiden Fällen mit exakt dem beim Eintritt vorhandenen Haupt-Lebensstand.
+- Genau 15 goldene Bonuseicheln bei Erfolg, einschließlich Anrechnung auf das Gold-Story-Sammelziel und regulärer Punktwertung; bei Misserfolg kein Abschlussbonus. Gesammelte Eicheln bleiben erhalten. Versuch und Erfolg werden bei Abschluss bzw. Abbruch getrennt verbucht.
+- Alle übrigen Punkte der gemeinsamen Übersicht sind zur Optimierung, Implementierung und Dokumentation freigegeben. Technische Startwerte bleiben Spieltestwerte.
+
+
 Status: Konzeptentwurf, noch nicht implementiert.
 
 ## Auftreten
@@ -45,9 +53,10 @@ Status: Konzeptentwurf, noch nicht implementiert.
 - Regulärer Spielzeit-Timer pausiert ab automatischer Einfahrt und bleibt auch während des aktiv gesteuerten Deep-Dive-Minispiels pausiert. Keine globale Spielpause.
 - Während der Einleitungsanimation kein Schaden. Gegner erst fair nach Freigabe der Strudel-Steuerung und mit ausreichender Reaktionszeit wirksam werden lassen.
 - Bei späterer sicherer Rückkehr ins reguläre Spielfeld werden normale Steuerung und reguläre Spielzeit gemeinsam wieder freigegeben. Fairness-Regel analog zum Looping.
-- Der reguläre Timer bleibt während des aktiven Strudel-Modus pausiert (bisherige Regel; die Formulierung zur erloschenen Pausenzeit ist noch zu bestätigen). Der Strudel selbst läuft aktiv weiter.
+- Der reguläre Timer bleibt während des aktiven Strudel-Modus pausiert. Der Strudel selbst läuft aktiv weiter.
 - Beim Eintritt wird der aktuelle Lebensstand des Hauptspiels (1, 2 oder 3 Leben) gespeichert und als temporärer Lebensvorrat für den Deep Dive übernommen. Jede wirksame Kollision mit Feuerqualle, Hai oder TNT zieht ein temporäres Leben gemäß bestehender Kollisionslogik ab. Beispiel: drei Leben beim Eintritt, drei wirksame Treffer führen zur vorzeitigen Beendigung des Deep Dive.
 - Bei einem letzten verfügbaren Leben und einer wirksamen Kollision wird der Deep Dive sofort abgebrochen. Sammy wird aus dem Strudel ausgespuckt, taucht in einer automatischen Sequenz wieder auf und landet sicher auf der Wasseroberfläche analog zum Red Turbo Loop. Danach normale Steuerung und regulären Timer gemeinsam fortsetzen. Kein Game Over innerhalb des Strudels. Bei Rückkehr wird exakt der beim Eintritt gespeicherte Lebensstand des Hauptspiels wiederhergestellt, unabhängig von den im Deep Dive verlorenen Leben. Dies gilt auch bei regulärem Abschluss. Eintritt mit 3/2/1 Leben bedeutet Rückkehr mit 3/2/1 Leben; keine Heilung über den Eintrittswert. Der temporäre Lebensvorrat wird verworfen.
-- Dauer bzw. eigener Timer des aktiven Deep Dive, reguläre Abschlussbedingung, genaue Objektquoten und Sammelwerte bleiben offen. Die Sprechblase beim Eintauchen ist wie oben festgelegt.
+- Dauer und Erfolgsbedingung: siehe verbindliche Freigabe oben. Objektquoten und Sammelwerte werden im Spieltest überprüft.
 
 Nur Konzeptdokumentation; keine Änderungen am Spielcode.
+
