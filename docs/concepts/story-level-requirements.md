@@ -18,16 +18,16 @@ Status: Verbesserungswunsch / Konzept, noch nicht implementiert.
 
 | Level | Normale Eicheln | Silberne Eicheln | Goldene Eicheln | Schanzen | Deep Dive |
 |---|---:|---:|---:|---:|---|
-| 1 | 25 | 15 | 5 | 2 | 0 |
-| 2 | 50 | 30 | 10 | 5 | 0 |
-| 3 | 75 | 35 | 20 | 5 | 1 Versuch |
-| 4 | 100 | 50 | 30 | 5 | 1 Versuch |
-| 5 | 100 | 55 | 45 | 7 | 1 Erfolg |
-| 6 | 120 | 60 | 45 | 8 | 0 |
-| 7 | 135 | 65 | 45 | 9 | 0 |
-| 8 | 140 | 70 | 50 | 10 | 1 Erfolg |
-| 9 | 145 | 75 | 55 | 10 | 1 Erfolg |
-| 10 | 150 | 80 | 56 | 10 | 1 Erfolg |
+| 1 | 25 | 10 | 5 | 2 | 0 |
+| 2 | 50 | 20 | 10 | 5 | 0 |
+| 3 | 72 | 29 | 14 | 5 | 1 Versuch |
+| 4 | 101 | 40 | 19 | 5 | 1 Versuch |
+| 5 | 113 | 45 | 22 | 7 | 1 Erfolg |
+| 6 | 113 | 45 | 22 | 8 | 0 |
+| 7 | 123 | 49 | 23 | 9 | 0 |
+| 8 | 132 | 53 | 25 | 10 | 1 Erfolg |
+| 9 | 139 | 55 | 26 | 10 | 1 Erfolg |
+| 10 | 144 | 58 | 28 | 10 | 1 Erfolg |
 
 - Diese vollständige Zielmatrix ersetzt die bisherigen Konzeptwerte für Florida Keys, einschließlich Level 3 und 4. Alle angegebenen Ziele eines Levels sind zu erfüllen.
 - Deep Dive 0 bedeutet keine Pflicht, nicht ein Verbot der Teilnahme. Ein Versuch erfordert tatsächlichen Eintritt und Durchlauf; vorzeitiges Ausscheiden zählt. Ein Erfolg erfordert erfolgreichen Abschluss; genaue Erfolgsbedingung bleibt offen.
@@ -42,46 +42,46 @@ Florida Keys bleibt unverändert. Die folgenden Zielwerte sind ein erster abgest
 
 | Level | Normal | Silber | Gold | Schanzen | Deep Dive | Red Turbo Loop |
 |---|---:|---:|---:|---:|---|---:|
-| 1 | 30 | 20 | 6 | 3 | 0 | 0 |
-| 2 | 60 | 35 | 12 | 6 | 0 | 0 |
-| 3 | 85 | 40 | 25 | 6 | 1 Versuch | 0 |
-| 4 | 115 | 55 | 35 | 6 | 1 Versuch | 0 |
-| 5 | 115 | 65 | 50 | 8 | 1 Erfolg | 0 |
-| 6 | 140 | 70 | 50 | 9 | 1 Versuch | 0 |
-| 7 | 155 | 75 | 55 | 10 | 1 Versuch | 0 |
-| 8 | 160 | 80 | 60 | 11 | 1 Erfolg | 0 |
-| 9 | 165 | 85 | 65 | 11 | 1 Erfolg | 0 |
-| 10 | 175 | 90 | 65 | 12 | 2 Erfolge | 0 |
+| 1 | 31 | 13 | 6 | 3 | 0 | 0 |
+| 2 | 60 | 24 | 11 | 6 | 0 | 0 |
+| 3 | 85 | 34 | 16 | 6 | 1 Versuch | 0 |
+| 4 | 104 | 41 | 20 | 6 | 1 Versuch | 0 |
+| 5 | 117 | 46 | 22 | 8 | 1 Erfolg | 0 |
+| 6 | 132 | 53 | 25 | 9 | 1 Versuch | 0 |
+| 7 | 144 | 58 | 28 | 10 | 1 Versuch | 0 |
+| 8 | 151 | 60 | 29 | 11 | 1 Erfolg | 0 |
+| 9 | 157 | 63 | 30 | 11 | 1 Erfolg | 0 |
+| 10 | 167 | 66 | 32 | 12 | 2 Erfolge | 0 |
 
 ### Map 3 – Everglades
 
 | Level | Normal | Silber | Gold | Schanzen | Deep Dive | Red Turbo Loop |
 |---|---:|---:|---:|---:|---|---:|
-| 1 | 35 | 25 | 8 | 4 | 0 | 0 |
-| 2 | 70 | 40 | 15 | 7 | 1 Versuch | 0 |
-| 3 | 100 | 45 | 30 | 7 | 1 Versuch | 0 |
-| 4 | 130 | 65 | 40 | 7 | 1 Erfolg | 0 |
-| 5 | 130 | 75 | 60 | 9 | 1 Erfolg | 0 |
-| 6 | 160 | 80 | 60 | 10 | 1 Versuch | 0 |
-| 7 | 175 | 85 | 65 | 11 | 1 Erfolg | 0 |
-| 8 | 185 | 90 | 70 | 12 | 2 Erfolge | 0 |
-| 9 | 190 | 100 | 75 | 13 | 2 Erfolge | 0 |
-| 10 | 200 | 105 | 75 | 14 | 2 Erfolge | 1 |
+| 1 | 38 | 15 | 7 | 4 | 0 | 0 |
+| 2 | 72 | 29 | 14 | 7 | 1 Versuch | 0 |
+| 3 | 101 | 40 | 19 | 7 | 1 Versuch | 0 |
+| 4 | 119 | 48 | 23 | 7 | 1 Erfolg | 0 |
+| 5 | 132 | 53 | 25 | 9 | 1 Erfolg | 0 |
+| 6 | 151 | 60 | 29 | 10 | 1 Versuch | 0 |
+| 7 | 164 | 65 | 31 | 11 | 1 Erfolg | 0 |
+| 8 | 173 | 69 | 33 | 12 | 2 Erfolge | 0 |
+| 9 | 182 | 73 | 35 | 13 | 2 Erfolge | 0 |
+| 10 | 192 | 76 | 37 | 14 | 2 Erfolge | 1 |
 
 ### Map 4 – Gulf Coast Sunset
 
 | Level | Normal | Silber | Gold | Schanzen | Deep Dive | Red Turbo Loop |
 |---|---:|---:|---:|---:|---|---:|
-| 1 | 40 | 30 | 10 | 5 | 1 Versuch | 0 |
-| 2 | 80 | 45 | 20 | 8 | 1 Versuch | 0 |
-| 3 | 115 | 55 | 35 | 8 | 1 Erfolg | 0 |
-| 4 | 150 | 75 | 45 | 9 | 1 Erfolg | 0 |
-| 5 | 150 | 85 | 70 | 10 | 2 Erfolge | 0 |
-| 6 | 180 | 90 | 70 | 12 | 1 Erfolg | 1 |
-| 7 | 200 | 100 | 75 | 13 | 1 Erfolg | 1 |
-| 8 | 210 | 105 | 80 | 14 | 2 Erfolge | 1 |
-| 9 | 220 | 115 | 85 | 15 | 2 Erfolge | 1 |
-| 10 | 230 | 120 | 90 | 16 | 3 Erfolge | 1 |
+| 1 | 44 | 18 | 8 | 5 | 1 Versuch | 0 |
+| 2 | 81 | 33 | 16 | 8 | 1 Versuch | 0 |
+| 3 | 104 | 41 | 20 | 8 | 1 Erfolg | 0 |
+| 4 | 135 | 54 | 26 | 9 | 1 Erfolg | 0 |
+| 5 | 155 | 61 | 29 | 10 | 2 Erfolge | 0 |
+| 6 | 170 | 68 | 32 | 12 | 1 Erfolg | 1 |
+| 7 | 189 | 75 | 36 | 13 | 1 Erfolg | 1 |
+| 8 | 198 | 79 | 38 | 14 | 2 Erfolge | 1 |
+| 9 | 211 | 84 | 40 | 15 | 2 Erfolge | 1 |
+| 10 | 220 | 88 | 42 | 16 | 3 Erfolge | 1 |
 
 ### Gemeinsame Regeln und Balancing
 - Alle vier Maps: 180 Sekunden aktive reguläre Spielzeit je Versuch, persistenter Zielfortschritt je Level, Freischaltung erst nach Erfüllung aller Ziele. Mehrere Deep-Dive-Erfolge können über mehrere Versuche desselben Levels gesammelt werden; keine Erhöhung der Auftrittshäufigkeit pro Versuch vorausgesetzt.
@@ -90,6 +90,13 @@ Florida Keys bleibt unverändert. Die folgenden Zielwerte sind ein erster abgest
 - Map 4 Level 6–10 verlangen jeweils mindestens einen vollständigen Looping und mindestens einen erfolgreichen Deep Dive. Map 3 Level 10 führt die Looping-Pflicht als Vorbereitung ein.
 - Mapspezifische Gestaltung und Gegnerregeln bleiben unverändert, insbesondere Everglades 80 % Alligatoren / 20 % Haie innerhalb dieser Gegnergruppe. Keine neuen Gegner- oder Spawnquoten festgelegt.
 - Die vergleichbaren Levelpositionen steigen mapübergreifend moderat an; der Einstieg jeder neuen Map ist bewusst leichter als das Finale der vorherigen Map. Die Anzahl nötiger Wiederholungsversuche, Spawnraten und Erfolgsbedingungen sind im Spieltest zu prüfen. Keine Implementierung.
+
+## Balancing-Prüfung – revidierte Sammelziele (vorläufig)
+- Codebasis v37: reguläre Eicheln 75 % normal, 20 % silber, 5 % gold (gameplay-variety.js); Streckenabschnitte 42 Einheiten, Grundtempo 14, Boosttempo 28 (index.html, route-variations.js). Damit rund 60 Abschnittsauslösungen je 180 Sekunden ohne Boost, nicht gleichbedeutend mit erreichbaren Eicheln. Specials und persistente typgetrennte Ziele noch nicht implementiert.
+- Alle 40 Sammelziele wurden als neuer Balancing-Entwurf reduziert und auf ungefähr 63/25/12 Prozent verteilt. Sprung- und Special-Ziele bleiben unverändert. Frühere Zielwerte bleiben in Git-Historie nachvollziehbar.
+- Vorgeschlagene reguläre Story-Spawn-Verteilung 65 % normal, 25 % silber, 10 % gold (freies Spiel unverändert). Looping-Belohnung 3 Gold/2 Silber/1 Normal je sechs, Deep-Dive-Erfolgsbonus 15 Gold unverändert; für Modellrechnung konservativ nicht auf Zielwerte angerechnet, endgültige Anrechnung offen.
+- Testhypothese: 100–150 regulär eingesammelte Eicheln je vollständigem Versuch, nicht gemessen. Bei 120 ergeben sich im Mittel 78/30/12; Zielwerte durch Quotienten je Typ abschätzen, keine Garantie. Einsteiger möglichst 1 Versuch, mittlere Level 1–3, Finale etwa 3–4 bei durchschnittlichem Spiel; mehrere Deep-Dive-Erfolge können zusätzliche Versuche erfordern. Früher Lebensverlust verlängert dies.
+- Für spätere Tests pro Map und Spielstärke tatsächliche erreichbare und gesammelte Eicheln je Typ, sichere Sprünge, Special-Teilnahmen und Abschlussversuche messen. Zufallsschwankungen und fehlende Typen durch faire Spawn-Fenster begrenzen. Keine echte Erreichbarkeitsbestätigung ohne implementierte Specials und Spieltests. Keine Codeänderung.
 
 ## Einheitliche Zielanzeige (verbindlich)
 - In jedem Level-Informationsfenster, einschließlich Level 3, die Zeilen für normale, silberne und goldene Eicheln, Schanzen und Deep Dive grundsätzlich gemeinsam anzeigen.
