@@ -1,3 +1,11 @@
+# Squirrel Splash – Testversion 34 🐿️
+
+**Stand 18.12.2026 · Testversion 34.** Im Story-Modus sind die ersten zwei Missionen in Florida Keys spielbar: Level 1 = 50 Eicheln; Level 2 = 100 Eicheln + 3 sichere Sprünge. Freischaltung nacheinander, Wiederholung mit Bestleistung; Level 3 nach Erfolg sichtbar freigeschaltet, Mission folgt. Speicherung lokal und getrennt vom freien Spiel. Im freien Spiel keine Sammelbanner, kleinere transparente Übergangsmeldung, Sammy jubelt beim Sprung mit linkem Arm und „Yippie!“. Freies Spiel weiterhin mit Weltgrenzen 60/120/180 s.
+
+**Smartphone/Safari:** https://squirrel-splash-21.enthusiastichelix.chatgpt.site/v34/
+
+## Historischer Stand V33 und früher
+
 # Squirrel Splash – Testversion 33 🐿️
 
 **Stand 18.12.2026 · Testversion 33.** Vier Story-Weltkarten mit je zehn Levelpunkten, gestrichelter Route und Schlössern; nur Level 1 als Startpunkt markiert, keine Mission spielbar. Freies Spiel bleibt das Endlosrennen. TNT-Boxen zerbrechen bei einem schadenverursachenden Treffer mit Trümmern und Peng-Sound. Sammy und Jetski grafisch verfeinert, Größe und Steuerung unverändert. 158/158 automatisierte Tests bestanden. Visueller iPhone-Test, Soundeindruck und FPS noch nicht geprüft.
