@@ -39,6 +39,13 @@ Status: Verbesserungswunsch / Konzept, noch nicht implementiert.
 - Deep Dive auch dann sichtbar lassen, wenn kein Ziel dafür neu festgelegt ist; in der Konzeptansicht mit Gedankenstrich kennzeichnen. Die verbindliche Zielmatrix bestimmt die jeweilige Pflicht; Level 3 verlangt nun einen Versuch. Im späteren Spiel nicht erforderliche Ziele eindeutig als solche kennzeichnen.
 - Deep-Dive-Versuch und erfolgreicher Abschluss bei Bedarf eindeutig unterscheiden.
 
+## Story-Modus – Zeitlimit und dauerhafter Zielfortschritt (verbindlich)
+- Jeder Levelversuch hat 180 Sekunden aktive reguläre Spielzeit. Automatische Special-Sequenzen und Deep Dive behalten ihre bisherigen Timer-Pausenregeln.
+- Der Red Turbo Loop erscheint in jedem Story-Level mindestens einmal pro Versuch zu einem zufälligen Zeitpunkt innerhalb der verfügbaren Spielzeit; die bisherige feste 20-Sekunden-Regel gilt hierfür nicht. Weitere Auftritte, Zufallsfenster und Balancing bleiben offen. Faire Gelegenheit zur Nutzung sicherstellen.
+- Werden nicht alle Levelziele innerhalb eines Versuchs erreicht, bleibt der bereits erzielte Zielfortschritt dauerhaft gespeichert und wird beim erneuten Versuch desselben Levels fortgesetzt. Jeder erneute Versuch erhält wieder 180 Sekunden aktive Spielzeit. Bereits erreichte Teilziele bleiben erfüllt; fehlende Mengen können über mehrere Versuche ergänzt werden.
+- Erst wenn alle Ziele des Levels erfüllt sind, wird das nächste Level freigeschaltet. Fortschritt je Level getrennt speichern, auch über Spielneustarts hinweg. Keine Änderung der festgelegten Florida-Keys-Zielmatrix.
+- Balancing (Spawnmengen, Zeitfenster, Schwierigkeit und genaue Zähl-/Speicherzeitpunkte) bleibt zur späteren Abstimmung offen.
+
 ## Abnahmekriterien
 - Jedes Level 1–10 kann seine eigenen Anforderungen anzeigen.
 - Zweites Antippen desselben Levels schließt die Anzeige.
