@@ -12,9 +12,12 @@ Status: Konzeptentwurf, noch nicht implementiert.
 - Statt eines Unterwassertunnels gelangt Sammy in einen großzügigen kreisförmigen Wasserstrudel mit seitlichen Blubberblasen, passend zur 3D-Cartoon-Optik.
 
 ## Aktiver Strudel-Modus
+- Verbindlich dieselbe Engine, dasselbe Sammy-/Jet-Ski-Modell, dieselbe Rückansicht wie im freien Spiel: Sammy und sein Schwanz bleiben von hinten sichtbar, keine Draufsicht und kein neues Modell. Bestehende Objektmodelle und Kollisionslogik möglichst unverändert wiederverwenden; Feuerquallen sind die neue Ausnahme.
+- Panik-Modus als alternative Anordnung und Bewegungsroutine der bekannten Rallye-Objekte, nicht als neues Spielsystem.
 - Sammy wird zunächst genau in der Mitte des Smartphone-Spielfelds positioniert. Nach der Einleitungsanimation übernimmt der Spieler die Steuerung im Strudel.
 - Vier direkte Touch-Richtungen: oben, unten, links, rechts, analog zur bisherigen Links-/Rechts-Steuerung im freien Spiel, erweitert um oben/unten. Bewegung bleibt innerhalb des Kreisstrudels.
-- Objekte werden radial vom Zentrum in Richtung äußerer Ring verteilt, insbesondere oben, unten, links und rechts. Gegner bewegen sich auf Sammy zu. Konkrete Spawn- und Bewegungsbahnen sind im Prototyp abzustimmen, damit keine unvermeidbaren Treffer im Zentrum entstehen.
+- Objekte entspringen sichtbar aus dem Strudelzentrum und bewegen sich in radialen Passagen in Richtung des Spielers bzw. Außenrings, mit variierenden Abständen zur Mitte und zum Seitenrand. Sammy bewegt sich im Inner Circle in vier Richtungen, um passende Passagen zu erreichen. Keine statische Anordnung am Rand.
+- Uhrzeiger-Logik als Orientierung: 12 Uhr oben, 3 Uhr rechts, 6 Uhr unten, 9 Uhr links. Zeitlich gestaffelte Objektserien statt isolierter statischer Objekte; z. B. mehrere Eicheln auf 12 Uhr, gefolgt von roter Feuerqualle, Eicheln auf 6 oder 9 Uhr als Ausweichoption, einzelne Eichel auf 3 Uhr gefolgt von TNT oder drei Eicheln gefolgt von einem frontal herannahenden Hai. Beispiele sind keine festen Spawnmuster. Gefahren müssen früh erkennbar sein und faire Ausweichmöglichkeiten bieten.
 - Gute Objekte (Eicheln, gegebenenfalls Münzen gemäß bestehendem Sammelsystem) einsammeln; TNT, Haien und Feuerquallen ausweichen.
 - Feuerquallen sind eine neue, optisch als Feuerquallen erkennbare Gegnerart ausschließlich für Deep Dive. Sie kommen in allen vier Maps vor. Zusätzlich erscheint jeweils der zur Map passende Hai, seltener als im normalen Spiel; TNT vereinzelt.
 - Beginn jeder aktiven Sequenz bewusst sanft, mit vielen Sammelobjekten und wenigen Haien und Quallen.
@@ -28,6 +31,9 @@ Status: Konzeptentwurf, noch nicht implementiert.
 - Regulärer Spielzeit-Timer pausiert ab automatischer Einfahrt und bleibt auch während des aktiv gesteuerten Deep-Dive-Minispiels pausiert. Keine globale Spielpause.
 - Während der Einleitungsanimation kein Schaden. Gegner erst fair nach Freigabe der Strudel-Steuerung und mit ausreichender Reaktionszeit wirksam werden lassen.
 - Bei späterer sicherer Rückkehr ins reguläre Spielfeld werden normale Steuerung und reguläre Spielzeit gemeinsam wieder freigegeben. Fairness-Regel analog zum Looping.
-- Dauer bzw. eigener Timer des aktiven Deep Dive, Abschlussbedingung, Rückkehranimation, genaue Objektquoten, Schadensregeln und Sammelwerte bleiben offen. Keine Sprechblase festgelegt.
+- Der reguläre Timer bleibt während des aktiven Strudel-Modus pausiert (bisherige Regel; die Formulierung zur erloschenen Pausenzeit ist noch zu bestätigen). Der Strudel selbst läuft aktiv weiter.
+- Sammy übernimmt die vorhandenen Leben aus dem Hauptspiel, keine separaten Bonusleben. Jede wirksame Kollision mit Feuerqualle, Hai oder TNT zieht ein Leben gemäß bestehender Kollisionslogik ab. Beispiel: drei Leben beim Eintritt, drei wirksame Treffer führen zur vorzeitigen Beendigung des Deep Dive.
+- Bei einem letzten verfügbaren Leben und einer wirksamen Kollision wird der Deep Dive sofort abgebrochen. Sammy wird aus dem Strudel ausgespuckt, taucht in einer automatischen Sequenz wieder auf und landet sicher auf der Wasseroberfläche analog zum Red Turbo Loop. Danach normale Steuerung und regulären Timer gemeinsam fortsetzen. Kein Game Over innerhalb des Strudels; wie der Lebensstand bei null Leben für die gewünschte Fortsetzung behandelt wird (z. B. Mindestleben), bleibt ausdrücklich zu klären, keine automatische Lebensgutschrift festgelegt.
+- Dauer bzw. eigener Timer des aktiven Deep Dive, reguläre Abschlussbedingung, genaue Objektquoten und Sammelwerte bleiben offen. Keine Sprechblase festgelegt.
 
 Nur Konzeptdokumentation; keine Änderungen am Spielcode.
