@@ -11,6 +11,9 @@ Status: Konzeptentwurf, noch nicht implementiert.
 - Bei tatsächlicher Einfahrt übernimmt eine eigenständige Animation die Steuerung analog zum Red Turbo Loop. Sammy hebt mit seinem Jet-Ski ab und stößt im Sturzflug in die Wasseroberfläche ein.
 - Statt eines Unterwassertunnels gelangt Sammy in einen großzügigen kreisförmigen Wasserstrudel mit seitlichen Blubberblasen, passend zur 3D-Cartoon-Optik.
 
+## Sprechblase beim Eintauchen (verbindlich)
+- Während der kurzen automatischen Zwischensequenz, sobald Sammy senkrecht in den Wasserstrudel eindringt, erscheint bei ihm eine kleine, auf dem Smartphone gut lesbare Sprechblase mit dem exakten Wortlaut „Luft“ (ohne zusätzliche Zeichen). Sie gehört zur Eintauchphase vor der aktiven Steuerung. Genaue Anzeigedauer später visuell abstimmen.
+
 ## Einleitungsanimation und Strudelbewegung (verbindlich)
 - Nach dem Eintauchen und Erreichen des Strudels eine vier Sekunden lange, fließende Einleitungsphase vor Beginn der aktiven Deep-Dive-Spielzeit und Freigabe der Vier-Richtungs-Steuerung vorsehen. Diese vier Sekunden kommen zur Absprung-/Sturzfluganimation hinzu; der Hauptspiel-Timer bleibt pausiert.
 - Erste Objekte der anschließenden regulären Objektfolge dürfen bereits während der Einleitung sichtbar werden und sich aus der Mitte heraus bewegen, damit der Spieler die ersten Passagen früh erkennt. Keine wirksamen Schadenskollisionen vor Steuerungsfreigabe; auch danach ausreichende Reaktionszeit sicherstellen.
@@ -45,6 +48,6 @@ Status: Konzeptentwurf, noch nicht implementiert.
 - Der reguläre Timer bleibt während des aktiven Strudel-Modus pausiert (bisherige Regel; die Formulierung zur erloschenen Pausenzeit ist noch zu bestätigen). Der Strudel selbst läuft aktiv weiter.
 - Beim Eintritt wird der aktuelle Lebensstand des Hauptspiels (1, 2 oder 3 Leben) gespeichert und als temporärer Lebensvorrat für den Deep Dive übernommen. Jede wirksame Kollision mit Feuerqualle, Hai oder TNT zieht ein temporäres Leben gemäß bestehender Kollisionslogik ab. Beispiel: drei Leben beim Eintritt, drei wirksame Treffer führen zur vorzeitigen Beendigung des Deep Dive.
 - Bei einem letzten verfügbaren Leben und einer wirksamen Kollision wird der Deep Dive sofort abgebrochen. Sammy wird aus dem Strudel ausgespuckt, taucht in einer automatischen Sequenz wieder auf und landet sicher auf der Wasseroberfläche analog zum Red Turbo Loop. Danach normale Steuerung und regulären Timer gemeinsam fortsetzen. Kein Game Over innerhalb des Strudels. Bei Rückkehr wird exakt der beim Eintritt gespeicherte Lebensstand des Hauptspiels wiederhergestellt, unabhängig von den im Deep Dive verlorenen Leben. Dies gilt auch bei regulärem Abschluss. Eintritt mit 3/2/1 Leben bedeutet Rückkehr mit 3/2/1 Leben; keine Heilung über den Eintrittswert. Der temporäre Lebensvorrat wird verworfen.
-- Dauer bzw. eigener Timer des aktiven Deep Dive, reguläre Abschlussbedingung, genaue Objektquoten und Sammelwerte bleiben offen. Keine Sprechblase festgelegt.
+- Dauer bzw. eigener Timer des aktiven Deep Dive, reguläre Abschlussbedingung, genaue Objektquoten und Sammelwerte bleiben offen. Die Sprechblase beim Eintauchen ist wie oben festgelegt.
 
 Nur Konzeptdokumentation; keine Änderungen am Spielcode.
