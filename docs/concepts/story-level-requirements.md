@@ -34,6 +34,63 @@ Status: Verbesserungswunsch / Konzept, noch nicht implementiert.
 - Bei erfolgreichem Deep Dive zusätzlich 15 goldene Eicheln als Bonus gemäß bestehendem Konzept. Ob diese auf das goldene Eichelziel angerechnet werden, bleibt zu klären.
 - Kartenanzeige unterscheidet Versuch, Erfolg und keine Pflicht eindeutig. Bestehender Spielcode bleibt unverändert.
 
+## Erweiterung auf Maps 2–4 – erster Balancing-Vorschlag
+
+Florida Keys bleibt unverändert. Die folgenden Zielwerte sind ein erster abgestufter Vorschlag zur späteren Spieltest-Abstimmung. Lokale Levelnummern 1–10; globale Nummern 11–40. Alle Ziele eines Levels sind kumulativ über beliebig viele Versuche erfüllbar.
+
+### Map 2 – Miami Beach
+
+| Level | Normal | Silber | Gold | Schanzen | Deep Dive | Red Turbo Loop |
+|---|---:|---:|---:|---:|---|---:|
+| 1 | 30 | 20 | 6 | 3 | 0 | 0 |
+| 2 | 60 | 35 | 12 | 6 | 0 | 0 |
+| 3 | 85 | 40 | 25 | 6 | 1 Versuch | 0 |
+| 4 | 115 | 55 | 35 | 6 | 1 Versuch | 0 |
+| 5 | 115 | 65 | 50 | 8 | 1 Erfolg | 0 |
+| 6 | 140 | 70 | 50 | 9 | 1 Versuch | 0 |
+| 7 | 155 | 75 | 55 | 10 | 1 Versuch | 0 |
+| 8 | 160 | 80 | 60 | 11 | 1 Erfolg | 0 |
+| 9 | 165 | 85 | 65 | 11 | 1 Erfolg | 0 |
+| 10 | 175 | 90 | 65 | 12 | 2 Erfolge | 0 |
+
+### Map 3 – Everglades
+
+| Level | Normal | Silber | Gold | Schanzen | Deep Dive | Red Turbo Loop |
+|---|---:|---:|---:|---:|---|---:|
+| 1 | 35 | 25 | 8 | 4 | 0 | 0 |
+| 2 | 70 | 40 | 15 | 7 | 1 Versuch | 0 |
+| 3 | 100 | 45 | 30 | 7 | 1 Versuch | 0 |
+| 4 | 130 | 65 | 40 | 7 | 1 Erfolg | 0 |
+| 5 | 130 | 75 | 60 | 9 | 1 Erfolg | 0 |
+| 6 | 160 | 80 | 60 | 10 | 1 Versuch | 0 |
+| 7 | 175 | 85 | 65 | 11 | 1 Erfolg | 0 |
+| 8 | 185 | 90 | 70 | 12 | 2 Erfolge | 0 |
+| 9 | 190 | 100 | 75 | 13 | 2 Erfolge | 0 |
+| 10 | 200 | 105 | 75 | 14 | 2 Erfolge | 1 |
+
+### Map 4 – Gulf Coast Sunset
+
+| Level | Normal | Silber | Gold | Schanzen | Deep Dive | Red Turbo Loop |
+|---|---:|---:|---:|---:|---|---:|
+| 1 | 40 | 30 | 10 | 5 | 1 Versuch | 0 |
+| 2 | 80 | 45 | 20 | 8 | 1 Versuch | 0 |
+| 3 | 115 | 55 | 35 | 8 | 1 Erfolg | 0 |
+| 4 | 150 | 75 | 45 | 9 | 1 Erfolg | 0 |
+| 5 | 150 | 85 | 70 | 10 | 2 Erfolge | 0 |
+| 6 | 180 | 90 | 70 | 12 | 1 Erfolg | 1 |
+| 7 | 200 | 100 | 75 | 13 | 1 Erfolg | 1 |
+| 8 | 210 | 105 | 80 | 14 | 2 Erfolge | 1 |
+| 9 | 220 | 115 | 85 | 15 | 2 Erfolge | 1 |
+| 10 | 230 | 120 | 90 | 16 | 3 Erfolge | 1 |
+
+### Gemeinsame Regeln und Balancing
+- Alle vier Maps: 180 Sekunden aktive reguläre Spielzeit je Versuch, persistenter Zielfortschritt je Level, Freischaltung erst nach Erfüllung aller Ziele. Mehrere Deep-Dive-Erfolge können über mehrere Versuche desselben Levels gesammelt werden; keine Erhöhung der Auftrittshäufigkeit pro Versuch vorausgesetzt.
+- Red Turbo Loop mindestens einmal zufällig pro Story-Levelversuch; Pflichtziel zählt erst nach vollständiger Durchfahrt und Landung. 0 bedeutet keine Pflicht. Florida Keys erhält keine neue Looping-Pflicht. Einheitliche Zielanzeige um Red Turbo Loop ergänzen, auch wenn keine Pflicht besteht.
+- Deep Dive: Versuch zählt auch bei vorzeitigem Ausscheiden, Erfolg nur bei erfolgreichem Abschluss. 15 goldene Bonus-Eicheln je Erfolg gemäß bestehender Regel; Anrechnung auf Sammelziel weiterhin offen.
+- Map 4 Level 6–10 verlangen jeweils mindestens einen vollständigen Looping und mindestens einen erfolgreichen Deep Dive. Map 3 Level 10 führt die Looping-Pflicht als Vorbereitung ein.
+- Mapspezifische Gestaltung und Gegnerregeln bleiben unverändert, insbesondere Everglades 80 % Alligatoren / 20 % Haie innerhalb dieser Gegnergruppe. Keine neuen Gegner- oder Spawnquoten festgelegt.
+- Die vergleichbaren Levelpositionen steigen mapübergreifend moderat an; der Einstieg jeder neuen Map ist bewusst leichter als das Finale der vorherigen Map. Die Anzahl nötiger Wiederholungsversuche, Spawnraten und Erfolgsbedingungen sind im Spieltest zu prüfen. Keine Implementierung.
+
 ## Einheitliche Zielanzeige (verbindlich)
 - In jedem Level-Informationsfenster, einschließlich Level 3, die Zeilen für normale, silberne und goldene Eicheln, Schanzen und Deep Dive grundsätzlich gemeinsam anzeigen.
 - Deep Dive auch dann sichtbar lassen, wenn kein Ziel dafür neu festgelegt ist; in der Konzeptansicht mit Gedankenstrich kennzeichnen. Die verbindliche Zielmatrix bestimmt die jeweilige Pflicht; Level 3 verlangt nun einen Versuch. Im späteren Spiel nicht erforderliche Ziele eindeutig als solche kennzeichnen.
