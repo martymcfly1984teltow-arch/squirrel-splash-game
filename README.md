@@ -1,3 +1,13 @@
+# Squirrel Splash – Testversion 37 🐿️
+
+**Stand 18.12.2026 · Testversion 37 (aktuell).** Race: Hochformat statt Querformat, Tempo exakt 25 % des V36-Tempos, Mini-Sprung mit anschließendem Lenken aktiviert Drift-Hilfe; Bremse bleibt eigenständig. Drei Runden Florida Keys, Hindernis-Verlangsamung und Schanzen unverändert, getrennte V37-Bestzeit. Cup-Kacheln zeigen zugehörige Story-Weltbilder für Florida Keys, Miami Beach, Everglades, Gulf Coast Sunset; Cups noch nicht spielbar. Zombie Run: dunkle Wald-Draufsicht mit Lagerfeuern, zehn verbundenen Levelpunkten; 1 auswählbar, 2–10 gesperrt. Keine Mission definiert, darum noch keine spielbaren Zombie-Level. Freies Spiel und Story unverändert.
+
+**Smartphone-/Safari-Link:** https://squirrel-splash-21.enthusiastichelix.chatgpt.site/v37/ · [Race](https://squirrel-splash-21.enthusiastichelix.chatgpt.site/v37/race.html) · [Zombie Run](https://squirrel-splash-21.enthusiastichelix.chatgpt.site/v37/zombie.html). Sites-Veröffentlichung erfolgreich (Commit `ef155230926882e8a2f0a17dea16576b426db7f1`, technische Version 21).
+
+## Historische Referenz: V36 und frühere Stände
+
+Die folgenden Angaben sind historisch; bei Widerspruch gilt V37.
+
 # Squirrel Splash – Testversion 36 🐿️
 
 **Stand 18.12.2026 · Testversion 36.** Race ist spielbar: Freies Training in Florida Keys, drei Runden Zeitfahren auf eigener kurviger 3D-Wasserstrecke mit Schanzen, TNT, Haien und Alligatoren. Kollision reduziert das Tempo, kein Lebensabzug; Schanzen geben Extra-Boost. Automatisches Gas, kontinuierliche Lenkung, Bremse, Drift (Lenken+Bremse) und Hold-Boost. Querformat im Spiel, Countdown, Pause, Neustart, Race-Auswahl/Hauptmenü, Rundenzeiten und lokaler Zeitrekord. Die vier Cups Florida Keys, Miami Beach, Everglades, Gulf Coast Sunset bleiben bis zur Nutzerdefinition deaktiviert; Gegner folgen erst in Cups. Freies Spiel, Story und Zombie Run unverändert.
