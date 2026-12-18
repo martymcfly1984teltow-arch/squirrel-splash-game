@@ -11,6 +11,12 @@ Status: Konzeptentwurf, noch nicht implementiert.
 - Bei tatsächlicher Einfahrt übernimmt eine eigenständige Animation die Steuerung analog zum Red Turbo Loop. Sammy hebt mit seinem Jet-Ski ab und stößt im Sturzflug in die Wasseroberfläche ein.
 - Statt eines Unterwassertunnels gelangt Sammy in einen großzügigen kreisförmigen Wasserstrudel mit seitlichen Blubberblasen, passend zur 3D-Cartoon-Optik.
 
+## Einleitungsanimation und Strudelbewegung (verbindlich)
+- Nach dem Eintauchen und Erreichen des Strudels eine vier Sekunden lange, fließende Einleitungsphase vor Beginn der aktiven Deep-Dive-Spielzeit und Freigabe der Vier-Richtungs-Steuerung vorsehen. Diese vier Sekunden kommen zur Absprung-/Sturzfluganimation hinzu; der Hauptspiel-Timer bleibt pausiert.
+- Erste Objekte der anschließenden regulären Objektfolge dürfen bereits während der Einleitung sichtbar werden und sich aus der Mitte heraus bewegen, damit der Spieler die ersten Passagen früh erkennt. Keine wirksamen Schadenskollisionen vor Steuerungsfreigabe; auch danach ausreichende Reaktionszeit sicherstellen.
+- Nach vier Sekunden nahtlos in den aktiven Modus übergehen, ohne abrupten Objekt- oder Kamerasprung. Ein etwaiger eigener Deep-Dive-Timer beginnt erst dann; Gesamtdauer bleibt offen.
+- Der äußere Rand des Wasserstrudels erhält eine kontinuierliche, langsame kreisförmige Wasserbewegung mit sanften Übergängen und seitlichen Blubberblasen. Die Wirkung soll ruhig, hypnotisch und atmosphärisch sein, nicht hektisch. Keine abrupten Rotationswechsel, kein störendes Flackern; Sammy, Kamera und relevante Objekte bleiben gut erkennbar. Exakte Rotationsgeschwindigkeit und Richtung später visuell abstimmen.
+
 ## Aktiver Strudel-Modus
 - Verbindlich dieselbe Engine, dasselbe Sammy-/Jet-Ski-Modell, dieselbe Rückansicht wie im freien Spiel: Sammy und sein Schwanz bleiben von hinten sichtbar, keine Draufsicht und kein neues Modell. Bestehende Objektmodelle und Kollisionslogik möglichst unverändert wiederverwenden; Feuerquallen sind die neue Ausnahme.
 - Panik-Modus als alternative Anordnung und Bewegungsroutine der bekannten Rallye-Objekte, nicht als neues Spielsystem.
