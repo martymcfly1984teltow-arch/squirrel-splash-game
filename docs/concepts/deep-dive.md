@@ -28,6 +28,11 @@ Status: Konzeptentwurf, noch nicht implementiert.
 - Feuerquallen sind eine neue, optisch als Feuerquallen erkennbare Gegnerart ausschließlich für Deep Dive. Sie kommen in allen vier Maps vor. Zusätzlich erscheint jeweils der zur Map passende Hai, seltener als im normalen Spiel; TNT vereinzelt.
 - Beginn jeder aktiven Sequenz bewusst sanft, mit vielen Sammelobjekten und wenigen Haien und Quallen.
 
+## Everglades – mapspezifische Gegnerverteilung (verbindlich)
+- In der Everglades-Map gilt modusübergreifend (freies Spiel, Story-Modus und Deep Dive) für die Gruppe Alligatoren/Haie ein Spawn-Verhältnis von 80 % Alligatoren zu 20 % Haien. Alligatoren ersetzen entsprechend den überwiegenden Teil der bisherigen Hai-Spawns.
+- Feuerquallen im Deep Dive, TNT und Sammelobjekte bleiben von diesem Verhältnis unberührt. Die Gesamtgegnerhäufigkeit und bisherige Fairness- und Schwierigkeitsregeln bleiben bestehen.
+- Verhältnis als langfristige Spawn-Verteilung verstehen, nicht als Zwang zu exakt fünf Gegnern pro Sequenz.
+
 ## Schwierigkeitsentwicklung
 - Map 1 besonders einsteigerfreundlich: deutlich mehr gute Objekte als Gefahren.
 - Über die vier Maps moderat steigern. Vorläufiger Richtwert: rund 15 % relative Steigerung je Map gegenüber der vorherigen (Interpretation zur späteren Bestätigung; keine verbindlichen Spawnquoten).
