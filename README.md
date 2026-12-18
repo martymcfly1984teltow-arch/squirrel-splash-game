@@ -1,5 +1,21 @@
 # Squirrel Splash 🐿️🌴
 
+**Aktuell: Testversion 31, 18.12.2026 – inklusive Küstenkorrektur.**
+
+[Spiel starten – V31](https://martymcfly1984teltow-arch.github.io/squirrel-splash-game/dist/v31/?v=31.1) (nach erfolgreicher GitHub-Pages-Bereitstellung). Alternativer bestätigter Testlink: https://squirrel-splash-21.enthusiastichelix.chatgpt.site/v31/.
+
+Echtes 3D-Jetski-Arcadespiel mit Sammy, Eicheln, vier Florida-Welten, Haien, TNT, Alligatoren und Kraken, dynamischem Wasser, Sprungjubel, Musik und lokalem Fortschritt. Drei Leben, endlose Fahrt, Boost und große Touch-Tasten. Der Einstieg `index.html` führt zu `dist/v31/`. Frühere Teststände und Prototypen bleiben erhalten.
+
+[Spielbeschreibung und Testhinweise](docs/GAME_PROTOTYPE.md) · [Three.js MIT-Lizenz](dist/LICENSE.txt).
+
+Automatisierte Prüfung: 125/125 erfolgreich. Visuelle Smartphone-Prüfung durch den Assistenten nicht direkt durchgeführt. Der GitHub-Commit ist von der tatsächlichen Pages-Auslieferung zu unterscheiden.
+
+---
+
+## Historische Testberichte (frühere Versionen; alte Spielmechanik nicht aktuell)
+
+# Squirrel Splash 🐿️🌴
+
 Ein kleines, eigenständiges Jet-Ski-Browsergame mit Sammy. Sammle Münzen, fahre über die Wellen und nimm die Schanzen!
 
 ## Spielen

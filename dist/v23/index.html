@@ -1,0 +1,392 @@
+<!doctype html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
+<meta name="theme-color" content="#057d9b">
+<title>Squirrel Splash – Testversion 23</title>
+<style>
+*{box-sizing:border-box}
+body{margin:0;overflow:hidden;background:#249ff4;color:white;font:900 16px system-ui,sans-serif;touch-action:none;user-select:none;-webkit-user-select:none}
+canvas{display:block}
+.hud,.controls{position:fixed;left:50%;transform:translateX(-50%);width:min(96vw,740px);display:grid;pointer-events:none}
+.hud{top:max(10px,env(safe-area-inset-top));grid-template-columns:1fr 1fr;gap:6px;align-items:start}
+.hud>*:nth-child(even){justify-self:end}
+.meter,.pill,button{background:linear-gradient(160deg,#102a50eb,#113c63ce);border:1.6px solid #fff9;box-shadow:0 3px 7px #00467829,inset 0 1px #fff3;text-shadow:0 2px 2px #00224d66}
+.meter,.pill{width:max-content;border-radius:17px}
+.meter{display:flex;align-items:center;text-align:center;gap:.84em;font-size:clamp(13px,3.8vw,20px);padding:.44em 1em;line-height:1.12}
+.meter strong{display:block;font-size:1.83em;font-variant-numeric:tabular-nums}
+.coin{display:grid;place-items:center;width:1.65em;height:1.65em;font-size:1.22em;font-style:normal;border-radius:50%;background:#ffbc00;border:3px solid #ffec3b;box-shadow:inset 0 0 0 2px #fc8900,1px 3px #d96700;color:#fff492;text-shadow:0 2px #ea8100}
+.watch{position:relative;width:2em;height:2em;border:3px solid;border-radius:50%}
+.watch:before,.watch:after{content:'';position:absolute;left:45%;background:white}
+.watch:before{width:3px;height:40%;top:12%;box-shadow:0 -8px white}
+.watch:after{width:37%;height:3px;top:45%}
+#coinCount,b{color:#ffdc24}
+#lives{color:#ff7777}
+.pill{padding:.32em .9em;font-size:clamp(11px,3.2vw,16px)}
+.pill b{font-size:1.4em;line-height:.7}
+.controls{bottom:max(15px,env(safe-area-inset-bottom));grid-template-columns:1fr 1fr 1.24fr 1.33fr;gap:1.2vw;max-width:660px}
+button{color:white;cursor:pointer;font:950 clamp(12px,3.55vw,21px) system-ui;border-radius:clamp(18px,5vw,32px);pointer-events:auto;touch-action:none;padding:0 4px;box-shadow:inset 0 3px 3px #fff5,inset 0 -4px 1px #00236540,0 4px 9px #05366144;border:2px solid #ffffffbe}
+.controls button{height:clamp(48px,min(16vw,11vh),85px)}
+#left,#right{font-size:clamp(21px,6vw,36px);background:#143553bd}
+#pause,#restart{background:linear-gradient(#23b4ff,#0061df)}
+#boost,.primary{background:linear-gradient(#ffbd03,#ff6200);position:relative}
+#boost:after{content:'';position:absolute;bottom:12%;left:18%;height:4px;width:64%;border-radius:8px;background:linear-gradient(to right,#fff var(--charge),#81340577 var(--charge))}
+button:active{transform:translateY(3px);filter:brightness(1.2)}
+.overlay{position:fixed;inset:0;display:grid;place-items:center;text-align:center;background:#00254d70;backdrop-filter:blur(5px)}
+.card{background:#082c54ed;padding:24px;width:min(92vw,400px);border:2px solid #fffb;border-radius:32px}
+.card p{font-size:15px;line-height:1.55}
+.card button{padding:.91em 1.65em;display:block;margin:10px auto}
+.card h1{margin:0;font-size:30px}
+small{font-size:12px;letter-spacing:.13em}
+.stagePill{line-height:1.04;min-width:100px;max-width:62vw}.stagePill span{display:block}.stagePill #landscapeLabel{font-size:.78em;color:#d4f7ff;margin-top:3px;letter-spacing:.01em;font-weight:750}.stagePill[data-stage="4"]{border-color:#ffbf7f;color:#ffd9ac}
+.ready :is(.hud,.controls,#restart),.ready p{display:none}
+.ready .overlay{background:linear-gradient(transparent 74%,#013752aa);backdrop-filter:none}
+.ready .card{background:none;border:none;padding:0;width:100%;height:100%;display:flex;flex-direction:column;justify-content:end;align-items:center;padding-bottom:max(3vh,env(safe-area-inset-bottom))}
+.ready .primary{font-size:clamp(17px,2.7vh,25px);padding:.78em 2.4em;border-radius:50px;border:3px solid #fff7ce;box-shadow:inset 0 4px #fff6,0 4px #c34a00,0 7px #053454,0 10px 24px #06355788;margin-bottom:16px}
+.ready h1{top:max(5vh,env(safe-area-inset-top));position:absolute;font-size:min(15.8vw,9.3vh);line-height:.89;letter-spacing:-.055em;font-weight:1000;transform:rotate(-5deg) skew(-7deg);paint-order:stroke fill;-webkit-text-stroke:.115em #063958;filter:drop-shadow(0 .07em #063958) drop-shadow(0 .035em white) drop-shadow(0 .07em .08em #00577d66)}
+.ready h1 span{display:block;color:#ffcf20;font-size:1.22em}
+@media(max-height:520px){
+ .ready .card{justify-self:start;width:32%;justify-content:center}
+ .ready h1{position:static;font-size:4.5vw;margin-bottom:16px}
+ .ready .primary{padding:.7em 1.3em;font-size:15px}
+ .meter{font-size:12px}.pill{font-size:10px}.hud{gap:2px}
+ .controls{grid-template-columns:60px 60px 1fr 90px 100px}.controls button{font-size:14px}
+ #pause{grid-column:4}.card{padding:10px}.card button{font-size:14px}
+}
+
+#left,#right{font-size:0}
+#left:after,#right:after{content:'';display:inline-block;border:clamp(10px,3vw,16px) solid transparent;border-left:0;border-right:clamp(16px,5vw,25px) solid white}
+#right:after{transform:rotate(180deg)}
+#count{position:fixed;top:24%;width:100%;text-align:center;font-size:min(10vh,70px);pointer-events:none;color:#ffdc24;-webkit-text-stroke:3px #102e51;paint-order:stroke fill;text-shadow:0 4px #102e51}
+#restart{display:none}
+body.paused #restart{display:block}
+.hidden{display:none!important}.hitFlash{position:fixed;inset:0;pointer-events:none;opacity:0;background:radial-gradient(ellipse at center,transparent 35%,#ff252566 100%);z-index:5}.hitFlash.active{animation:hitPulse .48s ease-out}.hitToast{position:fixed;top:24%;left:50%;transform:translate(-50%,-10px) scale(.8);opacity:0;pointer-events:none;z-index:6;padding:12px 20px;border-radius:16px;background:#a91f2beF;border:2px solid #fff9;color:#fff;font-size:20px;font-weight:1000;letter-spacing:.06em;text-shadow:0 2px 5px #501018;box-shadow:0 8px 30px #001c2c88}.hitToast.show{animation:toastPop .95s ease-out}.difficultyTransition{position:fixed;z-index:7;top:clamp(105px,23vh,190px);left:50%;transform:translate(-50%,-12px) scale(.92);width:min(88vw,390px);padding:17px 20px;text-align:center;border:2px solid #ffffffd9;border-radius:20px;background:linear-gradient(135deg,#06384feF,#087f91f2);box-shadow:0 12px 40px #001c2c99;color:#fff;opacity:0;pointer-events:none;text-shadow:0 2px 6px #002b3b}.difficultyTransition.show{animation:levelPop 2.7s ease both}.difficultyTransition strong{display:block;font-size:clamp(25px,7vw,34px);font-weight:1000;letter-spacing:.08em}.difficultyTransition span{display:block;margin-top:3px;font-size:12px;font-weight:850;letter-spacing:.16em}@keyframes levelPop{0%,100%{opacity:0;transform:translate(-50%,-12px) scale(.92)}10%,82%{opacity:1;transform:translate(-50%,0) scale(1)}}@keyframes hitPulse{0%{opacity:0}18%{opacity:1}100%{opacity:0}}@keyframes toastPop{0%{opacity:0;transform:translate(-50%,-10px) scale(.75)}15%,70%{opacity:1;transform:translate(-50%,0) scale(1)}100%{opacity:0;transform:translate(-50%,-8px) scale(.95)}}</style>
+<script type="importmap">{"imports":{"three":"../three.module.js"}}</script>
+</head>
+<body class="ready">
+<div class="hud">
+ <div class="meter"><i class="coin">★</i><div>MÜNZEN<strong id="coinCount">0</strong></div></div>
+ <div class="meter"><i class="watch"></i><div>ZEIT<strong id="seconds">0</strong></div></div>
+ <div class="pill"><span id="lives"></span> · <span id="score"></span> P</div>
+ <div class="pill"><b>ϟ</b> <span id="velocity">50</span> km/h</div>
+ <div class="pill stagePill"><span id="difficultyLabel"></span><span id="landscapeLabel"></span></div><div class="pill" id="streak"></div>
+</div>
+<div id="count"></div><div class="controls">
+ <button id="left" aria-label="Nach links">◀︎</button>
+ <button id="right" aria-label="Nach rechts">▶︎</button>
+ <button id="pause">PAUSE</button>
+ <button id="boost">BOOST ϟ</button>
+</div>
+<div id="overlay" class="overlay">
+ <div class="card">
+  <h1 id="overlayTitle">SQUIRREL <span>SPLASH</span></h1>
+  <p id="overlayText">Sammle Münzen und weiche Haien und TNT aus.</p>
+  <button class="primary" id="start">LOS GEHT’S</button>
+  <button id="restart">NEUSTART</button>
+  <small>TESTVERSION 23</small>
+ </div>
+</div>
+<div hidden><span id="boostText"></span><span id="boostFill"></span><span id="hint"></span></div>
+<div class="hitFlash" id="hitFlash"></div><div class="hitToast" id="hitToast"></div><div class="difficultyTransition" id="difficultyTransition" aria-live="polite"><strong id="transitionStage">MITTEL</strong><span id="transitionLevel">LEVEL 2 · NEUE STUFE</span></div>
+<script type="module">
+import * as THREE from 'three';
+import {isHazardType,isHazardTouching,updateHazardContact,resolveJumpLanding} from '../hazard-collision.js';
+import {buildSectionPlan,validateSectionPlan,createSafeFallbackSection} from './track-sections.js';
+import {stageForSeconds,STAGES,SECTION_SPAWN_Z} from './stages.js';
+import {obstacleModel,preloadObstacles} from './obstacles.js';
+import {createCourseEnvironment} from './environment.js';
+const $=id=>document.getElementById(id);
+const scene=new THREE.Scene();scene.background=new THREE.Color(0x2a9fee);scene.fog=new THREE.Fog(0x9be8ed,48,178);
+const camera=new THREE.PerspectiveCamera(54,innerWidth/innerHeight,.1,220);camera.position.set(0,8.5,18);camera.lookAt(0,1,-12);
+let renderer;
+try{renderer=new THREE.WebGLRenderer({antialias:true,powerPreference:'high-performance'})}
+catch(error){
+ document.body.classList.remove('ready');
+ $('overlayTitle').textContent='3D NICHT VERFÜGBAR';$('overlayText').textContent='Dein Browser konnte WebGL nicht starten. Bitte öffne das Spiel in Safari oder Chrome auf einem 3D-fähigen Gerät.';$('start').textContent='ERNEUT VERSUCHEN';$('start').addEventListener('click',()=>location.reload());document.querySelector('.hud').classList.add('hidden');document.querySelector('.controls').classList.add('hidden');throw error;
+}
+renderer.setPixelRatio(Math.min(devicePixelRatio||1,1.5));renderer.setSize(innerWidth,innerHeight);renderer.outputColorSpace=THREE.SRGBColorSpace;renderer.toneMapping=THREE.ACESFilmicToneMapping;renderer.toneMappingExposure=1.12;document.body.appendChild(renderer.domElement);
+const hemisphere=new THREE.HemisphereLight(0xe4fdff,0x14546a,2.35);scene.add(hemisphere);const sun=new THREE.DirectionalLight(0xffedc1,3.0);sun.position.set(-12,22,8);scene.add(sun);const fillLight=new THREE.DirectionalLight(0x8deaff,1.05);fillLight.position.set(12,9,-18);scene.add(fillLight);
+const environment=createCourseEnvironment(scene,sun,fillLight,hemisphere);
+const waterMat=environment.waterMat;
+preloadObstacles();
+
+const mat=(color,roughness=.55,metalness=0)=>new THREE.MeshStandardMaterial({color,roughness,metalness});
+// Sammy und Jetski – lokale Koordinaten, die Fahrtrichtung ist -Z.
+const craft=new THREE.Group();
+scene.add(craft);
+craft.position.z=6;
+const sphere=new THREE.SphereGeometry(1,20,14);
+function mesh(parent,geo,m,x,y,z){
+ const o=new THREE.Mesh(geo,m);
+ parent.add(o);o.position.set(x,y,z);return o;
+}
+function oval(parent,m,x,y,z,w,h,d){
+ const o=mesh(parent,sphere,m,x,y,z);
+ o.scale.set(w,h,d);return o;
+}
+function curve(parent,m,points,r){
+ const path=new THREE.CatmullRomCurve3(points.map(p=>new THREE.Vector3(...p)));
+ return mesh(parent,new THREE.TubeGeometry(path,24,r,10,false),m,0,0,0);
+}
+const red=mat(0xff2916,.2),orange=mat(0xff8000,.24),rubber=mat(0x171628,.48);
+const blue=mat(0x005af5,.3),navy=mat(0x082363),cream=mat(0xffca79);
+const fur=mat(0xcf4d09,.83),sunFur=mat(0xff7815,.77),white=mat(0xfffbef);
+const glass=mat(0x008aff,.13,.33),silver=mat(0xbdddf3,.24,.47);
+const ink=mat(0x200f19,.29),blush=mat(0xe85637);
+function hullLayer(m,y,width,depth){
+ const shape=new THREE.Shape();
+ shape.moveTo(-.72,1.66);
+ shape.quadraticCurveTo(-1.04,1.6,-1.02,1.22);
+ shape.bezierCurveTo(-1,-.3,-.74,-2.16,0,-2.25);
+ shape.bezierCurveTo(.74,-2.16,1,-.3,1.02,1.22);
+ shape.quadraticCurveTo(1.04,1.6,.72,1.66);
+ shape.lineTo(-.72,1.66);
+ const geo=new THREE.ExtrudeGeometry(shape,{depth,bevelSegments:4,bevelSize:.09,bevelThickness:.09});
+ geo.rotateX(Math.PI/2);
+ mesh(craft,geo,m,0,y,0).scale.x=width;
+}
+hullLayer(rubber,.17,1,.21);
+hullLayer(orange,.31,.99,.1);
+hullLayer(red,.48,.9,.13);
+oval(craft,red,0,.52,-.72,.8,.58,1.35);
+oval(craft,rubber,0,.76,.35,.57,.24,1.16);
+oval(craft,navy,0,.93,.35,.48,.11,.99);
+for(const side of [-1,1]){
+ oval(craft,rubber,side*.73,.5,.5,.18,.07,.87);
+ curve(craft,orange,[[side*.93,.41,1.36],[side*.87,.57,.22],[side*.55,.84,-1.4]],.054);
+ oval(craft,white,side*.52,.51,1.63,.19,.04,.05);
+}
+mesh(craft,new THREE.TorusGeometry(.16,.06,8,24),silver,0,.12,1.72);
+oval(craft,rubber,0,.12,1.72,.15,.15,.06);
+curve(craft,rubber,[[-.85,1.5,-.51],[0,1.4,-.78],[.85,1.5,-.51]],.072);
+oval(craft,fur,0,1.19,.25,.49,.42,.49);
+oval(craft,blue,0,1.59,.18,.49,.55,.44);
+oval(craft,navy,0,1.34,.19,.5,.093,.46);
+oval(craft,navy,0,1.99,.13,.44,.105,.43);
+curve(craft,white,[[-.19,1.61,.598],[-.045,1.72,.625],[.08,1.62,.625],[.18,1.65,.599]],.029);
+for(const side of [-1,1]){
+ oval(craft,fur,side*.45,1.04,.02,.22,.26,.45);
+ oval(craft,sunFur,side*.55,.76,-.28,.17,.16,.33);
+ curve(craft,sunFur,[[side*.35,1.81,.12],[side*.6,1.58,-.06],[side*.65,1.53,-.51]],.135);
+ oval(craft,fur,side*.66,1.55,-.5,.15,.16,.17);
+}
+const face=new THREE.Group();
+craft.add(face);face.position.set(0,2.44,.05);
+oval(face,sunFur,0,0,0,.63,.61,.58);
+oval(face,rubber,0,.2,0,.62,.102,.58);
+for(const side of [-1,1]){
+ oval(face,fur,side*.46,.42,.035,.203,.27,.15).rotation.z=-side*.44;
+ oval(face,blush,side*.47,.43,.15,.14,.18,.065).rotation.z=-side*.44;
+ oval(face,cream,side*.23,-.17,.423,.326,.24,.162);
+ oval(face,white,side*.235,.034,.501,.16,.205,.095);
+ oval(face,ink,side*.23,.017,.583,.11,.153,.056);
+ oval(face,white,side*.23-.026,.078,.636,.038,.045,.02);
+ oval(face,rubber,side*.238,.372,.393,.25,.188,.106).rotation.x=-.53;
+ oval(face,silver,side*.238,.39,.441,.214,.16,.09).rotation.x=-.53;
+ oval(face,glass,side*.238,.414,.477,.183,.134,.09).rotation.x=-.53;
+ oval(face,white,side*.238-.06,.47,.54,.054,.022,.018).rotation.z=.34;
+}
+oval(face,ink,0,-.268,.566,.15,.123,.048);
+oval(face,blush,0,-.32,.596,.096,.053,.024);
+for(const side of [-1,1])oval(face,cream,side*.115,-.165,.57,.179,.104,.119);
+oval(face,ink,0,-.092,.682,.104,.07,.067);
+for(let i=0;i<3;i++)oval(face,sunFur,-.12+i*.11,.57,.01,.093,.182-i*.022,.11).rotation.z=.61;
+const tail=new THREE.Group();
+craft.add(tail);tail.position.set(-.03,1.12,.64);
+const curl=new THREE.CatmullRomCurve3([[0,0,0],[-.51,.1,.25],[-.78,.52,.33],[-.85,.94,.33],[-1.14,1.03,.22],[-1.31,.75,.19],[-1.24,.53,.2]].map(p=>new THREE.Vector3(...p)));
+const plume=new THREE.TubeGeometry(curl,48,1,24,false);
+const pos=plume.attributes.position;
+for(let i=0;i<=48;i++){
+ const u=i/48, center=curl.getPointAt(u);
+ const radius=.145*(1-u)+.28*Math.pow(Math.sin(Math.PI*u),.58);
+ for(let j=0;j<=24;j++){
+  const k=i*25+j, v=new THREE.Vector3().fromBufferAttribute(pos,k);
+  v.sub(center).multiplyScalar(radius*(1+.035*Math.sin(j*2.88+u*5))).add(center);
+  pos.setXYZ(k,v.x,v.y,v.z);
+ }
+}
+plume.computeVertexNormals();
+mesh(tail,plume,sunFur,0,0,0);
+const objects=[];
+const objectTemplates=new Map();
+function makeStaticVisual(type,medium){
+ const key=type+(medium?'Medium':'');
+ if(objectTemplates.has(key))return objectTemplates.get(key).clone(true);
+ const g=new THREE.Group();
+ if(type==='coin'){
+  const gold=new THREE.MeshBasicMaterial({color:0xff9600}),rim=new THREE.MeshBasicMaterial({color:0xffdf12});
+  mesh(g,new THREE.TorusGeometry(.46,.064,10,22),rim,0,0,0);
+  mesh(g,new THREE.CylinderGeometry(.46,.46,.16,32),gold,0,0,0).rotation.x=Math.PI/2;
+  const star=new THREE.Shape();
+  for(let i=0;i<10;i++){const a=i*Math.PI/5,r=i%2?.155:.31;star[i?'lineTo':'moveTo'](Math.sin(a)*r,Math.cos(a)*r)}
+  mesh(g,new THREE.ShapeGeometry(star),rim,0,0,.1);
+ }else{
+  const slope=new THREE.Group();g.add(slope);slope.rotation.x=.45;slope.position.y=.48;
+  const panel=new THREE.MeshBasicMaterial({color:medium?0xff7300:0xff9900});
+  mesh(slope,new THREE.BoxGeometry(2.85,.2,3.2),panel,0,0,0);
+  for(const side of [-1,1]){
+   mesh(slope,new THREE.BoxGeometry(.14,.28,3.2),red,side*1.35,0,0);
+   for(const z of [-.7,.3])mesh(slope,new THREE.BoxGeometry(1.19,.05,.38),white,side*.5,.11,z).rotation.y=-side*.46;
+  }
+ }
+ objectTemplates.set(key,g);return g.clone(true);
+}
+function makeObject(type,x,z,extra={}){const g=new THREE.Group();let radius=.8;
+ if(type==='coin'){g.add(makeStaticVisual(type,false));g.position.y=extra.y||.87;radius=.78}
+ if(type==='ramp'){g.add(makeStaticVisual(type,extra.medium));radius=1.5}
+ if(type==='tnt'||type==='shark'){
+  radius=type==='shark'?1.15:1.05;
+  g.position.y=type==='shark'?.15:.12;
+  g.scale.setScalar(type==='shark'?1.28:1.07);
+  const model=obstacleModel(type,STAGES[difficulty-1].variant);
+  model.name='obstacleVisual';g.add(model);
+ }
+ g.position.x=x;g.position.z=z;scene.add(g);const o={type,group:g,x,z,radius,hit:false,phase:Math.random()*6.28,...extra};objects.push(o);return o}
+let state='ready',score=0,lives=3,energy=100,streak=0,mult=1,coins=0,jumps=0,hits=0,highest=1,difficulty=1,shownDifficulty=0,elapsed=0,jumpTime=0,jumpDuration=0,invuln=0,boosting=false,spawnClock=0,worldTravel=0;
+const input={left:false,right:false,boost:false};let playerX=0;
+function multiplier(n){return n>=20?4:n>=10?3:n>=5?2:1}
+// Sprung-Zusatzmünzen: gleichmäßige Zufallsauswahl als Startwert; Gewichtung bleibt Balanceparameter.
+function randomCoinValue(){return [1,5,10][Math.floor(Math.random()*3)]}
+function difficultyText(level){return STAGES[level-1].label+' · LEVEL '+level}
+function updateStageHud(){const stage=STAGES[difficulty-1];$('difficultyLabel').textContent=difficultyText(difficulty);$('landscapeLabel').textContent=stage.name;$('difficultyLabel').parentElement.dataset.stage=String(difficulty)}
+function showDifficultyTransition(level){
+ const stage=STAGES[level-1];$('transitionStage').textContent=stage.label;$('transitionLevel').textContent='LEVEL '+level+' · '+stage.name.toUpperCase();
+ const el=$('difficultyTransition');el.classList.remove('show');void el.offsetWidth;el.classList.add('show');
+}
+function changeStage(next){
+ const previous=STAGES[difficulty-1];difficulty=next.id;
+ environment.select(next.id-1);
+ if(previous.variant!==next.variant){
+  // Change only visual children of existing hazards; their physics, hit state and positions stay intact.
+  for(const o of objects){
+   if(!isHazardType(o.type))continue;
+   const old=o.group.getObjectByName('obstacleVisual');
+   if(old)o.group.remove(old);
+   const model=obstacleModel(o.type,next.variant);model.name='obstacleVisual';o.group.add(model);
+  }
+ }
+ updateStageHud();shownDifficulty=difficulty;showDifficultyTransition(difficulty);
+}
+function hud(){$('score').textContent=score.toLocaleString('de-DE');$('lives').textContent='♥ '.repeat(lives).trim()||'–';$('streak').textContent=streak+' · x'+mult;$('boostText').textContent=Math.round(energy)+'%';$('boostFill').style.width=energy+'%';updateStageHud();shownDifficulty=difficulty}
+function clearObjects(){for(const o of objects)scene.remove(o.group);objects.length=0}
+function spawnTrackSection(){
+ const speed=14*(input.boost&&energy>0?2:1);
+ const activeHazards=objects.filter(o=>o.type==='shark'||o.type==='tnt').map(o=>({
+  type:o.type,x:o.x,z:o.group.position.z,radius:o.radius,phase:o.phase,speed:o.speed||0,range:o.range||0
+ }));
+ let plan=buildSectionPlan({difficulty,sectionLength:42});
+ const options={playerX,playerZ:craft.position.z,worldSpeed:speed,lateralSpeed:5.2,lateralBounds:5.3,nowMs:performance.now()};
+ if(!validateSectionPlan(plan,activeHazards,options))plan=createSafeFallbackSection({sectionLength:42,activeHazards,validationOptions:options});
+ for(const event of plan.events){
+  const z=SECTION_SPAWN_Z-event.offset;
+  if(event.kind==='coins'){
+   for(const coin of event.coins)makeObject('coin',coin.lane,z-(coin.delta||0),{value:coin.value});
+  }else if(event.kind==='ramp'){
+   makeObject('ramp',event.lane,z,{medium:event.medium});
+  }else if(event.kind==='hazard-coins'){
+   for(const h of (event.hazards||[event.hazard])){
+    if(h.type==='shark')makeObject('shark',h.lane,z,{speed:.4+Math.random()*.8,range:1.3,phase:Math.random()*6.28});
+    else makeObject('tnt',h.lane,z);
+   }
+   for(const coin of event.coins)makeObject('coin',coin.lane,z,{value:coin.value});
+  }
+ }
+}
+function startGame(){
+ document.body.classList.remove("ready","paused");
+ camera.position.set(0,8.5,18);camera.lookAt(0,1,-12);craft.rotation.set(0,0,0);
+ clearObjects();score=0;lives=3;energy=100;streak=0;mult=1;coins=0;jumps=0;hits=0;highest=1;difficulty=1;environment.select(0,true);$('difficultyTransition').classList.remove('show');elapsed=0;jumpTime=0;jumpDuration=0;invuln=0;boosting=false;spawnClock=0;worldTravel=0;playerX=0;craft.position.set(0,0,6);input.left=input.right=input.boost=false;state='countdown';introCourse();$('overlay').classList.add('hidden');$('hint').textContent='Startphase · bereit machen!';hud()}
+function setOverlay(title,text,button){$('overlayTitle').textContent=title;$('overlayText').textContent=text;$('start').textContent=button;$('overlay').classList.remove('hidden')}
+function pauseGame(){if(state==='playing'){state='paused';document.body.classList.add('paused');setOverlay('PAUSE','Dein Spielstand bleibt exakt erhalten.','WEITERFAHREN')}else if(state==='paused'){state='playing';document.body.classList.remove('paused');$('overlay').classList.add('hidden')}}
+$('start').addEventListener('click',()=>{if(state==='paused')pauseGame();else startGame()});
+$('pause').addEventListener('click',pauseGame);$('restart').addEventListener('click',()=>{if(state==='playing'||state==='paused'||state==='countdown'){startGame()}else startGame()});
+function bindHold(id,key){const el=$(id);const down=e=>{e.preventDefault();input[key]=true;try{el.setPointerCapture(e.pointerId)}catch{}};const up=e=>{e.preventDefault();input[key]=false};el.addEventListener('pointerdown',down);['pointerup','pointercancel','lostpointercapture'].forEach(n=>el.addEventListener(n,up))}
+bindHold('left','left');bindHold('right','right');bindHold('boost','boost');
+addEventListener('keydown',e=>{if(e.key==='ArrowLeft'||e.key==='a')input.left=true;if(e.key==='ArrowRight'||e.key==='d')input.right=true;if(e.code==='Space')input.boost=true;if(e.key==='Escape')pauseGame()});
+addEventListener('keyup',e=>{if(e.key==='ArrowLeft'||e.key==='a')input.left=false;if(e.key==='ArrowRight'||e.key==='d')input.right=false;if(e.code==='Space')input.boost=false});addEventListener('blur',()=>{input.left=input.right=input.boost=false});
+function removeObject(o){scene.remove(o.group);const i=objects.indexOf(o);if(i>=0)objects.splice(i,1)}
+function collect(o){streak++;mult=multiplier(streak);highest=Math.max(highest,mult);score+=o.value*mult;coins++;energy=Math.min(100,energy+(o.value===10?5:o.value===5?3:1));removeObject(o);hud()}
+function collide(o){if(invuln>0)return false;lives--;hits++;streak=0;mult=1;invuln=2;const label=o.type==='shark'?'HAI!':'TNT!';$('hitToast').textContent=label+'  −1 LEBEN';$('hitToast').classList.remove('show');$('hitFlash').classList.remove('active');void $('hitToast').offsetWidth;$('hitToast').classList.add('show');$('hitFlash').classList.add('active');$('hint').textContent='GETROFFEN! Kurz unverwundbar';setTimeout(()=>{if(state==='playing')$('hint').textContent='Sammle Münzen · weiche Gefahren aus'},1100);hud();if(lives<=0){state='over';input.left=input.right=input.boost=false;setOverlay('RUNDE BEENDET','Punkte: '+score+' · Münzen: '+coins+' · Sprünge: '+jumps+' · Kollisionen: '+hits+' · Höchster Multiplikator: x'+highest,'NEUE RUNDE')}return true}
+function resolveLanding(speed,dt,now){return resolveJumpLanding(objects,craft.position.z,playerX,speed,dt,now,()=>invuln,collide,()=>{score+=5;jumps++;hud()})}
+function update(dt,now){if(state!=='playing'&&state!=='countdown')return;
+ if(state==='countdown'){elapsed+=dt;playerX+=(Number(input.right)-Number(input.left))*dt*5.2;playerX=THREE.MathUtils.clamp(playerX,-5.3,5.3);craft.position.x=playerX;if(elapsed<3)return;dt=Math.max(0,elapsed-3);state='playing';elapsed=0;input.boost=false;spawnClock=3;if(dt<=0)return}
+ elapsed+=dt;const next=stageForSeconds(elapsed);if(next.id!==difficulty)changeStage(next);const activeBoost=input.boost&&energy>0&&state==='playing';boosting=activeBoost;const speed=14*(boosting?2:1);worldTravel+=dt*speed;
+ if(boosting)energy=Math.max(0,energy-dt*100/3);else energy=Math.min(100,energy+dt*20);
+ playerX+= (Number(input.right)-Number(input.left))*dt*5.2;playerX=THREE.MathUtils.clamp(playerX,-5.3,5.3);craft.position.x=playerX;craft.rotation.z=-(Number(input.right)-Number(input.left))*.12;
+ if(jumpTime>0){jumpTime=Math.max(0,jumpTime-dt);const p=1-jumpTime/jumpDuration;craft.position.y=Math.sin(p*Math.PI)*2.5;if(jumpTime===0){craft.position.y=0;resolveLanding(speed,dt,now)}}else craft.position.y=.04+Math.sin(now*.003)*.07;
+ if(invuln>0)invuln=Math.max(0,invuln-dt);
+ spawnClock+=dt;const sectionInterval=42/speed;if(spawnClock>=sectionInterval){spawnClock-=sectionInterval;spawnTrackSection()}
+ const snapshot=[...objects].sort((a,b)=>(a.type==='coin'?0:1)-(b.type==='coin'?0:1));for(const o of snapshot){o.group.position.z+=speed*dt;o.group.updateMatrixWorld(true);if(o.type==='shark'){o.group.position.x=o.x+Math.sin(now*.001*o.speed+o.phase)*o.range;o.group.rotation.y=Math.sin(now*.001*o.speed+o.phase)*.18}if(o.type==='coin')o.group.rotation.y=.46*Math.sin(now*.003+o.phase);
+ if(isHazardType(o.type)){const model=o.group.getObjectByName('obstacleVisual');if(model){model.position.y=.045*Math.sin(now*.003+o.phase);if(o.type==='shark'){const tail=model.getObjectByName('sharkTail');if(tail)tail.rotation.y=.23*Math.sin(now*.007+o.phase)}else{model.rotation.z=.035*Math.sin(now*.002+o.phase);model.rotation.y=.10*Math.sin(now*.0018+o.phase)}}}
+ const dz=Math.abs(o.group.position.z-craft.position.z),dx=Math.abs(o.group.position.x-playerX);
+ if(o.type==='coin'&&dz<1.6&&dx<1.05&&Math.abs(craft.position.y-o.group.position.y)<2.1){collect(o);continue}
+ if(o.type==='ramp'&&dz<1.4&&dx<1.55&&jumpTime<=0){jumpDuration=o.medium?2:1;jumpTime=jumpDuration;for(let i=0;i<(o.medium?2:1);i++)makeObject('coin',playerX,o.group.position.z-7-i*11,{value:randomCoinValue(),y:2.1});removeObject(o);continue}
+ if(isHazardType(o.type)&&jumpTime<=0){const touching=isHazardTouching(o,craft.position.z,playerX,0,0,now);const didCollide=updateHazardContact(o,touching,()=>invuln,collide);if(didCollide&&state==='over')return}
+ if(o.group.position.z>18)removeObject(o)}
+}
+// Spritzwasser folgt der Fahrtrichtung. Ein gemeinsamer Puffer für alle Tropfen.
+const sprayGeo=new THREE.BufferGeometry();
+const droplets=new THREE.BufferAttribute(new Float32Array(660*3),3);
+sprayGeo.setAttribute('position',droplets);
+const spray=new THREE.Points(sprayGeo,new THREE.ShaderMaterial({
+ transparent:true,depthWrite:false,
+ vertexShader:`void main(){
+ vec4 v=modelViewMatrix*vec4(position,1.);
+ gl_Position=projectionMatrix*v;
+ gl_PointSize=clamp(29./-v.z,1.,9.);}`,
+ fragmentShader:`void main(){float r=length(gl_PointCoord-.5);gl_FragColor=vec4(.9,1.,1.,.87*(1.-smoothstep(.22,.5,r)));}`
+}));
+spray.frustumCulled=false;scene.add(spray);
+const still=matchMedia('(prefers-reduced-motion: reduce)');
+let clock=0;
+function renderRide(dt){
+ const ready=state==='ready';
+ const active=state==='playing';
+ if(active||ready&&!still.matches)clock+=dt;
+ const u=waterMat.uniforms;
+ u.uTime.value=clock;u.travel.value=worldTravel;
+ u.rider.value=playerX;u.lift.value=Math.max(0,craft.position.y);
+ environment.update(active?dt:0,worldTravel);
+ face.rotation.y=ready?-.56+.055*Math.sin(clock*1.6):Math.PI+.18*craft.rotation.z;
+ tail.rotation.z=.046*Math.sin(clock*4);
+ if(ready)craft.position.y=.035*Math.sin(clock*2);
+ const dist=Math.max(11.5,5.1/camera.aspect);
+ camera.position.set(playerX*.86,dist*.506+craft.position.y*.52,6+dist);
+ camera.rotation.set(-.228-craft.position.y*.022,0,0);
+ spray.visible=craft.position.y<.33;
+ for(let i=0;i<droplets.count;i++){
+  const a=(i*.618034+clock*(boosting?2.6:1.55))%1;
+  const seed=(i*.31831)%1,b=(i*.75488)%1;
+  const x=i%4<2?.83+a*(.52+b*1.6):a*(.2+b*.79);
+  droplets.setXYZ(i,playerX+(i%2?1:-1)*x,.04+4*a*(1-a)*seed*(i%4<2?.87:.42),6+(i%4<2?.12:1.8)+a*(2.5+b*2.6));
+ }
+ droplets.needsUpdate=true;
+ const waiting=state==='countdown';
+ $('count').textContent=waiting?Math.ceil(3-elapsed):'';
+ $('seconds').textContent=waiting?0:Math.floor(elapsed);
+ $('coinCount').textContent=coins;
+ $('velocity').textContent=waiting?'0':boosting?'101':'50';
+ $('boost').style.setProperty('--charge',energy+'%');
+ renderer.render(scene,camera);
+}
+function introCourse(){
+ for(let i=0;i<7;i++)makeObject('coin',Math.min(3.8,i*.76),-6-i*5,{value:1});
+ makeObject('ramp',3.8,-39,{medium:true});
+}
+introCourse();
+let last=performance.now();
+function frame(now){
+ requestAnimationFrame(frame);
+ const dt=Math.min(Math.max(0,(now-last)/1000),.25);last=now;
+ const steps=Math.max(1,Math.ceil(dt/.04));for(let i=0;i<steps;i++)update(dt/steps,now-(steps-i-1)*dt/steps*1000);
+ craft.visible=!(invuln>0&&Math.floor(now/100)%2===0);
+ craft.position.x=playerX;
+ renderRide(dt);
+}
+requestAnimationFrame(frame);
+document.addEventListener('visibilitychange',()=>{last=performance.now();if(document.hidden){input.left=input.right=input.boost=false;if(state==='playing')pauseGame()}});
+function resize(){camera.aspect=innerWidth/innerHeight;camera.updateProjectionMatrix();renderer.setSize(innerWidth,innerHeight)}addEventListener('resize',resize);
+hud();
+</script>
+</body></html>

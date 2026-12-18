@@ -1,30 +1,26 @@
-# Squirrel Splash – erster Browser-Prototyp
+# Squirrel Splash – Testversion 31
 
-## Spielidee
-Ein eigenständiges, kleines Singleplayer-Jet-Ski-Spiel: Das Comic-Eichhörnchen Sammy fährt durch eine sonnige, tropische Küstenkulisse. Eine Runde dauert 60 Sekunden. Ziel ist es, möglichst viele Münzen einzusammeln.
+**Stand:** 18.12.2026 · einschließlich der zuletzt bestätigten Küstenkorrektur.
 
-## Steuerung
-- **Links / rechts:** über Touch-Schaltflächen am unteren Bildschirmrand oder Pfeiltasten / A und D.
-- **Gas:** erhöht die Geschwindigkeit.
-- **Bremsen:** reduziert die Geschwindigkeit.
-- **Springen:** erfolgt automatisch, wenn Sammy eine Schanze überfährt.
+## Spielen
 
-## Prototyp-Umfang
-- Eine selbst gezeichnete Canvas-Spielszene mit Wasserverlauf, Lichtreflexen, Küstenlinie und Palmen.
-- Eigenständig gezeichnetes Comic-Jet-Ski und Eichhörnchen.
-- Zufällig erscheinende Münzen und Schanzen.
-- Münzestand, Geschwindigkeitsanzeige, 60-Sekunden-Timer, Ergebnisansicht und Neustart.
-- Keine externen Bibliotheken, Fonts, Bild-, Audio- oder sonstigen Drittanbieter-Assets.
-- Für mobile Displays ausgelegt; Canvas-Pixelratio wird auf maximal 2 begrenzt, um die GPU-Last auf Mobilgeräten zu begrenzen.
+- [Aktuelle Testversion 31](../dist/v31/index.html)
+- [Öffentliche Spielseite (GitHub Pages, nach erfolgreicher Bereitstellung)](https://martymcfly1984teltow-arch.github.io/squirrel-splash-game/dist/v31/?v=31.1)
+- [Bereits veröffentlichte ChatGPT-Sites-Spielseite](https://squirrel-splash-21.enthusiastichelix.chatgpt.site/v31/)
 
-## Starten und testen
-Die Datei `index.html` ist der Einstiegspunkt. Für einen öffentlichen iPhone-Safari-Test muss das Repository über GitHub Pages oder einen anderen statischen HTTPS-Host veröffentlicht werden. Der Commit allein erzeugt noch keine öffentliche Spiel-URL.
+Sammy fährt automatisch auf seinem Jetski. Sammle schwimmende und fliegende Eicheln, nutze Schanzen, weiche Gefahren aus und überlebe mit drei Leben möglichst lange.
 
-## Bekannte Grenzen dieses ersten Prototyps
-- Die Grafik ist eine performante 2D-Canvas-Illustration mit pseudo-3D-Perspektive, kein echtes 3D-Modell.
-- Es gibt noch keine Kollisionen mit Hindernissen, Soundeffekte, Highscore-Speicherung oder einstellbare Schwierigkeitsgrade.
-- Die Darstellung und Performance müssen auf einem echten iPhone in Safari geprüft und bei Bedarf optimiert werden.
-- Die Schanzen- und Münzplatzierung ist zufallsbasiert; Balancing und Kollisionsgefühl sind noch Prototyp-Werte.
+- Mobil: links/rechts lenken, Boost gedrückt halten, Pause und Ton über die Schaltflächen.
+- Desktop: Pfeiltasten bzw. A/D, Leertaste für Boost, Escape für Pause.
+- Florida Keys (0–60 s), Miami Beach (60–120 s), Everglades (120–180 s), Gulf Coast Sunset (ab 180 s, endlos).
+- Eicheln: 75 % normal, 20 % Silber, 5 % Gold. Haie, TNT-Kisten, Alligatoren und seltene größere Kraken im Endlosbereich.
+- Neue Water-Shader, adaptive Reflexionen, Gischt, animierte 3D-Figur, Whee-Sprungjubel, musikalische Themen und kosmetischer Fortschritt. Dekorative Boote bleiben auf freien Wasserbahnen.
+- Fortschritt bleibt geräte-/browserlokal. Kein Konto, keine Online-Rangliste.
 
-## Rechte- und Lizenzprüfung
-Der Prototyp verwendet ausschließlich neu geschriebenen Code und direkt im Canvas gezeichnete, eigenständige Formen. Es werden keine externen Assets, Bibliotheken, Markenlogos oder fremden Spielinhalte eingebunden. „Squirrel Splash“ und „Sammy“ sind vorläufige Projektnamen; vor einer kommerziellen Veröffentlichung wäre eine gesonderte Markenrecherche sinnvoll. Dies ist eine technische Vorabkontrolle, keine Rechtsberatung oder Garantie weltweiter Rechtefreiheit.
+## Technik, Rechte und Prüfung
+
+Die statische Version läuft mit HTML/JavaScript und Three.js (WebGL); alle Laufzeitdateien befinden sich in `dist/`. Third-party-Lizenzhinweise zu Three.js bleiben in [dist/LICENSE.txt](../dist/LICENSE.txt) erhalten (MIT). Die eigenen prozeduralen Modelle und ursprünglichen Spielinhalte sowie die lokal generierten Musikloops sind Teil des Projekts. Keine kommerzielle Rechtegarantie oder Markenprüfung.
+
+125 automatisierte Tests der synchronisierten Spielversion bestanden. Der Nutzer bewertete die V31 einschließlich Küstenkorrektur positiv. Direkte iPhone-/FPS-Messung durch den Assistenten und GitHub-Pages-Auslieferung sind getrennt zu prüfen. Ein Commit allein beweist noch keine Pages-Veröffentlichung.
+
+Frühere Spielstände sind unter `dist/v22/` bis `dist/v30/` weiterhin vorhanden; ursprüngliche Prototypen bleiben ebenfalls im Repository.

@@ -1,0 +1,94 @@
+// Original procedural arcade sound. Nothing is downloaded or played before
+// a user gesture. Audio errors and unsupported devices never stop gameplay.
+const clamp=(v,lo,hi)=>Math.max(lo,Math.min(hi,v));
+const PREF='squirrel-splash-sound';
+function readPref(storage){try{return storage?.getItem(PREF)!=='off'}catch{return true}}
+export function createGameAudio({Context=globalThis.AudioContext||globalThis.webkitAudioContext,storage}={}){
+ let enabled=readPref(storage),ctx=null,master=null,engine=null,noise=null,liveVoices=0,ambienceActive=false;
+ function param(p,value,time=.07){if(!p||!ctx)return;try{p.setTargetAtTime(value,ctx.currentTime,time)}catch{p.value=value}}
+ function connectNoise(buffer,filterType,freq,gain){
+  const source=ctx.createBufferSource(),filter=ctx.createBiquadFilter(),volume=ctx.createGain();
+  source.buffer=buffer;source.loop=true;filter.type=filterType;filter.frequency.value=freq;volume.gain.value=0;
+  source.connect(filter);filter.connect(volume);volume.connect(master);source.start();
+  return {source,filter,volume,target:gain};
+ }
+ function setup(){
+  if(!Context)return false;
+  try{
+   ctx=new Context();
+   master=ctx.createGain();master.gain.value=enabled?.52:0;
+   const safety=ctx.createDynamicsCompressor();safety.threshold.value=-16;safety.knee.value=18;safety.ratio.value=5;safety.attack.value=.006;safety.release.value=.12;
+   master.connect(safety);safety.connect(ctx.destination);
+   noise=ctx.createBuffer(1,Math.floor(ctx.sampleRate*1.6),ctx.sampleRate);
+   const data=noise.getChannelData(0);let seed=92,smooth=0;
+   for(let i=0;i<data.length;i++){seed=(Math.imul(seed,1664525)+1013904223)|0;const r=(seed>>>0)/2147483648-1;smooth=.28*smooth+.72*r;data[i]=smooth*.63}
+   const vol=ctx.createGain(),filter=ctx.createBiquadFilter();filter.type='lowpass';filter.frequency.value=520;vol.gain.value=0;filter.Q.value=.7;
+   const low=ctx.createOscillator(),high=ctx.createOscillator(),sub=ctx.createOscillator(),highVol=ctx.createGain(),subVol=ctx.createGain();
+   low.type='sawtooth';low.frequency.value=52;high.type='triangle';high.frequency.value=104;sub.type='sine';sub.frequency.value=26;highVol.gain.value=.28;subVol.gain.value=.36;
+   low.connect(filter);high.connect(highVol);highVol.connect(filter);sub.connect(subVol);subVol.connect(filter);filter.connect(vol);vol.connect(master);
+   low.start();high.start();sub.start();
+   const water=connectNoise(noise,'bandpass',720,.17);water.filter.Q.value=.55;
+   const jet=connectNoise(noise,'highpass',240,.14);
+   engine={low,high,sub,filter,vol,water,jet};
+   return true;
+  }catch{ctx=null;master=null;engine=null;return false}
+ }
+ function unlock(){
+  if(!enabled)return false;
+  if(!ctx&&!setup())return false;
+  try{if(ctx.state!=='running')Promise.resolve(ctx.resume()).catch(()=>{});return true}catch{return false}
+ }
+ function setEnabled(on){
+  enabled=Boolean(on);try{storage?.setItem(PREF,enabled?'on':'off')}catch{}
+  if(enabled)unlock();if(master)param(master.gain,enabled?.52:0,.025);
+  return enabled;
+ }
+ function drive({active=false,boost=0,air=0,steer=0}={}){
+  ambienceActive=Boolean(active);
+  if(!ctx||!engine)return;
+  const b=clamp(boost,0,1),a=clamp(air,0,1),s=clamp(Math.abs(steer),0,1);
+  param(engine.low.frequency,49+33*b+13*a+4*s);param(engine.high.frequency,2*(49+33*b+13*a+4*s));param(engine.sub.frequency,(49+33*b+13*a+4*s)*.5);
+  param(engine.filter.frequency,470+630*b+180*a);param(engine.vol.gain,active?.16+.085*b:0);
+  param(engine.water.filter.frequency,650+900*b+190*s);param(engine.water.volume.gain,active?(.13+.085*b)*(1-.9*a):0);
+  param(engine.jet.volume.gain,active?(.032+.14*b)*(1-.6*a):0);
+ }
+ function allowed(){return enabled&&ctx?.state==='running'&&master&&liveVoices<20}
+ function tone(f0,f1,duration,volume,type='sine',delay=0){
+  if(!allowed())return;
+  try{
+   const t=ctx.currentTime+delay,osc=ctx.createOscillator(),gain=ctx.createGain();osc.type=type;
+   osc.frequency.setValueAtTime(Math.max(24,f0),t);osc.frequency.exponentialRampToValueAtTime(Math.max(24,f1),t+duration);
+   gain.gain.setValueAtTime(.0001,t);gain.gain.exponentialRampToValueAtTime(Math.max(.0002,volume),t+.009);gain.gain.exponentialRampToValueAtTime(.0001,t+duration);
+   osc.connect(gain);gain.connect(master);liveVoices++;
+   osc.onended=()=>{try{osc.disconnect();gain.disconnect()}catch{}liveVoices=Math.max(0,liveVoices-1)};
+   osc.start(t);osc.stop(t+duration+.012);
+  }catch{}
+ }
+ function burst(freq,duration,volume,type='lowpass',delay=0){
+  if(!allowed()||!noise)return;
+  try{
+   const t=ctx.currentTime+delay,source=ctx.createBufferSource(),filter=ctx.createBiquadFilter(),gain=ctx.createGain();
+   source.buffer=noise;filter.type=type;filter.Q.value=.65;filter.frequency.setValueAtTime(freq,t);filter.frequency.exponentialRampToValueAtTime(Math.max(40,freq*.34),t+duration);
+   gain.gain.setValueAtTime(.0001,t);gain.gain.exponentialRampToValueAtTime(volume,t+.008);gain.gain.exponentialRampToValueAtTime(.0001,t+duration);
+   source.connect(filter);filter.connect(gain);gain.connect(master);liveVoices++;
+   source.onended=()=>{try{source.disconnect();filter.disconnect();gain.disconnect()}catch{}liveVoices=Math.max(0,liveVoices-1)};
+   source.start(t,Math.random()*.6);source.stop(t+duration+.012);
+  }catch{}
+ }
+ function event(name,value=1){
+  if(!allowed())return;
+  if(name==='coin'){const pitch=value>=10?1100:value>=5?900:720;tone(pitch,pitch*1.36,.10,.18,'triangle');tone(pitch*1.50,pitch*1.72,.13,.10,'sine',.045)}
+  else if(name==='count'){tone(410,410,.13,.16,'triangle')}
+  else if(name==='go'){tone(660,870,.18,.18,'triangle');tone(870,1150,.19,.12,'sine',.09)}
+  else if(name==='boost'){burst(2200,.38,.16,'highpass');tone(95,240,.24,.14,'triangle')}
+  else if(name==='launch'){burst(2000,.26,.12,'bandpass');tone(240,570,.23,.14,'triangle')}
+  else if(name==='land'){burst(1350,.38,.25,'bandpass');tone(145,80,.15,.13,'sine')}
+  else if(name==='shark'){burst(900,.26,.22,'lowpass');tone(220,75,.22,.19,'triangle')}
+  else if(name==='tnt'){burst(550,.42,.28,'lowpass');tone(110,35,.30,.22,'sine')}
+  else if(name==='bonus'){[660,880,1100].forEach((p,i)=>tone(p,p*1.08,.15,.13,'triangle',i*.065))}
+  else if(name==='stage'){[494,659,784].forEach((p,i)=>tone(p,p,.20,.12,'triangle',i*.11))}
+  else if(name==='over'){[392,330,247].forEach((p,i)=>tone(p,p*.98,.31,.11,'triangle',i*.14))}
+ }
+ const api={unlock,setEnabled,drive,event,get enabled(){return enabled},get active(){return ambienceActive},get supported(){return Boolean(Context)}};
+ return api;
+}

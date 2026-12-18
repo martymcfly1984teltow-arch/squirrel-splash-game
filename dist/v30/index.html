@@ -1,0 +1,428 @@
+<!doctype html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
+<meta name="theme-color" content="#057d9b">
+<title>Squirrel Splash – Testversion 30</title>
+<style>
+*{box-sizing:border-box}
+body{margin:0;overflow:hidden;background:#249ff4;color:white;font:900 16px system-ui,sans-serif;touch-action:none;user-select:none;-webkit-user-select:none}
+canvas{display:block}
+.hud,.controls{position:fixed;left:50%;transform:translateX(-50%);width:min(96vw,740px);display:grid;pointer-events:none}
+.hud{top:max(10px,env(safe-area-inset-top));grid-template-columns:1fr 1fr;gap:6px;align-items:start}
+.hud>*:nth-child(even){justify-self:end}
+.meter,.pill,button{background:linear-gradient(160deg,#102a50eb,#113c63ce);border:1.6px solid #fff9;box-shadow:0 3px 7px #00467829,inset 0 1px #fff3;text-shadow:0 2px 2px #00224d66}
+.meter,.pill{width:max-content;border-radius:17px}
+.meter{display:flex;align-items:center;text-align:center;gap:.84em;font-size:clamp(13px,3.8vw,20px);padding:.44em 1em;line-height:1.12}
+.meter strong{display:block;font-size:1.83em;font-variant-numeric:tabular-nums}
+.acornIcon{display:block;position:relative;width:1.42em;height:1.58em;font-size:1.24em;transform:rotate(-18deg);border-radius:48% 48% 56% 56%;background:linear-gradient(100deg,#74401c,#e5af62 52%,#a35c27);box-shadow:inset 0 -3px 4px #69320e,0 2px 3px #041e3280;border:1px solid #f5cd91}
+.acornIcon:before{content:'';position:absolute;top:-.14em;left:-.06em;width:calc(100% + .12em);height:.65em;border-radius:58% 58% 28% 28%;background:repeating-linear-gradient(45deg,#76502e 0 3px,#966c42 3px 5px);border:1px solid #d5ab73}
+.acornIcon:after{content:'';position:absolute;top:-.41em;left:48%;width:.19em;height:.39em;border-radius:.08em;background:#a68651;transform:rotate(22deg)}
+.watch{position:relative;width:2em;height:2em;border:3px solid;border-radius:50%}
+.watch:before,.watch:after{content:'';position:absolute;left:45%;background:white}
+.watch:before{width:3px;height:40%;top:12%;box-shadow:0 -8px white}
+.watch:after{width:37%;height:3px;top:45%}
+#acornCount,b{color:#ffdc24}
+#lives{color:#ff7777}
+.pill{padding:.32em .9em;font-size:clamp(11px,3.2vw,16px)}
+.pill b{font-size:1.4em;line-height:.7}
+.controls{bottom:max(15px,env(safe-area-inset-bottom));grid-template-columns:1fr 1fr 1.24fr 1.33fr;gap:1.2vw;max-width:660px}
+button{color:white;cursor:pointer;font:950 clamp(12px,3.55vw,21px) system-ui;border-radius:clamp(18px,5vw,32px);pointer-events:auto;touch-action:none;padding:0 4px;box-shadow:inset 0 3px 3px #fff5,inset 0 -4px 1px #00236540,0 4px 9px #05366144;border:2px solid #ffffffbe}
+.controls button{height:clamp(48px,min(16vw,11vh),85px)}
+#left,#right{font-size:clamp(21px,6vw,36px);background:#143553bd}
+#pause,#restart{background:linear-gradient(#23b4ff,#0061df)}
+#boost,.primary{background:linear-gradient(#ffbd03,#ff6200);position:relative}
+#boost:after{content:'';position:absolute;bottom:12%;left:18%;height:4px;width:64%;border-radius:8px;background:linear-gradient(to right,#fff var(--charge),#81340577 var(--charge))}
+button:active{transform:translateY(3px);filter:brightness(1.2)}
+.overlay{position:fixed;inset:0;display:grid;place-items:center;text-align:center;background:#00254d70;backdrop-filter:blur(5px)}
+.card{background:#082c54ed;padding:24px;width:min(92vw,400px);border:2px solid #fffb;border-radius:32px}
+.card p{font-size:15px;line-height:1.55}
+.card button{padding:.91em 1.65em;display:block;margin:10px auto}
+.card h1{margin:0;font-size:30px}
+small{font-size:12px;letter-spacing:.13em}
+.stagePill{line-height:1.04;min-width:100px;max-width:62vw}.stagePill span{display:block}.stagePill #landscapeLabel{font-size:.78em;color:#d4f7ff;margin-top:3px;letter-spacing:.01em;font-weight:750}.stagePill[data-stage="4"]{border-color:#ffbf7f;color:#ffd9ac}
+.ready :is(.hud,.controls,#restart),.ready p{display:none}
+.ready .overlay{background:linear-gradient(transparent 74%,#013752aa);backdrop-filter:none}
+.ready .card{background:none;border:none;padding:0;width:100%;height:100%;display:flex;flex-direction:column;justify-content:end;align-items:center;padding-bottom:max(3vh,env(safe-area-inset-bottom))}
+.ready .primary{font-size:clamp(17px,2.7vh,25px);padding:.78em 2.4em;border-radius:50px;border:3px solid #fff7ce;box-shadow:inset 0 4px #fff6,0 4px #c34a00,0 7px #053454,0 10px 24px #06355788;margin-bottom:16px}
+.ready h1{top:max(5vh,env(safe-area-inset-top));position:absolute;font-size:min(15.8vw,9.3vh);line-height:.89;letter-spacing:-.055em;font-weight:1000;transform:rotate(-5deg) skew(-7deg);paint-order:stroke fill;-webkit-text-stroke:.115em #063958;filter:drop-shadow(0 .07em #063958) drop-shadow(0 .035em white) drop-shadow(0 .07em .08em #00577d66)}
+.ready h1 span{display:block;color:#ffcf20;font-size:1.22em}
+@media(max-height:520px){
+ .ready .card{justify-self:start;width:32%;justify-content:center}
+ .ready h1{position:static;font-size:4.5vw;margin-bottom:16px}
+ .ready .primary{padding:.7em 1.3em;font-size:15px}
+ .meter{font-size:12px}.pill{font-size:10px}.hud{gap:2px}
+ .controls{grid-template-columns:60px 60px 1fr 90px 100px}.controls button{font-size:14px}
+ #pause{grid-column:4}.card{padding:10px}.card button{font-size:14px}
+}
+
+#left,#right{font-size:0}
+#left:after,#right:after{content:'';display:inline-block;border:clamp(10px,3vw,16px) solid transparent;border-left:0;border-right:clamp(16px,5vw,25px) solid white}
+#right:after{transform:rotate(180deg)}
+#count{position:fixed;top:24%;width:100%;text-align:center;font-size:min(10vh,70px);pointer-events:none;color:#ffdc24;-webkit-text-stroke:3px #102e51;paint-order:stroke fill;text-shadow:0 4px #102e51}
+#restart{display:none}
+body.paused #restart{display:block}
+.hidden{display:none!important}.hitFlash{position:fixed;inset:0;pointer-events:none;opacity:0;background:radial-gradient(ellipse at center,transparent 35%,#ff252566 100%);z-index:5}.hitFlash.active{animation:hitPulse .48s ease-out}.hitToast{position:fixed;top:24%;left:50%;transform:translate(-50%,-10px) scale(.8);opacity:0;pointer-events:none;z-index:6;padding:12px 20px;border-radius:16px;background:#a91f2beF;border:2px solid #fff9;color:#fff;font-size:20px;font-weight:1000;letter-spacing:.06em;text-shadow:0 2px 5px #501018;box-shadow:0 8px 30px #001c2c88}.hitToast.show{animation:toastPop .95s ease-out}.difficultyTransition{position:fixed;z-index:7;top:clamp(105px,23vh,190px);left:50%;transform:translate(-50%,-12px) scale(.92);width:min(88vw,390px);padding:17px 20px;text-align:center;border:2px solid #ffffffd9;border-radius:20px;background:linear-gradient(135deg,#06384feF,#087f91f2);box-shadow:0 12px 40px #001c2c99;color:#fff;opacity:0;pointer-events:none;text-shadow:0 2px 6px #002b3b}.difficultyTransition.show{animation:levelPop 2.7s ease both}.difficultyTransition strong{display:block;font-size:clamp(25px,7vw,34px);font-weight:1000;letter-spacing:.08em}.difficultyTransition span{display:block;margin-top:3px;font-size:12px;font-weight:850;letter-spacing:.16em}@keyframes levelPop{0%,100%{opacity:0;transform:translate(-50%,-12px) scale(.92)}10%,82%{opacity:1;transform:translate(-50%,0) scale(1)}}@keyframes hitPulse{0%{opacity:0}18%{opacity:1}100%{opacity:0}}@keyframes toastPop{0%{opacity:0;transform:translate(-50%,-10px) scale(.75)}15%,70%{opacity:1;transform:translate(-50%,0) scale(1)}100%{opacity:0;transform:translate(-50%,-8px) scale(.95)}}
+.ready .overlay{background:linear-gradient(180deg,#032a4b69 0%,transparent 32%,transparent 58%,#002542c9 86%,#031f39 100%)}
+.ready .card{padding-bottom:max(27px,calc(env(safe-area-inset-bottom) + 18px));gap:5px}
+.ready h1{top:max(5vh,calc(env(safe-area-inset-top) + 13px));font-size:min(15.2vw,9.3vh);filter:drop-shadow(0 .07em #063958) drop-shadow(0 .035em white) drop-shadow(0 .10em .09em #06243a90)}
+.ready #overlayText{display:block;max-width:320px;margin:0 12px 4px;color:#edfcff;text-shadow:0 2px 6px #002642;font-size:clamp(13px,3.8vw,16px);font-weight:750;line-height:1.35}
+#bestLine{display:none}.ready #bestLine{display:flex;align-items:center;gap:7px;color:#fff4c2;background:#062544c9;border:1px solid #fff4bb66;border-radius:20px;padding:7px 14px;font-size:12px;letter-spacing:.035em;font-weight:800}
+#bestLine strong{color:#ffdc38;font-size:16px;font-variant-numeric:tabular-nums}
+.ready .primary{min-width:min(76vw,290px);margin:7px auto 8px;padding:.74em 1.7em;font-size:clamp(19px,5.7vw,27px);background:linear-gradient(#ffca30 0%,#ff9400 48%,#ff6717 100%);box-shadow:inset 0 3px #fff9,0 5px #b53b00,0 8px #063857,0 12px 25px #001c3aa0;text-shadow:0 2px 0 #ad4200}
+.ready small{color:#d9f7ff;letter-spacing:.13em;font-size:11px}
+#soundToggle{position:fixed;z-index:11;left:50%;top:max(11px,env(safe-area-inset-top));transform:translateX(-50%);padding:7px 10px;min-height:36px;border-radius:24px;font-size:12px;line-height:1.1;background:#0a2e4de8;box-shadow:0 3px 8px #00385254;border:1.5px solid #fff8}
+#soundToggle:active{transform:translateX(-50%) translateY(2px)}
+.ready #soundToggle{top:auto;bottom:max(13px,env(safe-area-inset-bottom));right:max(12px,env(safe-area-inset-right));left:auto;transform:none}
+.ready #soundToggle:active{transform:translateY(2px)}
+#speedOverlay{position:fixed;inset:0;pointer-events:none;z-index:2;opacity:var(--surge,0);background:radial-gradient(ellipse at 50% 43%,transparent 49%,#54e6ff25 77%,#d1fcff9c 112%);transition:opacity .10s linear;overflow:hidden}
+#speedOverlay:before,#speedOverlay:after{content:'';position:absolute;top:10%;bottom:4%;width:18%;background:repeating-linear-gradient(169deg,transparent 0 13%,#affbffbb 13.5% 14%,transparent 14.5% 23%);filter:drop-shadow(0 0 3px #12d6ff);clip-path:polygon(0 0,38% 0,100% 100%,0 100%)}
+#speedOverlay:before{left:0;transform:skewY(-12deg)}#speedOverlay:after{right:0;transform:scaleX(-1) skewY(-12deg)}
+body.boosting #boost{background:linear-gradient(#ffe15b,#ff7c15);box-shadow:0 0 20px #ffcf38b5,inset 0 3px #fff8,0 4px 9px #05366144;border-color:#fff8ba}
+body.boosting #velocity{color:#ffdf57}
+body.invulnerable #lives{text-shadow:0 0 9px #ff7b37;color:#ffb08d}
+.hud,.controls{z-index:3}.overlay{z-index:5}#count{z-index:4}
+.hitFlash{background:radial-gradient(ellipse at center,transparent 42%,#ff3e3050 100%);z-index:4}
+@media(max-height:520px){.ready .card{padding:10px 0 10px 18px;width:33%;gap:3px;justify-content:center}.ready h1{font-size:4.7vw;margin-bottom:8px}.ready #overlayText{font-size:11px}.ready .primary{min-width:0;font-size:14px;padding:.55em 1.2em;margin:4px auto}.ready #bestLine{font-size:10px;padding:4px 8px}.ready #bestLine strong{font-size:12px}.ready #soundToggle{bottom:8px;right:10px}}
+@media(prefers-reduced-motion:reduce){#speedOverlay:before,#speedOverlay:after{display:none}.hitFlash.active{animation:none}.hitToast.show{animation:toastPop .5s ease-out}}
+
+/* Smaller readouts; identical touch target dimensions to V25. */
+@media(min-height:521px){.meter{font-size:clamp(13px,3.55vw,19px)}.pill{font-size:clamp(11px,3vw,15px)}}
+#bonusToast{position:fixed;top:30%;left:50%;transform:translate(-50%,-10px);opacity:0;pointer-events:none;z-index:6;white-space:nowrap;padding:9px 16px;border:1.6px solid #fff8;border-radius:20px;background:#075e61eF;color:#ecffdf;box-shadow:0 6px 21px #042c4877;font-size:clamp(12px,3.8vw,18px);font-weight:950}
+#bonusToast.show{animation:toastPop 1.15s ease-out}
+
+/* Water on the virtual lens: small peripheral droplets only. Explicitly
+   below HUD and controls, with no background blur or hit-testing. */
+#lensSplash{position:fixed;inset:0;pointer-events:none;z-index:2;opacity:var(--wet,0);overflow:hidden}
+.lensDrop{position:absolute;left:var(--x);top:var(--y);width:clamp(8px,var(--w),22px);aspect-ratio:var(--ratio, .86);transform:translateY(var(--drift,0px)) rotate(var(--angle,0deg));border-radius:54% 46% 65% 35%/60% 48% 52% 40%;background:radial-gradient(ellipse at 29% 21%,#fffE 0 7%,transparent 23%),radial-gradient(ellipse at 59% 65%,#8dddf333 5%,#edfaff45 58%,#26536d60 93%);border:1px solid #e8fbff9c;box-shadow:inset -1px -1px 3px #0f45677a,0 1px 2px #28567560}
+@media(prefers-reduced-motion:reduce){#lensSplash{display:none!important}}
+</style>
+<script type="importmap">{"imports":{"three":"../three.module.js"}}</script>
+</head>
+<body class="ready">
+<div class="hud">
+ <div class="meter"><i class="acornIcon" aria-hidden="true"></i><div>EICHELN<strong id="acornCount">0</strong></div></div>
+ <div class="meter"><i class="watch"></i><div>ZEIT<strong id="seconds">0</strong></div></div>
+ <div class="pill"><span id="lives"></span> · <span id="score"></span> P</div>
+ <div class="pill"><b>ϟ</b> <span id="velocity">50</span> km/h</div>
+ <div class="pill stagePill"><span id="difficultyLabel"></span><span id="landscapeLabel"></span></div><div class="pill" id="streak"></div>
+</div>
+<div id="count"></div><div class="controls">
+ <button id="left" aria-label="Nach links">◀︎</button>
+ <button id="right" aria-label="Nach rechts">▶︎</button>
+ <button id="pause">PAUSE</button>
+ <button id="boost">BOOST ϟ</button>
+</div>
+<div id="overlay" class="overlay">
+ <div class="card">
+  <h1 id="overlayTitle">SQUIRREL <span>SPLASH</span></h1>
+  <p id="overlayText">Sammle Eicheln, springe über Rampen und weiche Haien, Alligatoren und TNT aus. Silber zählt 5, Gold 10 Punkte!</p>
+  <div id="bestLine">★ BESTLEISTUNG <strong id="bestScore">0</strong></div>
+  <button class="primary" id="start">LOS GEHT’S</button>
+  <button id="restart">NEUSTART</button>
+  <small>TESTVERSION 30</small>
+ </div>
+</div>
+<button id="soundToggle" type="button" aria-label="Ton einschalten oder ausschalten" aria-pressed="true">TON AN</button>
+<div id="speedOverlay" aria-hidden="true"></div>
+<div id="lensSplash" aria-hidden="true">
+ <i class="lensDrop" style="--x:7%;--y:31%;--w:4.2vw;--angle:-20deg"></i>
+ <i class="lensDrop" style="--x:16%;--y:47%;--w:2.4vw;--ratio:.73;--angle:16deg"></i>
+ <i class="lensDrop" style="--x:4%;--y:62%;--w:3.1vw;--angle:24deg"></i>
+ <i class="lensDrop" style="--x:86%;--y:29%;--w:3.6vw;--angle:32deg"></i>
+ <i class="lensDrop" style="--x:93%;--y:50%;--w:2.5vw;--ratio:.9;--angle:-18deg"></i>
+ <i class="lensDrop" style="--x:81%;--y:61%;--w:3.8vw;--ratio:.76;--angle:13deg"></i>
+</div>
+<div id="bonusToast" role="status" aria-live="polite"></div>
+<div hidden><span id="boostText"></span><span id="boostFill"></span><span id="hint"></span></div>
+<div class="hitFlash" id="hitFlash"></div><div class="hitToast" id="hitToast"></div><div class="difficultyTransition" id="difficultyTransition" aria-live="polite"><strong id="transitionStage">MITTEL</strong><span id="transitionLevel">LEVEL 2 · NEUE STUFE</span></div>
+<script type="module">
+import * as THREE from 'three';
+import {isHazardType,isHazardTouching,updateHazardContact,resolveJumpLanding} from './gameplay-variety.js';
+import {ACORN_TIERS,rollAcornTier,isSwimmingHazard,diversifyHazards,validatorHazard,hazardLabel} from './gameplay-variety.js';
+import {animateCreature} from './creatures.js';
+import {chooseRouteSection} from './route-variations.js';
+import {stageForSeconds,STAGES,SECTION_SPAWN_Z} from '../v23/stages.js';
+import {obstacleModel,preloadObstacles} from './obstacles.js';
+import {createCourseEnvironment} from './environment.js';
+import {createSunnyPlayer} from './sunny-player.js';
+import {createGameAudio} from './audio.js';
+import {createRideEffects,jumpPose} from './effects.js';
+import {applyBonus,rideCameraDistance,createRenderBudget} from './course-upgrades.js';
+import {makeRampVisual,makeBonusVisual,addContactShadow,createRain,makeBuoyVisual} from './visual-upgrades.js';
+import {acornModel,createAcornRipple,acornMotion,canCollectAcorn} from './acorn.js';
+import {createCoastalLife} from './coastal-life.js';
+import {swellHeight} from './ocean-motion.js';
+import {createSharkWake,animateShark} from './shark-motion.js';
+import {createSammyAnimation,createLensSplash} from './ride-animation.js';
+import {createUnderwaterView} from './underwater-view.js';
+import {attachPremiumReflections} from './premium-lighting.js';
+const $=id=>document.getElementById(id);
+let storage;try{storage=globalThis.localStorage}catch{}
+const audio=createGameAudio({storage});
+let best=0;try{best=Math.max(0,Number(storage?.getItem('squirrel-splash-best-v30'))||0,Number(storage?.getItem('squirrel-splash-best-v29'))||0,Number(storage?.getItem('squirrel-splash-best-v28'))||0,Number(storage?.getItem('squirrel-splash-best-v27'))||0)}catch{}
+$('bestScore').textContent=best.toLocaleString('de-DE');
+function syncSound(){const button=$('soundToggle');button.textContent=audio.enabled?'TON AN':'TON AUS';button.setAttribute?.('aria-pressed',String(audio.enabled));if(!audio.supported){button.textContent='OHNE TON';button.disabled=true}}
+syncSound();$('soundToggle').addEventListener('click',()=>{audio.setEnabled(!audio.enabled);syncSound()});
+const scene=new THREE.Scene();scene.background=new THREE.Color(0x2a9fee);scene.fog=new THREE.Fog(0x9be8ed,48,178);
+const camera=new THREE.PerspectiveCamera(54,innerWidth/innerHeight,.1,220);camera.position.set(0,8.5,18);camera.lookAt(0,1,-12);
+let renderer;
+try{renderer=new THREE.WebGLRenderer({antialias:true,powerPreference:'high-performance'})}
+catch(error){
+ document.body.classList.remove('ready');
+ $('overlayTitle').textContent='3D NICHT VERFÜGBAR';$('overlayText').textContent='Dein Browser konnte WebGL nicht starten. Bitte öffne das Spiel in Safari oder Chrome auf einem 3D-fähigen Gerät.';$('start').textContent='ERNEUT VERSUCHEN';$('start').addEventListener('click',()=>location.reload());document.querySelector('.hud').classList.add('hidden');document.querySelector('.controls').classList.add('hidden');throw error;
+}
+const renderBudget=createRenderBudget(devicePixelRatio||1);renderer.setPixelRatio(renderBudget.ratio);renderer.setSize(innerWidth,innerHeight);renderer.outputColorSpace=THREE.SRGBColorSpace;renderer.toneMapping=THREE.ACESFilmicToneMapping;renderer.toneMappingExposure=1.12;document.body.appendChild(renderer.domElement);
+const hemisphere=new THREE.HemisphereLight(0xe4fdff,0x14546a,2.35);scene.add(hemisphere);const sun=new THREE.DirectionalLight(0xffedc1,3.0);sun.position.set(-12,22,8);scene.add(sun);const fillLight=new THREE.DirectionalLight(0x8deaff,1.05);fillLight.position.set(12,9,-18);scene.add(fillLight);
+const environment=createCourseEnvironment(scene,sun,fillLight,hemisphere);
+const waterMat=environment.waterMat;
+const underwater=createUnderwaterView(renderer,waterMat);underwater.resize(innerWidth,innerHeight,renderBudget.ratio);
+const reflectionsSupported=renderer.extensions?.has?.('EXT_color_buffer_float')!==false;
+const reflect=root=>attachPremiumReflections(root,{supported:reflectionsSupported});
+for(const w of environment.worlds)reflect(w.root);
+const fx=createRideEffects(scene);
+const rain=createRain(scene);
+const coastal=createCoastalLife(scene);
+preloadObstacles();
+
+// Selected A+A design: separate animated player model, same simulation origin.
+const {craft,head:face,tail,rider}=createSunnyPlayer();
+const sammyAnimation=createSammyAnimation({head:face,tail,rider});
+const lens=createLensSplash($('lensSplash'));
+reflect(craft);scene.add(craft);craft.position.z=6;
+const objects=[];
+const objectTemplates=new Map();
+function makeStaticVisual(type,style=''){
+ const key=type+'|'+style;
+ if(objectTemplates.has(key))return objectTemplates.get(key).clone(true);
+ let g=new THREE.Group();
+ if(type==='acorn')g=acornModel(style);
+ else if(type==='ramp')g=makeRampVisual(style);
+ else if(type==='bonus')g=makeBonusVisual(style);
+ else if(type==='buoy')g=makeBuoyVisual(style);
+ reflect(g);
+ objectTemplates.set(key,g);return g.clone(true);
+}
+function makeObject(type,x,z,extra={}){const g=new THREE.Group();let radius=.8;
+ if(type==='acorn'){
+  const tier=extra.tier||rollAcornTier();
+  extra={...extra,tier,value:ACORN_TIERS[tier].value};
+  const model=makeStaticVisual(type,tier);model.name='acornVisual';model.position.y=extra.airborne?2.35:.43;g.add(model);
+  if(!extra.airborne)g.add(createAcornRipple());radius=.78;
+ }
+ if(type==='ramp'){g.add(makeStaticVisual(type,extra.style||(extra.medium?'flight':'sport')));addContactShadow(g,3.8,4.4);radius=1.5}
+ if(type==='bonus'){g.add(makeStaticVisual(type,extra.bonusType));g.position.y=1.18;radius=.95}
+ if(type==='buoy'){g.add(makeStaticVisual(type,extra.style));g.position.y=.12;radius=0}
+ if(isHazardType(type)){
+  radius=type==='kraken'?1.7:isSwimmingHazard(type)?1.15:1.05;
+  g.position.y=isSwimmingHazard(type)?.15:.12;
+  g.scale.setScalar(type==='kraken'?1.39:isSwimmingHazard(type)?1.28:1.07);
+  const model=obstacleModel(type,STAGES[difficulty-1].variant);
+  model.name='obstacleVisual';reflect(model);g.add(model);addContactShadow(g,type==='kraken'?3.95:isSwimmingHazard(type)?2.9:2.55,type==='kraken'?3.95:isSwimmingHazard(type)?4.1:2.55,g.position.y/g.scale.y);
+  if(type!=='tnt'){const wake=createSharkWake(g.position.y,g.scale.y);if(type==='kraken'){wake.scale.set(4.5,1,4.5);wake.position.z=0;}g.add(wake);}
+ }
+ g.position.x=x;g.position.z=z;scene.add(g);const o={type,group:g,x,z,radius,hit:false,phase:Math.random()*6.28,...(isSwimmingHazard(type)?{speed:.8,range:1.3}:{}),...extra};
+ if(type==='shark'){
+  const p=animateShark(g.getObjectByName('obstacleVisual'),g.getObjectByName('sharkSurfaceWake'),craft.position.z-z,elapsed,o.phase,g.position.y,g.scale.y);
+  o.surfaced=p.surfaced;o.surfaceSprayDone=false;
+ }
+ objects.push(o);return o}
+let state='ready',score=0,lives=3,energy=100,streak=0,mult=1,acorns=0,jumps=0,hits=0,highest=1,difficulty=1,shownDifficulty=0,elapsed=0,jumpTime=0,jumpDuration=0,invuln=0,boosting=false,spawnClock=0,worldTravel=0,sectionNumber=0;
+const input={left:false,right:false,boost:false};let playerX=0;
+let countdownCue=3,lastBoostSound=-10,audioTick=0,audioActive=false,lastBoostMode=false,lastInvulnerable=false;
+function multiplier(n){return n>=20?4:n>=10?3:n>=5?2:1}
+function difficultyText(level){return STAGES[level-1].label+' · LEVEL '+level}
+function updateStageHud(){const stage=STAGES[difficulty-1];$('difficultyLabel').textContent=difficultyText(difficulty);$('landscapeLabel').textContent=stage.name;$('difficultyLabel').parentElement.dataset.stage=String(difficulty)}
+function showDifficultyTransition(level){
+ const stage=STAGES[level-1];$('transitionStage').textContent=stage.label;$('transitionLevel').textContent='LEVEL '+level+' · '+stage.name.toUpperCase();
+ const el=$('difficultyTransition');el.classList.remove('show');void el.offsetWidth;el.classList.add('show');
+}
+function changeStage(next){
+ const previous=STAGES[difficulty-1];difficulty=next.id;
+ environment.select(next.id-1);
+ if(previous.variant!==next.variant){
+  // Change only visual children of existing hazards; their physics, hit state and positions stay intact.
+  for(const o of objects){
+   if(!isHazardType(o.type))continue;
+   const old=o.group.getObjectByName('obstacleVisual');
+   if(old)o.group.remove(old);
+   const model=obstacleModel(o.type,next.variant);model.name='obstacleVisual';reflect(model);o.group.add(model);
+  }
+ }
+ updateStageHud();shownDifficulty=difficulty;showDifficultyTransition(difficulty);audio.event('stage');
+}
+function hud(){$('score').textContent=score.toLocaleString('de-DE');$('lives').textContent='♥ '.repeat(lives).trim()||'–';$('streak').textContent=streak+' · x'+mult;$('boostText').textContent=Math.round(energy)+'%';$('boostFill').style.width=energy+'%';updateStageHud();shownDifficulty=difficulty}
+function clearObjects(){for(const o of objects)scene.remove(o.group);objects.length=0;underwater.reset()}
+function spawnTrackSection(){
+ const speed=14*(input.boost&&energy>0?2:1);
+ const activeHazards=objects.filter(o=>isHazardType(o.type)).map(o=>validatorHazard({
+  type:o.type,x:o.x,z:o.group.position.z,radius:o.radius,phase:o.phase,speed:o.speed||0,range:o.range||0
+ }));
+ const options={playerX,playerZ:craft.position.z,worldSpeed:speed,lateralSpeed:5.2,lateralBounds:5.3,nowMs:performance.now()};
+ const plan=chooseRouteSection({difficulty,sectionNumber:++sectionNumber,activeHazards,validationOptions:options});
+ if(plan.marker)for(const side of [-1,1])makeObject('buoy',side*7.7,SECTION_SPAWN_Z+2,{style:plan.marker});
+ for(const event of plan.events){
+  const z=SECTION_SPAWN_Z-event.offset;
+  if(event.kind==='coins'){
+   for(const coin of event.coins)makeObject('acorn',coin.lane,z-(coin.delta||0),{});
+   if(event.bonus)makeObject('bonus',event.bonus.lane,z-event.bonus.delta,{bonusType:event.bonus.type});
+  }else if(event.kind==='ramp'){
+   makeObject('ramp',event.lane,z,{medium:event.medium,style:event.style});
+  }else if(event.kind==='hazard-coins'){
+   for(const h of diversifyHazards(event.hazards||[event.hazard],difficulty,objects.some(o=>o.type==='kraken'))){
+    if(isSwimmingHazard(h.type))makeObject(h.type,h.lane,z,{speed:.4+Math.random()*.8,range:1.3,phase:Math.random()*6.28});
+    else makeObject(h.type,h.lane,z);
+   }
+   for(const coin of event.coins)makeObject('acorn',coin.lane,z,{});
+  }
+ }
+}
+function startGame(){
+ audio.unlock();audio.drive({active:false});audio.event('count');fx.reset();lens.reset();sammyAnimation.reset();clock=0;countdownCue=3;lastBoostSound=-10;audioTick=0;audioActive=false;
+ camera.fov=54;camera.updateProjectionMatrix();lastBoostMode=false;lastInvulnerable=false;
+ document.body.classList.remove("ready","paused","boosting","invulnerable");
+ $('speedOverlay').style.setProperty('--surge','0');
+ camera.position.set(0,8.5,18);camera.lookAt(0,1,-12);craft.rotation.set(0,0,0);
+ clearObjects();score=0;lives=3;energy=100;streak=0;mult=1;acorns=0;jumps=0;hits=0;highest=1;difficulty=1;environment.select(0,true);$('difficultyTransition').classList.remove('show');elapsed=0;jumpTime=0;jumpDuration=0;invuln=0;boosting=false;spawnClock=0;worldTravel=0;sectionNumber=0;$('bonusToast').classList.remove('show');playerX=0;craft.position.set(0,0,6);input.left=input.right=input.boost=false;state='countdown';introCourse();$('overlay').classList.add('hidden');$('hint').textContent='Startphase · bereit machen!';hud()}
+function setOverlay(title,text,button){$('overlayTitle').textContent=title;$('overlayText').textContent=text;$('start').textContent=button;$('overlay').classList.remove('hidden')}
+function pauseGame(){if(state==='playing'){state='paused';input.left=input.right=input.boost=false;audio.drive({active:false});document.body.classList.add('paused');setOverlay('PAUSE','Dein Spielstand bleibt exakt erhalten.','WEITERFAHREN')}else if(state==='paused'){audio.unlock();state='playing';document.body.classList.remove('paused');$('overlay').classList.add('hidden')}}
+$('start').addEventListener('click',()=>{if(state==='paused')pauseGame();else startGame()});
+$('pause').addEventListener('click',pauseGame);$('restart').addEventListener('click',()=>{if(state==='playing'||state==='paused'||state==='countdown'){startGame()}else startGame()});
+function bindHold(id,key){const el=$(id);const down=e=>{e.preventDefault();audio.unlock();input[key]=true;try{el.setPointerCapture(e.pointerId)}catch{}};const up=e=>{e.preventDefault();input[key]=false};el.addEventListener('pointerdown',down);['pointerup','pointercancel','lostpointercapture'].forEach(n=>el.addEventListener(n,up))}
+bindHold('left','left');bindHold('right','right');bindHold('boost','boost');
+addEventListener('keydown',e=>{if(e.key==='ArrowLeft'||e.key==='a')input.left=true;if(e.key==='ArrowRight'||e.key==='d')input.right=true;if(e.code==='Space')input.boost=true;if(e.key==='Escape')pauseGame()});
+addEventListener('keyup',e=>{if(e.key==='ArrowLeft'||e.key==='a')input.left=false;if(e.key==='ArrowRight'||e.key==='d')input.right=false;if(e.code==='Space')input.boost=false});addEventListener('blur',()=>{input.left=input.right=input.boost=false});
+function removeObject(o){scene.remove(o.group);const i=objects.indexOf(o);if(i>=0)objects.splice(i,1)}
+function collect(o){audio.event('acorn',o.value);fx.trigger('acorn',o.group.position.x,o.group.getObjectByName('acornVisual').position.y,o.group.position.z,still.matches);if(o.tier!=='brown'){const toast=$('bonusToast');toast.textContent=(o.tier==='gold'?'GOLDENE EICHEL':'SILBERNE EICHEL')+'  +'+(o.value*multiplier(streak+1))+' P';toast.classList.remove('show');void toast.offsetWidth;toast.classList.add('show');}streak++;mult=multiplier(streak);highest=Math.max(highest,mult);score+=o.value*mult;acorns++;energy=Math.min(100,energy+(o.value===10?5:o.value===5?3:1));removeObject(o);hud()}
+function collectBonus(o){
+ const reward=applyBonus(o.bonusType,{lives,energy,score});({lives,energy,score}=reward);
+ audio.event('bonus');fx.trigger('acorn',o.group.position.x,o.group.position.y,o.group.position.z,still.matches);
+ const toast=$('bonusToast');toast.textContent=reward.message;toast.classList.remove('show');void toast.offsetWidth;toast.classList.add('show');
+ removeObject(o);hud();
+}
+function collide(o){if(invuln>0)return false;audio.event(o.type==='tnt'?'tnt':'shark');fx.trigger('hit',playerX,Math.max(.15,craft.position.y),craft.position.z,still.matches);lives--;hits++;streak=0;mult=1;invuln=2;const label=hazardLabel(o.type);$('hitToast').textContent=label+'  −1 LEBEN';$('hitToast').classList.remove('show');$('hitFlash').classList.remove('active');void $('hitToast').offsetWidth;$('hitToast').classList.add('show');$('hitFlash').classList.add('active');$('hint').textContent='GETROFFEN! Kurz unverwundbar';setTimeout(()=>{if(state==='playing')$('hint').textContent='Sammle Eicheln · weiche Gefahren aus'},1100);hud();if(lives<=0){state='over';input.left=input.right=input.boost=false;audio.drive({active:false});audio.event('over');if(score>best){best=score;try{storage?.setItem('squirrel-splash-best-v30',String(best))}catch{}$('bestScore').textContent=best.toLocaleString('de-DE')}setOverlay('RUNDE BEENDET','Punkte: '+score+' · Bestleistung: '+best+' · Eicheln: ' +acorns+' · Sprünge: '+jumps+' · Kollisionen: '+hits,'NEUE RUNDE')}return true}
+function resolveLanding(speed,dt,now){return resolveJumpLanding(objects,craft.position.z,playerX,speed,dt,now,()=>invuln,collide,()=>{score+=5;jumps++;hud()})}
+function update(dt,now){if(state!=='playing'&&state!=='countdown')return;
+ if(state==='countdown'){elapsed+=dt;const cue=Math.max(0,Math.ceil(3-elapsed));if(cue>0&&cue!==countdownCue){audio.event('count');countdownCue=cue}playerX+=(Number(input.right)-Number(input.left))*dt*5.2;playerX=THREE.MathUtils.clamp(playerX,-5.3,5.3);craft.position.x=playerX;if(elapsed<3)return;dt=Math.max(0,elapsed-3);state='playing';elapsed=0;input.boost=false;spawnClock=3;audio.event('go');if(dt<=0)return}
+ elapsed+=dt;const next=stageForSeconds(elapsed);if(next.id!==difficulty)changeStage(next);const activeBoost=input.boost&&energy>0&&state==='playing';if(activeBoost&&!boosting&&elapsed-lastBoostSound>.42){audio.event('boost');lastBoostSound=elapsed}boosting=activeBoost;const speed=14*(boosting?2:1);worldTravel+=dt*speed;
+ if(boosting)energy=Math.max(0,energy-dt*100/3);else energy=Math.min(100,energy+dt*20);
+ playerX+= (Number(input.right)-Number(input.left))*dt*5.2;playerX=THREE.MathUtils.clamp(playerX,-5.3,5.3);craft.position.x=playerX;craft.rotation.z=-(Number(input.right)-Number(input.left))*.12;
+ if(jumpTime>0){jumpTime=Math.max(0,jumpTime-dt);const p=1-jumpTime/jumpDuration;craft.position.y=Math.sin(p*Math.PI)*2.5;if(jumpTime===0){craft.position.y=0;fx.trigger('land',playerX,.06,craft.position.z,still.matches);lens.trigger(still.matches);audio.event('land');resolveLanding(speed,dt,now)}}else craft.position.y=.04+Math.sin(now*.003)*.07;
+ if(invuln>0)invuln=Math.max(0,invuln-dt);
+ spawnClock+=dt;const sectionInterval=42/speed;if(spawnClock>=sectionInterval){spawnClock-=sectionInterval;spawnTrackSection()}
+ const snapshot=[...objects].sort((a,b)=>(a.type==='acorn'||a.type==='bonus'?0:1)-(b.type==='acorn'||b.type==='bonus'?0:1));for(const o of snapshot){o.group.position.z+=speed*dt;o.group.updateMatrixWorld(true);if(isSwimmingHazard(o.type)){o.group.position.x=o.x+Math.sin(now*.001*o.speed+o.phase)*o.range;o.group.rotation.y=Math.sin(now*.001*o.speed+o.phase)*.18}if(o.type==='acorn'){const model=o.group.getObjectByName('acornVisual'),pose=acornMotion(o.airborne,o.phase,elapsed);model.position.y=pose.y+(o.airborne?0:swellHeight(o.group.position.x,o.group.position.z,clock,worldTravel,environment.weather.wind,waterMat.uniforms.waveStrength.value));model.rotation.set(.08,pose.yaw,pose.roll)}if(o.type==='bonus'){o.group.rotation.y=.75*Math.sin(now*.002+o.phase);o.group.position.y=1.18+.10*Math.sin(now*.005+o.phase)}
+ if(o.type==='buoy'){o.group.position.y=.10+swellHeight(o.x,o.group.position.z,clock,worldTravel,environment.weather.wind,waterMat.uniforms.waveStrength.value);o.group.rotation.z=.055*Math.sin(elapsed*2.1+o.phase)}
+ if(isHazardType(o.type)){
+  const model=o.group.getObjectByName('obstacleVisual');
+  if(model&&o.type==='shark'){
+   const distance=craft.position.z-o.group.position.z;
+   const p=animateShark(model,o.group.getObjectByName('sharkSurfaceWake'),distance,elapsed,o.phase,o.group.position.y,o.group.scale.y);
+   if(!o.surfaceSprayDone&&distance<49&&distance>12&&p.surfaced>.73&&o.surfaced<=.73){
+    fx.trigger('surface',o.group.position.x,.08,o.group.position.z,still.matches);o.surfaceSprayDone=true;
+   }
+   o.surfaced=p.surfaced;
+  }else if(model&&(o.type==='alligator'||o.type==='kraken')){
+   animateCreature(model,o.type,elapsed,o.phase);
+  }else if(model){
+   model.position.y=.045*Math.sin(now*.003+o.phase);model.rotation.z=.035*Math.sin(now*.002+o.phase);model.rotation.y=.10*Math.sin(now*.0018+o.phase);
+  }
+ }
+ const dz=Math.abs(o.group.position.z-craft.position.z),dx=Math.abs(o.group.position.x-playerX);
+ if(o.type==='acorn'&&canCollectAcorn({airborne:o.airborne,x:o.group.position.x,z:o.group.position.z,y:o.group.getObjectByName('acornVisual').position.y},{playerX,playerZ:craft.position.z,playerY:craft.position.y,jumping:jumpTime>0})){collect(o);continue}
+ if(o.type==='bonus'&&dz<1.6&&dx<1.15&&Math.abs(craft.position.y-o.group.position.y)<2.1){collectBonus(o);continue}
+ if(o.type==='ramp'&&dz<1.4&&dx<1.55&&jumpTime<=0){jumpDuration=o.medium?2:1;jumpTime=jumpDuration;fx.trigger('launch',playerX,.08,craft.position.z,still.matches);audio.event('launch');for(let i=0;i<(o.medium?2:1);i++)makeObject('acorn',playerX,o.group.position.z-(o.medium?11+i*9:8),{airborne:true});removeObject(o);continue}
+ if(isHazardType(o.type)&&jumpTime<=0){const touching=isHazardTouching(o,craft.position.z,playerX,0,0,now);const didCollide=updateHazardContact(o,touching,()=>invuln,collide);if(didCollide&&state==='over')return}
+ if(o.group.position.z>18)removeObject(o)}
+}
+// Spritzwasser folgt der Fahrtrichtung. Ein gemeinsamer Puffer für alle Tropfen.
+const sprayGeo=new THREE.BufferGeometry();
+const droplets=new THREE.BufferAttribute(new Float32Array(660*3),3);
+sprayGeo.setAttribute('position',droplets);
+const spray=new THREE.Points(sprayGeo,new THREE.ShaderMaterial({
+ transparent:true,depthWrite:false,
+ vertexShader:`void main(){
+ vec4 v=modelViewMatrix*vec4(position,1.);
+ gl_Position=projectionMatrix*v;
+ gl_PointSize=clamp(34./-v.z,1.,8.);}`,
+ fragmentShader:`void main(){float r=length(gl_PointCoord-.5);gl_FragColor=vec4(.86,.98,1.,.78*(1.-smoothstep(.12,.5,r)));}`
+}));
+spray.frustumCulled=false;scene.add(spray);
+const still=matchMedia('(prefers-reduced-motion: reduce)');
+let clock=0;
+function renderRide(dt){
+ const ready=state==='ready';
+ const active=state==='playing',reduced=still.matches;
+ if(active||ready&&!reduced)clock+=dt;
+ const e=fx.update({dt:active||state==='over'?dt:0,active,boosting,x:playerX,y:Math.max(0,craft.position.y),z:craft.position.z,reduced});
+ const surge=active?e.blend:0,mode=active&&boosting;
+ if(mode!==lastBoostMode){document.body.classList[mode?'add':'remove']('boosting');lastBoostMode=mode}
+ const protectedMode=invuln>0&&active;
+ if(protectedMode!==lastInvulnerable){document.body.classList[protectedMode?'add':'remove']('invulnerable');lastInvulnerable=protectedMode}
+ $('speedOverlay').style.setProperty('--surge',String(surge*(reduced?.35:.85)));
+ audioTick+=dt;if(audioTick>=.075||audioActive!==active){audioTick=0;audioActive=active;audio.drive({active,boost:surge,air:Math.min(1,Math.max(0,craft.position.y)/2.5),steer:Number(input.right)-Number(input.left)})}
+ const targetFov=54+(reduced?0:surge*4.5);
+ if(Math.abs(camera.fov-targetFov)>.02){camera.fov=targetFov;camera.updateProjectionMatrix()}
+ if(!ready){
+  const progress=jumpDuration>0?1-jumpTime/jumpDuration:0;
+  craft.rotation.x=(jumpTime>0?jumpPose(progress):0)+(reduced?0:.056*surge-.075*(e.land/.27)*Math.sin(e.land*12));
+  craft.rotation.z=-(Number(input.right)-Number(input.left))*.12+(reduced?0:.14*(e.recoil/.4)*Math.sin(e.recoil*25));
+ }
+ const u=waterMat.uniforms;
+ u.uTime.value=clock;u.travel.value=worldTravel;
+ u.rider.value=playerX;u.lift.value=Math.max(0,craft.position.y);u.surge.value=surge;
+ environment.update(active?dt:0,worldTravel,elapsed);
+ rain.update(clock,environment.weather.rain,reduced);coastal.update(clock,difficulty,reduced);
+ // The rider, head, ears and tail are independently animated, not part of collision math.
+ sammyAnimation.update({dt,time:clock,steering:Number(input.right)-Number(input.left),flight:Math.max(0,craft.position.y)/2.5,jumping:jumpTime>0,jumpProgress:jumpDuration>0?1-jumpTime/jumpDuration:0,boost:surge,impact:e.recoil/.4,landing:e.land/.27,ready,reduced,active:active||state==='countdown'});
+ lens.update(dt,active,reduced);
+ if(ready){
+  craft.position.y=.035*Math.sin(clock*2);
+  craft.rotation.y=Math.PI*.80+.025*Math.sin(clock*.9);
+  const showDist=Math.max(8,3.8/camera.aspect)*1.06;
+  camera.position.set(0,4.55+showDist*.07,6+showDist);
+  camera.lookAt(0,1.34,6);
+ }else{
+  const dist=rideCameraDistance(camera.aspect);
+  const shake=reduced?0:.046*(e.recoil/.4)*Math.sin(e.recoil*65);
+  camera.position.set(playerX*.86+shake,dist*.625+craft.position.y*.52,6+dist);
+  camera.rotation.set(-.318-craft.position.y*.022,0,0);
+ }
+ spray.visible=!ready&&craft.position.y<.33;
+ for(let i=0;i<droplets.count;i++){
+  const a=(i*.618034+clock*(boosting?2.6:1.55))%1;
+  const seed=(i*.31831)%1,b=(i*.75488)%1;
+  const x=(i%4<2?.83+a*(.55+b*1.63):a*(.2+b*.79))*(1+.26*surge);
+  droplets.setXYZ(i,playerX+(i%2?1:-1)*x+environment.weather.wind*.17*a,.04+4*a*(1-a)*seed*(i%4<2?1.16:.48),6+(i%4<2?.12:1.8)+a*(2.5+b*2.6)*(1+.40*surge));
+ }
+ droplets.needsUpdate=true;
+ const waiting=state==='countdown';
+ $('count').textContent=waiting?Math.ceil(3-elapsed):'';
+ $('seconds').textContent=waiting?0:Math.floor(elapsed);
+ $('acornCount').textContent=acorns;
+ $('velocity').textContent=waiting?'0':boosting?'101':'50';
+ $('boost').style.setProperty('--charge',energy+'%');
+ if(!ready)underwater.render(camera,objects,craft.position.z);else waterMat.uniforms.sharkMaskActive.value=0;
+ renderer.render(scene,camera);
+}
+function introCourse(){
+ for(let i=0;i<7;i++)makeObject('acorn',Math.min(3.8,i*.76),-6-i*5,{});
+ makeObject('ramp',3.8,-39,{medium:true,style:'flight'});
+}
+introCourse();
+let last=performance.now();
+function frame(now){
+ requestAnimationFrame(frame);
+ const dt=Math.min(Math.max(0,(now-last)/1000),.25);last=now;
+ if(renderBudget.update(dt,state==='playing')){renderer.setPixelRatio(renderBudget.ratio);underwater.resize(innerWidth,innerHeight,renderBudget.ratio)}
+ const steps=Math.max(1,Math.ceil(dt/.04));for(let i=0;i<steps;i++)update(dt/steps,now-(steps-i-1)*dt/steps*1000);
+ craft.visible=true;
+ craft.position.x=playerX;
+ renderRide(dt);
+}
+requestAnimationFrame(frame);
+document.addEventListener('visibilitychange',()=>{last=performance.now();if(document.hidden){input.left=input.right=input.boost=false;audio.drive({active:false});if(state==='playing')pauseGame()}});
+function resize(){camera.aspect=innerWidth/innerHeight;camera.updateProjectionMatrix();renderer.setSize(innerWidth,innerHeight);underwater.resize(innerWidth,innerHeight,renderBudget.ratio)}addEventListener('resize',resize);
+hud();
+</script>
+</body></html>

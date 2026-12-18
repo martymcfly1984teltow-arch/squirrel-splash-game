@@ -1,0 +1,52 @@
+const clamp=(x,a,b)=>Math.max(a,Math.min(b,x));
+// Only the model parts move, never the player collision origin.
+export function createSammyAnimation({head,tail,rider}){
+ const left=head.getObjectByName('sammyEarL'),right=head.getObjectByName('sammyEarR');
+ const neutral={headY:head.position.y,headZ:head.position.z,tailY:tail.position.y};
+ let steer=0,air=0,recoil=0;
+ function reset(){
+  steer=air=recoil=0;head.position.y=neutral.headY;head.position.z=neutral.headZ;head.rotation.set(0,Math.PI,0);tail.position.y=neutral.tailY;tail.rotation.set(0,0,0);
+  rider.rotation.set(0,0,0);if(left)left.rotation.set(0,0,0);if(right)right.rotation.set(0,0,0);
+ }
+ function update({dt=0,time=0,steering=0,flight=0,boost=0,impact=0,landing=0,ready=false,reduced=false,active=true}={}){
+  if(!active&&!ready)return;
+  const step=Math.min(.09,Math.max(0,dt)),ease=1-Math.exp(-step*9);
+  steer+=(clamp(steering,-1,1)-steer)*ease;air+=(clamp(flight,0,1)-air)*ease;
+  recoil+=(clamp(impact,0,1)-recoil)*ease;
+  const motion=reduced?0:1,wind=(ready?.15:.34+boost*.5)*motion;
+  const breathing=Math.sin(time*2.7)*.017*motion;
+  const bob=(breathing+.025*Math.sin(time*6.3)*wind-.045*air-.028*landing)*motion;
+  rider.rotation.x=(.020*air-.015*boost+.016*landing)*motion;
+  rider.rotation.z=-steer*.022*motion;
+  head.position.y=neutral.headY+bob;head.position.z=neutral.headZ-.042*air*motion;
+  head.rotation.y=Math.PI+(ready?.14*Math.sin(time*1.3):.16*steer)*motion;
+  head.rotation.x=(.035*Math.sin(time*3.1)*wind+.10*air-.045*landing)*motion;
+  head.rotation.z=(.038*steer+.03*recoil*Math.sin(time*22))*motion;
+  tail.position.y=neutral.tailY+.016*Math.sin(time*2.4)*motion;
+  tail.rotation.z=(.045*Math.sin(time*3.8)*wind-.16*steer)*motion;
+  tail.rotation.y=(.09*Math.sin(time*3.15)+.15*steer)*motion;
+  tail.rotation.x=(.15*air-.05*boost)*motion;
+  if(left){left.rotation.x=(.075*boost+.026*Math.sin(time*6.6))*wind;left.rotation.z=-.035*steer*motion}
+  if(right){right.rotation.x=(.075*boost+.030*Math.sin(time*6.9+.9))*wind;right.rotation.z=-.035*steer*motion}
+ }
+ return {reset,update};
+}
+// Small, peripheral water droplets after landing, not a blocking full-screen flash.
+export function createLensSplash(node){
+ let wet=0,drift=0,shown=-1,lastSlide=-1;
+ function paint(opacity,slide){
+  const next=Math.round(opacity*100)/100;
+  if(next!==shown){node.style.setProperty('--wet',String(next));shown=next}
+  const rounded=Math.round(slide);if(rounded!==lastSlide){node.style.setProperty('--drift',rounded+'px');lastSlide=rounded}
+ }
+ function trigger(reduced=false){if(!reduced){wet=Math.min(1,Math.max(.82,wet+.35));drift=0}}
+ function reset(){wet=0;drift=0;paint(0,0)}
+ function update(dt,active,reduced){
+  if(reduced){reset();return {wet:0,drift:0}}
+  if(!active){paint(0,drift);return {wet,drift}}
+  if(wet<=0){paint(0,0);drift=0;return {wet:0,drift:0}}
+  const step=Math.max(0,Math.min(dt,.1));wet=Math.max(0,wet-step*.63);drift+=step*16;
+  paint(wet*.67,Math.min(26,drift));return {wet,drift};
+ }
+ reset();return {trigger,reset,update};
+}
