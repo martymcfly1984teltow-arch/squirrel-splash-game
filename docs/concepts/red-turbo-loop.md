@@ -37,6 +37,10 @@ Das Eichhörnchen fährt mit seinem Jet-Ski in den Looping, vollzieht eine volls
 - Kein erneutes Auftreten innerhalb desselben Level-Durchgangs. Die Häufigkeit und der Zeitpunkt sollen später anpassbar sein.
 - Das Erscheinen des Loopings löst noch keine automatische Fahrt oder Timer-Pause aus; diese beginnen wie bisher erst bei tatsächlicher Einfahrt.
 
+## Abweichende Auftretensregel im Story-Modus (verbindlich)
+- In jedem Story-Level mindestens ein Red Turbo Loop pro Levelversuch, zu einem zufälligen Zeitpunkt innerhalb der 180 Sekunden aktiver regulärer Spielzeit. Die feste 20-Sekunden-Regel und Beschränkung auf genau einen Auftritt gelten im Story-Modus nicht; weitere Auftritte und Zufallsfenster bleiben offen.
+- Eine faire Gelegenheit zur Einfahrt sicherstellen. Timer-Pause beginnt weiterhin erst bei tatsächlicher Einfahrt. Für freies Spiel bleibt die bisherige Auftretensregel unverändert.
+
 ## Abnahmekriterien
 - Genau ein Looping pro Level bei 20 Sekunden aktiver Level-Spielzeit; keine doppelte Auslösung.
 - Spielzeit bleibt ab Steuerungsentzug bis zur Landung unverändert und läuft bei Rückgabe der Steuerung ohne Verlust der Animationszeit weiter.
