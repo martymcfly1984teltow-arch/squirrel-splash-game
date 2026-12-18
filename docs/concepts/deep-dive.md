@@ -12,7 +12,7 @@ Status: Konzeptentwurf, noch nicht implementiert.
 - Statt eines Unterwassertunnels gelangt Sammy in einen großzügigen kreisförmigen Wasserstrudel mit seitlichen Blubberblasen, passend zur 3D-Cartoon-Optik.
 
 ## Sprechblase beim Eintauchen (verbindlich)
-- Während der kurzen automatischen Zwischensequenz, sobald Sammy senkrecht in den Wasserstrudel eindringt, erscheint bei ihm eine kleine, auf dem Smartphone gut lesbare Sprechblase mit dem exakten Wortlaut „Luft“ (ohne zusätzliche Zeichen). Sie gehört zur Eintauchphase vor der aktiven Steuerung. Genaue Anzeigedauer später visuell abstimmen.
+- Während der kurzen automatischen Zwischensequenz, sobald Sammy senkrecht in den Wasserstrudel eindringt, erscheint bei ihm eine kleine, auf dem Smartphone gut lesbare Sprechblase mit dem exakten Wortlaut „Luft“ (ohne zusätzliche Zeichen). Sie gehört zur Eintauchphase vor der aktiven Steuerung. Anzeigedauer zunächst ca. eine Sekunde; danach blendet die Sprechblase wieder aus. Die viersekündige Einleitungsphase bleibt unverändert.
 
 ## Einleitungsanimation und Strudelbewegung (verbindlich)
 - Nach dem Eintauchen und Erreichen des Strudels eine vier Sekunden lange, fließende Einleitungsphase vor Beginn der aktiven Deep-Dive-Spielzeit und Freigabe der Vier-Richtungs-Steuerung vorsehen. Diese vier Sekunden kommen zur Absprung-/Sturzfluganimation hinzu; der Hauptspiel-Timer bleibt pausiert.
