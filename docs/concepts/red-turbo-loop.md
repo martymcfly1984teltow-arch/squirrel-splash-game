@@ -24,7 +24,14 @@ Das Eichhörnchen fährt mit seinem Jet-Ski in den Looping, vollzieht eine volls
 - Während der automatischen Sequenz darf Sammy keinen Schaden durch Hindernisse erleiden. Nach der Landung muss ausreichend Zeit zum Reagieren und Ausweichen bestehen, bevor eine Kollision wieder möglich ist. Als vorläufige Umsetzung einen konfigurierbaren Sicherheitsbereich bzw. eine kurze Schutzzeit vorsehen; genaue Dauer und Distanz später im Spieltest bestimmen.
 - Die vorgesehenen Eichel-Belohnungen bleiben während der automatischen Durchfahrt einsammelbar; die Fairness-Regel darf deren Erhalt nicht verhindern.
 
+## Spielzeit während des Loopings (verbindlich)
+- Die Spielzeit pausiert exakt beim Eintritt in den automatischen Looping-Modus: sobald Sammy in Fahrtrichtung in den Looping-Eingang eingefahren ist und die aktive Spielersteuerung deaktiviert wird. Die bloße Annäherung an den Eingang pausiert die Zeit nicht.
+- Während der gesamten automatischen Sequenz (Looping mit Sprechblase „jippieayeah du Schweinebacke“, Ausfahrt, Sprung und Landung) bleibt der Spielzeit-Timer unverändert. Animation, Bewegung und Eichel-Sammeln laufen weiter; keine globale Spielpause.
+- Erst nach abgeschlossener Wasserlandung im regulären Spielfeld werden Spielersteuerung und Spielzeit gleichzeitig wieder freigegeben. Der Timer läuft vom zuvor eingefrorenen Wert weiter, ohne Zeitsprung oder Abzug der Animationsdauer.
+- Die bestehende Fairness-Regel für den sicheren Landebereich und die anschließende Reaktionszeit bleibt erhalten.
+
 ## Abnahmekriterien
+- Spielzeit bleibt ab Steuerungsentzug bis zur Landung unverändert und läuft bei Rückgabe der Steuerung ohne Verlust der Animationszeit weiter.
 - Vollständiger Looping samt Landung ohne Spielereingabe möglich.
 - Sprechblase mit exaktem Text während der Looping-Animation sichtbar.
 - Steuerung erst nach Landung zurückgegeben.
