@@ -35,6 +35,11 @@ Status: Verbesserungswunsch / Konzept, noch nicht implementiert.
 - Neuer separater Zieltyp: Deep Dive erfolgreich überwunden. Bei erfolgreichem Abschluss zusätzlich 15 goldene Eicheln als Bonus; nicht für einen bloßen Versuch oder vorzeitiges Ausscheiden. Die konkrete Erfolgsbedingung und spätere Levelzuordnung dieses Erfolgsziels bleiben offen. Bonus ist keine zusätzliche Sammelanforderung für Level 4.
 - Die Kartenanzeige unterscheidet Versuch, erfolgreichen Abschluss und Bonus klar.
 
+## Einheitliche Zielanzeige (verbindlich)
+- In jedem Level-Informationsfenster, einschließlich Level 3, die Zeilen für normale, silberne und goldene Eicheln, Schanzen und Deep Dive grundsätzlich gemeinsam anzeigen.
+- Deep Dive auch dann sichtbar lassen, wenn kein Ziel dafür neu festgelegt ist; in der Konzeptansicht mit Gedankenstrich kennzeichnen. Keine zusätzliche Pflicht für Level 3 ableiten. Im späteren Spiel nicht erforderliche Ziele eindeutig als solche kennzeichnen.
+- Deep-Dive-Versuch und erfolgreicher Abschluss bei Bedarf eindeutig unterscheiden.
+
 ## Abnahmekriterien
 - Jedes Level 1–10 kann seine eigenen Anforderungen anzeigen.
 - Zweites Antippen desselben Levels schließt die Anzeige.
