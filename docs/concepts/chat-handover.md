@@ -1,5 +1,9 @@
 # Squirrel Splash – Übergabe an den Entwicklungschat
 
+## Aktueller Meilenstein V40 (19.12.2026)
+
+Die Integration ist umgesetzt und V40 wurde von Boss als Zwischenstand bestätigt. Maßgeblich für die weitere Entwicklung sind [Meilenstein V40](../MILESTONE_V40.md) und [V40-Release](../V40_RELEASE.md); die folgende Konzeptübergabe bleibt als Ursprung der Anforderungen erhalten.
+
 ## Freigabe vom 19. Dezember 2026 – verbindlich
 
 - 40 Sekunden aktive Bewegung und Sammeln im Deep Dive, ohne Abtauch- und Auftauchsequenz und ohne die 4 Sekunden geschützte Einführung. Der reguläre Haupttimer bleibt während des gesamten Specials angehalten.
@@ -8,7 +12,7 @@
 - Alle übrigen Punkte der gemeinsamen Übersicht sind zur Optimierung, Implementierung und Dokumentation freigegeben. Technische Startwerte bleiben Spieltestwerte.
 
 
-Status: Konzeptplanung, keine Implementierungsfreigabe durch diese Übergabe. Vorhandene Aufgaben und aktuellen Entwicklungsstand zuerst abgleichen; nichts ungeprüft überschreiben.
+Historischer Status der ursprünglichen Übergabe: Konzeptplanung. Die spätere Freigabe und V40-Integration sind oben dokumentiert. Vorhandene Aufgaben und aktuellen Entwicklungsstand zuerst abgleichen; nichts ungeprüft überschreiben.
 
 ## Neue Anforderungen aus dem Konzeptchat
 

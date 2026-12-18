@@ -1,3 +1,17 @@
+# Squirrel Splash – Meilenstein V40 🐿️
+
+**Stand: 19.12.2026 · Freigegebener Zwischenstand / Meilenstein V40.** Boss hat V40 nach seinem Spieltest ausdrücklich positiv bewertet („mega“) und die dauerhafte Sicherung als Grundlage der weiteren Entwicklung beauftragt. Die Freigabe betrifft den Zwischenstand, nicht eine abschließende Abnahme aller Geräte, Level oder Balancing-Werte.
+
+- [V40 spielen](https://squirrel-splash-21.enthusiastichelix.chatgpt.site/v40/) · [Meilenstein](https://github.com/martymcfly1984teltow-arch/squirrel-splash-game/tree/milestone-v40) · [Meilenstein-Dokumentation](docs/MILESTONE_V40.md) · [Versionsdetails](docs/V40_RELEASE.md).
+- V40 ist die maßgebliche spielbare Entwicklungsbasis; V37–V39 bleiben historische Referenzen. Künftige Testversionen werden getrennt angelegt, ohne V40 zu überschreiben.
+- Bei der vorherigen V40-Integration: 257/257 automatisierte Tests bestanden. Keine erneute Testausführung für diese reine Sicherung; Geräte-/FPS-Prüfung und weiterführendes Balancing bleiben offen.
+
+## Historische Entwicklungsstände (V39 und früher)
+
+Die nachfolgenden früheren Statusangaben sind historisch; bei Widersprüchen gelten V40 und die neue Meilenstein-Dokumentation.
+
+---
+
 # Squirrel Splash – Testversion 37 🐿️
 
 **Stand 18.12.2026 · Testversion 37 (aktuell).** Race: Hochformat statt Querformat, Tempo exakt 25 % des V36-Tempos, Mini-Sprung mit anschließendem Lenken aktiviert Drift-Hilfe; Bremse bleibt eigenständig. Drei Runden Florida Keys, Hindernis-Verlangsamung und Schanzen unverändert, getrennte V37-Bestzeit. Cup-Kacheln zeigen zugehörige Story-Weltbilder für Florida Keys, Miami Beach, Everglades, Gulf Coast Sunset; Cups noch nicht spielbar. Zombie Run: dunkle Wald-Draufsicht mit Lagerfeuern, zehn verbundenen Levelpunkten; 1 auswählbar, 2–10 gesperrt. Keine Mission definiert, darum noch keine spielbaren Zombie-Level. Freies Spiel und Story unverändert.

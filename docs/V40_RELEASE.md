@@ -1,5 +1,7 @@
 # Squirrel Splash – Testversion 40 (19. Dezember 2026)
 
+**Zwischenstand am 19.12.2026 von Boss bestätigt.** V40 bleibt als unveränderter Referenzstand für die Weiterentwicklung erhalten: [Meilenstein](MILESTONE_V40.md). Die nachfolgenden offenen technischen Prüfungen bleiben bestehen.
+
 **Spielbarer Integrationsstand:** V37-Laufzeit + genehmigte V39-Modelle + zusammengeführte V39-Aufgabenplanung und Boss-Freigabe vom 19.12.2026.
 Testpfad: /v40/; historische Versionen /v37/, /v38/ und /v39/ bleiben erhalten.
 
