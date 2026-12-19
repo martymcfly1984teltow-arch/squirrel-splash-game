@@ -1,6 +1,6 @@
 # Squirrel Splash – Testversion 44 🐿️
 
-[Jetzt spielen](https://squirrel-splash-21.enthusiastichelix.chatgpt.site/v44/) · [Dokumentation](docs/README.md) · [Testbericht](docs/V44_RELEASE.md) · [V43](docs/V43_RELEASE.md) · [Freigegebene V42](docs/MILESTONE_V42.md)
+[Aufs iPhone holen und teilen](undefined) · [Web-App](docs/WEB_APP.md) · [Jetzt spielen](https://squirrel-splash-21.enthusiastichelix.chatgpt.site/v44/) · [Dokumentation](docs/README.md) · [Testbericht](docs/V44_RELEASE.md) · [V43](docs/V43_RELEASE.md) · [Freigegebene V42](docs/MILESTONE_V42.md)
 
 V44 ist seit dem 19. Dezember 2026 veröffentlicht. Beide Spezialfahrten wechseln zufällig die Spur. Die Strecke bleibt belebt. Sammy fährt den Looping in 2,8 Sekunden und springt mit zusätzlichem Schub heraus. Beim Deep Dive begleitet die Kamera den Sprung bis unter die Wasseroberfläche. Die relative Touch-Steuerung aus V42 bleibt erhalten.
 
