@@ -16,4 +16,4 @@ Der Boss ist mit Squirrel Splash V42, der freien relativen Touch-Steuerung und d
 
 ## Wiedereinstieg
 
-Die [freigegebene V42](MILESTONE_V42.md) bleibt gesichert. Die [Testversion 43](V43_RELEASE.md) ist veröffentlicht. Nächster Schritt ist der Spieltest auf dem iPhone. Vor weiteren Änderungen den aktuellen GitHub-Stand und die Rückmeldung zur jeweiligen Version prüfen.
+Die [freigegebene V42](MILESTONE_V42.md) bleibt gesichert. Nach einem ersten positiven Eindruck von [V43](V43_RELEASE.md) meldete Boss, dass beim Auftauchen der Spezialfahrten andere Objekte verschwanden. [V44](V44_RELEASE.md) greift dieses Feedback auf. Beim nächsten Spieltest stehen die durchgängige Strecke, die Looping-Ausfahrt und das Eintauchen im Mittelpunkt. Vor weiteren Änderungen den aktuellen GitHub-Stand und die Rückmeldung zur jeweiligen Version prüfen.

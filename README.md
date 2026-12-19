@@ -1,10 +1,10 @@
-# Squirrel Splash – Testversion 43 🐿️
+# Squirrel Splash – Testversion 44 🐿️
 
-[Jetzt spielen](https://squirrel-splash-21.enthusiastichelix.chatgpt.site/v43/) · [Dokumentation](docs/README.md) · [Testbericht](docs/V43_RELEASE.md) · [Freigegebene V42](docs/MILESTONE_V42.md)
+[Jetzt spielen](https://squirrel-splash-21.enthusiastichelix.chatgpt.site/v44/) · [Dokumentation](docs/README.md) · [Testbericht](docs/V44_RELEASE.md) · [V43](docs/V43_RELEASE.md) · [Freigegebene V42](docs/MILESTONE_V42.md)
 
-V43 ist seit dem 19. Dezember 2026 veröffentlicht. Die frühere Race-Kachel zeigt „? / In Arbeit“. Das Wasser hat eine feinere Schaumspur und unterbrochene Lichtreflexe. Die Touch-Steuerung aus V42 bleibt erhalten.
+V44 ist seit dem 19. Dezember 2026 veröffentlicht. Beide Spezialfahrten wechseln zufällig die Spur. Die Strecke bleibt belebt. Sammy fährt den Looping in 2,8 Sekunden und springt mit zusätzlichem Schub heraus. Beim Deep Dive begleitet die Kamera den Sprung bis unter die Wasseroberfläche. Die relative Touch-Steuerung aus V42 bleibt erhalten.
 
-Im vollständigen Sites-Projekt sind 312 von 312 Tests bestanden. Alle acht mobilen Modelle wurden separat geprüft. Der Live-Link und die Weiterleitung vom Race-Einstieg sind bestätigt. Die 3D-Fahrt auf dem iPhone und die Bildrate sind noch offen.
+Alle 345 Tests im vollständigen Projekt, acht Modellprüfungen und vier Shaderprüfungen bestanden. Der Live-Link lieferte die Testversion 44. Die 3D-Fahrt konnte im Testbrowser wegen deaktiviertem WebGL nicht geprüft werden. Der iPhone-Test steht aus.
 
 ## Bisherige Stände
 
