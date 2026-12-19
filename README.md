@@ -1,4 +1,6 @@
-# Squirrel Splash – Testversion 42 🐿️
+# Squirrel Splash – freigegebene Version 42 🐿️
+
+**Nächster Entwicklungsstand:** [V43 – Entwicklungsauftrag und Abnahmeplan](docs/V43_PLAN.md). Beauftragt, noch nicht implementiert oder veröffentlicht. V42 bleibt der aktuelle spielbare Stand.
 
 **Stand 19.12.2026:** V42 ist vom Boss nach praktischem Spieltest ausdrücklich freigegeben („Absolut genial“) und die neue verbindliche Entwicklungsbasis. Die freie relative Touch-Steuerung ohne Richtungstasten soll für das komplette Spiel übernommen werden; Race und Zombie Run sind entsprechend bei der weiteren Entwicklung anzupassen und separat zu testen. V40 bleibt als historischer Rückkehrpunkt erhalten. V42 enthält die gewünschte freie relative Touch-Steuerung im Hauptspiel und Deep Dive; Boost links unten mit Grün–Türkis–Hellblau-Verlauf, Pause oben rechts. 285/285 Tests, 8/8 Modelle separat geprüft. Keine Änderung an Spielregeln, Balancing oder Speicher-Schlüsseln; Praktischer Spieltest durch den Boss positiv bestätigt; vollständige Geräte-/Modusprüfung bleibt offen.
 
