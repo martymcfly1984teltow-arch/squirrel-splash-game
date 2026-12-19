@@ -1,14 +1,17 @@
-# Squirrel Splash – freigegebene Version 42 🐿️
+# Squirrel Splash – Testversion 43 🐿️
 
-**Nächster Entwicklungsstand:** [V43 – Entwicklungsauftrag und Abnahmeplan](docs/V43_PLAN.md). Beauftragt, noch nicht implementiert oder veröffentlicht. V42 bleibt der aktuelle spielbare Stand.
+[Jetzt spielen](https://squirrel-splash-21.enthusiastichelix.chatgpt.site/v43/) · [Dokumentation](docs/README.md) · [Testbericht](docs/V43_RELEASE.md) · [Freigegebene V42](docs/MILESTONE_V42.md)
 
-**Stand 19.12.2026:** V42 ist vom Boss nach praktischem Spieltest ausdrücklich freigegeben („Absolut genial“) und die neue verbindliche Entwicklungsbasis. Die freie relative Touch-Steuerung ohne Richtungstasten soll für das komplette Spiel übernommen werden; Race und Zombie Run sind entsprechend bei der weiteren Entwicklung anzupassen und separat zu testen. V40 bleibt als historischer Rückkehrpunkt erhalten. V42 enthält die gewünschte freie relative Touch-Steuerung im Hauptspiel und Deep Dive; Boost links unten mit Grün–Türkis–Hellblau-Verlauf, Pause oben rechts. 285/285 Tests, 8/8 Modelle separat geprüft. Keine Änderung an Spielregeln, Balancing oder Speicher-Schlüsseln; Praktischer Spieltest durch den Boss positiv bestätigt; vollständige Geräte-/Modusprüfung bleibt offen.
+V43 ist seit dem 19. Dezember 2026 veröffentlicht. Die frühere Race-Kachel zeigt „? / In Arbeit“. Das Wasser hat eine feinere Schaumspur und unterbrochene Lichtreflexe. Die Touch-Steuerung aus V42 bleibt erhalten.
 
-Eine beliebige Stelle auf dem Spielfeld berühren, halten und den Finger relativ bewegen, kein Swipe. Im Hauptspiel seitlich, im Deep Dive zusätzlich vertikal/diagonal. Auslenkung proportional, beim Loslassen neutral. Boost unabhängig mit zweitem Finger halten; Pause/Zustandswechsel löschen Eingaben. Empfindlichkeit zunächst 6/42 CSS-Pixel (Testwert). Race und Zombie Run funktional unverändert.
+Im vollständigen Sites-Projekt sind 312 von 312 Tests bestanden. Alle acht mobilen Modelle wurden separat geprüft. Der Live-Link und die Weiterleitung vom Race-Einstieg sind bestätigt. Die 3D-Fahrt auf dem iPhone und die Bildrate sind noch offen.
 
-[V42 spielen](https://squirrel-splash-21.enthusiastichelix.chatgpt.site/v42/) · [V41 spielen](https://squirrel-splash-21.enthusiastichelix.chatgpt.site/v41/) · [V40-Meilenstein](https://squirrel-splash-21.enthusiastichelix.chatgpt.site/v40/) · [V42-Release](docs/V42_RELEASE.md)
+## Bisherige Stände
 
-## Historische Teststände
+Die [V42-Freigabe](docs/MILESTONE_V42.md) und die [Teamvereinbarung](docs/TEAM_AGREEMENT.md) dokumentieren die Entwicklungsbasis. Die ältere Versionsgeschichte ist im [V42-Archiv](https://github.com/martymcfly1984teltow-arch/squirrel-splash-game/blob/milestone-v42/README.md) erhalten.
+
+<details>
+<summary>Historische Teststände bis V41</summary>
 
 ---
 
@@ -258,3 +261,5 @@ Für jede zukünftige Testversion gilt verbindlich folgender Ablauf:
 - **Bitte testen:** Auf dem iPhone in Safari starten. Achte auf die Gesamtwirkung, Sichtbarkeit der Objekte am Horizont, Lesbarkeit des HUD, Bedienbarkeit der Tasten und darauf, ob die zusätzlichen Effekte flüssig laufen oder das Gerät spürbar belasten.
 - **Prüfstatus:** Code im Repository gespeichert; kein Browser-/iPhone-Test und keine unabhängige Bestätigung der GitHub-Pages-Auslieferung. Im HUD muss `TESTVERSION 20` stehen.
 - **Testlink:** https://martymcfly1984teltow-arch.github.io/squirrel-splash-game/gameplay.html?v=20
+
+</details>

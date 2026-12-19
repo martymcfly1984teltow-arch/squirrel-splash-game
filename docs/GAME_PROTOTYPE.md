@@ -1,3 +1,15 @@
+# Squirrel Splash – Spiel und Steuerung
+
+[V43 spielen](https://squirrel-splash-21.enthusiastichelix.chatgpt.site/v43/) · [Änderungen und Testprotokoll](V43_RELEASE.md) · [Meilenstein V42](MILESTONE_V42.md)
+
+Im freien Spiel sammelst du Eicheln und fährst über Schanzen. Weiche Haien, Alligatoren und TNT aus. In der Story gelten die Ziele der gewählten Mission. Deine Bestleistung und der Fortschritt bleiben lokal gespeichert.
+
+Zum Lenken eine freie Stelle gedrückt halten und seitlich ziehen. Beim Loslassen endet der Lenkimpuls. Ein zweiter Finger kann links unten den Boost halten. Im aktiven Deep Dive bewegst du dich auch vertikal und diagonal. Die Pause findest du oben rechts.
+
+Die Kachel „? / In Arbeit“ unten links ist deaktiviert. Zombie Run zeigt die Waldkarte, die erste Mission steht noch aus.
+
+## Archiv der früheren Spielbeschreibung
+
 # Squirrel Splash – Testversion 32
 
 **Stand 18.12.2026 · Testversion 32.** Neues Hauptmenü mit **Freies Spiel** und **Story**. Freies Spiel startet direkt die aus Version 31 bekannte Fahrt. Story öffnet einen getrennten Bildschirm, der noch nicht spielbar ist und ohne Punkte, Zeit oder Spielstandsänderung zum Hauptmenü zurückführt. Keine Handlung, Levels oder Story-Spielmechanik vorweggenommen. Fortschritt, Jetski-Lackierungen, Audio, Grafik, Küstenkorrektur und alle 27 V31-Module/Assets sind unverändert; dieselben Speicherschlüssel auf derselben Origin. Hauptmenü ist aus Pause und Ergebnis erreichbar; aus Pause wird die Runde nach Bestätigung beendet und bereits erzielter Fortschritt gespeichert.

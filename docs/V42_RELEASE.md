@@ -1,3 +1,5 @@
+> Die Touch-Steuerung wurde nach dem Spieltest freigegeben. [V42 ist als Meilenstein gesichert](MILESTONE_V42.md). [Aktueller Teststand V43](V43_RELEASE.md).
+
 # Squirrel Splash – Testversion 42 (19. Dezember 2026)
 
 **Ausgangsbasis:** V41, von Boss positiv bewertet und ausdrücklich als Basis für die weitere Entwicklung bestätigt. V40 bleibt der bestätigte Meilenstein. V42 ist eine separate Testversion für die neue Bedienung.

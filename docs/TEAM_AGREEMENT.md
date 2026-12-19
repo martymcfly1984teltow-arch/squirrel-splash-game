@@ -15,4 +15,5 @@ Der Boss ist mit Squirrel Splash V42, der freien relativen Touch-Steuerung und d
 - Kreativität, Freude und respektvolle Zusammenarbeit bewahren.
 
 ## Wiedereinstieg
-V42 ist die vom Nutzer freigegebene Entwicklungsbasis. [V42 spielen](https://squirrel-splash-21.enthusiastichelix.chatgpt.site/v42/). V43 ist beauftragt, aber noch nicht umgesetzt oder veröffentlicht; siehe [V43-Plan](V43_PLAN.md). Bei Wiederaufnahme zuerst aktuellen Repository-Stand und diese Vereinbarung lesen. Die separate technische Meilenstein-Sicherung V42 bleibt offen.
+
+Die [freigegebene V42](MILESTONE_V42.md) bleibt gesichert. Die [Testversion 43](V43_RELEASE.md) ist veröffentlicht. Nächster Schritt ist der Spieltest auf dem iPhone. Vor weiteren Änderungen den aktuellen GitHub-Stand und die Rückmeldung zur jeweiligen Version prüfen.
