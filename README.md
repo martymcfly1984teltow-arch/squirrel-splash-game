@@ -1,3 +1,15 @@
+# Squirrel Splash – Testversion 42 🐿️
+
+**Stand 19.12.2026:** V42 ist der aktuelle veröffentlichte Teststand. Boss bestätigt V41 als gute Basis; V40 bleibt der gesicherte Meilenstein. V42 enthält die gewünschte freie relative Touch-Steuerung im Hauptspiel und Deep Dive; Boost links unten mit Grün–Türkis–Hellblau-Verlauf, Pause oben rechts. 285/285 Tests, 8/8 Modelle separat geprüft. Keine Änderung an Spielregeln, Balancing oder Speicher-Schlüsseln; Geräteprüfung steht aus.
+
+Eine beliebige Stelle auf dem Spielfeld berühren, halten und den Finger relativ bewegen, kein Swipe. Im Hauptspiel seitlich, im Deep Dive zusätzlich vertikal/diagonal. Auslenkung proportional, beim Loslassen neutral. Boost unabhängig mit zweitem Finger halten; Pause/Zustandswechsel löschen Eingaben. Empfindlichkeit zunächst 6/42 CSS-Pixel (Testwert). Race und Zombie Run funktional unverändert.
+
+[V42 spielen](https://squirrel-splash-21.enthusiastichelix.chatgpt.site/v42/) · [V41 spielen](https://squirrel-splash-21.enthusiastichelix.chatgpt.site/v41/) · [V40-Meilenstein](https://squirrel-splash-21.enthusiastichelix.chatgpt.site/v40/) · [V42-Release](docs/V42_RELEASE.md)
+
+## Historische Teststände
+
+---
+
 # Squirrel Splash – Testversion 41 🐿️
 
 **Stand 19.12.2026:** V41 ist der aktuelle veröffentlichte **Teststand** mit kleinen technischen Optimierungen (267/267 Tests, 8/8 Modelle separat geprüft). V40 bleibt der bestätigte Meilenstein und unveränderter Rückkehrpunkt. Keine Balancing-, Physik-, Steuerungs-, Modell- oder Speicheränderung. Geräte-/FPS-Prüfung bleibt offen.
