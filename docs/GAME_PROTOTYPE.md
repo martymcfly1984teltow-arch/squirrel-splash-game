@@ -1,12 +1,24 @@
 # Squirrel Splash – Spiel und Steuerung
 
-[V48 spielen](https://squirrel-splash-21.enthusiastichelix.chatgpt.site/v48/) · [Hai direkt testen](https://squirrel-splash-21.enthusiastichelix.chatgpt.site/v48/?boss=1) · [Teilen und als Web-App einrichten](https://squirrel-splash-21.enthusiastichelix.chatgpt.site/app/) · [Änderungen und Testprotokoll](V48_RELEASE.md) · [V47](V47_RELEASE.md) · [Meilenstein V42](MILESTONE_V42.md)
+[V49 spielen](https://squirrel-splash-21.enthusiastichelix.chatgpt.site/v49/) · [Krake direkt testen](https://squirrel-splash-21.enthusiastichelix.chatgpt.site/v49/?boss=2) · [Hai direkt testen](https://squirrel-splash-21.enthusiastichelix.chatgpt.site/v49/?boss=1) · [Teilen und als Web-App einrichten](https://squirrel-splash-21.enthusiastichelix.chatgpt.site/app/) · [Änderungen und Testprotokoll](V49_RELEASE.md) · [V48](V48_RELEASE.md) · [Meilenstein V42](MILESTONE_V42.md)
 
 Im freien Spiel sammelst du Eicheln und fährst über Schanzen. Weiche den Tieren auf der Strecke und TNT aus. In der Story gelten die Ziele der gewählten Mission. Deine Bestleistung und der Fortschritt bleiben lokal gespeichert.
 
 Zum Lenken eine freie Stelle gedrückt halten und seitlich ziehen. Beim Loslassen endet der Lenkimpuls. Ein zweiter Finger kann links unten den Boost halten. Im Deep Dive und beim Raketenflug bewegst du dich auch vertikal und diagonal. Die Pause findest du oben rechts.
 
 Die Kachel „? / In Arbeit“ unten links ist deaktiviert. Zombie Run zeigt die Waldkarte, die erste Mission steht noch aus.
+
+## Die Riesenkrake von Miami Beach
+
+Nach 90 Sekunden Fahrzeit in Miami Beach taucht im freien Spiel eine violette Riesenkrake mit einem kleinen Seestern auf. Die Uhr hält an und die Strecke wird frei. Sammy behält die Herzen aus der laufenden Runde.
+
+1. **Ausweichen** – Ein roter Strudel markiert Sammys Spur. Zieh nach links oder rechts. Die Markierung bleibt an derselben Stelle. Nur der Aufprall kostet ein Herz, wenn Sammy noch im roten Kreis ist und keinen Trefferschutz hat.
+2. **Eichel holen** – Sobald sich die Tentakel zurückgezogen haben, schwimmt eine goldene Eichel an der ersten markierten Stelle. Fahre darüber, um sie zu laden. Sie zählt als Munition und lässt den Eichelstand unverändert.
+3. **Zurückwerfen** – Lenke Sammy unter die Krake. Wenn „Werfen“ türkis wird, tippe auf die Taste oder drücke die Leertaste. Die Eichel fliegt gerade nach oben. Nach einem Treffer ist die Krake eine Sekunde geschützt.
+4. **Doppelschlag** – Ab dem dritten Treffer erscheinen zwei Strudel. Die Arme schlagen um 0,32 Sekunden versetzt zu. Die erste Warnzeit sinkt von 1,08 auf 0,81 Sekunden. Zum Einsammeln bleiben jetzt rund 3,4 Sekunden.
+5. **Weiterfahrt** – Beim fünften Treffer taucht die Krake ab. Nach drei Sekunden beginnt die gewohnte zehnsekündige Überfahrt in die Everglades. Wenn Sammy sein letztes Herz verliert, endet die Runde.
+
+Der separate Schnellstart „Krake testen“ beginnt mit drei Herzen und schreibt weder Rekorde noch Fortschritt auf das Gerät. Über das Sammy-Symbol öffnet sich das normale Hauptspiel.
 
 ## Der Bomben-Werfer
 
@@ -16,9 +28,9 @@ Der erste Hai der Florida Keys kehrt als großer Mini-Boss zurück. Nach 90 Seku
 2. **Aufnehmen.** Warte, bis die goldene Eichel auf dem Wasser schwimmt. Fahre darüber, um sie automatisch zu laden. Sammy kann jeweils eine Eichel mitnehmen. Sie dient als Munition und erhöht den Eichelstand nicht.
 3. **Zurückwerfen.** Die Boost-Taste heißt jetzt „Werfen“. Sobald sie goldgelb leuchtet, ist eine Eichel geladen. Richte die türkise Linie auf die Bahn des Hais. Wird die Taste türkis, ist der Moment für einen Wurf günstig. Tippe einmal oder drücke die Leertaste. Die Eichel fliegt gerade nach oben und behält die Spur vom Zeitpunkt des Wurfs.
 4. **Zweite Phase.** Bei fünf bis drei Lebenspunkten wechselt der Hai zwischen Feuerbällen und Eicheln. Nach dem dritten Treffer schwimmt er schneller und wirft Zweiersalven. Schwimmende Eicheln bleiben jetzt 3,15 statt 4,65 Sekunden liegen. Nach jedem nicht tödlichen Treffer blinkt der Hai und ist eine Sekunde geschützt.
-5. **Weiterfahrt.** Nach fünf Treffern taucht der Hai ab und alle Geschosse verschwinden. Drei Sekunden später beginnt die gewohnte zehnsekündige Überfahrt nach Miami Beach. Verlierst du das letzte Herz, endet die Runde. Die Story und die weiteren Karten erhalten keinen zusätzlichen Boss.
+5. **Weiterfahrt.** Nach fünf Treffern taucht der Hai ab und alle Geschosse verschwinden. Drei Sekunden später beginnt die gewohnte zehnsekündige Überfahrt nach Miami Beach. Verlierst du das letzte Herz, endet die Runde. Nach Miami Beach greift die Riesenkrake an. Die Story bleibt unverändert.
 
-## Spezialfahrten in V48
+## Spezialfahrten in V49
 
 Im freien Spiel erscheinen der Red Turbo Loop nach 20 und der Deep Dive nach 40 Sekunden Fahrzeit. Achte auf die angekündigte Spur. Die übrigen Objekte bleiben beim Anfahren, Vorbeifahren und Einfahren auf der Strecke. Beim Looping bekommt Sammy nach der Landung 1,5 Sekunden Boost ohne Energieverbrauch.
 

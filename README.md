@@ -1,14 +1,14 @@
-# Squirrel Splash – Testversion 48 🐿️
+# Squirrel Splash – Testversion 49 🐿️
 
-[V48 spielen](https://squirrel-splash-21.enthusiastichelix.chatgpt.site/v48/) · [Hai direkt testen](https://squirrel-splash-21.enthusiastichelix.chatgpt.site/v48/?boss=1) · [Teilen und als Web-App einrichten](https://squirrel-splash-21.enthusiastichelix.chatgpt.site/app/) · [Anleitung fürs iPhone](docs/WEB_APP.md) · [Dokumentation](docs/README.md) · [Testbericht](docs/V48_RELEASE.md) · [V47](docs/V47_RELEASE.md) · [Freigegebene V42](docs/MILESTONE_V42.md)
+[V49 spielen](https://squirrel-splash-21.enthusiastichelix.chatgpt.site/v49/) · [Krake direkt testen](https://squirrel-splash-21.enthusiastichelix.chatgpt.site/v49/?boss=2) · [Hai direkt testen](https://squirrel-splash-21.enthusiastichelix.chatgpt.site/v49/?boss=1) · [Teilen und als Web-App einrichten](https://squirrel-splash-21.enthusiastichelix.chatgpt.site/app/) · [Anleitung fürs iPhone](docs/WEB_APP.md) · [Dokumentation](docs/README.md) · [Testbericht](docs/V49_RELEASE.md) · [V48](docs/V48_RELEASE.md) · [Freigegebene V42](docs/MILESTONE_V42.md)
 
 Veröffentlicht am 21. Dezember 2026.
 
-Am Ende der Florida Keys wartet im freien Spiel der erste Mini-Boss. Weiche den Feuerbällen des großen Hais aus und lade eine goldene Eichel, sobald sie auf dem Wasser schwimmt. Ziele mit Sammy und tippe auf „Werfen“. Nach drei Treffern ist der Hai schneller und schießt Salven. Nach dem fünften Treffer taucht er ab. Drei Sekunden später beginnt die bekannte Überfahrt nach Miami Beach.
+Nach 90 Sekunden in Miami Beach wartet im freien Spiel die Riesenkrake. Weiche den roten Strudeln aus und sammle die goldene Eichel ein, sobald sich die Tentakel zurückgezogen haben. Triff die Krake fünfmal mit „Werfen“. Nach Treffer drei schlägt sie mit zwei Armen zu. Nach dem Sieg geht es weiter in die Everglades.
 
-Mit „Hai direkt testen“ gelangst du nach dem Countdown mit drei Herzen zum Kampf. Der Schnellstart lässt deine gespeicherten Rekorde unverändert. Im normalen Spiel bleiben die Herzen aus den Florida Keys erhalten.
+Der Schnellstart „Krake testen“ beginnt mit drei Herzen und lässt gespeicherte Rekorde und Fortschritt unverändert. Im normalen Spiel bleiben die Herzen aus der laufenden Runde erhalten. Der Hai bleibt der erste Mini-Boss in den Florida Keys.
 
-Alle 539 automatisierten Tests, acht Modellprüfungen und vier Shaderprüfungen bestanden. Der öffentliche Schnellstart lieferte HTTP 200 und zeigte „TESTVERSION 48“. „Jetzt spielen“ auf der App-Seite führt zur regulären V48. Im Testbrowser ist WebGL deaktiviert. Eine 3D-Fahrt und die Installation auf einem echten iPhone stehen noch aus.
+Alle 612 automatisierten Tests bestanden. Auch die Prüfungen der acht mobilen Modelle und die vier Shaderprüfungen waren erfolgreich. Die Eingaben wurden simuliert. Ein Spieltest auf einem echten iPhone steht aus.
 
 ## Bisherige Stände
 
