@@ -1,0 +1,26 @@
+*{box-sizing:border-box}
+:root{color-scheme:dark;font-family:system-ui,-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;font-weight:750;color:#edf2df;background:#122322}
+body{margin:0;min-height:100dvh;display:grid;place-items:center;overflow:hidden;padding:max(8px,env(safe-area-inset-top)) max(8px,env(safe-area-inset-right)) max(8px,env(safe-area-inset-bottom)) max(8px,env(safe-area-inset-left));background:radial-gradient(ellipse at 50% 25%,#32504b,#102124 64%,#081618);user-select:none;-webkit-tap-highlight-color:transparent}
+#zombiePanel{width:min(100%,520px);height:calc(100dvh - max(8px,env(safe-area-inset-top)) - max(8px,env(safe-area-inset-bottom)));max-height:940px;min-height:0;display:grid;grid-template-rows:auto auto minmax(0,1fr) auto auto;gap:8px;padding:12px 10px 8px;border:1px solid #829e8c88;border-radius:26px;background:linear-gradient(145deg,#293f36,#142a29);box-shadow:0 12px 56px #061518ba;overflow:hidden}
+.zombie-heading{display:flex;align-items:center;justify-content:space-between;gap:7px;padding:1px 3px}
+.zombie-heading h1{font-size:clamp(25px,6.6vw,35px);margin:0;color:#e5efbb;text-shadow:0 2px #1a3327;letter-spacing:-.055em;font-style:italic;line-height:1}
+.zombie-heading p{margin:4px 0 0;color:#c5d2b7;font-size:13px;font-weight:700}
+.zombie-back{display:flex;align-items:center;justify-content:center;flex-shrink:0;text-decoration:none;background:#344b43;color:#ecf0da;border:1px solid #9ab0a0;border-radius:13px;padding:10px 12px;min-height:42px;font-size:13px;font-weight:800}
+.zombie-progress{display:flex;justify-content:space-between;align-items:center;gap:8px;padding:7px 10px;border:1px solid #a9b69b50;border-radius:12px;background:#1f352f;color:#f1e7c2;font-size:12px}
+.zombie-progress div{display:flex;gap:8px;align-items:center}.zombie-progress div span{font-size:11px;color:#b8cdbb}
+#zombieMap{position:relative;min-height:0;overflow:hidden;border:1px solid #b9cbb3a0;border-radius:18px;isolation:isolate;background:#234137}
+.forest-art{position:absolute;inset:0;width:100%;height:100%;object-fit:fill;pointer-events:none}
+#zombieMap:after{content:'';position:absolute;inset:0;pointer-events:none;z-index:3;box-shadow:inset 0 0 27px #061b2080;border-radius:inherit}
+#zombieRouteShadow{stroke:#14251ebd;stroke-width:6;stroke-dasharray:3 10}#zombieRouteLine{stroke:#ffedc8;stroke-width:3;stroke-dasharray:3 10}
+#zombieNodes{position:absolute;inset:0;pointer-events:none;z-index:2}
+#zombieNodes .storyNode.locked{background:linear-gradient(#697865,#38483e);color:#e5ebdf;border-color:#bacbbb;box-shadow:0 3px #162c22,0 5px 9px #0e201c88,inset 0 2px #fff3}
+#zombieNodes button.storyNode.available{pointer-events:auto;font:inherit;font-weight:1000;font-size:clamp(15px,3.8vw,21px);cursor:pointer;padding:0}
+#zombieNodes .storyNode{width:clamp(30px,5.5vh,44px)}
+#zombieNodes .storyStartLabel{background:#293f30ee;color:#fff4bb;border:1px solid #d5b86955}
+.zombie-footer{display:flex;gap:10px;justify-content:space-between;align-items:center;padding:2px 3px}
+.zombie-footer strong,.zombie-footer span{display:block;line-height:1.24}.zombie-footer strong{font-size:13px;color:#f6e5ad}.zombie-footer span{font-size:11px;color:#c6d6c6;margin-top:3px}
+#zombiePlay{flex-shrink:0;min-height:43px;max-width:48%;border-radius:11px;background:#324940;border:1px solid #9bb09b8c;color:#c1d1c4;font-weight:800;font-size:12px;padding:7px 10px}
+.version{text-align:center;color:#adbdac;font-size:10px;letter-spacing:.11em}
+button:focus-visible,a:focus-visible{outline:2px solid #fbe0a4;outline-offset:3px}
+@media(max-height:700px) and (orientation:portrait){#zombiePanel{gap:5px;padding:9px 8px 6px}.zombie-progress{padding:5px 9px}#zombieNodes .storyNode{width:34px}.zombie-heading h1{font-size:26px}}
+@media(max-height:520px) and (orientation:landscape){#zombiePanel{width:min(100%,760px);grid-template-columns:1fr minmax(220px,1.3fr);grid-template-rows:auto auto minmax(0,1fr) auto;gap:8px;max-height:100%;padding:10px}.zombie-heading,.zombie-progress,.zombie-footer,.version{grid-column:1}.zombie-footer{align-self:start;flex-wrap:wrap}#zombieMap{grid-column:2;grid-row:1/5}#zombieNodes .storyNode{width:25px;font-size:12px}}

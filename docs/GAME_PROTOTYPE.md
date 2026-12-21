@@ -1,12 +1,24 @@
 # Squirrel Splash – Spiel und Steuerung
 
-[V49 spielen](https://squirrel-splash-21.enthusiastichelix.chatgpt.site/v49/) · [Krake direkt testen](https://squirrel-splash-21.enthusiastichelix.chatgpt.site/v49/?boss=2) · [Hai direkt testen](https://squirrel-splash-21.enthusiastichelix.chatgpt.site/v49/?boss=1) · [Teilen und als Web-App einrichten](https://squirrel-splash-21.enthusiastichelix.chatgpt.site/app/) · [Änderungen und Testprotokoll](V49_RELEASE.md) · [V48](V48_RELEASE.md) · [Meilenstein V42](MILESTONE_V42.md)
+[V50 spielen](https://squirrel-splash-21.enthusiastichelix.chatgpt.site/v50/) · [Sumpfkönig direkt testen](https://squirrel-splash-21.enthusiastichelix.chatgpt.site/v50/?boss=3) · [Krake testen](https://squirrel-splash-21.enthusiastichelix.chatgpt.site/v50/?boss=2) · [Hai testen](https://squirrel-splash-21.enthusiastichelix.chatgpt.site/v50/?boss=1) · [Teilen und als Web-App einrichten](https://squirrel-splash-21.enthusiastichelix.chatgpt.site/app/) · [Änderungen und Testprotokoll](V50_RELEASE.md) · [V49](V49_RELEASE.md) · [Meilenstein V42](MILESTONE_V42.md)
 
 Im freien Spiel sammelst du Eicheln und fährst über Schanzen. Weiche den Tieren auf der Strecke und TNT aus. In der Story gelten die Ziele der gewählten Mission. Deine Bestleistung und der Fortschritt bleiben lokal gespeichert.
 
 Zum Lenken eine freie Stelle gedrückt halten und seitlich ziehen. Beim Loslassen endet der Lenkimpuls. Ein zweiter Finger kann links unten den Boost halten. Im Deep Dive und beim Raketenflug bewegst du dich auch vertikal und diagonal. Die Pause findest du oben rechts.
 
 Die Kachel „? / In Arbeit“ unten links ist deaktiviert. Zombie Run zeigt die Waldkarte, die erste Mission steht noch aus.
+
+## Der Sumpfkönig der Everglades
+
+Nach 90 Sekunden Fahrzeit in den Everglades taucht im freien Spiel ein riesiger Alligator mit einer goldenen Krone auf. Die Uhr hält an und die Strecke wird frei. Sammy behält die Herzen aus der laufenden Runde.
+
+1. **Blasenspur beobachten** – Wenn der König abtaucht, markiert ein roter Zahnkranz Sammys Spur. Zieh nach links oder rechts. Der Ring bleibt an Ort und Stelle. Nur der Biss im markierten Bereich kostet ein Herz, solange Sammy keinen Trefferschutz hat.
+2. **Eichel holen** – Nach dem Angriff zieht sich der Alligator zurück. An der letzten Bissstelle schwimmt eine goldene Eichel. Fahre darüber, um sie zu laden. Sie dient als Munition und lässt den Eichelstand unverändert.
+3. **Zurückwerfen** – Sobald der König wieder oben auf dem Spielfeld auftaucht, lenkst du Sammy unter ihn. Wird „Werfen“ türkis, tippe auf die Taste oder drücke die Leertaste. Die Eichel fliegt gerade nach oben. Wenn der König abtaucht, bevor du geworfen hast, behält Sammy die Eichel.
+4. **Doppelbiss** – Nach drei Treffern zielt der König ein zweites Mal auf Sammys neue Position. Weiche auch dem zweiten Ring aus. Dann kannst du die nächste Eichel aufsammeln.
+5. **Weiterfahrt** – Beim fünften Treffer taucht der Sumpfkönig ab. Drei Sekunden später beginnt die zehnsekündige Überfahrt zu Gulf Coast Sunset. Dort läuft das Endlosspiel weiter. Wenn Sammy sein letztes Herz verliert, endet die Runde.
+
+Der separate Schnellstart „König testen“ beginnt mit drei Herzen und verändert den gespeicherten Fortschritt nicht. Das Sammy-Symbol öffnet weiterhin das Hauptspiel.
 
 ## Die Riesenkrake von Miami Beach
 
@@ -30,7 +42,7 @@ Der erste Hai der Florida Keys kehrt als großer Mini-Boss zurück. Nach 90 Seku
 4. **Zweite Phase.** Bei fünf bis drei Lebenspunkten wechselt der Hai zwischen Feuerbällen und Eicheln. Nach dem dritten Treffer schwimmt er schneller und wirft Zweiersalven. Schwimmende Eicheln bleiben jetzt 3,15 statt 4,65 Sekunden liegen. Nach jedem nicht tödlichen Treffer blinkt der Hai und ist eine Sekunde geschützt.
 5. **Weiterfahrt.** Nach fünf Treffern taucht der Hai ab und alle Geschosse verschwinden. Drei Sekunden später beginnt die gewohnte zehnsekündige Überfahrt nach Miami Beach. Verlierst du das letzte Herz, endet die Runde. Nach Miami Beach greift die Riesenkrake an. Die Story bleibt unverändert.
 
-## Spezialfahrten in V49
+## Spezialfahrten in V50
 
 Im freien Spiel erscheinen der Red Turbo Loop nach 20 und der Deep Dive nach 40 Sekunden Fahrzeit. Achte auf die angekündigte Spur. Die übrigen Objekte bleiben beim Anfahren, Vorbeifahren und Einfahren auf der Strecke. Beim Looping bekommt Sammy nach der Landung 1,5 Sekunden Boost ohne Energieverbrauch.
 

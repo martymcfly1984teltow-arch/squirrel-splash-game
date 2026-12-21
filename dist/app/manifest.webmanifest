@@ -4,7 +4,7 @@
   "short_name": "Squirrel Splash",
   "description": "Mit Sammy auf dem Jetski durch die Wellen.",
   "lang": "de",
-  "start_url": "../v49/",
+  "start_url": "../v50/",
   "scope": "../",
   "display": "standalone",
   "theme_color": "#057d9b",
