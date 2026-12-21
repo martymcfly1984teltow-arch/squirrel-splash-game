@@ -16,4 +16,4 @@ Der Boss ist mit Squirrel Splash V42, der freien relativen Touch-Steuerung und d
 
 ## Wiedereinstieg
 
-Die [freigegebene V42](MILESTONE_V42.md) bleibt gesichert. Nach einem ersten positiven Eindruck von [V43](V43_RELEASE.md) meldete Boss, dass beim Auftauchen der Spezialfahrten andere Objekte verschwanden. [V44](V44_RELEASE.md) greift dieses Feedback auf. Beim nächsten Spieltest stehen die durchgängige Strecke, die Looping-Ausfahrt und das Eintauchen im Mittelpunkt. Vor weiteren Änderungen den aktuellen GitHub-Stand und die Rückmeldung zur jeweiligen Version prüfen.
+Die [freigegebene V42](MILESTONE_V42.md) bleibt gesichert. Auf die Änderungen an den Spezialfahrten in [V44](V44_RELEASE.md) folgt [V45](V45_RELEASE.md). Beim nächsten Spieltest stehen die durchgängige Fingerbewegung beim Eintauchen, die einzelne Reihe im Strudel, die Erkennbarkeit der Boni und die Schlangen in den Everglades im Mittelpunkt. Vor weiteren Änderungen den aktuellen GitHub-Stand und die Rückmeldung zur jeweiligen Version prüfen.

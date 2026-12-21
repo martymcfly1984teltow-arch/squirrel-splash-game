@@ -1,10 +1,12 @@
-# Squirrel Splash – Testversion 44 🐿️
+# Squirrel Splash – Testversion 45 🐿️
 
-[Aufs iPhone holen und teilen](undefined) · [Web-App](docs/WEB_APP.md) · [Jetzt spielen](https://squirrel-splash-21.enthusiastichelix.chatgpt.site/v44/) · [Dokumentation](docs/README.md) · [Testbericht](docs/V44_RELEASE.md) · [V43](docs/V43_RELEASE.md) · [Freigegebene V42](docs/MILESTONE_V42.md)
+[V45 spielen](https://squirrel-splash-21.enthusiastichelix.chatgpt.site/v45/) · [Teilen und als Web-App einrichten](https://squirrel-splash-21.enthusiastichelix.chatgpt.site/app/) · [Anleitung fürs iPhone](docs/WEB_APP.md) · [Dokumentation](docs/README.md) · [Testbericht](docs/V45_RELEASE.md) · [V44](docs/V44_RELEASE.md) · [Freigegebene V42](docs/MILESTONE_V42.md)
 
-V44 ist seit dem 19. Dezember 2026 veröffentlicht. Beide Spezialfahrten wechseln zufällig die Spur. Die Strecke bleibt belebt. Sammy fährt den Looping in 2,8 Sekunden und springt mit zusätzlichem Schub heraus. Beim Deep Dive begleitet die Kamera den Sprung bis unter die Wasseroberfläche. Die relative Touch-Steuerung aus V42 bleibt erhalten.
+Veröffentlicht am 21. Dezember 2026.
 
-Alle 345 Tests im vollständigen Projekt, acht Modellprüfungen und vier Shaderprüfungen bestanden. Der Live-Link lieferte die Testversion 44. Die 3D-Fahrt konnte im Testbrowser wegen deaktiviertem WebGL nicht geprüft werden. Der iPhone-Test steht aus.
+Sammy folgt der Fingerbewegung von der Schanze bis in den Strudel. Beim Eintauchen kann er sofort sammeln. Eicheln und Gefahren folgen einander auf einer einzigen Spirale. Ein rotes Herz aus zwei verwachsenen Eicheln gibt ein Leben zurück. Die Babyschildkröte trägt den Boost-Blitz auf dem Panzer. In den Everglades begegnet Sammy als Tiergefahren nur noch Alligatoren und grünen Wasserschlangen.
+
+Alle 387 automatisierten Tests, acht Modellprüfungen und vier Shaderprüfungen bestanden. Der öffentliche Link lieferte HTTP 200 und zeigte „TESTVERSION 45“. Die App-Seite verweist auf V45. Im Testbrowser ist WebGL deaktiviert. Die Fahrt und die Installation auf einem echten iPhone stehen noch aus.
 
 ## Bisherige Stände
 
