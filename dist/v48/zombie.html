@@ -1,0 +1,17 @@
+<!doctype html>
+<html lang="de">
+<head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover"><meta name="theme-color" content="#101e20"><title>Squirrel Splash – Zombie Run · Testversion 48</title><link rel="stylesheet" href="./story-map.css"><link rel="stylesheet" href="./zombie.css"></head>
+<body>
+<main id="zombiePanel">
+ <header class="zombie-heading"><div><h1>ZOMBIE RUN</h1><p>Dunkler Wald</p></div><a class="zombie-back" href="./index.html">Hauptmenü</a></header>
+ <div class="zombie-progress"><div><strong>Welt 1</strong><span>10 Level</span></div><strong id="completedCount">0 / 10 geschafft</strong></div>
+ <div id="zombieMap">
+  <img class="forest-art" src="./zombie-maps/dunkler-wald.webp" alt="Dunkler Wald mit gewundenem Pfad, Hütte und Lagerfeuern" draggable="false">
+  <svg class="storyRoute" viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true"><path id="zombieRouteShadow"/><path id="zombieRouteLine"/></svg>
+  <div id="zombieNodes" role="list" aria-label="Zehn Level im dunklen Wald"></div>
+ </div>
+ <div class="zombie-footer"><div><strong id="zombieStatus">Level 1 freigeschaltet</strong><span>Die erste Mission folgt.</span></div><button id="zombiePlay" disabled>In Vorbereitung</button></div>
+ <small class="version">TESTVERSION 48</small>
+</main>
+<script type="module" src="./zombie-map.js"></script>
+</body></html>

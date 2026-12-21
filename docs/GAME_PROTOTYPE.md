@@ -1,6 +1,6 @@
 # Squirrel Splash – Spiel und Steuerung
 
-[V47 spielen](https://squirrel-splash-21.enthusiastichelix.chatgpt.site/v47/) · [Teilen und als Web-App einrichten](https://squirrel-splash-21.enthusiastichelix.chatgpt.site/app/) · [Änderungen und Testprotokoll](V47_RELEASE.md) · [V46](V46_RELEASE.md) · [Meilenstein V42](MILESTONE_V42.md)
+[V48 spielen](https://squirrel-splash-21.enthusiastichelix.chatgpt.site/v48/) · [Hai direkt testen](https://squirrel-splash-21.enthusiastichelix.chatgpt.site/v48/?boss=1) · [Teilen und als Web-App einrichten](https://squirrel-splash-21.enthusiastichelix.chatgpt.site/app/) · [Änderungen und Testprotokoll](V48_RELEASE.md) · [V47](V47_RELEASE.md) · [Meilenstein V42](MILESTONE_V42.md)
 
 Im freien Spiel sammelst du Eicheln und fährst über Schanzen. Weiche den Tieren auf der Strecke und TNT aus. In der Story gelten die Ziele der gewählten Mission. Deine Bestleistung und der Fortschritt bleiben lokal gespeichert.
 
@@ -8,7 +8,17 @@ Zum Lenken eine freie Stelle gedrückt halten und seitlich ziehen. Beim Loslasse
 
 Die Kachel „? / In Arbeit“ unten links ist deaktiviert. Zombie Run zeigt die Waldkarte, die erste Mission steht noch aus.
 
-## Spezialfahrten in V47
+## Der Bomben-Werfer
+
+Der erste Hai der Florida Keys kehrt als großer Mini-Boss zurück. Nach 90 Sekunden Fahrzeit im freien Spiel verschwinden die gewöhnlichen Objekte und die Uhr hält an. Du behältst deine verbleibenden Herzen. Mit dem separaten Link „Hai direkt testen“ startest du nach dem Countdown mit drei Herzen. Dieser Testlauf schreibt keine Rekorde und keinen Fortschritt auf das Gerät.
+
+1. **Ausweichen.** Steuere Sammy unten auf dem Wasser wie gewohnt mit dem Finger nach links oder rechts. Der Hai öffnet sein Maul. Eine halbe Sekunde vor dem Wurf zeigen Punkte und Zielmarkierungen an, wo die Geschosse landen. Rote Kreuze stehen für Feuerbälle, goldene Ringe für Eichelbomben. Jeder direkte Treffer kostet ein Herz, wenn kein Kollisionsschutz aktiv ist.
+2. **Aufnehmen.** Warte, bis die goldene Eichel auf dem Wasser schwimmt. Fahre darüber, um sie automatisch zu laden. Sammy kann jeweils eine Eichel mitnehmen. Sie dient als Munition und erhöht den Eichelstand nicht.
+3. **Zurückwerfen.** Die Boost-Taste heißt jetzt „Werfen“. Sobald sie goldgelb leuchtet, ist eine Eichel geladen. Richte die türkise Linie auf die Bahn des Hais. Wird die Taste türkis, ist der Moment für einen Wurf günstig. Tippe einmal oder drücke die Leertaste. Die Eichel fliegt gerade nach oben und behält die Spur vom Zeitpunkt des Wurfs.
+4. **Zweite Phase.** Bei fünf bis drei Lebenspunkten wechselt der Hai zwischen Feuerbällen und Eicheln. Nach dem dritten Treffer schwimmt er schneller und wirft Zweiersalven. Schwimmende Eicheln bleiben jetzt 3,15 statt 4,65 Sekunden liegen. Nach jedem nicht tödlichen Treffer blinkt der Hai und ist eine Sekunde geschützt.
+5. **Weiterfahrt.** Nach fünf Treffern taucht der Hai ab und alle Geschosse verschwinden. Drei Sekunden später beginnt die gewohnte zehnsekündige Überfahrt nach Miami Beach. Verlierst du das letzte Herz, endet die Runde. Die Story und die weiteren Karten erhalten keinen zusätzlichen Boss.
+
+## Spezialfahrten in V48
 
 Im freien Spiel erscheinen der Red Turbo Loop nach 20 und der Deep Dive nach 40 Sekunden Fahrzeit. Achte auf die angekündigte Spur. Die übrigen Objekte bleiben beim Anfahren, Vorbeifahren und Einfahren auf der Strecke. Beim Looping bekommt Sammy nach der Landung 1,5 Sekunden Boost ohne Energieverbrauch.
 

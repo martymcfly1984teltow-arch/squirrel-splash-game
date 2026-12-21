@@ -1,14 +1,14 @@
-# Squirrel Splash – Testversion 47 🐿️
+# Squirrel Splash – Testversion 48 🐿️
 
-[V47 spielen](https://squirrel-splash-21.enthusiastichelix.chatgpt.site/v47/) · [Teilen und als Web-App einrichten](https://squirrel-splash-21.enthusiastichelix.chatgpt.site/app/) · [Anleitung fürs iPhone](docs/WEB_APP.md) · [Dokumentation](docs/README.md) · [Testbericht](docs/V47_RELEASE.md) · [V46](docs/V46_RELEASE.md) · [Freigegebene V42](docs/MILESTONE_V42.md)
+[V48 spielen](https://squirrel-splash-21.enthusiastichelix.chatgpt.site/v48/) · [Hai direkt testen](https://squirrel-splash-21.enthusiastichelix.chatgpt.site/v48/?boss=1) · [Teilen und als Web-App einrichten](https://squirrel-splash-21.enthusiastichelix.chatgpt.site/app/) · [Anleitung fürs iPhone](docs/WEB_APP.md) · [Dokumentation](docs/README.md) · [Testbericht](docs/V48_RELEASE.md) · [V47](docs/V47_RELEASE.md) · [Freigegebene V42](docs/MILESTONE_V42.md)
 
 Veröffentlicht am 21. Dezember 2026.
 
-Im freien Spiel erscheint in den Florida Keys nach 30 Sekunden Fahrzeit der Raketentunnel. Sammle Eicheln und fliege durch Leuchtringe. Bei Tempo 6/6 kannst du am Ende der 15 Sekunden die goldene Eichel fangen. Dafür gibt es 50 Eicheln extra. Der Flug kostet keine Leben.
+Am Ende der Florida Keys wartet im freien Spiel der erste Mini-Boss. Weiche den Feuerbällen des großen Hais aus und lade eine goldene Eichel, sobald sie auf dem Wasser schwimmt. Ziele mit Sammy und tippe auf „Werfen“. Nach drei Treffern ist der Hai schneller und schießt Salven. Nach dem fünften Treffer taucht er ab. Drei Sekunden später beginnt die bekannte Überfahrt nach Miami Beach.
 
-Auf dem Wasser zieht der Magnet drei Sekunden lang Eicheln an. Zweimal pro Karte kann ein kleiner Adler angreifen. Achte auf den Schatten und das rote Ausrufezeichen. Du hast dann eine Sekunde für einen Boost oder einen Schlenker nach links oder rechts.
+Mit „Hai direkt testen“ gelangst du nach dem Countdown mit drei Herzen zum Kampf. Der Schnellstart lässt deine gespeicherten Rekorde unverändert. Im normalen Spiel bleiben die Herzen aus den Florida Keys erhalten.
 
-Alle 478 automatisierten Tests, acht Modellprüfungen und vier Shaderprüfungen bestanden. Der öffentliche Spiel-Link lieferte HTTP 200 und zeigte „TESTVERSION 47“. „Jetzt spielen“ auf der App-Seite führt zur selben Version. Im Testbrowser ist WebGL deaktiviert. Eine 3D-Fahrt und die Installation auf einem echten iPhone stehen noch aus.
+Alle 539 automatisierten Tests, acht Modellprüfungen und vier Shaderprüfungen bestanden. Der öffentliche Schnellstart lieferte HTTP 200 und zeigte „TESTVERSION 48“. „Jetzt spielen“ auf der App-Seite führt zur regulären V48. Im Testbrowser ist WebGL deaktiviert. Eine 3D-Fahrt und die Installation auf einem echten iPhone stehen noch aus.
 
 ## Bisherige Stände
 
