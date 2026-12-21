@@ -1,12 +1,14 @@
-# Squirrel Splash – Testversion 46 🐿️
+# Squirrel Splash – Testversion 47 🐿️
 
-[V46 spielen](https://squirrel-splash-21.enthusiastichelix.chatgpt.site/v46/) · [Teilen und als Web-App einrichten](https://squirrel-splash-21.enthusiastichelix.chatgpt.site/app/) · [Anleitung fürs iPhone](docs/WEB_APP.md) · [Dokumentation](docs/README.md) · [Testbericht](docs/V46_RELEASE.md) · [V45](docs/V45_RELEASE.md) · [Freigegebene V42](docs/MILESTONE_V42.md)
+[V47 spielen](https://squirrel-splash-21.enthusiastichelix.chatgpt.site/v47/) · [Teilen und als Web-App einrichten](https://squirrel-splash-21.enthusiastichelix.chatgpt.site/app/) · [Anleitung fürs iPhone](docs/WEB_APP.md) · [Dokumentation](docs/README.md) · [Testbericht](docs/V47_RELEASE.md) · [V46](docs/V46_RELEASE.md) · [Freigegebene V42](docs/MILESTONE_V42.md)
 
 Veröffentlicht am 21. Dezember 2026.
 
-Im freien Spiel erscheint in den Florida Keys nach 30 Sekunden Fahrzeit ein Raketentunnel. Fahre hinein, steuere Sammy über den Wolken in alle Richtungen und sammle in 15 Sekunden möglichst viele Eicheln. Danach landet er wieder auf dem Wasser. Im Deep Dive bewegen sich Eicheln und Gefahren jetzt einzeln von der Mitte zum Rand. Das rote Eichelherz hat eine abgerundete Unterseite. Die Babyschildkröte paddelt und blinzelt an der Wasseroberfläche. Die grüne Wasserschlange bleibt wie in V45.
+Im freien Spiel erscheint in den Florida Keys nach 30 Sekunden Fahrzeit der Raketentunnel. Sammle Eicheln und fliege durch Leuchtringe. Bei Tempo 6/6 kannst du am Ende der 15 Sekunden die goldene Eichel fangen. Dafür gibt es 50 Eicheln extra. Der Flug kostet keine Leben.
 
-Alle 428 automatisierten Tests, acht Modellprüfungen und vier Shaderprüfungen bestanden. Der öffentliche Link lieferte HTTP 200 und zeigte „TESTVERSION 46“. Die App-Seite führt zur selben Version. Im Testbrowser ist WebGL deaktiviert. Die Fahrt und die Installation auf einem echten iPhone stehen noch aus.
+Auf dem Wasser zieht der Magnet drei Sekunden lang Eicheln an. Zweimal pro Karte kann ein kleiner Adler angreifen. Achte auf den Schatten und das rote Ausrufezeichen. Du hast dann eine Sekunde für einen Boost oder einen Schlenker nach links oder rechts.
+
+Alle 478 automatisierten Tests, acht Modellprüfungen und vier Shaderprüfungen bestanden. Der öffentliche Spiel-Link lieferte HTTP 200 und zeigte „TESTVERSION 47“. „Jetzt spielen“ auf der App-Seite führt zur selben Version. Im Testbrowser ist WebGL deaktiviert. Eine 3D-Fahrt und die Installation auf einem echten iPhone stehen noch aus.
 
 ## Bisherige Stände
 

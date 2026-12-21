@@ -1,6 +1,6 @@
 # Squirrel Splash – Spiel und Steuerung
 
-[V46 spielen](https://squirrel-splash-21.enthusiastichelix.chatgpt.site/v46/) · [Teilen und als Web-App einrichten](https://squirrel-splash-21.enthusiastichelix.chatgpt.site/app/) · [Änderungen und Testprotokoll](V46_RELEASE.md) · [V45](V45_RELEASE.md) · [Meilenstein V42](MILESTONE_V42.md)
+[V47 spielen](https://squirrel-splash-21.enthusiastichelix.chatgpt.site/v47/) · [Teilen und als Web-App einrichten](https://squirrel-splash-21.enthusiastichelix.chatgpt.site/app/) · [Änderungen und Testprotokoll](V47_RELEASE.md) · [V46](V46_RELEASE.md) · [Meilenstein V42](MILESTONE_V42.md)
 
 Im freien Spiel sammelst du Eicheln und fährst über Schanzen. Weiche den Tieren auf der Strecke und TNT aus. In der Story gelten die Ziele der gewählten Mission. Deine Bestleistung und der Fortschritt bleiben lokal gespeichert.
 
@@ -8,15 +8,9 @@ Zum Lenken eine freie Stelle gedrückt halten und seitlich ziehen. Beim Loslasse
 
 Die Kachel „? / In Arbeit“ unten links ist deaktiviert. Zombie Run zeigt die Waldkarte, die erste Mission steht noch aus.
 
-## Spezialfahrten in V46
+## Spezialfahrten in V47
 
 Im freien Spiel erscheinen der Red Turbo Loop nach 20 und der Deep Dive nach 40 Sekunden Fahrzeit. Achte auf die angekündigte Spur. Die übrigen Objekte bleiben beim Anfahren, Vorbeifahren und Einfahren auf der Strecke. Beim Looping bekommt Sammy nach der Landung 1,5 Sekunden Boost ohne Energieverbrauch.
-
-### Raketenflug in den Florida Keys
-
-Nach 30 Sekunden Fahrzeit siehst du einen kleinen Tunnel mit leuchtenden Ringen und einem Raketensymbol. Dieser Bonus erscheint einmal auf der ersten Karte im freien Spiel. Du kannst daran vorbeifahren oder durch die Öffnung fahren. Dann bringen dich zwei Triebwerke über die Wolken.
-
-Oben beginnt ein Countdown von 15 Sekunden. Ziehe deinen Finger in jede Richtung, auch diagonal. Sammle so viele braune Eicheln wie möglich. Sie zählen für deine Runde und für das Ergebnis des Flugs. Nach Ablauf der Zeit landet Sammy automatisch auf dem Wasser. Die Spieluhr läuft dann an derselben Stelle weiter. Die Start- und Landeanimationen zählen weder zur Flugzeit noch zur Fahrzeit.
 
 ### Deep Dive
 
@@ -27,6 +21,21 @@ Halte auf der schwarzen Schanze den Finger auf dem Bildschirm. Lenke schon im Sp
 - Zwei rote Eicheln bilden ein Herz mit runder Unterseite. Es füllt ein fehlendes Leben auf, bis du drei hast.
 - Die Babyschildkröte paddelt an der Wasseroberfläche. Du erkennst sie am Blitz auf dem Panzer. Sie füllt den Boost um 40 Prozentpunkte auf, bis er voll ist.
 - In den Everglades schwimmen Alligatoren und grüne Wasserschlangen an der Oberfläche und im Deep Dive. Achte auch auf TNT. In anderen Welten können dir weiterhin Haie begegnen.
+
+## Jagd nach der goldenen Eichel
+
+Fahre im freien Spiel in den Florida Keys nach 30 Sekunden Fahrzeit in den Raketentunnel. Halte den Finger auf einer freien Stelle und ziehe ihn in jede Richtung. Der Countdown läuft erst, wenn Sammy über den Wolken ist.
+
+- **Sekunde 0 bis 5** – Folge der goldenen Eichel. Jede braune Eichel zählt für die Runde und erhöht das Tempo um eine Stufe, bis du sechs erreicht hast.
+- **Sekunde 5 bis 10** – Fliege durch die drei Leuchtringe. Jeder Ring gibt zwei Tempostufen. Eine Gewitterwolke kostet eine Stufe und bremst Sammy kurz. Gesammelte Eicheln und Leben bleiben erhalten.
+- **Sekunde 10 bis 15** – Die Musik wird schneller, die Triebwerke leuchten stärker. Halte das Tempo bei 6/6 und berühre die goldene Eichel, sobald „Jetzt die goldene Eichel fangen!“ erscheint. Du kannst bis zum Schluss fehlende Stufen sammeln. Ein Treffer bringt einmalig 50 zusätzliche Eicheln. Ohne Treffer behältst du deine Ausbeute.
+
+Sammy landet automatisch und hat danach kurz Kollisionsschutz. Die Uhr der Karte steht während des Raketenflugs still. Im gesamten Flug gibt es keinen Lebensverlust.
+
+## Auf dem Wasser
+
+- **Eichelmagnet** – Das rote Hufeisen mit der kleinen Eichel zieht drei Sekunden lang alle nahen braunen, silbernen und goldenen Eicheln an, auch über dem Wasser. Ein weiterer Magnet startet die drei Sekunden neu. Pausen und Spezialfahrten halten die Restzeit an. Herz, Schildkröte und Magnet kommen pro drei Bonusplätzen je einmal in zufälliger Reihenfolge vor.
+- **Adlerjagd** – Pro Karte sind zwei zufällig angesetzte Angriffe vorgesehen. Der Schatten kündigt den Sturzflug an. Beim roten Ausrufezeichen legt der Adler die Angriffsspur fest. Du hast eine Sekunde, um seitlich auszuweichen oder kurz den Boost zu drücken. Ein Treffer kostet auf dem Wasser ein Leben. Der Adler wartet mit dem Anflug, wenn eine Spezialfahrt bevorsteht.
 
 ## Archiv der früheren Spielbeschreibung
 

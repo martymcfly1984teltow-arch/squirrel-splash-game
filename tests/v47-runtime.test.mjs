@@ -1,0 +1,573 @@
+import {test} from 'node:test';
+import assert from 'node:assert/strict';
+import {readFile} from 'node:fs/promises';
+// Execute the actual inline game module against real Three.js geometry, with
+// a minimal DOM and no-op WebGL renderer. No visual or GPU claim is made.
+const makeClassList=()=>{const s=new Set();return {add:(...x)=>x.forEach(v=>s.add(v)),remove:(...x)=>x.forEach(v=>s.delete(v)),contains:x=>s.has(x),toggle:(x,force)=>{const on=force===undefined?!s.has(x):force;on?s.add(x):s.delete(x);return on}}};
+const noop=()=>{};
+let hudWrites=0;
+const elements=new Map(),parent={dataset:{}};let focused=null,reloads=0,confirmResult=false;const storage=new Map([['squirrel-splash-best-v31','777']]);
+function element(id){
+ if(!elements.has(id))elements.set(id,{_text:'',get textContent(){return this._text},set textContent(v){this._text=String(v);hudWrites++},style:{setProperty(k,v){this[k]=v}},classList:makeClassList(),listeners:{},attributes:{},addEventListener(name,fn){this.listeners[name]=fn},click(){this.listeners.click?.()},setAttribute(k,v){this.attributes[k]=v},removeAttribute(k){delete this.attributes[k]},focus(){focused=id},parentElement:parent,offsetWidth:0,inert:false});
+ return elements.get(id);
+}
+globalThis.document={
+ getElementById:element,querySelector:element,addEventListener:noop,hidden:false,
+ body:{classList:makeClassList(),appendChild:noop},
+ createElement(type){return {width:0,height:0,getContext:()=>({clearRect:noop,fillRect:noop,save:noop,restore:noop,beginPath:noop,rect:noop,clip:noop,moveTo:noop,lineTo:noop,closePath:noop,fill:noop,stroke:noop,roundRect:noop,fillText:noop})}}
+};
+Object.assign(globalThis,{innerWidth:390,innerHeight:844,devicePixelRatio:2,requestAnimationFrame:noop,addEventListener:noop,matchMedia:()=>({matches:false})});
+globalThis.location={reload:()=>{reloads++}};globalThis.confirm=()=>confirmResult;globalThis.localStorage={getItem:k=>storage.get(k)||null,setItem:(k,v)=>storage.set(k,v)};
+for(const id of ['storyOverlay','mainMenuButton','garageOverlay'])element(id).classList.add('hidden');document.body.classList.add('ready');
+const base=new URL('../dist/v47/',import.meta.url);
+const html=await readFile(new URL('index.html',base),'utf8');
+let source=html.match(/<script type="module">([\s\S]*?)<\/script>/)[1];
+source=source.replace("import * as THREE from 'three';",`import * as R from '${new URL('../three.module.js',base).href}';const THREE={...R,WebGLRenderer:class{domElement={};target=null;color=new R.Color();alpha=1;passes=0;setPixelRatio(){}setSize(){}getRenderTarget(){return this.target}setRenderTarget(t){this.target=t}getClearColor(c){return c.copy(this.color)}getClearAlpha(){return this.alpha}setClearColor(c,a){this.color.set(c);this.alpha=a}clear(){}render(s,c){if(this.target)this.passes++}}};`);
+source=source.replace(/from '([.][^']+)'/g,(_m,p)=>"from '"+new URL(p,base).href+"'");
+source+=`\nexport const run={
+ scene,craft,camera,eagle,magnet,sky:()=>flight,schedule:()=>schedule,selectSkyLane:()=>{lastLane.sky=null},spawnTrackSection,collectBonus,createDiveItem,
+ courseLevel:n=>{difficulty=n},
+ flow:()=>({items:[...diveObjects],line:diveLine,clock:diveVisualClock}),
+
+ reduce:value=>{still.matches=value},
+ setEnergy:value=>{energy=value},
+ selectLane:(type,lane)=>{lastLane[type]=null;const save=Math.random;
+  try{Math.random=()=>lane<0?.12:lane===0?.45:.9;run.prepare(type)}finally{Math.random=save}},
+
+ forceLane:(x)=>{playerX=x;craft.position.x=x},
+ approach:type=>{schedule={loop:0,dive:0,loopSpawned:type!=='loop',diveSpawned:type!=='dive'};maybeScheduleSpecial();return pendingSpecial},
+ inspect:()=>({worldTravel,boosting,powerTime,special,pendingSpecial,phase,diveVisual,diveField,playerX,surfaceFoam,camera}),
+ frameCheck:()=>{
+  const target=craft.localToWorld(new THREE.Vector3(0,1.05,0));
+  const point=target.clone().project(camera);
+  let blocked=false;
+  if(special?.group){
+   special.group.updateMatrixWorld(true);
+   const ray=new THREE.Raycaster(camera.position,target.clone().sub(camera.position).normalize(),0,camera.position.distanceTo(target)-.15);
+   blocked=ray.intersectObjects(special.group.children.slice(0,5),true).length>0;
+  }
+  return {point,blocked};
+ },
+readInput:()=>({...input}),playerPosition:()=>({x:playerX,y:special?.y}),hud,specialModel,setSpecialStatus,setSpeech,startGame,pauseGame,update,clearObjects,startStory,returnToStory,openStory,closeStory,renderRide,makeObject,collect,collide,resolveLanding,counts,best:id=>storyProgress.best(id),choose:id=>storyMap.choose(id),seek:t=>{elapsed=t;mapTime=t},clearInvulnerability:()=>{invuln=0},protect:()=>{invuln=2},sprayVersion:()=>droplets.version,vortexVersion:()=>diveVisual?.userData.bubbles.instanceMatrix.version,prepare:type=>{schedule={loop:0,dive:0,loopSpawned:type!=='loop',diveSpawned:type!=='dive'};maybeScheduleSpecial();if(!pendingSpecial)throw Error('no pending '+type);pendingSpecial.group.position.z=5.5;playerX=pendingSpecial.x},clearDiveObjects:()=>{for(const o of diveObjects)diveField.remove(o.model);diveObjects=[];diveLine.remaining=Infinity},hitDive:()=>{hitDive(dive)},read:()=>({state,storyOpen,elapsed,mapTime,lives,difficulty,score,energy,acorns,jumps,phase,phaseTime,dive:dive&&{...dive},mission:mission?.id,missionWon,completed:storyProgress.completed,objects:[...objects],counts:{...counts()},invuln})};`;
+// Feed the real local gzip files through the game loader in Node.
+const savedFetch=globalThis.fetch;
+globalThis.fetch=async url=>new Response(await readFile(url));
+const {run}=await import('data:text/javascript;base64,'+Buffer.from(source).toString('base64'));
+const {preloadMobileModels}=await import('../dist/v47/game-models.js');
+const loaded=await preloadMobileModels();
+globalThis.fetch=savedFetch;
+test('V47 integration loads all eight mobile models',()=>assert.equal(loaded.length,8));
+const tick=(sec)=>{for(let i=0;i<Math.round(sec*20);i++)run.update(.05,10000+i*50)};
+function startStory(id){if(run.read().state!=='ready')run.returnToStory();if(!run.read().storyOpen)run.openStory();run.startStory(id);run.update(3.01,4000);run.clearObjects()}
+function startSpecial(type){run.prepare(type);run.update(.02,4000);run.renderRide(.016)}
+test('V47 menu keeps the pending slot inert and routes Zombie Run to its own page',()=>{
+ const before=run.read();element('pendingMode').click();assert.equal(globalThis.location.href,undefined);
+ assert.equal(run.read().state,before.state);
+ element('zombieButton').click();assert.equal(globalThis.location.href,'./zombie.html');
+ delete globalThis.location.href;
+});
+test('Story goals persist across failed runs; level remains locked until exact typed goals',()=>{
+ startStory(1);const initial=run.read().counts;assert.equal(initial.brown,0);
+ for(let i=0;i<3;i++)run.collect(run.makeObject('acorn',0,6,{tier:'brown'}));
+ assert.equal(run.read().counts.brown,3);
+ for(let i=0;i<3;i++){run.clearInvulnerability();run.collide(run.makeObject('tnt',0,6))}
+ assert.equal(run.read().state,'over');startStory(1);assert.equal(run.read().counts.brown,3);
+});
+test('Loop automatic trajectory, six rewards, frozen main clock and safe return',()=>{
+ startStory(1);startSpecial('loop');assert.equal(run.read().phase,'loop');const before=run.read();
+ tick(1.4);assert.equal(run.read().elapsed,before.elapsed);run.renderRide(.016);tick(1.4);
+ const after=run.read();assert.equal(after.phase,'regular');assert.equal(after.acorns-before.acorns,6);assert.equal(after.counts.loops-before.counts.loops,1);assert.equal(after.elapsed,before.elapsed);assert.ok(after.invuln>2);
+});
+test('Deep Dive: instant control + 40 active, temporary hit, exact entry lives and gold bonus',()=>{
+ startStory(1);run.clearInvulnerability();run.collide(run.makeObject('tnt',0,6));assert.equal(run.read().lives,2);
+ startSpecial('dive');assert.equal(run.read().phase,'dive-entry');tick(2.2);assert.equal(run.read().phase,'dive-active');run.renderRide(.016);
+ run.clearDiveObjects();const before=run.read();run.hitDive();assert.equal(run.read().dive.lives,1);
+ tick(39.9);assert.equal(run.read().phase,'dive-active');assert.equal(run.read().elapsed,before.elapsed);
+ tick(.15);assert.equal(run.read().phase,'dive-exit');assert.equal(run.read().lives,2);assert.equal(run.read().counts.gold-before.counts.gold,15);assert.equal(run.read().counts.diveSuccesses-before.counts.diveSuccesses,1);
+ tick(2.05);assert.equal(run.read().phase,'regular');assert.ok(run.read().invuln>2);assert.equal(run.read().lives,2);
+});
+test('Fatal Deep Dive loses all temporary lives but restores main lives without bonus',()=>{
+ startStory(1);run.clearInvulnerability();run.collide(run.makeObject('tnt',0,6));run.clearInvulnerability();run.collide(run.makeObject('tnt',0,6));assert.equal(run.read().lives,1);
+ startSpecial('dive');tick(2.2);run.clearDiveObjects();const before=run.read();run.hitDive();run.update(.05,9000);assert.equal(run.read().phase,'dive-exit');assert.equal(run.read().counts.gold,before.counts.gold);assert.equal(run.read().counts.diveAttempts,before.counts.diveAttempts+1);
+ tick(2.05);assert.equal(run.read().lives,1);assert.equal(run.read().phase,'regular');
+});
+test('Free play changes world after 90 active seconds, with 10 safe transition seconds',()=>{
+ run.returnToStory();run.closeStory();run.startGame();run.update(3.01,5000);run.seek(90);run.update(.05,5000);assert.equal(run.read().phase,'transition');assert.equal(run.read().difficulty,2);assert.equal(run.read().objects.length,0);run.renderRide(.016);tick(9.9);assert.equal(run.read().phase,'transition');tick(.1);assert.equal(run.read().phase,'regular');assert.equal(run.read().mapTime,0);
+});
+
+test('V47: cached special model geometry, independent children and instance transforms',()=>{
+ for(const type of ['loop','dive','jellyfish']){
+  const a=run.specialModel(type),b=run.specialModel(type);assert.notEqual(a,b);assert.equal(a.children.length,b.children.length);
+  assert.notEqual(a.children[0],b.children[0]);assert.equal(a.children[0].geometry,b.children[0].geometry);
+  a.position.x=9;a.remove(a.children[0]);assert.equal(b.position.x,0);assert.notEqual(a.children.length,b.children.length);
+ }
+});
+test('V47: unchanged HUD and special text generate no further text mutations',()=>{
+ run.hud();run.setSpecialStatus('Deep Dive · 40 s');run.setSpeech('Luft');
+ const writes=hudWrites;run.hud();run.setSpecialStatus('Deep Dive · 40 s');run.setSpeech('Luft');assert.equal(hudWrites,writes);
+ run.setSpecialStatus('Deep Dive · 39 s');assert.equal(hudWrites,writes+1);
+});
+test('V47: spray array uploads only on actual writes, not paused frames',()=>{
+ run.startGame();run.update(3.01,4000);run.renderRide(.016);const active=run.sprayVersion();
+ run.renderRide(.016);assert.equal(run.sprayVersion(),active+1);
+ run.pauseGame();const paused=run.sprayVersion();run.renderRide(.016);run.renderRide(.016);assert.equal(run.sprayVersion(),paused);run.pauseGame();
+});
+test('V47: vortex bubble buffer updates only once per changed animation time, pauses intact',()=>{
+ run.startGame();run.update(3.01,4000);startSpecial('dive');tick(2.25);assert.equal(run.read().phase,'dive-active');const initial=run.vortexVersion();
+ tick(.25);assert.equal(run.vortexVersion(),initial);run.renderRide(.016);assert.equal(run.vortexVersion(),initial+1);run.renderRide(.016);assert.equal(run.vortexVersion(),initial+1);
+ run.pauseGame();const state=run.read();tick(2);run.renderRide(.016);assert.equal(run.vortexVersion(),initial+1);assert.equal(run.read().phaseTime,state.phaseTime);run.pauseGame();
+});
+test('V47: previously active protection indicator reappears correctly after loop',()=>{
+ run.startGame();run.update(3.01,4000);run.protect();run.renderRide(.016);assert.ok(document.body.classList.contains('invulnerable'));
+ startSpecial('loop');assert.ok(!document.body.classList.contains('invulnerable'));tick(2.8);assert.equal(run.read().phase,'regular');assert.ok(run.read().invuln>2);run.renderRide(.016);assert.ok(document.body.classList.contains('invulnerable'));
+});
+
+function pointer(id,type,pointerId,clientX=100,clientY=100){element(id).listeners[type]?.({pointerId,clientX,clientY,pointerType:'touch',button:0,preventDefault(){}})}
+test('V47: free-play continuous drag steering, independent boost, pause resets and no direction buttons',()=>{
+ run.startGame();run.update(3.01,4000);run.clearObjects();const origin=run.playerPosition().x;
+ pointer('steerSurface','pointerdown',20,200,400);run.update(.05,5000);assert.equal(run.playerPosition().x,origin);
+ pointer('steerSurface','pointermove',20,245,400);pointer('boost','pointerdown',21,10,700);
+ const energy=run.read().energy;run.update(.1,5100);assert.ok(run.playerPosition().x>origin);assert.ok(run.read().energy<energy);
+ const x=run.playerPosition().x;run.update(.1,5200);assert.ok(run.playerPosition().x>x,'held direction keeps steering without swiping');
+ pointer('boost','pointerup',21);assert.equal(run.readInput().boost,false);assert.equal(run.readInput().right,1);
+ run.pauseGame();assert.equal(run.readInput().right,0);assert.equal(run.readInput().boost,false);
+ run.pauseGame();pointer('steerSurface','pointermove',20,260,400);assert.equal(run.readInput().right,0);
+ assert.ok(!/<button[^>]+id="(?:left|right|up|down)"/.test(html));assert.ok(/id="steerSurface"/.test(html));assert.ok(/id="pause"[^>]+aria-label="Pause"/.test(html));
+});
+test('V47: one held pointer steers the ramp, flight, active dive and resurfacing without a second touch',()=>{
+ startStory(1);
+ pointer('steerSurface','pointerdown',30,180,280);pointer('steerSurface','pointermove',30,130,220);
+ assert.equal(run.readInput().up,0);assert.equal(run.readInput().left,1);
+ pointer('boost','pointerdown',33);assert.ok(run.readInput().boost);
+ startSpecial('dive');assert.equal(run.readInput().boost,false);
+ const x=run.craft.position.x;
+ run.update(.04,5000);assert.ok(run.craft.position.x<x);
+ assert.ok(!document.body.classList.contains('autoride'));
+ pointer('steerSurface','pointermove',30,188,140);assert.ok(run.readInput().up>.8);
+ run.update(.06,5060);assert.ok(run.playerPosition().y>0);
+ tick(2.1);assert.equal(run.read().phase,'dive-active');assert.ok(run.readInput().up>.8);
+ run.clearDiveObjects();const before=run.playerPosition().y;
+ pointer('steerSurface','pointermove',30,188,280);run.update(.05,7100);
+ assert.ok(run.playerPosition().y<before);
+ pointer('steerSurface','pointermove',30,240,280);
+ for(let i=0;i<3;i++){run.hitDive();tick(i<2?2.05:.05)}
+ assert.equal(run.read().phase,'dive-exit');assert.equal(run.readInput().up,0);
+ assert.ok(run.readInput().right>0);
+ tick(2);assert.equal(run.read().phase,'regular');assert.ok(run.readInput().right>0);
+ assert.equal(run.readInput().boost,false);
+ pointer('steerSurface','pointercancel',30);assert.equal(run.readInput().right,0);
+});
+function free(){
+ if(run.read().mission)run.returnToStory();
+ if(run.read().storyOpen)run.closeStory();
+ run.startGame();run.update(3.01,4000);run.clearObjects();
+}
+function setView(aspect){run.camera.aspect=aspect;run.camera.updateProjectionMatrix()}
+test('Camera projection of the rider and track occlusion on phone and landscape layouts',t=>{
+ t.after(()=>{setView(390/844);run.reduce(false)});
+ for(const [aspect,reduced] of [[390/844,false],[844/390,false],[375/900,true]])for(const type of ['loop','dive']){
+  setView(aspect);run.reduce(reduced);
+  for(const lane of [-3.8,0,3.8]){
+   free();run.selectLane(type,lane);run.update(.02,4000);
+   assert.equal(run.inspect().playerX,lane);
+   const x=run.inspect().playerX;
+   const occlusion=[],offscreen=[];let maxX=0,maxY=0;
+   for(let j=1;j<=(type==='loop'?168:136);j++){
+    run.update(1/60,5000+j*1000/60);run.renderRide(1/60);
+    const {point,blocked}=run.frameCheck();
+    if(blocked)occlusion.push(j);
+    maxX=Math.max(maxX,Math.abs(point.x));maxY=Math.max(maxY,Math.abs(point.y));
+    if(!Number.isFinite(point.z)||Math.abs(point.z)>1||Math.abs(point.x)>.92||Math.abs(point.y)>.9)offscreen.push(j);
+   }
+   const context=[aspect,type,x,maxX,maxY].join(' ');
+   assert.deepEqual(offscreen,[],context);
+   assert.deepEqual(occlusion,[],context);
+  }
+ }
+});
+test('Announcement, approach and missed ramps preserve live course objects and ongoing spawns',()=>{
+ for(const type of ['loop','dive']){
+  free();
+  const items=['shark','tnt','ramp','acorn','buoy','alligator','bonus','kraken'].map((kind,i)=>run.makeObject(kind,0,-50-i,{bonusType:'shield'}));
+  const pending=run.approach(type);
+  assert.deepEqual(run.read().objects,items);
+  const side=pending.x<0?'links':pending.x>0?'rechts':'Mitte';
+  assert.ok(element('specialStatus').textContent.includes(side));
+  run.forceLane(pending.x>0?-5.2:5.2);
+  tick(3.2);
+  assert.ok(run.inspect().pendingSpecial);
+  assert.ok(run.read().objects.length>items.length);
+  for(const item of items){
+   assert.ok(item.group.visible&&item.group.parent===run.scene);
+   assert.ok(item.group.position.z>item.z+44);
+  }
+  tick(.5);assert.equal(run.inspect().pendingSpecial,null);
+  assert.equal(run.read().phase,'regular');
+  for(const item of items)assert.ok(item.group.parent===run.scene);
+  assert.equal(pending.group.parent,run.scene);
+  tick(1.7);assert.equal(pending.group.parent,null);
+ }
+});
+test('Live course keeps animating at entry, under the water and after landing without ghost hits',()=>{
+ for(const type of ['loop','dive']){
+  free();
+  const marker=run.makeObject('shark',-3.8,-73);
+  const ramp=run.makeObject('ramp',0,-66);
+  const p=run.approach(type);run.forceLane(p.x);
+  tick(3.45);assert.equal(run.read().phase,type==='loop'?'loop':'dive-entry');
+  const z=marker.group.position.z;
+  run.makeObject('tnt',p.x,5.9);const lives=run.read().lives;
+  tick(.35);run.renderRide(.016);
+  assert.ok(marker.group.position.z>z);assert.equal(run.read().lives,lives);
+  assert.ok(ramp.group.parent===run.scene);assert.ok(marker.group.parent===run.scene);
+  if(type==='dive'){
+   tick(2);run.renderRide(.016);assert.equal(run.read().phase,'dive-active');
+   assert.ok(run.camera.position.y<0&&run.craft.position.y<0);
+   const overhead=run.makeObject('buoy',1.8,-32);
+   tick(4);run.renderRide(.016);
+   assert.equal(run.read().phase,'dive-active');assert.ok(overhead.group.visible);
+   assert.equal(overhead.group.parent,run.scene);assert.ok(overhead.group.position.z>-32);
+   run.clearDiveObjects();for(let i=0;i<3;i++){run.hitDive();tick(2.1)}
+   assert.equal(overhead.group.parent,run.scene);
+  }else{
+   tick(2.5);
+   assert.ok(marker.group.visible&&marker.group.parent===run.scene);
+  }
+  assert.equal(run.read().phase,'regular');assert.equal(run.read().lives,lives);
+  assert.ok(run.read().objects.length>0);
+ }
+});
+test('Loop at 2x, upward kick, untaxed boost, speed and recovery timer',()=>{
+ free();run.setEnergy(0);startSpecial('loop');
+ const e=run.read().energy+22; // Six fixed loop pickups restore 3×5 + 2×3 + 1.
+ tick(2.2);assert.ok(!run.inspect().special.kicked);
+ tick(.05);assert.equal(run.inspect().special.kicked,true);
+ tick(.35);assert.ok(run.craft.position.y>3.4);
+ tick(.15);assert.equal(run.read().phase,'loop');
+ tick(.05);assert.equal(run.read().phase,'regular');
+ assert.equal(run.inspect().powerTime,1.5);assert.equal(run.read().energy,e);
+ const travel=run.inspect().worldTravel;
+ run.pauseGame();tick(.4);assert.equal(run.inspect().powerTime,1.5);run.pauseGame();
+ tick(1.5);assert.ok(Math.abs(run.inspect().worldTravel-travel-42)<.001);assert.equal(run.read().energy,e);
+ tick(.05);assert.ok(!run.inspect().boosting);assert.ok(run.read().energy>e);
+ free();assert.equal(run.inspect().powerTime,0);
+});
+test('Deep Dive: accelerate, rise, point down, splash and glide into the live vortex',()=>{
+ free();run.setEnergy(0);startSpecial('dive');
+ const z=run.inspect().worldTravel;
+ tick(.15);const first=run.inspect().worldTravel-z;tick(.15);
+ assert.ok(run.inspect().worldTravel-z>first*2);assert.ok(run.craft.rotation.x>0);
+ tick(.5);assert.ok(run.craft.position.y>7);
+ tick(.55);assert.ok(run.craft.position.y>0);assert.ok(run.craft.rotation.x<-.6);
+ tick(.1);run.renderRide(.016);assert.ok(run.craft.position.y<0);
+ const view=run.inspect();assert.ok(view.diveVisual&&view.surfaceFoam.parent===run.scene);
+ assert.ok(view.surfaceFoam.userData.vortexUniforms.intensity.value>.8);
+ const time=view.diveVisual.userData.vortexUniforms.time.value;
+ run.pauseGame();tick(.6);run.renderRide(.016);assert.equal(view.diveVisual.userData.vortexUniforms.time.value,time);
+ run.pauseGame();tick(.75);run.renderRide(.016);assert.ok(run.camera.position.y<0);
+ assert.equal(run.read().acorns,1);assert.ok(run.read().energy>=1);assert.equal(run.read().phase,'dive-active');
+ assert.equal(view.surfaceFoam.parent,null);assert.ok(view.diveVisual.userData.vortexUniforms.time.value>time);
+ free();assert.equal(view.diveField.parent,null);assert.equal(run.inspect().diveVisual,null);
+});
+test('V47: at the first playable frame there is no pickup exclusion time or minimum radius',()=>{
+ free();startSpecial('dive');tick(2.2);
+ assert.equal(run.read().phase,'dive-active');assert.equal(run.read().acorns,1);
+ assert.equal(run.read().dive.elapsed,0);run.clearDiveObjects();
+ const count=run.read().acorns;
+ run.createDiveItem('acorn',.71,true);run.update(1/60,0);
+ assert.equal(run.read().acorns,count+1);
+ pointer('steerSurface','pointerdown',60,145,470);pointer('steerSurface','pointermove',60,195,390);
+ const start=run.playerPosition();run.update(1/60,16);
+ const next=run.playerPosition();assert.ok(next.x>start.x&&next.y>start.y);
+ run.pauseGame();const paused=run.playerPosition();tick(.6);
+ assert.deepEqual(run.playerPosition(),paused);
+ run.pauseGame();tick(.15);assert.deepEqual(run.playerPosition(),paused);
+});
+test('V47: the complete 40-second dive keeps a single ordered, spaced line at every difficulty',()=>{
+ for(const level of [1,2,3,4]){
+  free();run.courseLevel(level);startSpecial('dive');tick(2.2);
+  const old=new Map();let total=0;
+  for(let i=0;i<1000;i++){
+   const {items,clock,line}=run.flow();assert.ok(items.length>=(clock<1?0:1)&&items.length<=5);
+   for(let j=0;j<items.length;j++){
+    const o=items[j],v=o.model.position,r=Math.hypot(v.x,v.y);
+    assert.ok(r<=6.151&&r>=0);
+    if(old.has(o))assert.ok(r>old.get(o));else total++;
+    old.set(o,r);
+    assert.ok(Math.abs(v.x-r*Math.cos(line.heading+.275*r+.20*clock))<1e-5);
+    if(level===3)assert.ok(['acorn','snake','alligator','tnt'].includes(o.type));
+    if(j){
+     const prev=items[j-1],min=o.type==='acorn'&&prev.type==='acorn'?1.479:2.519;
+     assert.ok(prev.radius-o.radius>min);
+     assert.ok(v.distanceTo(prev.model.position)>min);
+    }
+   }
+   run.update(.04,i*40);
+  }
+  assert.ok(total>60);
+  assert.equal(run.read().phase,'dive-exit');assert.equal(run.read().lives,3);
+  assert.equal(run.read().acorns,16,'first pickup + 15 bonus, no automatic collection of the remainder');
+ }
+});
+test('V47: Everglades surface spawns use the snake mesh and real collisions, no shark fallback',()=>{
+ free();run.courseLevel(3);
+ const snake=run.makeObject('shark',0,5.6,{speed:.5,phase:0,range:0});
+ assert.equal(snake.type,'snake');assert.ok(snake.group.getObjectByName('Snake head'));
+ run.update(.02,6000);assert.equal(run.read().lives,2);run.update(.03,6030);assert.equal(run.read().lives,2);
+ assert.ok(element('hitToast').textContent.includes('WASSERSCHLANGE'));
+ const seen=new Set(),save=Math.random;let seed=201;
+ try{
+  Math.random=()=>((seed=Math.imul(seed,1664525)+1013904223>>>0)/4294967296);
+  for(let i=0;i<70;i++){
+   run.clearObjects();run.spawnTrackSection();
+   for(const o of run.read().objects)seen.add(o.type);
+  }
+ }finally{Math.random=save}
+ assert.ok(seen.has('alligator')&&seen.has('snake')&&!seen.has('shark'));
+ run.clearObjects();startSpecial('dive');tick(2.2);run.clearDiveObjects();
+ run.createDiveItem('snake',4);run.update(.02,60);run.renderRide(.016);
+ assert.ok(run.flow().items[0].model.getObjectByName('Serpentine body'));
+});
+test('V47: collecting the double acorn and turtle applies the original capped rewards',()=>{
+ free();run.collide(run.makeObject('tnt',0,5.9));assert.equal(run.read().lives,2);
+ const heart=run.makeObject('bonus',0,5.8,{bonusType:'heart'});
+ assert.ok(heart.group.getObjectByName('Two fused acorns'));
+ run.update(.02,0);assert.equal(heart.group.parent,null);assert.equal(run.read().lives,3);
+ run.setEnergy(0);const turtle=run.makeObject('bonus',0,5.8,{bonusType:'energy'});
+ assert.ok(turtle.group.getObjectByName('Shell lightning'));
+ run.update(.02,20);assert.equal(turtle.group.parent,null);assert.equal(run.read().energy,40.4);
+});
+
+// Construct an actual scheduled encounter. All steering remains in the
+// production input handlers, including the handoff from water to flight.
+function approachTunnel(lane=0){
+ free();
+ run.schedule().loopSpawned=true;
+ run.seek(29.98);
+ const save=Math.random;
+ try{
+  run.selectSkyLane(lane);Math.random=()=>lane<0?.12:lane===0?.45:.9;
+  run.update(.02,0);
+ }finally{Math.random=save}
+ const p=run.inspect().pendingSpecial;
+ assert.equal(p?.type,'sky');assert.equal(p.x,lane);
+ return p;
+}
+function enterTunnel(lane=0){
+ const p=approachTunnel(lane);
+ p.group.position.z=5.52;run.forceLane(lane);run.update(.02,20);
+ assert.equal(run.read().phase,'sky-launch');return p;
+}
+test('Rocket tunnel appears once at 30 s on the first free map, can be missed, then Dive at 40',()=>{
+ free();run.schedule().loopSpawned=true;run.seek(29.94);run.update(.05,0);
+ assert.equal(run.inspect().pendingSpecial,null);
+ const p=approachTunnel(-3.8);run.forceLane(3.8);
+ assert.equal(p.group.name,'Rocket tunnel');
+ run.protect();tick(3.65);
+ assert.equal(run.read().phase,'regular');assert.equal(run.inspect().pendingSpecial,null);
+ assert.ok(run.schedule().skySpawned);
+ run.seek(39.99);run.update(.02,0);assert.equal(run.inspect().pendingSpecial.type,'dive');
+ for(let i=2;i<=4;i++){
+  free();run.courseLevel(i);run.schedule().loopSpawned=true;run.seek(29.98);tick(1.0);assert.equal(run.inspect().pendingSpecial,null);
+ }
+ startStory(1);run.schedule().loopSpawned=true;run.seek(29.98);tick(1);
+ assert.equal(run.inspect().pendingSpecial,null);assert.equal(run.schedule().skySpawned,false);
+});
+test('Flight gives 15 playing seconds independent of ascent, pause and splashdown',()=>{
+ const tunnel=enterTunnel(),before=run.read();tick(.30);assert.ok(run.craft.position.y<.10);
+ tick(.75);assert.ok(run.craft.position.y>5&&run.craft.rotation.x>.6);tick(1.05);
+ assert.equal(run.read().phase,'sky-active');assert.equal(run.read().phaseTime,0);
+ assert.equal(run.craft.position.y,51);assert.equal(run.sky().items.length,7);
+ assert.equal(tunnel.group,null);const {jets,group,field}=run.sky();
+ assert.equal(jets.parent,run.craft);assert.equal(group.parent,run.scene);
+ assert.ok(field.children.every(m=>m.name==='3D oak acorn brown'));
+ assert.equal(new Set(run.sky().items.map(o=>o.cell)).size,7);
+ tick(7.5);run.pauseGame();tick(3.1);run.renderRide(.05);
+ assert.ok(Math.abs(run.read().phaseTime-7.5)<.00001);
+ run.pauseGame();tick(7.45);assert.equal(run.read().phase,'sky-active');
+ tick(.05);assert.equal(run.read().phase,'sky-return');assert.equal(field.visible,false);
+ assert.equal(run.read().acorns,before.acorns);
+ tick(.95);assert.ok(run.craft.position.y<40&&run.craft.position.y>10&&run.craft.rotation.x<-.3);
+ tick(.90);assert.equal(run.read().phase,'regular');assert.ok(run.craft.position.y<.1);
+ assert.equal(run.read().mapTime,before.mapTime);assert.equal(run.read().elapsed,before.elapsed);
+ assert.ok(run.read().invuln>=2.49);assert.equal(jets.parent,null);assert.equal(group.parent,null);
+ assert.equal(run.read().lives,before.lives);
+ run.seek(39.99);run.update(.02,0);assert.equal(run.inspect().pendingSpecial.type,'dive');
+});
+test('Steer continuously into sky, pick up a target by touch, continue sideways on return, clean up on restart',()=>{
+ const p=approachTunnel();p.group.position.z=5.52;run.forceLane(0);
+ pointer('steerSurface','pointerdown',77,190,360);
+ pointer('steerSurface','pointermove',77,220,360);
+ run.update(.02,0);assert.ok(run.readInput().right>0);
+ pointer('steerSurface','pointermove',77,190,360);tick(2.1);
+ const first=run.sky().items.find(q=>q.model.visible),dest=first.model.position.clone(),oldCell=first.cell;
+ const before=run.read();
+ pointer('steerSurface','pointermove',77,190+dest.x*42/dest.length(),360-dest.y*42/dest.length());
+ for(let i=0;i<60&&first.model.visible;i++)run.update(.025,40+i*25);
+ assert.equal(first.model.visible,false);assert.ok(run.read().acorns>before.acorns);assert.ok(run.read().score>before.score);
+ pointer('steerSurface','pointerup',77);tick(.65);
+ assert.ok(first.model.visible);assert.notEqual(oldCell,first.cell);
+ pointer('steerSurface','pointerdown',78,130,320);pointer('steerSurface','pointermove',78,178,278);
+ tick(.1);assert.ok(run.readInput().right>0&&run.readInput().up>0);
+ for(let i=0;i<310&&run.read().phase==='sky-active';i++)run.update(.05,200);
+ assert.equal(run.read().phase,'sky-return');assert.equal(run.readInput().up,0);
+ tick(1.85);assert.equal(run.read().phase,'regular');assert.ok(run.readInput().right>0);
+ assert.ok(Math.abs(run.inspect().playerX)<=5.3);
+ pointer('steerSurface','pointerup',78);
+ enterTunnel();tick(2.1);free();assert.equal(run.sky().group.parent,null);assert.equal(run.sky().jets.parent,null);
+});
+test('Flight camera follows all entry lanes and keeps every pickup within the field in portrait and landscape',t=>{
+ t.after(()=>{setView(390/844);run.reduce(false)});
+ for(const [aspect,reduced] of [[390/844,false],[844/390,false],[375/900,true]]){
+  setView(aspect);run.reduce(reduced);
+  for(const lane of [-3.8,0,3.8]){
+   enterTunnel(lane);
+   for(let i=1;i<=126;i++){
+    run.update(1/60,i);run.renderRide(1/60);
+    const {point}=run.frameCheck();
+    assert.ok(Math.abs(point.x)<.95&&Math.abs(point.y)<.91&&Math.abs(point.z)<1,JSON.stringify([point,aspect,lane,i]));
+   }
+   assert.equal(run.read().phase,'sky-active');
+   run.scene.updateMatrixWorld(true);
+   for(const {model} of run.sky().items){
+    const p=model.getWorldPosition(model.position.clone()).project(run.camera);
+    assert.ok(Math.abs(p.x)<.9&&p.y<.41&&p.y>-.84&&p.z<1,JSON.stringify(p));
+   }
+   pointer('steerSurface','pointerdown',11,150,300);pointer('steerSurface','pointermove',11,100,390);
+   tick(15);
+   for(let i=0;i<110;i++){
+    run.update(1/60,i);run.renderRide(1/60);
+    const {point}=run.frameCheck();
+    assert.ok(Math.abs(point.x)<.98&&Math.abs(point.y)<.97&&Math.abs(point.z)<1,JSON.stringify([point,aspect,lane,i]));
+   }
+   pointer('steerSurface','pointerup',11);
+  }
+ }
+});
+test('Swimming turtle follows the water instead of hovering over the heart lane',()=>{
+ free();
+ const turtle=run.makeObject('bonus',0,-32,{bonusType:'energy',phase:.1});
+ const heart=run.makeObject('bonus',0,-29,{bonusType:'heart',phase:.1});
+ const o=turtle.group,head=o.getObjectByName('Hatchling head');
+ const origin=head.position.y;
+ tick(.50);assert.ok(Math.abs(o.position.y)<.4);assert.ok(Math.abs(o.position.x)>.1);
+ assert.ok(heart.group.position.y>1);assert.ok(o.getObjectByName('acornRipple'));
+ assert.notEqual(origin,head.position.y);
+ assert.ok(o.getObjectByName('paddleR').rotation.y!==0);assert.ok(o.getObjectByName('footL').rotation.x!==0);
+});
+test('The displayed flight countdown ignores pause and the normal HUD resumes after landing',()=>{
+ free();enterTunnel();tick(2.1);run.renderRide(.025);
+ assert.equal(element('seconds').textContent,'15');assert.ok(document.body.classList.contains('flying'));
+ tick(8.15);run.renderRide(.025);assert.equal(element('seconds').textContent,'7');
+ run.pauseGame();tick(3.35);run.renderRide(.025);assert.equal(element('seconds').textContent,'7');
+ run.pauseGame();tick(6.85);tick(1.85);run.renderRide(.025);
+ assert.equal(element('seconds').textContent,'30');assert.ok(!document.body.classList.contains('flying'));
+});
+test('Flight target collection is contact based and remains possible across orientation changes',t=>{
+ t.after(()=>setView(390/844));
+ enterTunnel(-3.8);tick(2.1);
+ const first=run.read(),u=run.sky();
+ const totals=[];
+ for(let frame=0;frame<450;frame++){
+  if(frame===75)setView(844/390);
+  if(frame===180)setView(375/890);
+  const x=run.craft.position.x,y=run.craft.position.y-51;
+  const targets=u.items.filter(q=>q.model.visible).map(q=>q.model.position);
+  targets.sort((a,b)=>Math.hypot(a.x-x,a.y-y)-Math.hypot(b.x-x,b.y-y));
+  if(targets.length){
+   const [q]=targets,dx=q.x-x,dy=q.y-y,d=Math.hypot(dx,dy)||1;
+   pointer('steerSurface','pointerdown',99,140,302);
+   pointer('steerSurface','pointermove',99,140+dx/d*42,302-dy/d*42);
+  }
+  run.update(1/30,3000+frame*33);pointer('steerSurface','pointerup',99);
+  totals.push(u.caught);
+  assert.equal(first.acorns+u.caught+(u.chase.won?50:0),run.read().acorns);
+  assert.equal(first.lives,run.read().lives);
+  assert.equal(run.read().mapTime,first.mapTime);
+ }
+ assert.equal(run.read().phase,'sky-return');assert.ok(u.caught>10);
+ assert.ok(totals[400]>totals[100]);
+});
+
+test('Surface magnet pulls all nearby tiers and aerial nuts once, excludes other items, stops after three playing seconds',()=>{
+ free();
+ const outside=run.makeObject('acorn',5.2,-1,{tier:'brown'});
+ const avoid=run.makeObject('bonus',4,4,{bonusType:'heart'});
+ const magnet=run.makeObject('bonus',0,5.75,{bonusType:'magnet'});
+ assert.ok(magnet.group.getObjectByName('Acorn magnet'));
+ const start=run.read();
+ for(const [tier,x] of [['brown',-3.8],['silver',3.8],['gold',5.1]])run.makeObject('acorn',x,5,{tier,airborne:tier==='gold'});
+ run.update(.02,0);
+ assert.equal(run.magnet.remaining,3);assert.equal(run.magnet.flying,3);assert.equal(run.read().acorns,start.acorns+3);
+ assert.ok(run.read().objects.includes(outside)&&run.read().objects.includes(avoid));
+ assert.ok(element('magnetTime').textContent.includes('3,0'));
+ run.pauseGame();tick(5);assert.equal(run.magnet.remaining,3);run.pauseGame();
+ tick(.35);assert.equal(run.magnet.flying,0);assert.equal(run.read().acorns,start.acorns+4);
+ run.clearObjects();tick(2.6);assert.ok(run.magnet.remaining>0);tick(.05);assert.equal(run.magnet.remaining,0);
+ const wait=run.makeObject('acorn',3.8,5.70,{tier:'gold'});tick(.05);
+ assert.ok(run.read().objects.includes(wait));assert.equal(run.read().acorns,start.acorns+4);
+ assert.equal(element('magnetTime').textContent,'');
+});
+test('Magnet refreshes instead of stacking, only counts water time and resets on restart',()=>{
+ free();run.reduce(true);
+ const get=()=>{run.makeObject('bonus',0,5.85,{bonusType:'magnet'});tick(.05)};
+ get();tick(.6);get();assert.equal(run.magnet.remaining,3);
+ run.makeObject('acorn',5,5,{tier:'gold'});tick(.05);assert.equal(run.magnet.flying,0);assert.equal(run.read().acorns,1);
+ const left=run.magnet.remaining;startSpecial('loop');tick(2.8);assert.equal(run.magnet.remaining,left);
+ tick(.1);assert.ok(run.magnet.remaining<left);free();assert.equal(run.magnet.remaining,0);run.reduce(false);
+});
+function warn(){
+ free();run.seek(run.eagle.plan[0]);tick(.05);assert.equal(run.eagle.mode,'follow');
+ assert.ok(run.eagle.bird.visible&&run.eagle.shadow.visible);
+ tick(1.6);assert.equal(run.eagle.mode,'follow');tick(.05);
+ assert.equal(run.eagle.mode,'strike');assert.equal(run.eagle.remaining,1);
+ assert.ok(element('eagleCall').classList.contains('danger'));
+}
+test('Eagle warning stays for one active second, costs one life on a miss, never repeats a hit',()=>{
+ warn();tick(.55);run.pauseGame();tick(3.2);run.pauseGame();tick(.4);
+ assert.equal(run.read().lives,3);assert.equal(run.eagle.mode,'strike');tick(.05);
+ assert.equal(run.read().lives,2);assert.equal(run.eagle.mode,'leave');assert.equal(run.eagle.shadow.visible,false);
+ assert.match(element('hitToast').textContent,/ADLER/);tick(1);assert.equal(run.read().lives,2);
+});
+test('A short boost or a touch steer to either side dodges the locked strike',()=>{
+ for(const dir of [-1,1,0]){
+  warn();tick(.5);const origin=run.eagle.target;
+  if(dir){
+   pointer('steerSurface','pointerdown',77,120,350);
+   pointer('steerSurface','pointermove',77,120+dir*56,350);tick(.4);
+   pointer('steerSurface','pointerup',77);
+   assert.ok((run.playerPosition().x-origin)*dir>1.24);assert.equal(run.eagle.target,origin);
+  }else{
+   pointer('boost','pointerdown',78,10,700);tick(.05);pointer('boost','pointerup',78);tick(.35);
+   assert.equal(run.inspect().boosting,false);
+  }
+  tick(.1);assert.equal(run.eagle.result,'dodge');assert.equal(run.read().lives,3);
+  assert.match(element('eagleCall').textContent,/Ausgewichen/);
+ }
+});
+test('A real touch-only flight can catch the prize once in portrait and landscape, gain exactly 50 and land safely',t=>{
+ t.after(()=>setView(390/844));
+ for(const aspect of [390/844,844/390]){
+  setView(aspect);enterTunnel();tick(2.1);
+  const first=run.read(),u=run.sky(),c=u.chase;
+  assert.ok(!c.won&&c.charge===0);
+  let frame=0;
+  while(run.read().phase==='sky-active'&&frame++<301){
+   const x=run.craft.position.x,y=run.craft.position.y-51;
+   const targets=u.items.filter(q=>q.model.visible).map(q=>q.model.position);
+   targets.sort((a,b)=>Math.hypot(a.x-x,a.y-y)-Math.hypot(b.x-x,b.y-y));
+   const q=c.charge===6?c.target.position:targets[0];
+   if(q){
+    const dx=q.x-x,dy=q.y-y,d=Math.hypot(dx,dy)||1;
+    pointer('steerSurface','pointerdown',94,140,302);
+    pointer('steerSurface','pointermove',94,140+dx/d*50,302-dy/d*50);
+   }
+   run.update(.05,frame*50);pointer('steerSurface','pointerup',94);
+   assert.equal(run.read().acorns,first.acorns+u.caught+(c.won?50:0));assert.equal(run.read().lives,first.lives);
+   if(c.won)assert.ok(frame>=254);
+  }
+  assert.equal(c.won,true);assert.equal(run.read().phase,'sky-return');
+  tick(1.85);assert.equal(run.read().phase,'regular');assert.equal(run.read().lives,first.lives);
+  assert.equal(run.read().acorns,first.acorns+u.caught+50);
+ }
+});
