@@ -1,12 +1,24 @@
 # Squirrel Splash – Spiel und Steuerung
 
-[V50 spielen](https://squirrel-splash-21.enthusiastichelix.chatgpt.site/v50/) · [Sumpfkönig direkt testen](https://squirrel-splash-21.enthusiastichelix.chatgpt.site/v50/?boss=3) · [Krake testen](https://squirrel-splash-21.enthusiastichelix.chatgpt.site/v50/?boss=2) · [Hai testen](https://squirrel-splash-21.enthusiastichelix.chatgpt.site/v50/?boss=1) · [Teilen und als Web-App einrichten](https://squirrel-splash-21.enthusiastichelix.chatgpt.site/app/) · [Änderungen und Testprotokoll](V50_RELEASE.md) · [V49](V49_RELEASE.md) · [Meilenstein V42](MILESTONE_V42.md)
+[V51 spielen](https://squirrel-splash-21.enthusiastichelix.chatgpt.site/v51/) · [Krabbe direkt testen](https://squirrel-splash-21.enthusiastichelix.chatgpt.site/v51/?boss=4) · [Sumpfkönig](https://squirrel-splash-21.enthusiastichelix.chatgpt.site/v51/?boss=3) · [Krake](https://squirrel-splash-21.enthusiastichelix.chatgpt.site/v51/?boss=2) · [Hai](https://squirrel-splash-21.enthusiastichelix.chatgpt.site/v51/?boss=1) · [Teilen und als Web-App einrichten](https://squirrel-splash-21.enthusiastichelix.chatgpt.site/app/) · [Änderungen und Testprotokoll](V51_RELEASE.md) · [V50](V50_RELEASE.md) · [Meilenstein V42](MILESTONE_V42.md)
 
 Im freien Spiel sammelst du Eicheln und fährst über Schanzen. Weiche den Tieren auf der Strecke und TNT aus. In der Story gelten die Ziele der gewählten Mission. Deine Bestleistung und der Fortschritt bleiben lokal gespeichert.
 
 Zum Lenken eine freie Stelle gedrückt halten und seitlich ziehen. Beim Loslassen endet der Lenkimpuls. Ein zweiter Finger kann links unten den Boost halten. Im Deep Dive und beim Raketenflug bewegst du dich auch vertikal und diagonal. Die Pause findest du oben rechts.
 
 Die Kachel „? / In Arbeit“ unten links ist deaktiviert. Zombie Run zeigt die Waldkarte, die erste Mission steht noch aus.
+
+## Käpt’n Knackschere auf Gulf Coast Sunset
+
+Nach 90 Sekunden Fahrzeit auf der vierten Karte trifft Sammy im freien Spiel auf den ersten Big Boss. Die Uhr hält an und die Strecke wird frei. Sammy behält die Herzen der laufenden Runde.
+
+1. **Scherenfalle** – Achte auf die roten Wellen. Halte den Jetski zwischen den türkisen Linien, wenn die Welle bei Sammy ankommt. Zwei weiße Pfeile zeigen die sichere Lücke. Ein Treffer außerhalb der Lücke kostet ein Herz, solange kein Trefferschutz aktiv ist.
+2. **Linke Schere** – Nach der Welle erscheint eine goldene Eichel in der Mitte der Lücke. Fahre darüber, lenke Sammy unter die markierte Schere und tippe auf „Werfen“, sobald die Taste türkis leuchtet. Alternativ drücke die Leertaste. Drei Treffer knacken die linke Schere.
+3. **Rechte Schere** – Die Lücke wird enger. Drei weitere Treffer lassen die rechte Schere herunterhängen. Jetzt öffnet sich der Bauchpanzer.
+4. **Perle** – Weiche zwei Wellen hintereinander aus. Für die zweite Welle wechselt die sichere Lücke die Seite. Hole dann die Eichel und triff die leuchtende Perle. Nach vier Treffern auf die Perle ist der Kampf gewonnen.
+5. **Weiterfahrt** – Drei Sekunden nach dem Sieg geht es auf Gulf Coast Sunset weiter. Sammy hat für zwei Sekunden Trefferschutz und fünf Eicheln vor sich. Der Boss erscheint erst in einem neuen Lauf wieder.
+
+Der Direktlink „Krabbe testen“ startet mit drei Herzen und lässt gespeicherte Rekorde und Fortschritt unverändert. Geladene Eicheln bleiben beim nächsten Angriff erhalten. Ein Fehlwurf verbraucht eine Eichel. Verliert Sammy das letzte Herz, endet die Runde.
 
 ## Der Sumpfkönig der Everglades
 
@@ -16,7 +28,7 @@ Nach 90 Sekunden Fahrzeit in den Everglades taucht im freien Spiel ein riesiger 
 2. **Eichel holen** – Nach dem Angriff zieht sich der Alligator zurück. An der letzten Bissstelle schwimmt eine goldene Eichel. Fahre darüber, um sie zu laden. Sie dient als Munition und lässt den Eichelstand unverändert.
 3. **Zurückwerfen** – Sobald der König wieder oben auf dem Spielfeld auftaucht, lenkst du Sammy unter ihn. Wird „Werfen“ türkis, tippe auf die Taste oder drücke die Leertaste. Die Eichel fliegt gerade nach oben. Wenn der König abtaucht, bevor du geworfen hast, behält Sammy die Eichel.
 4. **Doppelbiss** – Nach drei Treffern zielt der König ein zweites Mal auf Sammys neue Position. Weiche auch dem zweiten Ring aus. Dann kannst du die nächste Eichel aufsammeln.
-5. **Weiterfahrt** – Beim fünften Treffer taucht der Sumpfkönig ab. Drei Sekunden später beginnt die zehnsekündige Überfahrt zu Gulf Coast Sunset. Dort läuft das Endlosspiel weiter. Wenn Sammy sein letztes Herz verliert, endet die Runde.
+5. **Weiterfahrt** – Beim fünften Treffer taucht der Sumpfkönig ab. Drei Sekunden später beginnt die zehnsekündige Überfahrt zu Gulf Coast Sunset. Dort wartet nach 90 Sekunden der erste Big Boss. Wenn Sammy sein letztes Herz verliert, endet die Runde.
 
 Der separate Schnellstart „König testen“ beginnt mit drei Herzen und verändert den gespeicherten Fortschritt nicht. Das Sammy-Symbol öffnet weiterhin das Hauptspiel.
 
@@ -42,7 +54,7 @@ Der erste Hai der Florida Keys kehrt als großer Mini-Boss zurück. Nach 90 Seku
 4. **Zweite Phase.** Bei fünf bis drei Lebenspunkten wechselt der Hai zwischen Feuerbällen und Eicheln. Nach dem dritten Treffer schwimmt er schneller und wirft Zweiersalven. Schwimmende Eicheln bleiben jetzt 3,15 statt 4,65 Sekunden liegen. Nach jedem nicht tödlichen Treffer blinkt der Hai und ist eine Sekunde geschützt.
 5. **Weiterfahrt.** Nach fünf Treffern taucht der Hai ab und alle Geschosse verschwinden. Drei Sekunden später beginnt die gewohnte zehnsekündige Überfahrt nach Miami Beach. Verlierst du das letzte Herz, endet die Runde. Nach Miami Beach greift die Riesenkrake an. Die Story bleibt unverändert.
 
-## Spezialfahrten in V50
+## Spezialfahrten in V51
 
 Im freien Spiel erscheinen der Red Turbo Loop nach 20 und der Deep Dive nach 40 Sekunden Fahrzeit. Achte auf die angekündigte Spur. Die übrigen Objekte bleiben beim Anfahren, Vorbeifahren und Einfahren auf der Strecke. Beim Looping bekommt Sammy nach der Landung 1,5 Sekunden Boost ohne Energieverbrauch.
 

@@ -1,14 +1,14 @@
-# Squirrel Splash – Testversion 50 🐿️
+# Squirrel Splash – Testversion 51 🐿️
 
-[V50 spielen](https://squirrel-splash-21.enthusiastichelix.chatgpt.site/v50/) · [Sumpfkönig direkt testen](https://squirrel-splash-21.enthusiastichelix.chatgpt.site/v50/?boss=3) · [Krake testen](https://squirrel-splash-21.enthusiastichelix.chatgpt.site/v50/?boss=2) · [Hai testen](https://squirrel-splash-21.enthusiastichelix.chatgpt.site/v50/?boss=1) · [Teilen und als Web-App einrichten](https://squirrel-splash-21.enthusiastichelix.chatgpt.site/app/) · [Anleitung fürs iPhone](docs/WEB_APP.md) · [Dokumentation](docs/README.md) · [Testbericht](docs/V50_RELEASE.md) · [V49](docs/V49_RELEASE.md) · [Freigegebene V42](docs/MILESTONE_V42.md)
+[V51 spielen](https://squirrel-splash-21.enthusiastichelix.chatgpt.site/v51/) · [Krabbe direkt testen](https://squirrel-splash-21.enthusiastichelix.chatgpt.site/v51/?boss=4) · [Sumpfkönig](https://squirrel-splash-21.enthusiastichelix.chatgpt.site/v51/?boss=3) · [Krake](https://squirrel-splash-21.enthusiastichelix.chatgpt.site/v51/?boss=2) · [Hai](https://squirrel-splash-21.enthusiastichelix.chatgpt.site/v51/?boss=1) · [Teilen und als Web-App einrichten](https://squirrel-splash-21.enthusiastichelix.chatgpt.site/app/) · [Anleitung fürs iPhone](docs/WEB_APP.md) · [Dokumentation](docs/README.md) · [Testbericht](docs/V51_RELEASE.md) · [V50](docs/V50_RELEASE.md) · [Freigegebene V42](docs/MILESTONE_V42.md)
 
 Veröffentlicht am 21. Dezember 2026.
 
-In V50 wartet am Ende der Everglades der Sumpfkönig. Wenn der Alligator abtaucht, markiert ein roter Ring die Stelle, an der er zuschnappt. Weiche seitlich aus, sammle nach seinem Rückzug die Eichel ein und wirf sie zurück. Nach drei Treffern zielt er zweimal hintereinander. Nach dem fünften Treffer geht es weiter zu Gulf Coast Sunset.
+In V51 wartet auf Gulf Coast Sunset der erste Big Boss. Käpt’n Knackschere kombiniert die Scherenfalle mit dem Panzerduell. Lenke Sammy durch die türkise Lücke der Welle und wirf die goldene Eichel auf die markierte Stelle. Nach je drei Treffern auf die linke und rechte Schere öffnet sich der Panzer. Vier Treffer auf die Perle entscheiden den Kampf.
 
-Der Schnellstart „König testen“ beginnt mit drei Herzen und lässt gespeicherte Rekorde und Fortschritt unverändert. Im normalen Spiel bleiben die Herzen aus der laufenden Runde erhalten. Hai und Riesenkrake behalten ihre bisherigen Angriffe.
+Der Schnellstart „Krabbe testen“ beginnt mit drei Herzen und lässt gespeicherte Rekorde und Fortschritt unverändert. Im normalen Spiel bleiben die Herzen aus der laufenden Runde erhalten. Drei Sekunden nach dem Sieg geht die Endlosfahrt auf derselben Karte weiter.
 
-Alle 699 automatisierten Tests bestanden. Auch die Prüfungen der acht mobilen Modelle und die vier Shaderprüfungen waren erfolgreich. Die Eingaben wurden simuliert. Ein Spieltest auf einem echten iPhone steht aus.
+Alle 799 automatisierten Tests bestanden. Auch die Prüfungen der acht mobilen Modelle und die vier Shaderprüfungen waren erfolgreich. Die Eingaben wurden simuliert. Ein Spieltest auf einem echten iPhone steht aus.
 
 ## Bisherige Stände
 

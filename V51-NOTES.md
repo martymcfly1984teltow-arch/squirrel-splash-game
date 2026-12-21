@@ -1,0 +1,25 @@
+# Squirrel Splash – Testversion 51 🦀
+
+[V51 spielen](https://squirrel-splash-21.enthusiastichelix.chatgpt.site/v51/) · [Krabbe direkt testen](https://squirrel-splash-21.enthusiastichelix.chatgpt.site/v51/?boss=4) · [Sumpfkönig](https://squirrel-splash-21.enthusiastichelix.chatgpt.site/v51/?boss=3) · [Krake](https://squirrel-splash-21.enthusiastichelix.chatgpt.site/v51/?boss=2) · [Hai](https://squirrel-splash-21.enthusiastichelix.chatgpt.site/v51/?boss=1) · [Teilen und als Web-App einrichten](https://squirrel-splash-21.enthusiastichelix.chatgpt.site/app/)
+
+21. Dezember 2026
+
+## Käpt’n Knackschere auf Gulf Coast Sunset
+
+Nach 90 Sekunden Fahrzeit auf der vierten Karte trifft Sammy im freien Spiel auf den ersten Big Boss. Die Uhr hält an und die Strecke wird frei. Sammy behält die Herzen der laufenden Runde.
+
+1. **Scherenfalle** – Achte auf die roten Wellen. Halte den Jetski zwischen den türkisen Linien, wenn die Welle bei Sammy ankommt. Zwei weiße Pfeile zeigen die sichere Lücke. Ein Treffer außerhalb der Lücke kostet ein Herz, solange kein Trefferschutz aktiv ist.
+2. **Linke Schere** – Nach der Welle erscheint eine goldene Eichel in der Mitte der Lücke. Fahre darüber, lenke Sammy unter die markierte Schere und tippe auf „Werfen“, sobald die Taste türkis leuchtet. Alternativ drücke die Leertaste. Drei Treffer knacken die linke Schere.
+3. **Rechte Schere** – Die Lücke wird enger. Drei weitere Treffer lassen die rechte Schere herunterhängen. Jetzt öffnet sich der Bauchpanzer.
+4. **Perle** – Weiche zwei Wellen hintereinander aus. Für die zweite Welle wechselt die sichere Lücke die Seite. Hole dann die Eichel und triff die leuchtende Perle. Nach vier Treffern auf die Perle ist der Kampf gewonnen.
+5. **Weiterfahrt** – Drei Sekunden nach dem Sieg geht es auf Gulf Coast Sunset weiter. Sammy hat für zwei Sekunden Trefferschutz und fünf Eicheln vor sich. Der Boss erscheint erst in einem neuen Lauf wieder.
+
+Der Direktlink „Krabbe testen“ startet mit drei Herzen und lässt gespeicherte Rekorde und Fortschritt unverändert. Geladene Eicheln bleiben beim nächsten Angriff erhalten. Ein Fehlwurf verbraucht eine Eichel. Verliert Sammy das letzte Herz, endet die Runde.
+
+Im fehlerfreien Testlauf dauerte der Kampf rund 60 bis 62 Sekunden. Mit derselben Steuerung benötigte Sammy für den Sumpfkönig rund 30 bis 31 Sekunden. Im Spiel hängt die Dauer davon ab, wie schnell die Würfe gelingen.
+
+Die drei Mini-Bosse und die Story bleiben erhalten. [V50 spielen](https://squirrel-splash-21.enthusiastichelix.chatgpt.site/v50/)
+
+## Prüfung
+
+Alle 799 automatisierten Tests bestanden. Auch die Prüfungen der acht mobilen Modelle und die vier Shaderprüfungen waren erfolgreich. Die Eingaben wurden simuliert. Ein Spieltest auf einem echten iPhone steht aus.
