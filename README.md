@@ -1,12 +1,12 @@
-# Squirrel Splash – Testversion 45 🐿️
+# Squirrel Splash – Testversion 46 🐿️
 
-[V45 spielen](https://squirrel-splash-21.enthusiastichelix.chatgpt.site/v45/) · [Teilen und als Web-App einrichten](https://squirrel-splash-21.enthusiastichelix.chatgpt.site/app/) · [Anleitung fürs iPhone](docs/WEB_APP.md) · [Dokumentation](docs/README.md) · [Testbericht](docs/V45_RELEASE.md) · [V44](docs/V44_RELEASE.md) · [Freigegebene V42](docs/MILESTONE_V42.md)
+[V46 spielen](https://squirrel-splash-21.enthusiastichelix.chatgpt.site/v46/) · [Teilen und als Web-App einrichten](https://squirrel-splash-21.enthusiastichelix.chatgpt.site/app/) · [Anleitung fürs iPhone](docs/WEB_APP.md) · [Dokumentation](docs/README.md) · [Testbericht](docs/V46_RELEASE.md) · [V45](docs/V45_RELEASE.md) · [Freigegebene V42](docs/MILESTONE_V42.md)
 
 Veröffentlicht am 21. Dezember 2026.
 
-Sammy folgt der Fingerbewegung von der Schanze bis in den Strudel. Beim Eintauchen kann er sofort sammeln. Eicheln und Gefahren folgen einander auf einer einzigen Spirale. Ein rotes Herz aus zwei verwachsenen Eicheln gibt ein Leben zurück. Die Babyschildkröte trägt den Boost-Blitz auf dem Panzer. In den Everglades begegnet Sammy als Tiergefahren nur noch Alligatoren und grünen Wasserschlangen.
+Im freien Spiel erscheint in den Florida Keys nach 30 Sekunden Fahrzeit ein Raketentunnel. Fahre hinein, steuere Sammy über den Wolken in alle Richtungen und sammle in 15 Sekunden möglichst viele Eicheln. Danach landet er wieder auf dem Wasser. Im Deep Dive bewegen sich Eicheln und Gefahren jetzt einzeln von der Mitte zum Rand. Das rote Eichelherz hat eine abgerundete Unterseite. Die Babyschildkröte paddelt und blinzelt an der Wasseroberfläche. Die grüne Wasserschlange bleibt wie in V45.
 
-Alle 387 automatisierten Tests, acht Modellprüfungen und vier Shaderprüfungen bestanden. Der öffentliche Link lieferte HTTP 200 und zeigte „TESTVERSION 45“. Die App-Seite verweist auf V45. Im Testbrowser ist WebGL deaktiviert. Die Fahrt und die Installation auf einem echten iPhone stehen noch aus.
+Alle 428 automatisierten Tests, acht Modellprüfungen und vier Shaderprüfungen bestanden. Der öffentliche Link lieferte HTTP 200 und zeigte „TESTVERSION 46“. Die App-Seite führt zur selben Version. Im Testbrowser ist WebGL deaktiviert. Die Fahrt und die Installation auf einem echten iPhone stehen noch aus.
 
 ## Bisherige Stände
 

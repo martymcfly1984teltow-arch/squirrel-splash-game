@@ -1,23 +1,31 @@
 # Squirrel Splash – Spiel und Steuerung
 
-[V45 spielen](https://squirrel-splash-21.enthusiastichelix.chatgpt.site/v45/) · [Teilen und als Web-App einrichten](https://squirrel-splash-21.enthusiastichelix.chatgpt.site/app/) · [Änderungen und Testprotokoll](V45_RELEASE.md) · [V44](V44_RELEASE.md) · [Meilenstein V42](MILESTONE_V42.md)
+[V46 spielen](https://squirrel-splash-21.enthusiastichelix.chatgpt.site/v46/) · [Teilen und als Web-App einrichten](https://squirrel-splash-21.enthusiastichelix.chatgpt.site/app/) · [Änderungen und Testprotokoll](V46_RELEASE.md) · [V45](V45_RELEASE.md) · [Meilenstein V42](MILESTONE_V42.md)
 
 Im freien Spiel sammelst du Eicheln und fährst über Schanzen. Weiche den Tieren auf der Strecke und TNT aus. In der Story gelten die Ziele der gewählten Mission. Deine Bestleistung und der Fortschritt bleiben lokal gespeichert.
 
-Zum Lenken eine freie Stelle gedrückt halten und seitlich ziehen. Beim Loslassen endet der Lenkimpuls. Ein zweiter Finger kann links unten den Boost halten. Im aktiven Deep Dive bewegst du dich auch vertikal und diagonal. Die Pause findest du oben rechts.
+Zum Lenken eine freie Stelle gedrückt halten und seitlich ziehen. Beim Loslassen endet der Lenkimpuls. Ein zweiter Finger kann links unten den Boost halten. Im Deep Dive und beim Raketenflug bewegst du dich auch vertikal und diagonal. Die Pause findest du oben rechts.
 
 Die Kachel „? / In Arbeit“ unten links ist deaktiviert. Zombie Run zeigt die Waldkarte, die erste Mission steht noch aus.
 
-## Spezialfahrten in V45
+## Spezialfahrten in V46
 
-Im freien Spiel erscheint der Red Turbo Loop nach 20 Sekunden Fahrzeit und der Deep Dive nach 40 Sekunden. Achte auf die Spur in der Meldung. Die übrigen Objekte bleiben beim Anfahren, Vorbeifahren und Einfahren auf der Strecke. Im Looping beschleunigt Sammy am Ausgang und erhält nach der Landung 1,5 Sekunden Boost ohne Energieverbrauch.
+Im freien Spiel erscheinen der Red Turbo Loop nach 20 und der Deep Dive nach 40 Sekunden Fahrzeit. Achte auf die angekündigte Spur. Die übrigen Objekte bleiben beim Anfahren, Vorbeifahren und Einfahren auf der Strecke. Beim Looping bekommt Sammy nach der Landung 1,5 Sekunden Boost ohne Energieverbrauch.
 
-Halte auf der schwarzen Schanze den Finger auf dem Bildschirm. Lenke schon im Sprung und ziehe beim Eintauchen weiter. Sammy bleibt steuerbar und kann ab dem Eintauchen sammeln. Die Tauchfahrt dauert 40 Sekunden. Folge der einzelnen Eichelreihe, die sich spiralförmig in die Tiefe bewegt. Zwischen den Eicheln tauchen mit etwas mehr Abstand Gefahren auf.
+### Raketenflug in den Florida Keys
+
+Nach 30 Sekunden Fahrzeit siehst du einen kleinen Tunnel mit leuchtenden Ringen und einem Raketensymbol. Dieser Bonus erscheint einmal auf der ersten Karte im freien Spiel. Du kannst daran vorbeifahren oder durch die Öffnung fahren. Dann bringen dich zwei Triebwerke über die Wolken.
+
+Oben beginnt ein Countdown von 15 Sekunden. Ziehe deinen Finger in jede Richtung, auch diagonal. Sammle so viele braune Eicheln wie möglich. Sie zählen für deine Runde und für das Ergebnis des Flugs. Nach Ablauf der Zeit landet Sammy automatisch auf dem Wasser. Die Spieluhr läuft dann an derselben Stelle weiter. Die Start- und Landeanimationen zählen weder zur Flugzeit noch zur Fahrzeit.
+
+### Deep Dive
+
+Halte auf der schwarzen Schanze den Finger auf dem Bildschirm. Lenke schon im Sprung und ziehe beim Eintauchen weiter. Sammy bleibt steuerbar und kann ab dem Eintauchen sammeln. Die Tauchfahrt dauert 40 Sekunden. Folge der einzelnen Eichelreihe aus der Mitte des Strudels nach außen. Gefahren haben innerhalb der Spirale etwas mehr Abstand.
 
 ## Sammelobjekte und Everglades
 
-- Zwei rote Eicheln bilden ein Herz mit gemeinsamer Spitze. Jede Aufnahme füllt ein fehlendes Leben auf, bis du drei hast.
-- Die Babyschildkröte mit dem gelben Blitz auf dem Panzer füllt den Boost um 40 Prozentpunkte auf, bis er voll ist.
+- Zwei rote Eicheln bilden ein Herz mit runder Unterseite. Es füllt ein fehlendes Leben auf, bis du drei hast.
+- Die Babyschildkröte paddelt an der Wasseroberfläche. Du erkennst sie am Blitz auf dem Panzer. Sie füllt den Boost um 40 Prozentpunkte auf, bis er voll ist.
 - In den Everglades schwimmen Alligatoren und grüne Wasserschlangen an der Oberfläche und im Deep Dive. Achte auch auf TNT. In anderen Welten können dir weiterhin Haie begegnen.
 
 ## Archiv der früheren Spielbeschreibung
