@@ -1,6 +1,6 @@
 # Squirrel Splash – Spiel und Steuerung
 
-[V52 spielen](https://squirrel-splash-21.enthusiastichelix.chatgpt.site/v52/) · [Krabbe direkt testen](https://squirrel-splash-21.enthusiastichelix.chatgpt.site/v52/?boss=4) · [Sumpfkönig](https://squirrel-splash-21.enthusiastichelix.chatgpt.site/v52/?boss=3) · [Krake](https://squirrel-splash-21.enthusiastichelix.chatgpt.site/v52/?boss=2) · [Hai](https://squirrel-splash-21.enthusiastichelix.chatgpt.site/v52/?boss=1) · [Teilen und als Web-App einrichten](https://squirrel-splash-21.enthusiastichelix.chatgpt.site/app/) · [Änderungen und Testprotokoll](V52_RELEASE.md) · [V51](V51_RELEASE.md) · [Meilenstein V42](MILESTONE_V42.md)
+[V53 spielen](https://squirrel-splash-21.enthusiastichelix.chatgpt.site/v53/) · [Teilen und als Web-App einrichten](https://squirrel-splash-21.enthusiastichelix.chatgpt.site/app/) · [Krabbe](https://squirrel-splash-21.enthusiastichelix.chatgpt.site/v53/?boss=4) · [Sumpfkönig](https://squirrel-splash-21.enthusiastichelix.chatgpt.site/v53/?boss=3) · [Krake](https://squirrel-splash-21.enthusiastichelix.chatgpt.site/v53/?boss=2) · [Hai](https://squirrel-splash-21.enthusiastichelix.chatgpt.site/v53/?boss=1) · [Änderungen und Testprotokoll](V53_RELEASE.md) · [V52](V52_RELEASE.md) · [Meilenstein V42](MILESTONE_V42.md)
 
 Im freien Spiel sammelst du Eicheln und fährst über Schanzen. Weiche den Tieren auf der Strecke und TNT aus. In der Story gelten die Ziele der gewählten Mission. Deine Bestleistung und der Fortschritt bleiben lokal gespeichert.
 
@@ -10,7 +10,7 @@ Die Kachel „? / In Arbeit“ unten links ist deaktiviert. Zombie Run zeigt die
 
 ## Auswahlmenü und Kartenwechsel
 
-Im Auswahlmenü treibt eine einzelne goldene Eichel auf dem Wasser. Sie schaukelt mit den Wellen und wirft einen goldenen Schimmer auf die Oberfläche. Die Kacheln und die Küstenlandschaft bleiben an ihrem Platz. Beim Countdown übernimmt Sammy wieder auf dem Jetski.
+Im Auswahlmenü treibt eine einzelne goldene Eichel auf dem Wasser. Sie schaukelt mit den Wellen und wirft einen goldenen Schimmer auf die Oberfläche. Die Kacheln bleiben an ihrem Platz. Auf allen vier Karten sind die Aliens am Ufer entfernt. Beim Countdown übernimmt Sammy wieder auf dem Jetski.
 
 Nach den ersten drei Bosskämpfen bleiben die zehn Sekunden freie Fahrt erhalten. Die Meldung „Neue Welt · freie Fahrt ohne Hindernisse“ entfällt. Oben links siehst du weiterhin, auf welcher Karte du fährst.
 
@@ -64,7 +64,7 @@ Der erste Hai der Florida Keys kehrt als großer Mini-Boss zurück. Nach 90 Seku
 4. **Zweite Phase.** Bei fünf bis drei Lebenspunkten wechselt der Hai zwischen Feuerbällen und Eicheln. Nach dem dritten Treffer schwimmt er schneller und wirft Zweiersalven. Schwimmende Eicheln bleiben jetzt 3,15 statt 4,65 Sekunden liegen. Nach jedem nicht tödlichen Treffer blinkt der Hai und ist eine Sekunde geschützt.
 5. **Weiterfahrt.** Nach fünf Treffern taucht der Hai ab und alle Geschosse verschwinden. Drei Sekunden später beginnt die gewohnte zehnsekündige Überfahrt nach Miami Beach. Verlierst du das letzte Herz, endet die Runde. Nach Miami Beach greift die Riesenkrake an. Die Story bleibt unverändert.
 
-## Spezialfahrten in V52
+## Spezialfahrten in V53
 
 Im freien Spiel erscheinen der Red Turbo Loop nach 20 und der Deep Dive nach 40 Sekunden Fahrzeit. Achte auf die angekündigte Spur. Die übrigen Objekte bleiben beim Anfahren, Vorbeifahren und Einfahren auf der Strecke. Beim Looping bekommt Sammy nach der Landung 1,5 Sekunden Boost ohne Energieverbrauch.
 
@@ -91,7 +91,7 @@ Sammy landet automatisch und hat danach kurz Kollisionsschutz. Die Uhr der Karte
 ## Auf dem Wasser
 
 - **Eichelmagnet** – Das rote Hufeisen mit der kleinen Eichel zieht drei Sekunden lang alle nahen braunen, silbernen und goldenen Eicheln an, auch über dem Wasser. Ein weiterer Magnet startet die drei Sekunden neu. Pausen und Spezialfahrten halten die Restzeit an. Herz, Schildkröte und Magnet kommen pro drei Bonusplätzen je einmal in zufälliger Reihenfolge vor.
-- **Adlerjagd** – Pro Karte sind zwei zufällig angesetzte Angriffe vorgesehen. Der Schatten kündigt den Sturzflug an. Beim roten Ausrufezeichen legt der Adler die Angriffsspur fest. Du hast eine Sekunde, um seitlich auszuweichen oder kurz den Boost zu drücken. Ein Treffer kostet auf dem Wasser ein Leben. Der Adler wartet mit dem Anflug, wenn eine Spezialfahrt bevorsteht.
+- **Adlerjagd** – Pro Karte sind zwei zufällig angesetzte Angriffe vorgesehen. Adler und Schatten erscheinen 2,65 Sekunden vor dem roten Ausrufezeichen und damit eine Sekunde früher als in V52. Beim roten Ausrufezeichen legt der Adler die Angriffsspur fest. Du hast eine Sekunde, um seitlich auszuweichen oder kurz den Boost zu drücken. Ein Treffer kostet auf dem Wasser ein Leben. Der Adler wartet mit dem Anflug, wenn eine Spezialfahrt bevorsteht.
 
 ## Archiv der früheren Spielbeschreibung
 

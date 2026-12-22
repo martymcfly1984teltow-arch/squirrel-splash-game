@@ -1,14 +1,14 @@
-# Squirrel Splash – Testversion 52 🐿️
+# Squirrel Splash – Testversion 53 🐿️
 
-[V52 spielen](https://squirrel-splash-21.enthusiastichelix.chatgpt.site/v52/) · [Krabbe direkt testen](https://squirrel-splash-21.enthusiastichelix.chatgpt.site/v52/?boss=4) · [Sumpfkönig](https://squirrel-splash-21.enthusiastichelix.chatgpt.site/v52/?boss=3) · [Krake](https://squirrel-splash-21.enthusiastichelix.chatgpt.site/v52/?boss=2) · [Hai](https://squirrel-splash-21.enthusiastichelix.chatgpt.site/v52/?boss=1) · [Teilen und als Web-App einrichten](https://squirrel-splash-21.enthusiastichelix.chatgpt.site/app/) · [Anleitung fürs iPhone](docs/WEB_APP.md) · [Dokumentation](docs/README.md) · [Testbericht](docs/V52_RELEASE.md) · [V51](docs/V51_RELEASE.md) · [Freigegebene V42](docs/MILESTONE_V42.md)
+[V53 spielen](https://squirrel-splash-21.enthusiastichelix.chatgpt.site/v53/) · [Teilen und als Web-App einrichten](https://squirrel-splash-21.enthusiastichelix.chatgpt.site/app/) · [Krabbe](https://squirrel-splash-21.enthusiastichelix.chatgpt.site/v53/?boss=4) · [Sumpfkönig](https://squirrel-splash-21.enthusiastichelix.chatgpt.site/v53/?boss=3) · [Krake](https://squirrel-splash-21.enthusiastichelix.chatgpt.site/v53/?boss=2) · [Hai](https://squirrel-splash-21.enthusiastichelix.chatgpt.site/v53/?boss=1) · [Anleitung fürs iPhone](docs/WEB_APP.md) · [Dokumentation](docs/README.md) · [Testbericht](docs/V53_RELEASE.md) · [V52](docs/V52_RELEASE.md) · [Freigegebene V42](docs/MILESTONE_V42.md)
 
 Veröffentlicht am 22. Dezember 2026.
 
-Im Menü schaukelt eine einzelne goldene Eichel auf dem Wasser. Zum Start sitzt Sammy wieder auf seinem Jetski. Bei den Kartenwechseln bleibt die freie Fahrt, die Meldung in der Bildmitte entfällt.
+Die Ufer aller vier Karten sind frei von Aliens. Der Adler und sein Schatten erscheinen eine Sekunde früher. Nach dem roten Ausrufezeichen bleibt eine Sekunde für Boost oder Ausweichen.
 
-Fünf Sekunden nach dem letzten Treffer gegen Käpt’n Knackschere erscheint für drei Sekunden „to be conti-Nut“. Der Schnellstart „Krabbe testen“ lässt gespeicherte Rekorde und Fortschritte unverändert.
+Auf dem Home-Bildschirm und beim Teilen siehst du das neue „Squirrel Splash“-Motiv mit Sammy auf dem blauen Jetski. Verwende dafür den Einrichtungslink oben.
 
-Alle 902 automatisierten Tests, die Prüfungen der acht mobilen Modelle und vier Shaderprüfungen waren erfolgreich. Ein Spieltest auf einem echten iPhone steht aus.
+Alle 1.009 automatisierten Tests, die Prüfungen der acht mobilen Modelle und vier Shaderprüfungen waren erfolgreich. Ein Spieltest auf einem echten iPhone steht aus.
 
 ## Bisherige Stände
 
