@@ -1,14 +1,14 @@
-# Squirrel Splash – Testversion 51 🐿️
+# Squirrel Splash – Testversion 52 🐿️
 
-[V51 spielen](https://squirrel-splash-21.enthusiastichelix.chatgpt.site/v51/) · [Krabbe direkt testen](https://squirrel-splash-21.enthusiastichelix.chatgpt.site/v51/?boss=4) · [Sumpfkönig](https://squirrel-splash-21.enthusiastichelix.chatgpt.site/v51/?boss=3) · [Krake](https://squirrel-splash-21.enthusiastichelix.chatgpt.site/v51/?boss=2) · [Hai](https://squirrel-splash-21.enthusiastichelix.chatgpt.site/v51/?boss=1) · [Teilen und als Web-App einrichten](https://squirrel-splash-21.enthusiastichelix.chatgpt.site/app/) · [Anleitung fürs iPhone](docs/WEB_APP.md) · [Dokumentation](docs/README.md) · [Testbericht](docs/V51_RELEASE.md) · [V50](docs/V50_RELEASE.md) · [Freigegebene V42](docs/MILESTONE_V42.md)
+[V52 spielen](https://squirrel-splash-21.enthusiastichelix.chatgpt.site/v52/) · [Krabbe direkt testen](https://squirrel-splash-21.enthusiastichelix.chatgpt.site/v52/?boss=4) · [Sumpfkönig](https://squirrel-splash-21.enthusiastichelix.chatgpt.site/v52/?boss=3) · [Krake](https://squirrel-splash-21.enthusiastichelix.chatgpt.site/v52/?boss=2) · [Hai](https://squirrel-splash-21.enthusiastichelix.chatgpt.site/v52/?boss=1) · [Teilen und als Web-App einrichten](https://squirrel-splash-21.enthusiastichelix.chatgpt.site/app/) · [Anleitung fürs iPhone](docs/WEB_APP.md) · [Dokumentation](docs/README.md) · [Testbericht](docs/V52_RELEASE.md) · [V51](docs/V51_RELEASE.md) · [Freigegebene V42](docs/MILESTONE_V42.md)
 
-Veröffentlicht am 21. Dezember 2026.
+Veröffentlicht am 22. Dezember 2026.
 
-In V51 wartet auf Gulf Coast Sunset der erste Big Boss. Käpt’n Knackschere kombiniert die Scherenfalle mit dem Panzerduell. Lenke Sammy durch die türkise Lücke der Welle und wirf die goldene Eichel auf die markierte Stelle. Nach je drei Treffern auf die linke und rechte Schere öffnet sich der Panzer. Vier Treffer auf die Perle entscheiden den Kampf.
+Im Menü schaukelt eine einzelne goldene Eichel auf dem Wasser. Zum Start sitzt Sammy wieder auf seinem Jetski. Bei den Kartenwechseln bleibt die freie Fahrt, die Meldung in der Bildmitte entfällt.
 
-Der Schnellstart „Krabbe testen“ beginnt mit drei Herzen und lässt gespeicherte Rekorde und Fortschritt unverändert. Im normalen Spiel bleiben die Herzen aus der laufenden Runde erhalten. Drei Sekunden nach dem Sieg geht die Endlosfahrt auf derselben Karte weiter.
+Fünf Sekunden nach dem letzten Treffer gegen Käpt’n Knackschere erscheint für drei Sekunden „to be conti-Nut“. Der Schnellstart „Krabbe testen“ lässt gespeicherte Rekorde und Fortschritte unverändert.
 
-Alle 799 automatisierten Tests bestanden. Auch die Prüfungen der acht mobilen Modelle und die vier Shaderprüfungen waren erfolgreich. Die Eingaben wurden simuliert. Ein Spieltest auf einem echten iPhone steht aus.
+Alle 902 automatisierten Tests, die Prüfungen der acht mobilen Modelle und vier Shaderprüfungen waren erfolgreich. Ein Spieltest auf einem echten iPhone steht aus.
 
 ## Bisherige Stände
 

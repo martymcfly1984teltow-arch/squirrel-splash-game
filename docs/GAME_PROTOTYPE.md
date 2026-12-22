@@ -1,12 +1,22 @@
 # Squirrel Splash – Spiel und Steuerung
 
-[V51 spielen](https://squirrel-splash-21.enthusiastichelix.chatgpt.site/v51/) · [Krabbe direkt testen](https://squirrel-splash-21.enthusiastichelix.chatgpt.site/v51/?boss=4) · [Sumpfkönig](https://squirrel-splash-21.enthusiastichelix.chatgpt.site/v51/?boss=3) · [Krake](https://squirrel-splash-21.enthusiastichelix.chatgpt.site/v51/?boss=2) · [Hai](https://squirrel-splash-21.enthusiastichelix.chatgpt.site/v51/?boss=1) · [Teilen und als Web-App einrichten](https://squirrel-splash-21.enthusiastichelix.chatgpt.site/app/) · [Änderungen und Testprotokoll](V51_RELEASE.md) · [V50](V50_RELEASE.md) · [Meilenstein V42](MILESTONE_V42.md)
+[V52 spielen](https://squirrel-splash-21.enthusiastichelix.chatgpt.site/v52/) · [Krabbe direkt testen](https://squirrel-splash-21.enthusiastichelix.chatgpt.site/v52/?boss=4) · [Sumpfkönig](https://squirrel-splash-21.enthusiastichelix.chatgpt.site/v52/?boss=3) · [Krake](https://squirrel-splash-21.enthusiastichelix.chatgpt.site/v52/?boss=2) · [Hai](https://squirrel-splash-21.enthusiastichelix.chatgpt.site/v52/?boss=1) · [Teilen und als Web-App einrichten](https://squirrel-splash-21.enthusiastichelix.chatgpt.site/app/) · [Änderungen und Testprotokoll](V52_RELEASE.md) · [V51](V51_RELEASE.md) · [Meilenstein V42](MILESTONE_V42.md)
 
 Im freien Spiel sammelst du Eicheln und fährst über Schanzen. Weiche den Tieren auf der Strecke und TNT aus. In der Story gelten die Ziele der gewählten Mission. Deine Bestleistung und der Fortschritt bleiben lokal gespeichert.
 
 Zum Lenken eine freie Stelle gedrückt halten und seitlich ziehen. Beim Loslassen endet der Lenkimpuls. Ein zweiter Finger kann links unten den Boost halten. Im Deep Dive und beim Raketenflug bewegst du dich auch vertikal und diagonal. Die Pause findest du oben rechts.
 
 Die Kachel „? / In Arbeit“ unten links ist deaktiviert. Zombie Run zeigt die Waldkarte, die erste Mission steht noch aus.
+
+## Auswahlmenü und Kartenwechsel
+
+Im Auswahlmenü treibt eine einzelne goldene Eichel auf dem Wasser. Sie schaukelt mit den Wellen und wirft einen goldenen Schimmer auf die Oberfläche. Die Kacheln und die Küstenlandschaft bleiben an ihrem Platz. Beim Countdown übernimmt Sammy wieder auf dem Jetski.
+
+Nach den ersten drei Bosskämpfen bleiben die zehn Sekunden freie Fahrt erhalten. Die Meldung „Neue Welt · freie Fahrt ohne Hindernisse“ entfällt. Oben links siehst du weiterhin, auf welcher Karte du fährst.
+
+## Nach dem ersten Big Boss
+
+Mit dem letzten Treffer auf die Perle von Käpt’n Knackschere beginnt die Siegesanimation. Nach drei Sekunden geht die Fahrt auf Gulf Coast Sunset weiter. Fünf Sekunden nach dem Treffer erscheint einmalig **„to be conti-Nut“** in der Bildschirmmitte. Der Schriftzug blendet innerhalb von drei Sekunden sanft ein und wieder aus. Du kannst die ganze Zeit weiterlenken. Bei einer Pause hält die Zeit für den Schriftzug an.
 
 ## Käpt’n Knackschere auf Gulf Coast Sunset
 
@@ -54,7 +64,7 @@ Der erste Hai der Florida Keys kehrt als großer Mini-Boss zurück. Nach 90 Seku
 4. **Zweite Phase.** Bei fünf bis drei Lebenspunkten wechselt der Hai zwischen Feuerbällen und Eicheln. Nach dem dritten Treffer schwimmt er schneller und wirft Zweiersalven. Schwimmende Eicheln bleiben jetzt 3,15 statt 4,65 Sekunden liegen. Nach jedem nicht tödlichen Treffer blinkt der Hai und ist eine Sekunde geschützt.
 5. **Weiterfahrt.** Nach fünf Treffern taucht der Hai ab und alle Geschosse verschwinden. Drei Sekunden später beginnt die gewohnte zehnsekündige Überfahrt nach Miami Beach. Verlierst du das letzte Herz, endet die Runde. Nach Miami Beach greift die Riesenkrake an. Die Story bleibt unverändert.
 
-## Spezialfahrten in V51
+## Spezialfahrten in V52
 
 Im freien Spiel erscheinen der Red Turbo Loop nach 20 und der Deep Dive nach 40 Sekunden Fahrzeit. Achte auf die angekündigte Spur. Die übrigen Objekte bleiben beim Anfahren, Vorbeifahren und Einfahren auf der Strecke. Beim Looping bekommt Sammy nach der Landung 1,5 Sekunden Boost ohne Energieverbrauch.
 
