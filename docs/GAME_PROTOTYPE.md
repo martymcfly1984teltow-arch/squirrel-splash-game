@@ -1,5 +1,15 @@
 # Squirrel Splash – Spiel und Steuerung
 
+[V54 spielen](https://squirrel-splash-21.enthusiastichelix.chatgpt.site/v54/) · [Web-App einrichten](https://squirrel-splash-21.enthusiastichelix.chatgpt.site/app/) · [Hai](https://squirrel-splash-21.enthusiastichelix.chatgpt.site/v54/?boss=1) · [Riesenkrake](https://squirrel-splash-21.enthusiastichelix.chatgpt.site/v54/?boss=2) · [Sumpfkönig](https://squirrel-splash-21.enthusiastichelix.chatgpt.site/v54/?boss=3) · [Käpt’n Knackschere](https://squirrel-splash-21.enthusiastichelix.chatgpt.site/v54/?boss=4)
+
+Sammy 2.0 fährt im freien Spiel, in der Story, in den Spezialmanövern und in allen vier Bosskämpfen. Nach dem letzten Herz kannst du mit drei Leben direkt am Anfang der aktuellen Karte oder beim selben Boss weitermachen. Nach dem Sieg über die Krabbe beginnt der nächste Versuch in der Endlosfahrt. „Neue Runde“ startet wie gewohnt bei den Florida Keys.
+
+[Details zur Wiederholung und zum neuen Jetski](V54_RELEASE.md)
+
+## Archiv bis V53
+
+### Squirrel Splash – Spiel und Steuerung
+
 [V53 spielen](https://squirrel-splash-21.enthusiastichelix.chatgpt.site/v53/) · [Teilen und als Web-App einrichten](https://squirrel-splash-21.enthusiastichelix.chatgpt.site/app/) · [Krabbe](https://squirrel-splash-21.enthusiastichelix.chatgpt.site/v53/?boss=4) · [Sumpfkönig](https://squirrel-splash-21.enthusiastichelix.chatgpt.site/v53/?boss=3) · [Krake](https://squirrel-splash-21.enthusiastichelix.chatgpt.site/v53/?boss=2) · [Hai](https://squirrel-splash-21.enthusiastichelix.chatgpt.site/v53/?boss=1) · [Änderungen und Testprotokoll](V53_RELEASE.md) · [V52](V52_RELEASE.md) · [Meilenstein V42](MILESTONE_V42.md)
 
 Im freien Spiel sammelst du Eicheln und fährst über Schanzen. Weiche den Tieren auf der Strecke und TNT aus. In der Story gelten die Ziele der gewählten Mission. Deine Bestleistung und der Fortschritt bleiben lokal gespeichert.

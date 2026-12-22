@@ -1,4 +1,16 @@
-# Squirrel Splash – Testversion 53 🐿️
+# Squirrel Splash – Testversion 54 🐿️
+
+[V54 spielen](https://squirrel-splash-21.enthusiastichelix.chatgpt.site/v54/) · [Web-App einrichten](https://squirrel-splash-21.enthusiastichelix.chatgpt.site/app/) · [Hai](https://squirrel-splash-21.enthusiastichelix.chatgpt.site/v54/?boss=1) · [Riesenkrake](https://squirrel-splash-21.enthusiastichelix.chatgpt.site/v54/?boss=2) · [Sumpfkönig](https://squirrel-splash-21.enthusiastichelix.chatgpt.site/v54/?boss=3) · [Käpt’n Knackschere](https://squirrel-splash-21.enthusiastichelix.chatgpt.site/v54/?boss=4) · [Änderungen](docs/V54_RELEASE.md) · [Anleitung fürs iPhone](docs/WEB_APP.md) · [Dokumentation](docs/README.md)
+
+22. Dezember 2026
+
+Sammy 2.0 fährt im freien Spiel, in der Story, in den Spezialmanövern und in allen vier Bosskämpfen. Nach dem letzten Herz kannst du mit drei Leben direkt am Anfang der aktuellen Karte oder beim selben Boss weitermachen. Nach dem Sieg über die Krabbe beginnt der nächste Versuch in der Endlosfahrt. „Neue Runde“ startet wie gewohnt bei den Florida Keys.
+
+Alle 1.125 automatisierten Tests bestanden. Acht mobile Modelle und fünf Shader-Programme wurden geprüft. Der Test auf einem echten iPhone steht aus.
+
+## Archiv bis V53
+
+### Squirrel Splash – Testversion 53 🐿️
 
 [V53 spielen](https://squirrel-splash-21.enthusiastichelix.chatgpt.site/v53/) · [Teilen und als Web-App einrichten](https://squirrel-splash-21.enthusiastichelix.chatgpt.site/app/) · [Krabbe](https://squirrel-splash-21.enthusiastichelix.chatgpt.site/v53/?boss=4) · [Sumpfkönig](https://squirrel-splash-21.enthusiastichelix.chatgpt.site/v53/?boss=3) · [Krake](https://squirrel-splash-21.enthusiastichelix.chatgpt.site/v53/?boss=2) · [Hai](https://squirrel-splash-21.enthusiastichelix.chatgpt.site/v53/?boss=1) · [Anleitung fürs iPhone](docs/WEB_APP.md) · [Dokumentation](docs/README.md) · [Testbericht](docs/V53_RELEASE.md) · [V52](docs/V52_RELEASE.md) · [Freigegebene V42](docs/MILESTONE_V42.md)
 

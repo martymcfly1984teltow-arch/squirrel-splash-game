@@ -1,0 +1,236 @@
+[
+  {
+    "id": "sammy",
+    "design": "Sammy 2.0",
+    "source": {
+      "triangles": 199039,
+      "vertices": 213434
+    },
+    "mobile": {
+      "triangles": 64339,
+      "vertices": 61765,
+      "meshNodes": 1,
+      "materials": 2,
+      "joints": 14
+    },
+    "sourceGzipBytes": 3282108,
+    "mobileGzipBytes": 927524
+  },
+  {
+    "id": "shark-a",
+    "source": {
+      "triangles": 37448,
+      "vertices": 19822,
+      "meshNodes": 16,
+      "pivots": [
+        "base",
+        "finL",
+        "finR",
+        "jaw",
+        "tail"
+      ],
+      "materials": 12
+    },
+    "mobile": {
+      "triangles": 12672,
+      "vertices": 7111,
+      "meshNodes": 16,
+      "pivots": [
+        "base",
+        "finL",
+        "finR",
+        "jaw",
+        "tail"
+      ],
+      "materials": 12
+    },
+    "sourceGzipBytes": 453066,
+    "mobileGzipBytes": 214451
+  },
+  {
+    "id": "shark-b",
+    "source": {
+      "triangles": 38426,
+      "vertices": 20356,
+      "meshNodes": 16,
+      "pivots": [
+        "base",
+        "finL",
+        "finR",
+        "jaw",
+        "tail"
+      ],
+      "materials": 12
+    },
+    "mobile": {
+      "triangles": 12936,
+      "vertices": 7271,
+      "meshNodes": 16,
+      "pivots": [
+        "base",
+        "finL",
+        "finR",
+        "jaw",
+        "tail"
+      ],
+      "materials": 12
+    },
+    "sourceGzipBytes": 473480,
+    "mobileGzipBytes": 220068
+  },
+  {
+    "id": "shark-c",
+    "source": {
+      "triangles": 39378,
+      "vertices": 20718,
+      "meshNodes": 16,
+      "pivots": [
+        "base",
+        "finL",
+        "finR",
+        "jaw",
+        "tail"
+      ],
+      "materials": 12
+    },
+    "mobile": {
+      "triangles": 13193,
+      "vertices": 7370,
+      "meshNodes": 16,
+      "pivots": [
+        "base",
+        "finL",
+        "finR",
+        "jaw",
+        "tail"
+      ],
+      "materials": 12
+    },
+    "sourceGzipBytes": 492002,
+    "mobileGzipBytes": 222702
+  },
+  {
+    "id": "shark-d",
+    "source": {
+      "triangles": 39378,
+      "vertices": 20718,
+      "meshNodes": 16,
+      "pivots": [
+        "base",
+        "finL",
+        "finR",
+        "jaw",
+        "tail"
+      ],
+      "materials": 12
+    },
+    "mobile": {
+      "triangles": 13193,
+      "vertices": 7373,
+      "meshNodes": 16,
+      "pivots": [
+        "base",
+        "finL",
+        "finR",
+        "jaw",
+        "tail"
+      ],
+      "materials": 12
+    },
+    "sourceGzipBytes": 491342,
+    "mobileGzipBytes": 222750
+  },
+  {
+    "id": "gator-a",
+    "source": {
+      "triangles": 73448,
+      "vertices": 42861,
+      "meshNodes": 17,
+      "pivots": [
+        "base",
+        "finL",
+        "finR",
+        "jaw",
+        "tail"
+      ],
+      "materials": 10
+    },
+    "mobile": {
+      "triangles": 17786,
+      "vertices": 11833,
+      "meshNodes": 17,
+      "pivots": [
+        "base",
+        "finL",
+        "finR",
+        "jaw",
+        "tail"
+      ],
+      "materials": 10
+    },
+    "sourceGzipBytes": 785242,
+    "mobileGzipBytes": 317376
+  },
+  {
+    "id": "gator-b",
+    "source": {
+      "triangles": 73448,
+      "vertices": 42861,
+      "meshNodes": 17,
+      "pivots": [
+        "base",
+        "finL",
+        "finR",
+        "jaw",
+        "tail"
+      ],
+      "materials": 10
+    },
+    "mobile": {
+      "triangles": 17786,
+      "vertices": 11833,
+      "meshNodes": 17,
+      "pivots": [
+        "base",
+        "finL",
+        "finR",
+        "jaw",
+        "tail"
+      ],
+      "materials": 10
+    },
+    "sourceGzipBytes": 785446,
+    "mobileGzipBytes": 317423
+  },
+  {
+    "id": "gator-c",
+    "source": {
+      "triangles": 73448,
+      "vertices": 42861,
+      "meshNodes": 17,
+      "pivots": [
+        "base",
+        "finL",
+        "finR",
+        "jaw",
+        "tail"
+      ],
+      "materials": 10
+    },
+    "mobile": {
+      "triangles": 17786,
+      "vertices": 11833,
+      "meshNodes": 17,
+      "pivots": [
+        "base",
+        "finL",
+        "finR",
+        "jaw",
+        "tail"
+      ],
+      "materials": 10
+    },
+    "sourceGzipBytes": 784284,
+    "mobileGzipBytes": 317132
+  }
+]

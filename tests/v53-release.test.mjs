@@ -16,7 +16,7 @@ test('V53 main menu has a disabled placeholder between Story and Zombie Run',asy
  assert.doesNotMatch(menu,/race|cup|training|onclick/i);
  assert.doesNotMatch(html,/race\.html|raceButton|\$\('pendingMode'\)/);
  assert.match(html,/TESTVERSION 53/);
- assert.ok((await file("../index.html")).includes("./v53/"));
+ assert.match(html,/<title>Squirrel Splash – Testversion 53<\/title>/);
 });
 test('V53 direct race URL returns to the main menu without loading any racing assets',async()=>{
  const route=await file('race.html');
