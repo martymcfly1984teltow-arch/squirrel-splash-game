@@ -1,5 +1,13 @@
 # Squirrel Splash – Spiel und Steuerung
 
+[V55 spielen](https://squirrel-splash-21.enthusiastichelix.chatgpt.site/v55/) · [Web-App einrichten](https://squirrel-splash-21.enthusiastichelix.chatgpt.site/app/) · [Hai](https://squirrel-splash-21.enthusiastichelix.chatgpt.site/v55/?boss=1) · [Riesenkrake](https://squirrel-splash-21.enthusiastichelix.chatgpt.site/v55/?boss=2) · [Sumpfkönig](https://squirrel-splash-21.enthusiastichelix.chatgpt.site/v55/?boss=3) · [Käpt’n Knackschere](https://squirrel-splash-21.enthusiastichelix.chatgpt.site/v55/?boss=4) · [Änderungen und Messwerte](V55_RELEASE.md)
+
+Tippe auf die breite orange Kachel „Freies Spiel“. Du lenkst wie gewohnt mit dem Finger und aktivierst den Boost über die rechte Taste. Nach dem letzten Herz kannst du die aktuelle Karte oder den Boss mit drei Leben neu starten. Für Story und Zombie Run bleiben die beiden Kacheln darunter. Der frühere Fragezeichen-Platzhalter ist entfernt.
+
+## Archiv bis V54
+
+### Squirrel Splash – Spiel und Steuerung
+
 [V54 spielen](https://squirrel-splash-21.enthusiastichelix.chatgpt.site/v54/) · [Web-App einrichten](https://squirrel-splash-21.enthusiastichelix.chatgpt.site/app/) · [Hai](https://squirrel-splash-21.enthusiastichelix.chatgpt.site/v54/?boss=1) · [Riesenkrake](https://squirrel-splash-21.enthusiastichelix.chatgpt.site/v54/?boss=2) · [Sumpfkönig](https://squirrel-splash-21.enthusiastichelix.chatgpt.site/v54/?boss=3) · [Käpt’n Knackschere](https://squirrel-splash-21.enthusiastichelix.chatgpt.site/v54/?boss=4)
 
 Sammy 2.0 fährt im freien Spiel, in der Story, in den Spezialmanövern und in allen vier Bosskämpfen. Nach dem letzten Herz kannst du mit drei Leben direkt am Anfang der aktuellen Karte oder beim selben Boss weitermachen. Nach dem Sieg über die Krabbe beginnt der nächste Versuch in der Endlosfahrt. „Neue Runde“ startet wie gewohnt bei den Florida Keys.

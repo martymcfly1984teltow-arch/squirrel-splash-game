@@ -14,7 +14,7 @@ test('Home Screen app and its links work at root and from the GitHub project fol
  for(const path of ['/app/','/squirrel-splash-game/dist/app/']){
   const entry=new URL(path,'https://example.test');
   const scope=new URL(manifest.scope,entry),start=new URL(manifest.start_url,entry);
-  assert.equal(start.href,new URL('../v54/',entry).href);
+  assert.equal(start.href,new URL('../v55/',entry).href);
   assert.equal(new URL(manifest.id,entry).href,entry.href);
   for(const url of [entry,start,new URL('./zombie.html',start)])assert.ok(url.href.startsWith(scope.href));
  }
@@ -32,7 +32,7 @@ test('Install page stays visible in browser, launches the game in standalone mod
   runInNewContext(launch,{navigator:{standalone},matchMedia:q=>({matches:display&&q==='(display-mode: standalone)'}),location:{replace:u=>calls.push(u)}});
   assert.deepEqual(calls,standalone||display?[manifest.start_url]:[]);
  }
- assert.match(String(await file(manifest.start_url+'index.html')),/TESTVERSION 54/);
+ assert.match(String(await file(manifest.start_url+'index.html')),/TESTVERSION 55/);
  assert.ok(page.includes('href="'+manifest.start_url+'"'));
 });
 function setup(navigator){
@@ -57,7 +57,7 @@ test('Install page, game, side modes and redirects all share the new artwork and
  assert.ok(!artwork.includes('Exif')&&!artwork.includes('xap/1.0'));
  assert.deepEqual(await file('../apple-touch-icon.png'),await file('sammy-180.png'));
  assert.ok(page.includes('src="./sammy-512.png?art=53"'));
- for(const path of ['index.html','../index.html',...['index.html','race.html','zombie.html'].map(p=>manifest.start_url+p)]){
+ for(const path of ['index.html','../index.html',...['index.html','zombie.html'].map(p=>manifest.start_url+p)]){
   const html=String(await file(path)),origin=new URL(path,base);
   for(const [rel,asset] of [['apple-touch-icon','../apple-touch-icon.png'],['manifest','manifest.webmanifest'],['icon','sammy-192.png?art=53']]){
    const tag=html.split('<link rel="'+rel+'"')[1].split('>')[0];

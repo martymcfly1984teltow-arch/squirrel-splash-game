@@ -1,5 +1,15 @@
 # Squirrel Splash – Projektdokumentation
 
+[V55 spielen](https://squirrel-splash-21.enthusiastichelix.chatgpt.site/v55/) · [Web-App einrichten](https://squirrel-splash-21.enthusiastichelix.chatgpt.site/app/) · [Hai](https://squirrel-splash-21.enthusiastichelix.chatgpt.site/v55/?boss=1) · [Riesenkrake](https://squirrel-splash-21.enthusiastichelix.chatgpt.site/v55/?boss=2) · [Sumpfkönig](https://squirrel-splash-21.enthusiastichelix.chatgpt.site/v55/?boss=3) · [Käpt’n Knackschere](https://squirrel-splash-21.enthusiastichelix.chatgpt.site/v55/?boss=4) · [Änderungen und Messwerte](V55_RELEASE.md)
+
+Im Hauptmenü steht „Freies Spiel“ über Story und Zombie Run. Der Race-Platzhalter ist entfernt. Die neue Fassung lädt die Tiermodelle beim jeweiligen Kartenstart und zeichnet Eicheln derselben Sorte gemeinsam. Die Küsten benötigen rund 68 % weniger Speicher für ihre Geometrie bei gleicher Form. Sammy 2.0, freigeschaltete Jetskis und die Wiederholungen mit drei Leben bleiben erhalten.
+
+[Einrichtung und Teilen](WEB_APP.md)
+
+## Archiv bis V54
+
+### Squirrel Splash – Projektdokumentation
+
 [V54 spielen](https://squirrel-splash-21.enthusiastichelix.chatgpt.site/v54/) · [Web-App einrichten](https://squirrel-splash-21.enthusiastichelix.chatgpt.site/app/) · [Hai](https://squirrel-splash-21.enthusiastichelix.chatgpt.site/v54/?boss=1) · [Riesenkrake](https://squirrel-splash-21.enthusiastichelix.chatgpt.site/v54/?boss=2) · [Sumpfkönig](https://squirrel-splash-21.enthusiastichelix.chatgpt.site/v54/?boss=3) · [Käpt’n Knackschere](https://squirrel-splash-21.enthusiastichelix.chatgpt.site/v54/?boss=4)
 
 [Sammy 2.0 und Neustart in V54](V54_RELEASE.md) · [Web-App](WEB_APP.md)
