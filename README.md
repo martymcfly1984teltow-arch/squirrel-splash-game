@@ -1,4 +1,18 @@
-# Squirrel Splash – Testversion 57
+# Squirrel Splash – Testversion 58
+
+23. Dezember 2026
+
+[Raketenflug testen](https://squirrel-splash-21.enthusiastichelix.chatgpt.site/v58/?flug=1) · [Testflug mit FPS](https://squirrel-splash-21.enthusiastichelix.chatgpt.site/v58/?flug=1&debug=1) · [V58 spielen](https://squirrel-splash-21.enthusiastichelix.chatgpt.site/v58/) · [V58 fürs iPhone](https://squirrel-splash-21.enthusiastichelix.chatgpt.site/app/v58/)
+
+Im Raketenflug hast du jetzt 40 Sekunden Zeit. Die 16 Goldringe führen Sammy durch weite Kurven und einen immer enger getakteten Slalom. Jeder Treffer gibt Turbo, ein Durchflug durch die Mitte verlängert ihn. Der dünne Ring in der Ferne zeigt schon das nächste Ziel. Leuchtende Markierungen ziehen am Rand vorbei, kleine Blitze kündigen die Gewitterwolken an.
+
+Die letzten vier Sekunden gehören der goldenen Eichel. Fülle die Tempoanzeige und berühre die Eichel für 50 zusätzliche Eicheln. Der Testflug speichert keine Punkte. Im Test mit Messwerten kannst du unten rechts auf die FPS-Anzeige tippen und den Bericht kopieren.
+
+[Änderungen und Prüfergebnisse](V58-NOTES.md)
+
+## Archiv bis V57
+
+### Squirrel Splash – Testversion 57
 
 23. Dezember 2026
 

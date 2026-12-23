@@ -1,5 +1,13 @@
 # Squirrel Splash – Projektdokumentation
 
+[Raketenflug testen](https://squirrel-splash-21.enthusiastichelix.chatgpt.site/v58/?flug=1) · [Testflug mit FPS](https://squirrel-splash-21.enthusiastichelix.chatgpt.site/v58/?flug=1&debug=1) · [V58 spielen](https://squirrel-splash-21.enthusiastichelix.chatgpt.site/v58/) · [V58 fürs iPhone](https://squirrel-splash-21.enthusiastichelix.chatgpt.site/app/v58/) · [Änderungen und Tests](V58_RELEASE.md)
+
+V58 erweitert den Raketenflug auf 40 Sekunden mit 16 Goldringen, Turbo, Gewitterwolken und einer Jagd nach der goldenen Eichel. Der Messmodus zeigt auf Wunsch, wie flüssig das Spiel auf dem Gerät läuft. [Einrichtung fürs iPhone](WEB_APP.md)
+
+## Archiv bis V57
+
+### Squirrel Splash – Projektdokumentation
+
 [Alle acht Szenen testen](https://squirrel-splash-21.enthusiastichelix.chatgpt.site/v57/?tiere=1) · [V57 spielen](https://squirrel-splash-21.enthusiastichelix.chatgpt.site/v57/) · [V57 fürs iPhone](https://squirrel-splash-21.enthusiastichelix.chatgpt.site/app/v57/) · [Änderungen und Tests](V57_RELEASE.md)
 
 Im freien Spiel und in der Story reagieren Sammy und sein Jetski jetzt auf vier Tiere. Bei einem Treffer verliert Sammy ein Herz. Du kannst sofort weiterlenken, boosten und Eicheln sammeln. Der Schutz nach dem Treffer hält wie bisher zwei Sekunden. Verliert Sammy sein letztes Herz, hält der Lauf an. Nach der Szene erscheint „Game Over“, dann kannst du die Karte mit drei Herzen neu starten oder zur Auswahl zurückkehren.

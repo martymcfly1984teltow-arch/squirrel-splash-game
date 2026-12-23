@@ -4,19 +4,19 @@
   "short_name": "Squirrel Splash",
   "description": "Mit Sammy auf dem Jetski durch die Wellen.",
   "lang": "de",
-  "start_url": "../v57/",
+  "start_url": "../v58/",
   "scope": "../",
   "display": "standalone",
   "theme_color": "#057d9b",
   "background_color": "#057d9b",
   "icons": [
     {
-      "src": "v57/sammy-192.png",
+      "src": "v58/sammy-192.png",
       "sizes": "192x192",
       "type": "image/png"
     },
     {
-      "src": "v57/sammy-512.png",
+      "src": "v58/sammy-512.png",
       "sizes": "512x512",
       "type": "image/png"
     }
