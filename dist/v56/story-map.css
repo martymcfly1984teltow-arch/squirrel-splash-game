@@ -1,0 +1,70 @@
+/* Full-screen mobile world atlas; map coordinates are shared by line and nodes. */
+#storyOverlay{padding:max(9px,env(safe-area-inset-top)) max(10px,env(safe-area-inset-right)) max(9px,env(safe-area-inset-bottom)) max(10px,env(safe-area-inset-left));background:radial-gradient(ellipse at 50% 20%,#105a6c,#061f35 80%);backdrop-filter:none}
+#storyPanel{position:relative;width:min(100%,520px);height:100%;max-height:900px;min-height:0;display:grid;grid-template-rows:auto auto auto minmax(0,1fr) auto;gap:8px;padding:12px 10px 10px;border:1px solid #8adace88;border-radius:26px;background:linear-gradient(145deg,#193c53,#092438);box-shadow:0 12px 65px #00131bb0;overflow:hidden}
+.storyHeading{display:flex;align-items:center;justify-content:space-between;gap:10px;text-align:left;padding:0 3px}
+#storyPanel h2{color:#fff;font-size:clamp(23px,6.8vw,33px);letter-spacing:-.04em}
+.storyHeading small{display:block;color:#9be0da;font-size:11px;letter-spacing:.11em;margin-top:3px}
+#storyClose{width:auto;min-height:42px;padding:7px 12px;font-size:13px;border-radius:13px;background:#163e51;border:1px solid #afdbe28c}
+.storyTabs{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:5px}
+.storyTab{position:relative;min-width:0;min-height:54px;padding:4px 2px 6px;display:flex;flex-direction:column;justify-content:end;align-items:center;gap:2px;overflow:hidden;border-radius:11px;border:1px solid #e4ffff55;box-shadow:none;background:linear-gradient(transparent,#06263dec),var(--thumb) center 40%/cover;color:#fff;text-shadow:0 1px 5px #002638;font-size:clamp(10px,2.7vw,12px);line-height:1.04}
+.storyTab[aria-pressed=true]{border:2px solid #f8d273;box-shadow:0 0 0 1px #ffcf6655;background:linear-gradient(transparent,#06263dcc),var(--thumb) center 40%/cover;color:#fff3c6}
+.storyTab span{font-size:10px;font-weight:800;opacity:.9}
+.storyWorldNav{display:grid;grid-template-columns:44px minmax(0,1fr) 44px;align-items:center;gap:7px}
+.storyWorldNav button{height:42px;border-radius:13px;background:#154e63;font-size:25px;line-height:1;box-shadow:inset 0 1px #fff3}
+.storyWorldNav button:disabled{opacity:.3;cursor:default;transform:none}
+#storyWorldName{font-size:clamp(17px,5vw,25px);line-height:1.12;margin:0;color:#e8fffa;letter-spacing:-.03em}
+#storyWorldCount{display:block;color:#b9dbe0;font-size:11px;font-weight:700;margin:3px 0 0}
+#storyMap{position:relative;min-height:0;overflow:hidden;border:1px solid #a6e8df8c;border-radius:19px;background:linear-gradient(140deg,#118da3,#0d6679 60%,#06465b);isolation:isolate}
+#storyMapImage{position:absolute;inset:0;width:100%;height:100%;object-fit:fill;pointer-events:none}
+#storyMap:after{content:'';position:absolute;inset:0;border-radius:inherit;pointer-events:none;box-shadow:inset 0 0 24px #0428336b;z-index:3}
+.storyRoute{position:absolute;width:100%;height:100%;inset:0;pointer-events:none;z-index:1;overflow:visible}
+.storyRoute path{fill:none;stroke-linecap:round;vector-effect:non-scaling-stroke}
+#storyRouteShadow{stroke:#003b4f99;stroke-width:6;stroke-dasharray:3 10}
+#storyRouteLine{stroke:#fff9de;stroke-width:3;stroke-dasharray:3 10}
+#storyNodes{position:absolute;inset:0;z-index:2;pointer-events:none}
+.storyNode{position:absolute;left:var(--x);top:var(--y);transform:translate(-50%,-50%);width:clamp(30px,5.7vh,46px);aspect-ratio:1;display:grid;place-items:center;border:2px solid #d3ebe5;box-shadow:0 3px 0 #092e39,0 5px 9px #001a2a88,inset 0 2px #ffffff38;background:linear-gradient(#466677,#213c50);border-radius:50%;font-weight:1000;font-size:clamp(15px,3.8vw,21px);line-height:1;color:#e8eff0}
+.storyNode.available{background:linear-gradient(#fff0a1,#fcb638 50%,#f48118);border:2.5px solid #fff9d4;color:#5a3109;box-shadow:0 0 0 4px #ffdc6970,0 4px 0 #9c5211,0 8px 15px #001a2a99}
+.storyNode.completed{background:linear-gradient(#a6ffc1,#36a974);color:#082d2a}
+.storyLock{position:absolute;width:13px;height:11px;right:-4px;bottom:-2px;border-radius:3px;background:#e5e9d8;box-shadow:0 1px 3px #001219;border:1px solid #244c59}
+.storyLock:before{content:'';position:absolute;left:2px;bottom:8px;width:7px;height:7px;border:2px solid #e5e9d8;border-bottom:0;border-radius:5px 5px 0 0;filter:drop-shadow(0 -1px 1px #17424b)}
+.storyLock:after{content:'';position:absolute;left:5px;top:3px;width:2px;height:4px;border-radius:2px;background:#315160}
+.storyStartLabel{position:absolute;top:50%;left:calc(100% + 7px);transform:translateY(-50%);font-size:10px;letter-spacing:.09em;border-radius:8px;background:#073645ee;color:#fff5be;padding:3px 6px;white-space:nowrap;box-shadow:0 2px 4px #00252a66}
+#storyStatus{font-size:12px;font-weight:750;color:#c5e0e2;line-height:1.25;min-height:15px;margin:0 2px}
+.storyTab:focus-visible,.storyWorldNav button:focus-visible,#storyClose:focus-visible{outline:2px solid #ffe6a0;outline-offset:2px}
+@media(max-height:520px) and (min-width:560px){
+ #storyPanel{width:min(100%,880px);max-height:100%;grid-template-columns:minmax(180px,30%) minmax(0,1fr);grid-template-rows:auto auto auto 1fr;gap:8px 13px;padding:10px}
+ .storyHeading,.storyTabs,.storyWorldNav,#storyStatus{grid-column:1}
+ .storyTabs{grid-template-columns:repeat(2,minmax(0,1fr))}
+ #storyMap{grid-column:2;grid-row:1/5}
+ #storyMapImage{object-fit:cover}
+ .storyNode{width:26px;font-size:13px}.storyLock{transform:scale(.8);transform-origin:bottom right}
+ .storyStartLabel{font-size:9px;padding:2px 4px}
+ #storyStatus{align-self:start;text-align:center}
+ #storyPanel h2{font-size:23px}
+ #storyClose{font-size:11px;padding:4px 7px;min-height:38px}
+}
+@media(max-height:690px) and (orientation:portrait){#storyPanel{gap:5px;padding:8px 8px 7px}.storyTab{min-height:44px}.storyNode{width:34px}.storyStartLabel{font-size:9px}.storyWorldNav button{height:36px}#storyClose{min-height:36px}}
+/* Keep the last destructive impact visible before the score card fades in. */
+#overlay.tntFinish{animation:tntEndOverlay .52s ease-out both}
+@keyframes tntEndOverlay{0%,55%{opacity:0}100%{opacity:1}}
+@media(prefers-reduced-motion:reduce){#overlay.tntFinish{animation:none}}
+/* Selectable mission nodes and a compact action footer. */
+#storyFooter{display:flex;align-items:center;gap:8px;min-width:0}
+#storyStatus{flex:1}
+#storyPlay{min-height:42px;width:auto;max-width:48%;padding:8px 10px;border-radius:10px;background:linear-gradient(#ffde87,#fbb24a);color:#58340c;font-size:12px;line-height:1.15;box-shadow:0 3px 0 #a86a29}
+#storyPlay:disabled{opacity:.6;background:#36596b;color:#c3d2db;box-shadow:none}
+#storyNodes button.storyNode{pointer-events:auto;padding:0;min-height:0;min-width:0;height:auto;letter-spacing:0}
+#storyNodes button.storyNode.selected{outline:2px solid #fff9d4;outline-offset:3px}
+#storyNodes button.storyNode:focus-visible,#storyPlay:focus-visible{outline:3px solid #fff4bb;outline-offset:4px}
+#storyNodes button.storyNode:active{transform:translate(-50%,-50%) scale(.94)}
+.storyCheck{position:absolute;right:-5px;bottom:-4px;background:#07543f;color:white;font-size:12px;border:1px solid #e8ffc5;padding:2px;border-radius:50%}
+@media(max-height:520px) and (min-width:560px){#storyFooter{grid-column:1;flex-direction:column;justify-content:center;align-self:start;gap:6px}#storyPlay{max-width:100%;min-height:36px;width:100%}}
+/* V40 requirements panel: opens only by tapping a map node; no effect on play eligibility. */
+#storyObjectives{position:absolute;z-index:6;top:var(--info-y,50%);transform:translateY(-50%);width:min(190px,52%);padding:10px 11px;background:rgba(5,38,53,.96);color:#e8ffff;border:1px solid var(--world-accent,#4ce1c4);border-radius:13px;font-size:clamp(10px,2.7vw,12px);box-shadow:0 6px 24px #001a2aab;pointer-events:none}
+#storyObjectives[hidden]{display:none}
+#storyObjectives[data-side=left]{left:2%} #storyObjectives[data-side=right]{right:2%}
+#storyObjectives strong{display:block;color:var(--world-accent,#4ce1c4);font-size:clamp(12px,3vw,15px)}
+#storyObjectives small{display:block;color:#ffdd91}
+#storyObjectives dl{display:grid;grid-template-columns:1fr auto;gap:4px 7px;margin:6px 0 0}
+#storyObjectives dt{text-align:left;white-space:normal;line-height:1.15}#storyObjectives dd{margin:0;text-align:right;font-weight:800;white-space:nowrap}
+#storyNodes .locked{pointer-events:auto;cursor:pointer}

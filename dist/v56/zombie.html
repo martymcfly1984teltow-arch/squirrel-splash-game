@@ -1,0 +1,31 @@
+<!doctype html>
+<html lang="de">
+<head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover"><meta name="theme-color" content="#101e20"><meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Squirrel Splash">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
+<link rel="manifest" href="../app/v56/manifest.webmanifest">
+<link rel="apple-touch-icon" sizes="180x180" href="../app/v56/sammy-180.png">
+<link rel="icon" type="image/png" sizes="192x192" href="../app/v56/sammy-192.png">
+<meta property="og:title" content="Squirrel Splash">
+<meta property="og:description" content="Mit Sammy auf dem Jetski durch die Wellen. Jetzt spielen oder auf dem Home-Bildschirm speichern.">
+<meta property="og:image" content="https://squirrel-splash-21.enthusiastichelix.chatgpt.site/app/v56/sammy-512.png">
+<meta property="og:image:type" content="image/png">
+<meta property="og:image:width" content="512">
+<meta property="og:image:height" content="512">
+<meta property="og:image:alt" content="Squirrel Splash mit Sammy auf dem blauen Jetski">
+<title>Squirrel Splash – Zombie Run · Testversion 56</title><link rel="stylesheet" href="./story-map.css"><link rel="stylesheet" href="./zombie.css"></head>
+<body>
+<main id="zombiePanel">
+ <header class="zombie-heading"><div><h1>ZOMBIE RUN</h1><p>Dunkler Wald</p></div><a class="zombie-back" href="./index.html">Hauptmenü</a></header>
+ <div class="zombie-progress"><div><strong>Welt 1</strong><span>10 Level</span></div><strong id="completedCount">0 / 10 geschafft</strong></div>
+ <div id="zombieMap">
+  <img class="forest-art" src="../v54/zombie-maps/dunkler-wald.webp" alt="Dunkler Wald mit gewundenem Pfad, Hütte und Lagerfeuern" draggable="false">
+  <svg class="storyRoute" viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true"><path id="zombieRouteShadow"/><path id="zombieRouteLine"/></svg>
+  <div id="zombieNodes" role="list" aria-label="Zehn Level im dunklen Wald"></div>
+ </div>
+ <div class="zombie-footer"><div><strong id="zombieStatus">Level 1 freigeschaltet</strong><span>Die erste Mission folgt.</span></div><button id="zombiePlay" disabled>In Vorbereitung</button></div>
+ <small class="version">TESTVERSION 56</small>
+</main>
+<script type="module" src="./zombie-map.js"></script>
+</body></html>

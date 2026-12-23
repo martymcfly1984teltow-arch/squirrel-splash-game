@@ -17,7 +17,7 @@ test('V55 launches the game with three working tiles and no reserved cell',async
  assert.match(html,/\.ready #modeGroup #start\{grid-column:1\/-1/);
  assert.doesNotMatch(menu,/disabled|training|race|Cup|\?|In Arbeit/i);
  for(const id of ['start','storyButton','zombieButton'])assert.ok(html.includes("$('"+id+"').addEventListener('click'"));
- assert.ok((await file('../index.html')).includes('./v55/'));
+ assert.ok((await file('../app/v55/index.html')).includes('../../v55/'));
  assert.match(html,/TESTVERSION 55/);
  assert.match(await file('zombie.html'),/href="\.\/index\.html"/);
  assert.equal(zombieLevels().length,10);assert.equal(createZombieProgress().canStart(1),false);

@@ -1,4 +1,18 @@
-# Squirrel Splash – Testversion 55 🐿️
+# Squirrel Splash – Testversion 56
+
+23. Dezember 2026
+
+[Raketenflug testen](https://squirrel-splash-21.enthusiastichelix.chatgpt.site/v56/?flug=1) · [V56 spielen](https://squirrel-splash-21.enthusiastichelix.chatgpt.site/v56/) · [V56 fürs iPhone](https://squirrel-splash-21.enthusiastichelix.chatgpt.site/app/v56/) · [Änderungen und Tests](docs/V56_RELEASE.md) · [Anleitung fürs iPhone](docs/WEB_APP.md) · [Dokumentation](docs/README.md)
+
+Im freien Spiel erscheint der Tunnel wie bisher nach 30 Sekunden auf den Florida Keys. Über den Wolken hat Sammy jetzt volle 30 Sekunden. Aufstieg, Pause und Rückflug zählen extra. Mit dem Finger in alle Richtungen steuern. Neun goldene Ringe kommen in dichterer Folge auf Sammy zu. Jeder durchflogene Ring erhöht das Tempo um zwei Stufen bis zum Maximum von sechs. Eine braune Eichel zählt eine Stufe. Die Gewitterwolke kostet eine Stufe und bremst kurz. Herzen bleiben erhalten. Bei vollem Tempo kann Sammy in den letzten vier Sekunden die goldene Eichel fangen und einmalig 50 Eicheln gewinnen.
+
+Der direkte Testflug beginnt nach dem Countdown mit dem Start im Tunnel. Nach der Landung lässt er sich wiederholen. Er speichert keine Punkte oder Fortschritte. Der feste iPhone-Link installiert das vollständige Spiel mit dem Sammy-Symbol „v56“. V55 bleibt unter seinem bisherigen Link verfügbar.
+
+Im vollständigen Projekt bestanden alle 1.319 automatisierten Tests. Die Bildrate auf dem iPhone ist noch offen.
+
+## Archiv bis V55
+
+### Squirrel Splash – Testversion 55 🐿️
 
 [V55 spielen](https://squirrel-splash-21.enthusiastichelix.chatgpt.site/v55/) · [Web-App einrichten](https://squirrel-splash-21.enthusiastichelix.chatgpt.site/app/v55/) · [Hai](https://squirrel-splash-21.enthusiastichelix.chatgpt.site/v55/?boss=1) · [Riesenkrake](https://squirrel-splash-21.enthusiastichelix.chatgpt.site/v55/?boss=2) · [Sumpfkönig](https://squirrel-splash-21.enthusiastichelix.chatgpt.site/v55/?boss=3) · [Käpt’n Knackschere](https://squirrel-splash-21.enthusiastichelix.chatgpt.site/v55/?boss=4) · [Änderungen und Messwerte](docs/V55_RELEASE.md) · [Anleitung fürs iPhone](docs/WEB_APP.md) · [Dokumentation](docs/README.md)
 
