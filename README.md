@@ -1,12 +1,14 @@
 # Squirrel Splash – Testversion 55 🐿️
 
-[V55 spielen](https://squirrel-splash-21.enthusiastichelix.chatgpt.site/v55/) · [Web-App einrichten](https://squirrel-splash-21.enthusiastichelix.chatgpt.site/app/) · [Hai](https://squirrel-splash-21.enthusiastichelix.chatgpt.site/v55/?boss=1) · [Riesenkrake](https://squirrel-splash-21.enthusiastichelix.chatgpt.site/v55/?boss=2) · [Sumpfkönig](https://squirrel-splash-21.enthusiastichelix.chatgpt.site/v55/?boss=3) · [Käpt’n Knackschere](https://squirrel-splash-21.enthusiastichelix.chatgpt.site/v55/?boss=4) · [Änderungen und Messwerte](docs/V55_RELEASE.md) · [Anleitung fürs iPhone](docs/WEB_APP.md) · [Dokumentation](docs/README.md)
+[V55 spielen](https://squirrel-splash-21.enthusiastichelix.chatgpt.site/v55/) · [Web-App einrichten](https://squirrel-splash-21.enthusiastichelix.chatgpt.site/app/v55/) · [Hai](https://squirrel-splash-21.enthusiastichelix.chatgpt.site/v55/?boss=1) · [Riesenkrake](https://squirrel-splash-21.enthusiastichelix.chatgpt.site/v55/?boss=2) · [Sumpfkönig](https://squirrel-splash-21.enthusiastichelix.chatgpt.site/v55/?boss=3) · [Käpt’n Knackschere](https://squirrel-splash-21.enthusiastichelix.chatgpt.site/v55/?boss=4) · [Änderungen und Messwerte](docs/V55_RELEASE.md) · [Anleitung fürs iPhone](docs/WEB_APP.md) · [Dokumentation](docs/README.md)
 
-22. Dezember 2026
+23. Dezember 2026
+
+Der feste Installationslink öffnet V55 auch nach späteren Veröffentlichungen. Unten rechts auf dem Sammy-Symbol steht „v55“.
 
 Im Hauptmenü steht „Freies Spiel“ über Story und Zombie Run. Der Race-Platzhalter ist entfernt. Die neue Fassung lädt die Tiermodelle beim jeweiligen Kartenstart und zeichnet Eicheln derselben Sorte gemeinsam. Die Küsten benötigen rund 68 % weniger Speicher für ihre Geometrie bei gleicher Form. Sammy 2.0, freigeschaltete Jetskis und die Wiederholungen mit drei Leben bleiben erhalten.
 
-Im vollständigen Projekt bestanden alle 1.242 automatisierten Tests. Die Messwerte beziehen sich auf die Daten und die nötigen Zeichenaufrufe. Ein echter iPhone-Test steht aus.
+Im vollständigen Projekt bestanden alle 1.247 automatisierten Tests. Die Messwerte beziehen sich auf die Daten und die nötigen Zeichenaufrufe. Ein echter iPhone-Test steht aus.
 
 ## Archiv bis V54
 
