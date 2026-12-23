@@ -1,5 +1,17 @@
 # Squirrel Splash – Projektdokumentation
 
+[Alle acht Szenen testen](https://squirrel-splash-21.enthusiastichelix.chatgpt.site/v57/?tiere=1) · [V57 spielen](https://squirrel-splash-21.enthusiastichelix.chatgpt.site/v57/) · [V57 fürs iPhone](https://squirrel-splash-21.enthusiastichelix.chatgpt.site/app/v57/) · [Änderungen und Tests](V57_RELEASE.md)
+
+Im freien Spiel und in der Story reagieren Sammy und sein Jetski jetzt auf vier Tiere. Bei einem Treffer verliert Sammy ein Herz. Du kannst sofort weiterlenken, boosten und Eicheln sammeln. Der Schutz nach dem Treffer hält wie bisher zwei Sekunden. Verliert Sammy sein letztes Herz, hält der Lauf an. Nach der Szene erscheint „Game Over“, dann kannst du die Karte mit drei Herzen neu starten oder zur Auswahl zurückkehren.
+
+Der Testlink öffnet für jedes Tier die beiden Varianten „Treffer“ und „Game Over“. Nach jeder Szene kehrst du zur Tierauswahl zurück. Der Test speichert keine Punkte oder Fortschritte. Der feste iPhone-Link führt zum ganzen Spiel mit der Kennzeichnung „v57“ unten rechts im Sammy-Symbol.
+
+[Einrichtung und Teilen](WEB_APP.md)
+
+## Archiv bis V56
+
+### Squirrel Splash – Projektdokumentation
+
 [Raketenflug testen](https://squirrel-splash-21.enthusiastichelix.chatgpt.site/v56/?flug=1) · [V56 spielen](https://squirrel-splash-21.enthusiastichelix.chatgpt.site/v56/) · [V56 fürs iPhone](https://squirrel-splash-21.enthusiastichelix.chatgpt.site/app/v56/) · [Änderungen und Tests](V56_RELEASE.md)
 
 Im freien Spiel erscheint der Tunnel wie bisher nach 30 Sekunden auf den Florida Keys. Über den Wolken hat Sammy jetzt volle 30 Sekunden. Aufstieg, Pause und Rückflug zählen extra. Mit dem Finger in alle Richtungen steuern. Neun goldene Ringe kommen in dichterer Folge auf Sammy zu. Jeder durchflogene Ring erhöht das Tempo um zwei Stufen bis zum Maximum von sechs. Eine braune Eichel zählt eine Stufe. Die Gewitterwolke kostet eine Stufe und bremst kurz. Herzen bleiben erhalten. Bei vollem Tempo kann Sammy in den letzten vier Sekunden die goldene Eichel fangen und einmalig 50 Eicheln gewinnen.
