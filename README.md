@@ -1,4 +1,18 @@
-# Squirrel Splash – Testversion 58
+# Squirrel Splash – Testversion 59
+
+23. Dezember 2026
+
+[Everglades testen](https://squirrel-splash-21.enthusiastichelix.chatgpt.site/v59/?strecke=1) · [Test mit FPS](https://squirrel-splash-21.enthusiastichelix.chatgpt.site/v59/?strecke=1&debug=1) · [V59 spielen](https://squirrel-splash-21.enthusiastichelix.chatgpt.site/v59/) · [V59 fürs iPhone](https://squirrel-splash-21.enthusiastichelix.chatgpt.site/app/v59/)
+
+Looping und Deep Dive sind bei normalem Tempo rund 7,4 Sekunden im Voraus sichtbar. Der rote Looping ist größer. Sammy durchfährt den Kreis etwas schneller, hebt am Ausgang höher ab und landet mit zwei Wasserfontänen. In den Everglades schwimmen mehr Tiere, besonders grüne Wasserschlangen.
+
+Der Testlink öffnet „Everglades testen“. Zwei Fahrsekunden nach dem Countdown erscheint der Looping. Die Einfahrt wechselt zwischen links, Mitte und rechts. Richte Sammy auf den Beginn der roten Fahrbahn aus. Die schwarze Deep-Dive-Schanze erkennst du später an zwei türkis leuchtenden Pfeilmarkierungen. Der Test lässt den gespeicherten Spielstand unverändert.
+
+[Änderungen und Prüfergebnisse](V59-NOTES.md)
+
+## Archiv bis V58
+
+### Squirrel Splash – Testversion 58
 
 23. Dezember 2026
 

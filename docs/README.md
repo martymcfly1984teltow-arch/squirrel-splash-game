@@ -1,5 +1,13 @@
 # Squirrel Splash – Projektdokumentation
 
+[Everglades testen](https://squirrel-splash-21.enthusiastichelix.chatgpt.site/v59/?strecke=1) · [Test mit FPS](https://squirrel-splash-21.enthusiastichelix.chatgpt.site/v59/?strecke=1&debug=1) · [V59 spielen](https://squirrel-splash-21.enthusiastichelix.chatgpt.site/v59/) · [V59 fürs iPhone](https://squirrel-splash-21.enthusiastichelix.chatgpt.site/app/v59/) · [Änderungen und Tests](V59_RELEASE.md)
+
+In V59 sind Gegenstände, Red Turbo Loop und Deep Dive früher zu sehen. Der größere Looping endet mit einem längeren Sprung. In den Everglades schwimmen mehr grüne Wasserschlangen. [Einrichtung fürs iPhone](WEB_APP.md)
+
+## Archiv bis V58
+
+### Squirrel Splash – Projektdokumentation
+
 [Raketenflug testen](https://squirrel-splash-21.enthusiastichelix.chatgpt.site/v58/?flug=1) · [Testflug mit FPS](https://squirrel-splash-21.enthusiastichelix.chatgpt.site/v58/?flug=1&debug=1) · [V58 spielen](https://squirrel-splash-21.enthusiastichelix.chatgpt.site/v58/) · [V58 fürs iPhone](https://squirrel-splash-21.enthusiastichelix.chatgpt.site/app/v58/) · [Änderungen und Tests](V58_RELEASE.md)
 
 V58 erweitert den Raketenflug auf 40 Sekunden mit 16 Goldringen, Turbo, Gewitterwolken und einer Jagd nach der goldenen Eichel. Der Messmodus zeigt auf Wunsch, wie flüssig das Spiel auf dem Gerät läuft. [Einrichtung fürs iPhone](WEB_APP.md)
