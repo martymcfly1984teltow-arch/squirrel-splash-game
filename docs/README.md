@@ -1,5 +1,15 @@
 # Squirrel Splash – Projektdokumentation
 
+[V60 spielen](https://squirrel-splash-21.enthusiastichelix.chatgpt.site/v60/) · [Regenbogen-Eichel testen](https://squirrel-splash-21.enthusiastichelix.chatgpt.site/v60/?regenbogen=1) · [Raketenflug testen](https://squirrel-splash-21.enthusiastichelix.chatgpt.site/v60/?flug=1) · [V60 fürs iPhone](https://squirrel-splash-21.enthusiastichelix.chatgpt.site/app/v60/) · [Änderungen und Tests](V60_RELEASE.md)
+
+V60 bringt zwei Regenbogen-Eicheln pro vollständiger Karte. Der Bonus schützt 20 Fahrsekunden lang, verdoppelt den Boost und füllt danach die Herzen auf drei auf. Die Fernsicht auf reguläre Wasserobjekte beträgt bei normaler Fahrt sechs Sekunden. Der Raketenflug hat jetzt 26 Gewitterwolken an den 16 Ringen.
+
+[App auf dem iPhone einrichten](WEB_APP.md)
+
+## Archiv bis V59
+
+### Squirrel Splash – Projektdokumentation
+
 [Everglades testen](https://squirrel-splash-21.enthusiastichelix.chatgpt.site/v59/?strecke=1) · [Test mit FPS](https://squirrel-splash-21.enthusiastichelix.chatgpt.site/v59/?strecke=1&debug=1) · [V59 spielen](https://squirrel-splash-21.enthusiastichelix.chatgpt.site/v59/) · [V59 fürs iPhone](https://squirrel-splash-21.enthusiastichelix.chatgpt.site/app/v59/) · [Änderungen und Tests](V59_RELEASE.md)
 
 In V59 sind Gegenstände, Red Turbo Loop und Deep Dive früher zu sehen. Der größere Looping endet mit einem längeren Sprung. In den Everglades schwimmen mehr grüne Wasserschlangen. [Einrichtung fürs iPhone](WEB_APP.md)

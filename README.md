@@ -1,4 +1,20 @@
-# Squirrel Splash – Testversion 59
+# Squirrel Splash – Testversion 60
+
+24. Dezember 2026
+
+[V60 spielen](https://squirrel-splash-21.enthusiastichelix.chatgpt.site/v60/) · [Regenbogen-Eichel testen](https://squirrel-splash-21.enthusiastichelix.chatgpt.site/v60/?regenbogen=1) · [Raketenflug testen](https://squirrel-splash-21.enthusiastichelix.chatgpt.site/v60/?flug=1) · [V60 fürs iPhone](https://squirrel-splash-21.enthusiastichelix.chatgpt.site/app/v60/)
+
+Auf jeder vollständigen Karte tauchen zwei Regenbogen-Eicheln auf. Sie sind ein Drittel größer als normale Eicheln und haben einen goldenen Rand. Sammle eine ein, um 20 Fahrsekunden lang mit doppeltem Boost und ohne Schaden übers Wasser zu flitzen. Danach hat Sammy wieder drei Herzen. Pausen und Sonderfahrten halten den Countdown an.
+
+Im [Test mit FPS-Anzeige](https://squirrel-splash-21.enthusiastichelix.chatgpt.site/v60/?regenbogen=1&debug=1) nach dem Start in der Mitte bleiben. Die erste Eichel kommt nach etwa sechs Sekunden direkt auf Sammy zu. Der Test verändert keine gespeicherten Rekorde.
+
+Der normale Wasserkurs ist sechs Sekunden weit zu sehen. Looping und Deep Dive behalten den längeren Vorlauf. Im 40 Sekunden langen Raketenflug gibt es jetzt 26 Gewitterwolken und 16 goldene Ringe.
+
+[Änderungen und Prüfergebnisse](V60-NOTES.md)
+
+## Archiv bis V59
+
+### Squirrel Splash – Testversion 59
 
 23. Dezember 2026
 
