@@ -1,4 +1,4 @@
-export const sheets=[["leap-0.webp",1370,1424],["leap-1.webp",1370,1294],["leap-2.webp",1370,1310],["leap-3.webp",1370,1365],["leap-4.webp",1370,114]];
+export const sheets=[["leap-0-398bc16bb50a.webp",1370,1424],["leap-1-09b15ff99dec.webp",1370,1294],["leap-2-b72b0bc70c12.webp",1370,1310],["leap-3-13277f93829f.webp",1370,1365],["leap-4-25e75be3afd1.webp",1370,114]];
 export const frames=[
 [0,2,2,191,93,-135,-90],
 [0,196,2,190,93,-135,-90],

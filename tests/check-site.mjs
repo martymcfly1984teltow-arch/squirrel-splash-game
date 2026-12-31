@@ -8,6 +8,7 @@ import {sheets as base} from '../dist/sammy.js';
 import {sheets as wild} from '../dist/atlas.js';
 import {sheets as leap} from '../dist/jump-poses.js';
 import {sheets as turn} from '../dist/turn.js';
+import {createHash} from 'node:crypto';
 const dir=fileURLToPath(new URL('../dist/',import.meta.url));
 const content=path=>readFile(join(dir,path),'utf8');
 const files=new Map(),normal=new Set(),extra=new Set();
@@ -45,6 +46,11 @@ async function inspect(input,group=normal){
 await inspect('index.html');
 for(const t of textures)await inspect(t);
 for(const [name] of [...base,...wild,...leap,...turn])await inspect(name,extra);
+for(const [name] of [...base,...wild,...leap]){
+ if(!/^(motion|wild-run|leap)-/.test(name))continue;
+ const tag=createHash('sha256').update(await readFile(join(dir,name))).digest('hex').slice(0,12);
+ assert.ok(name.endsWith('-'+tag+'.webp'),'Stale motion sheet '+name)
+}
 for(const path of ['assets/items.webp','woodland.webp','dens.webp','cascade.webp'])await inspect(path,extra);
 for(const file of files.keys()){
  assert.ok(normal.has(file)||extra.has(file)||file.endsWith('.txt'),'Unused file '+file);

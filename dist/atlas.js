@@ -1,5 +1,5 @@
 import {reactions} from './reactions.js';
-export const sheets=[["wild-run-0.webp",1370,1391],["wild-run-1.webp",1370,1386],["wild-run-2.webp",1370,1426],["wild-run-3.webp",1370,304]];
+export const sheets=[["wild-run-0-75f677d82630.webp",1370,1391],["wild-run-1-0e3592c6059d.webp",1370,1386],["wild-run-2-1ee4598de2d6.webp",1370,1426],["wild-run-3-4b63c49539c6.webp",1370,304]];
 export const frames=[
 [0,2,2,98,88,-63,-81],
 [0,103,2,145,88,-98,-81],

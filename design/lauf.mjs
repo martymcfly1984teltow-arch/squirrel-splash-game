@@ -1,6 +1,7 @@
 // Project the articulated rig into tightly packed pages for Canvas devices.
 // Run from the repository root with node design/lauf.mjs.
 import {createRequire} from 'node:module';
+import {createHash} from 'node:crypto';
 import {writeFileSync,readFileSync,readdirSync,unlinkSync} from 'node:fs';
 import {sammy} from '../dist/animal.js';
 import {Mesh,TAU,cross} from '../dist/mesh.js';
@@ -110,13 +111,17 @@ function pack(family,count,unit=96){
  const data=new Uint8ClampedArray(width*limit*4);
  let x=2,y=2,line=0;
  function flush(){
-   const key=prefix+'-'+sheets.length+'.webp',height=y+line+2;
+   const height=y+line+2;
    const paper=createCanvas(width,height),ctx=paper.getContext('2d');
    const bitmap=ctx.createImageData(width,height);bitmap.data.set(data.subarray(0,width*height*4));
    ctx.putImageData(bitmap,0,0);
    let quality=near?94:89,encoded;
    do{encoded=paper.toBuffer('image/webp',quality);quality-=4}while(encoded.length>=798000&&quality>=69);
-   if(encoded.length>=800000)throw Error('Oversized page '+key);
+   if(encoded.length>=800000)throw Error('Oversized page '+prefix+' '+sheets.length);
+   // A change in one pose can repack an entire page. Never let a browser
+   // use the previous pixels at the new frame coordinates.
+   const tag=portrait?'':'-'+createHash('sha256').update(encoded).digest('hex').slice(0,12);
+   const key=prefix+'-'+sheets.length+tag+'.webp';
    writeFileSync('dist/'+key,encoded);sheets.push([key,width,height]);
    console.log(key,frames.length,encoded.length);
    data.fill(0);x=y=2;line=0
@@ -143,7 +148,7 @@ function pack(family,count,unit=96){
  if(line)flush();
  const used=new Set(sheets.map(([key])=>key));
  for(const key of readdirSync('dist')){
-   if(new RegExp('^'+prefix+'-[0-9]+\\.webp$').test(key)&&!used.has(key))unlinkSync('dist/'+key)
+   if(new RegExp('^'+prefix+'-[0-9]+(?:-[a-f0-9]{12})?\\.webp$').test(key)&&!used.has(key))unlinkSync('dist/'+key)
  }
  if(portrait)return {sheets,frames};
  return 'export const sheets='+JSON.stringify(sheets)+';\nexport const frames=[\n'+frames.map(row=>JSON.stringify(row)).join(',\n')+'\n];\n'
