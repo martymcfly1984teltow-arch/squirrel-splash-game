@@ -1,0 +1,179 @@
+// The wildlife clock is game time. Pauses, hidden tabs and saved games never
+// advance the weather or take resources away from the animal.
+export const DAY=240, NEST='sammy-waldlauf.nest.1', NAP=5.6;
+export const weatherNames=['Wechselnd','Sonne','Nieselregen','Morgennebel'];
+export const curios=[
+ ['hazel','Haselnuss',1.06,2.95,0,0xeeb252],
+ ['walnut','Walnuss',-.99,14,0,0xcf873f],
+ ['amber','Bernstein',-1.11,29.3,0,0xff963a],
+ ['morel','Morchel',-1.31,50,-1,0xd78e58],
+ ['wood','Birkenholz',1.15,59.15,1,0xffe6c6],
+ ['feather','Eisvogelfeder',-.49,69.3,-1,0x52d6da],
+ ['crystal','Bergkristall',-1.23,95.74,0,0x85ecff],
+ ['cap','Violetter Lacktrichterling',1.16,101.4,0,0xe19fe9],
+ ['cone','Kiefernzapfen',-.87,119.54,0,0xbb783b],
+ ['drift','Treibholz',1.06,132.53,0,0xe3bc7d]
+].map(([key,name,x,z,side,color],id)=>({key,name,x,z,side,color,id,kind:'curio'}));
+// Short notes for the find in Sammy's cabinet. Missing entries reveal
+// only the landmark, so the object itself is still a discovery.
+export const observations={
+ hazel:'Unter den Blättern sah ich nur die kleine helle Spitze.',
+ walnut:'In ihrer Schale verlaufen lauter kleine Wege. Fast wie auf meiner Karte.',
+ amber:'Wenn ich ihn gegen das Licht halte, leuchtet er wie ein Tropfen Honig.',
+ morel:'Zwischen den Farnen sah der Hut aus wie eine winzige Bienenwabe.',
+ wood:'Ein weißer Zweig mit schwarzen Strichen. Ich hätte ihn im Gras fast übersehen.',
+ feather:'Im Schatten ist sie tiefblau. Eine kleine Drehung und sie schimmert türkis.',
+ crystal:'Die drei Spitzen fangen das Licht über dem Sonnenhang ein.',
+ cap:'So viel Lila unter all den grünen Farnen!',
+ cone:'Auf meinem Hochwaldzapfen kann ich zwei Spiralen verfolgen.',
+ drift:'Der Bach hat die Rinde fortgetragen. Das Holz fühlt sich ganz glatt an.'
+};
+export function tracking(s){
+ const item=curios[s.album?.tracked];
+ return item&&!owns(s,item)?item:null
+}
+export function traceItem(s,id){
+ const item=curios[id];
+ s.album.tracked=item&&!owns(s,item)&&s.album.tracked!==id?item.id:null;
+ return tracking(s)
+}
+const limit=(v,min,max)=>Math.min(max,Math.max(min,v));
+const ease=t=>(t=limit(t,0,1),t*t*(3-2*t));
+const integer=(v,max=1e7)=>Number.isInteger(v)&&v>=0&&v<=max?v:0;
+export function archive(input={}){
+ const safe=input||{};
+ const items=integer(safe.items,(1<<curios.length)-1);
+ const id=safe.tracked;
+ const tracked=Number.isInteger(id)&&id>=0&&id<curios.length&&!(items&(1<<id))?id:null;
+ return {items,tracked,gold:integer(safe.gold,255),
+   day:integer(safe.day)||1,pantry:integer(safe.pantry),weather:integer(safe.weather,3),
+   clock:Number.isFinite(safe.clock)&&safe.clock>=0&&safe.clock<DAY?safe.clock:0}
+}
+export function readNest(storage){
+ try{return archive(JSON.parse(storage?.getItem(NEST)))}catch{return archive()}
+}
+export const owns=(s,o)=>!!(s.album.items&(1<<o.id));
+export const collection=s=>curios.filter(o=>owns(s,o));
+export const stock=s=>s.album.pantry+(s.status==='won'?0:s.found.length);
+export function remember(s){
+ if(s.status==='won'&&!s.stored){
+   s.album.pantry+=s.found.length;
+   s.stored=true
+ }
+ return s.album
+}
+export function sky(album){
+ const t=album.clock;
+ const dawn=1-ease(t/39),evening=ease((t-144)/42);
+ const mist=dawn+.78*ease((t-209)/30);
+ const shower=ease((t-52)/11)*ease((108-t)/16);
+ const rain=album.weather?+(album.weather===2):shower;
+ const fog=album.weather?+(album.weather===3):mist;
+ const dusk=evening*(1-ease((t-206)/34));
+ const wind=(.46+rain*.58+.13*Math.sin(.31*t)+.12*Math.sin(.103*t));
+ return {rain,fog,dusk,wind,phase:t<38?'Morgen':t<147?'Tag':t<205?'Abend':'Dämmerung'}
+}
+export function newDay(s){
+ s.album.day++;s.album.clock=0;s.sky=sky(s.album);s.traces.length=0;s.splashes.length=0;
+ s.trailStep=s.walk;s.scent=null;s.listen=0
+}
+// A short sweep on the right half of the glass controls the orbit. Keep
+// its inertia separate from the tracking solver and from locomotion.
+export function orbit(s,dx,dy){
+ const o=s.orbit;
+ if(!['walk','climb','top','roof','water','den'].includes(s.mode)||s.bound||s.flight||s.vault||s.transfer||s.groom||s.charging)return;
+ const narrow=!!s.den&&s.mode==='den';
+ o.yaw=limit(o.yaw-dx*5.45,narrow?-.4:-Math.PI,narrow?.4:Math.PI);
+ o.pitch=limit(o.pitch+dy*3.1,-.28,narrow?.25:.63);
+ o.hold=1.28
+}
+export function turnBack(s){s.orbit.hold=0;s.orbit.yaw=s.orbit.pitch=0}
+export function field(){
+ const album=archive();
+ return {album,sky:sky(album),heave:0,heaveRate:0,coast:0,touchTime:1,touchForce:0,orbit:{yaw:0,pitch:0,pan:0,tilt:0,hold:0},
+  aimBand:null,sight:0,depression:0,traces:[],splashes:[],trailStep:0,scent:null,scentSide:0,sniffing:0,listen:0,
+  idleGroom:0,callAt:3.72}
+}
+export function trailLife(s,dt,emit,finds,hammer,onPath){
+ const o=s.orbit;
+ if(s.aimBand!=null||s.groom||s.intent||s.flight||s.vault||s.bound||s.charging||s.transit||s.mode==='swing'||s.mode==='digging'||s.mode==='fork')turnBack(s);
+ o.hold=Math.max(0,o.hold-dt*(s.speed>.2?3:1));
+ if(!o.hold)turnBack(s);
+ const rate=1-Math.exp(-dt*(o.hold?18:s.mode==='swing'||s.transit?19:5.7));
+ o.pan+=(o.yaw-o.pan)*rate;o.tilt+=(o.pitch-o.tilt)*rate;
+ if(Math.abs(o.pan)<.0001&&!o.yaw)o.pan=0;
+ if(Math.abs(o.tilt)<.0001&&!o.pitch)o.tilt=0;
+ s.album.clock+=dt;
+ if(s.album.clock>=DAY){s.album.clock-=DAY;s.album.day++}
+ s.sky=sky(s.album);
+ const ground=s.mode==='walk'&&!s.h&&!s.bridge&&!s.bound;
+ const resting=ground&&!s.charging&&!s.duck&&!s.intent&&!s.groom;
+ if(ground){
+   for(const o of curios){
+     if(!onPath(s,o)||owns(s,o)||Math.abs(o.z-s.z)>.57)continue;
+     if((s.x-o.x)**2+(s.z-o.z)**2<.57**2){
+       s.album.items|=1<<o.id;
+       if(s.album.tracked===o.id)s.album.tracked=null;
+       if(s.intent?.obj===o)s.intent=null;
+       emit('curio',o)
+     }
+   }
+ }
+ // The muzzle leads toward disturbed soil, independently of the compass.
+ let patch=null,d2=3.36**2;
+ const inspect=o=>{
+   const dx=o.x-s.x,dz=o.z-s.z,r=dx*dx+dz*dz;
+   if(dz*(s.reverse>.5?-1:1)>-.67&&r<d2){patch=o;d2=r}
+ };
+ if(resting){
+   for(const o of finds)if(o.kind==='dig'&&Math.abs(o.z-s.z)<3.36&&onPath(s,o)&&!s.found.includes(o.id))inspect(o);
+ }else if(s.mode==='den'&&!s.vault&&s.den?.id===hammer.den&&!s.hammer)inspect(hammer);
+ if(patch&&patch!==s.scent&&s.sniffing<.1)emit('scent');
+ s.scent=patch;
+ s.sniffing+=((patch?1-.56*d2/11.3:0)-s.sniffing)*(1-Math.exp(-7*dt));
+ if(patch){
+   const side=Math.atan2(patch.x-s.x,patch.z-s.z)-s.yaw;
+   s.scentSide+=(limit(Math.atan2(Math.sin(side),Math.cos(side)),-1,1)-s.scentSide)*(1-Math.exp(-9*dt))
+ }
+ s.listen=Math.max(0,s.listen-dt);
+ if(s.time>=s.callAt&&!s.den&&!s.transit&&s.mode!=='swing'&&!s.groom){
+   s.callAt=s.time+6.46+Math.sin(s.time*7.1)*2.1;
+   s.listen=.68;emit('birdsong')
+ }
+ const idle=s.still%15;
+ s.idleGroom=resting?ease((idle-5.3)*2.5)*ease((7.7-idle)*2.4):Math.max(0,s.idleGroom-dt*6);
+ while(s.traces.length&&s.time-s.traces[0].at>7)s.traces.shift();
+ while(s.splashes.length&&s.time-s.splashes[0].at>.8)s.splashes.shift();
+ if(s.walk-s.trailStep>.35){
+   s.trailStep=s.walk;
+   if(ground&&(s.sky.rain>.18||s.sky.fog>.13||s.z>=14&&s.z<29)){
+     s.paw=-(s.paw||1);
+     if(s.traces.length>=18)s.traces.shift();
+     s.traces.push({x:s.x,z:s.z,yaw:s.yaw,paw:s.paw,side:s.side,at:s.time})
+   }
+ }
+}
+export function splash(s){
+ if(s.splashes.length>=4)s.splashes.shift();
+ s.splashes.push({at:s.time,z:s.z,x:s.x})
+}
+
+// A visit uses a separate pose, so even a suspended mid-air game resumes at
+// the same instant. Only the album and the morning clock are shared.
+export function visitor(s){
+ return {...s,mode:'nest',heave:0,touchTime:1,touchForce:0,time:0,groom:0,walk:0,tree:null,h:0,impact:0,dig:null,den:null,duck:false,
+  aimBand:null,sight:0,depression:0,idleGroom:0,sniffing:0,listen:0,drive:0,sway:0,spin:0,plume:0,plumeSpeed:0,traverse:0,plant:0,creep:0,poise:1,
+  exhibit:null,spinAt:0,turntable:0,openingPose:0,crouch:0,sleep:0,veil:0,nap:0,look:1,charging:false}
+}
+export function visit(s,pet,dt){
+ pet.time+=dt;
+ if((pet.exhibit||pet.portrait)&&pet.time>=pet.spinAt)pet.turntable+=dt*(pet.portrait?.33:.48);
+ pet.groom=Math.max(0,pet.groom-dt);
+ if(!pet.nap)return false;
+ const a=pet.nap+=dt;
+ pet.sleep=ease(a/1.26)*ease((NAP-a)/1.44);
+ pet.veil=ease((a-1.11)/1.81)*ease((NAP-a)/2.54);
+ if(a<NAP)return false;
+ newDay(s);pet.nap=pet.sleep=pet.veil=0;pet.sky=s.sky;
+ return true
+}

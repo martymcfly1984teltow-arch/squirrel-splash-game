@@ -1,0 +1,219 @@
+import * as T from './trail.js';
+import {seatOf} from './cabinet.js';
+import {project} from './follow.js';
+import {track,base,limb,threshold,airPoint} from './forest.js';
+import {add,U,distance} from './mesh.js';
+
+const {max,min,abs}=Math;
+// All touch coordinates are in CSS pixels. A target that would fall outside
+// a narrow phone can have a short leader, with a matching hit box.
+export function targets(s,frame,w,h,nearby){
+ const list=[];
+ const point=p=>project(frame,p,w,h);
+ function offer(p,item,label='',r=25,priority=1,pin=false){
+   const q=point(p);
+   if(!q||q.depth>16)return;
+   const width=label?max(23,label.length*3.8+14):r;
+   const x=pin?T.clamp(q.x,width+9,w-width-9):q.x;
+   const y=pin?T.clamp(q.y,.223*h,.718*h):q.y;
+   if(x<-r||y<-r||x>w+r||y>h+r)return;
+   list.push({x,y,px:q.x,py:q.y,rx:width,ry:label?22:r,p,label,item,priority})
+ }
+ if(frame.room){
+   if(!s.nap&&!s.exhibit){
+     for(const item of T.collection(s))offer(add(seatOf(item),U,.097),item,'',25,1)
+   }
+   return list
+ }
+ if(s.mode==='digging'||s.mode==='swing'||s.transit||s.vault||s.bound)return list;
+ if(T.high(s)){
+   const k=T.readyBranch(s),other=T.partner(s.tree);
+   const onBranch=k>=0&&s.perch>.75;
+   // During the turn the previous tree is still behind the camera. Keep
+   // the landing clear and reveal the new set of choices together.
+   if(onBranch&&s.impact>.18)return list;
+   for(let j=0;j<3;j++){
+     if(j<=k){
+       const p=limb(other,j);
+       const label=T.branchHeight(other,j)+' m',q=point(p);
+       if(onBranch){
+         const x=w-42,y=T.bandRow(h,j);
+         // Very low limbs are below the field of view. Leave a short
+         // downward cue here instead of drawing a line across Sammy.
+         const anchored=q&&q.y<h*.71&&q.y>h*.17&&q.x>0&&q.x<w;
+         list.push({x,y,px:anchored?q.x:x,py:anchored?q.y:y+(j<k?23:0),
+           rx:33,ry:23,p,label,item:{kind:'landing',band:j,rail:true},priority:10})
+       }else offer(p,{kind:'landing',band:j},label,23,10,true);
+       if(q&&q.y<h*.75&&q.y>h*.15)offer(p,{kind:'landing',band:j},'',26,9,false)
+     }
+     if(j!==k){
+       const p=add(base(s.tree),U,T.branchHeight(s.tree,j));
+       const q=point(p);
+       if(onBranch){
+         const x=42,y=h*.32+(2-j)*Math.max(46,h*.095);
+         list.push({x,y,px:x,py:y,rx:29,ry:22,p,label:T.branchHeight(s.tree,j)+' m',
+           item:{kind:'height',band:j},priority:6})
+       }else if(q&&(q.y>h*.17&&q.y<h*.76||k>=0&&j===k+1))offer(p,{kind:'height',band:j},T.branchHeight(s.tree,j)+' m',23,6,true)
+     }
+   }
+   if(k>=0){
+     const down=add(limb(s.tree,k),U,-.81);
+     if(onBranch){
+       const x=42,y=h*.675;
+       list.push({x,y,px:x,py:y,rx:24,ry:22,p:down,label:'↓',item:{kind:'down'},priority:8})
+     }else offer(down,{kind:'down'},'↓',22,4,true)
+   }
+ }else{
+   const dir=s.reverse>.5?-1:1;
+   function digTarget(p,o){
+     if(s.intent?.obj===o||s.groom||s.charging)return;
+     // Keep a thumb-sized choice above the soil when the body covers it.
+     const raised=add(p,U,.233);
+     offer(raised,o,'paw',25,8,true);
+     offer(p,o,'',29,4)
+   }
+   for(const [p,o] of nearby){
+     if(o.kind==='hammer'){
+       if(T.hammerReach(s))digTarget(p,o);
+       continue
+     }
+     if(o.kind==='nut'||o.kind==='dig'||o.kind==='curio'){
+       if(!T.onPath(s,o)||(o.z-s.z)*dir<-.56||abs(o.z-s.z)>9||s.mode!=='walk')continue;
+       if(T.dens.some(d=>s.z<d.z&&o.z>d.z||s.z>d.end&&o.z<d.end))continue;
+       if(o.kind==='dig')digTarget(p,o);else offer(p,o,'',o.kind==='curio'?28:22,3)
+     }else offer(p,o,'',20,1)
+   }
+   if(s.mode==='walk'&&!s.bridge&&!s.charging&&!s.groom){
+     for(const d of T.dens){
+       const z=dir===1?d.z:d.end,gap=(z-s.z)*dir;
+       if(gap<0||gap>8.3)continue;
+       const gate={x:0,z,den:d.id};
+       offer(track(z,0,0,2.38),{kind:'roof',...gate},'Aufs Dach',32,9,true);
+       offer(track(z,0,0,.92),{kind:'door',leap:true,...gate},'Hinein',32,9,true)
+     }
+     for(const t of T.trees){
+       const ahead=(t.z-s.z)*dir;
+       if(!T.onPath(s,t)||ahead<-.39||ahead>7.5)continue;
+       if(T.dens.some(d=>s.z<=d.z&&t.z>d.z||s.z>=d.end&&t.z<d.end))continue;
+       offer(add(base(t),U,1.33),t,'↑',33,5,true);
+       for(const y of [.36,.81,1.79,2.32])offer(add(base(t),U,y),t,'',26,2)
+     }
+     if((s.z>T.LENGTH-12.5||s.z<3.8)&&!s.intent){
+       const screen=point(threshold);
+       if(screen&&screen.depth>1&&screen.x>0&&screen.x<w){
+         offer(add(threshold,U,1.15),{kind:'nest'},'Kobel',28,5,true);
+         offer(threshold,{kind:'nest'},'',30,4)
+       }
+     }
+     if(T.choice(s)){
+       const z=dir>0?T.clamp(s.z+2.3,16.9,19.5):T.clamp(s.z-3.1,29,34.1);
+       offer(track(z,T.spanX(z),0,.41),{kind:'log'},'Zum Ast',29,5,true)
+     }
+   }
+ }
+ if(!s.charging){
+   const d=distance(frame.hero,frame.eye);
+   const r=T.clamp(h*.31/d,29,w*.237);
+   offer(frame.hero,{kind:'sammy'},'',r,7);
+   offer(add(frame.hero,frame.body.z,.28),{kind:'sammy'},'',r*.83,7)
+ }
+ // Keep separate buttons while the lens pulls away from a perch.
+ const labels=list.filter(o=>o.item.kind==='landing'&&o.label).sort((a,b)=>a.item.band-b.item.band);
+ for(let i=1;i<labels.length;i++)labels[i].y=min(labels[i].y,labels[i-1].y-45);
+ for(let i=labels.length-1;i>=0;i--)labels[i].y=max(labels[i].y,h*.223+(labels.length-i-1)*45);
+ return list.sort((a,b)=>a.priority-b.priority)
+}
+export function hit(list,x,y){
+ let chosen,best=Infinity;
+ for(const t of list){
+   const d=((x-t.x)/t.rx)**2+((y-t.y)/t.ry)**2;
+   if(d<=1&&d-t.priority<best){best=d-t.priority;chosen=t}
+ }
+ return chosen
+}
+
+// Sample the same world-space parabola as the animation. In a rear view
+// the arc is strongly foreshortened. Space the dots in screen pixels and
+// leave an opening in front of the ears.
+function trajectory(ctx,frame,w,h,s){
+ const j=s.aimBand;
+ const start=limb(s.tree,s.band),end=limb(T.partner(s.tree),j);
+ const {arc}=T.flightPlan(s.tree,s.band,j);
+ const hero=project(frame,frame.hero,w,h),dest=project(frame,end,w,h);
+ if(!dest||!hero)return;
+ ctx.save();
+ ctx.globalAlpha=T.smooth(s.sight*1.6);
+ ctx.lineWidth=1.6;
+ ctx.strokeStyle='#422813aa';ctx.fillStyle='#ffdf86';
+ let last=dest;
+ for(let i=63;i>=0;i--){
+   const q=project(frame,airPoint(start,end,arc,i/64),w,h);
+   if(!q||Math.hypot(q.x-last.x,q.y-last.y)<11||Math.hypot(q.x-dest.x,q.y-dest.y)<20)continue;
+   if(((q.x-hero.x)/(.136*w))**2+((q.y-hero.y+.03*h)/(.145*h))**2<1)continue;
+   ctx.beginPath();ctx.arc(q.x,q.y,2.1,0,Math.PI*2);ctx.stroke();ctx.fill();last=q
+ }
+ const a=15+2*Math.sin(s.time*4.8);
+ ctx.beginPath();ctx.ellipse(dest.x,dest.y,a,a*.51,0,0,Math.PI*2);
+ ctx.lineWidth=4;ctx.stroke();ctx.strokeStyle='#fff0b0';ctx.lineWidth=2;ctx.stroke();
+ ctx.fillStyle='#ffd36066';ctx.fill();
+ ctx.restore()
+}
+export function marks(ctx,frame,w,h,items,s){
+ ctx.clearRect(0,0,w,h);
+ const v=ctx.createRadialGradient(w*.5,h*.44,.17*h,w*.5,h*.42,.65*h);
+ v.addColorStop(0,'#00000000');v.addColorStop(1,'#0c180fa6');
+ ctx.fillStyle=v;ctx.fillRect(0,0,w,h);
+ const preview=s.mode==='top'&&s.aimBand!=null;
+ if(preview)trajectory(ctx,frame,w,h,s);
+ if(s.charging){
+   const b=T.plan(s),tint=b.range<.14?'#ff8b67':'#ffdb85';
+   ctx.fillStyle=tint;ctx.strokeStyle=tint;ctx.lineWidth=2;
+   for(let j=1;j<=16;j++){
+     const t=j/16;
+     const p=track(b.z+(b.toZ-b.z)*t,b.x+(b.toX-b.x)*t,s.side,(b.rise||0)*t+4*b.lift*t*(1-t));
+     const q=project(frame,p,w,h);
+     if(!q)continue;
+     ctx.beginPath();
+     if(j<16){ctx.arc(q.x,q.y,2.1,0,Math.PI*2);ctx.fill()}
+     else{ctx.ellipse(q.x,q.y,21,6,0,0,Math.PI*2);ctx.stroke()}
+   }
+ }
+ ctx.textAlign='center';ctx.textBaseline='middle';
+ for(const item of items){
+   if(!item.label)continue;
+   const {label,x,y,px,py,rx}=item;
+   const gold=['landing','roof','dig','hammer'].includes(item.item.kind);
+   const target=preview&&item.item.kind==='landing'&&item.item.band===s.aimBand;
+   if(preview&&!target&&item.item.kind!=='landing')continue;
+   const accent=gold?'#ffdb8a':'#abfadd';
+   const big=label.length===1;
+   ctx.lineWidth=1.5;ctx.strokeStyle=accent;
+   if((!preview||target)&&Math.abs(px-x)+Math.abs(py-y)>7){
+     ctx.globalAlpha=.68;ctx.beginPath();ctx.moveTo(T.clamp(px,0,w),T.clamp(py,h*.16,h*.82));ctx.lineTo(x,y);ctx.stroke();ctx.globalAlpha=1;
+     if(!preview&&item.item.kind==='landing'&&s.perch>.75){
+       ctx.beginPath();
+       if(Math.abs(x-px)<1){ctx.moveTo(x-3,py-3);ctx.lineTo(x,py);ctx.lineTo(x+3,py-3)}
+       else ctx.ellipse(px,py,9,4,0,0,Math.PI*2);
+       ctx.stroke()
+     }
+   }
+   if(label==='paw'){
+     ctx.save();ctx.translate(x,y);
+     ctx.fillStyle='#372411e3';ctx.beginPath();ctx.arc(0,0,17,0,Math.PI*2);ctx.fill();ctx.stroke();
+     ctx.fillStyle=accent;
+     for(const side of [-1,1])for(const j of [0,1]){
+       ctx.beginPath();ctx.ellipse(side*(3.25+j*5.2),-7+j*3.9,2.1,3.15,side*(.14+j*.32),0,Math.PI*2);ctx.fill()
+     }
+     ctx.beginPath();ctx.moveTo(-6,4);ctx.quadraticCurveTo(0,-6,6,4);
+     ctx.quadraticCurveTo(10,11,0,8);ctx.quadraticCurveTo(-10,11,-6,4);ctx.fill();
+     ctx.restore();continue
+   }
+   const radius=big?15:target?19:16,width=big?15:target?rx+2:rx;
+   ctx.beginPath();
+   if(ctx.roundRect)ctx.roundRect(x-width,y-radius,width*2,radius*2,radius);
+   else ctx.rect(x-width,y-radius,width*2,radius*2);
+   ctx.fillStyle=target?'#ffde88':gold?'#362712e8':'#0b2b21e8';ctx.fill();ctx.stroke();
+   ctx.fillStyle=target?'#311801':accent;ctx.font=big?'700 18px DM,sans-serif':'700 13px DM,sans-serif';
+   ctx.fillText(label,x,y+.8)
+ }
+}

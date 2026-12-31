@@ -1,0 +1,839 @@
+import {test} from 'node:test';
+import assert from 'node:assert/strict';
+import {readFile,stat} from 'node:fs/promises';
+import {runInNewContext} from 'node:vm';
+import {mapView} from '../dist/map.js';
+import * as Backup from '../dist/backup.js';
+import * as Controls from '../dist/controls.js';
+import * as Lens from '../dist/bough.js';
+import * as Glade from '../dist/glade.js';
+import * as Trail from '../dist/trail.js';
+import {createForestProgress} from '../dist/progress.js';
+
+const root=new URL('../dist/',import.meta.url);
+const file=name=>readFile(new URL(name,root),'utf8');
+const storage=()=>{const m=new Map();return {getItem:k=>m.get(k)??null,setItem:(k,v)=>m.set(k,v),removeItem:k=>m.delete(k)}};
+function trial(save){
+ const s=Trail.create(save),events=[];
+ const emit=k=>events.push(k);
+ function run(seconds,x=0,z=0,hold=false,sprint=false){
+   for(let i=0;i<Math.round(seconds*120);i++)Trail.step(s,1/120,{x,z,hold,sprint},emit)
+ }
+ const act=(key='act')=>Trail.action(s,key,emit);
+ return {s,run,act,events};
+}
+const at=(z,x=0,side=0)=>({v:1,realm:'wild',length:Trail.LENGTH,x,z,side,found:[]});
+test('All 416 additional projected motion frames fit in their texture pages',async()=>{
+ const {sheets,frames}=await import('../dist/atlas.js');
+ assert.equal(frames.length,416);
+ for(const [name] of sheets)assert.ok((await stat(new URL(name,root))).size>0);
+ for(const [id,x,y,w,h,dx,dy] of frames){
+   const [,W,H]=sheets[id];
+   assert.ok(w>0&&h>0&&x>0&&y>0&&x+w<=W&&y+h<=H);
+   assert.ok(dx>-240&&dy>-224&&dx+w<240&&dy+h<224)
+ }
+});
+
+
+test('Only Level 0 remains. Existing saves are isolated',async()=>{
+ const html=await file('index.html');
+ assert.match(html,/<title>Sammy Waldlauf V01<\/title>/);
+ assert.doesNotMatch(html,/level[123]|id="(?:pace|duck|skills|groom|toMap)"|\.\.\//);
+ for(const id of ['drop','leap','branch','power','model'])assert.match(html,new RegExp('id="'+id+'"'));
+ for(const name of ['cover.webp','props.webp','woodland.webp','dens.webp','sammy.js','water.wav','canopy.webp','brook.webp','bark.webp','cascade.webp']){
+   assert.ok((await stat(new URL(name,root))).size>0,name)
+ }
+ const mem=storage(),campaign=createForestProgress(mem);
+ const sample=at(18);
+ mem.setItem('wald66.wilde-pfade',JSON.stringify(sample));assert.equal(Trail.load(mem),null);
+ const done={status:'won',found:[0,1,2,3,4,5,6,7],z:Trail.LENGTH,round:true};
+ assert.ok(!campaign.complete(0,done));assert.ok(!campaign.complete(3,{...done,realm:'wild'}));
+ assert.ok(!campaign.complete(0,{...done,realm:'wild'}));
+ mem.setItem('squirrel-splash-waldlauf-level0-v2','won');
+ assert.equal(createForestProgress(mem).isDone(0),false);
+ for(const items of [511,1022,2047,-1,'1023',undefined])
+   assert.ok(!campaign.complete(0,{...done,realm:'wild',album:{items}}));
+ done.album={items:1023};
+ assert.ok(campaign.complete(0,{...done,realm:'wild'}));
+ assert.ok(createForestProgress(mem).isDone(0));
+ assert.equal(campaign.canStart(2),false);assert.equal(campaign.complete(2,{...done,realm:'wild'}),false);
+ assert.equal(mem.getItem('wald66.wilde-pfade'),JSON.stringify(sample));
+});
+
+test('Switch between a stroll, a run and a sprint, then sit, groom, crouch or cancel',()=>{
+ const {s,run,act,events}=trial(at(94));
+ run(5);assert.equal(s.z,94);
+ act('pace');assert.equal(s.paceId,2);act('pace');assert.equal(s.paceId,0);
+ run(.72,0,1);assert.ok(Math.abs(s.speed-1.24)<.01&&s.creep>.9);
+ act('pace');run(.72,0,1);assert.ok(Math.abs(s.speed-2.78)<.01);
+ run(.72,0,1,false,true);assert.ok(Math.abs(s.speed-5.25)<.01&&s.rapid>.9);
+ run(.4);const z=s.z;
+ act('groom');run(.89);assert.ok(s.groom>1);assert.equal(s.z,z);assert.equal(s.rest,1);
+ run(2);assert.equal(s.groom,0);assert.equal(s.z,z);
+ act('groom');run(.65);run(.12,0,-1);assert.equal(s.groom,0);
+ act('duck');run(.4);act('groom');assert.ok(s.duck&&s.crouch===1&&!s.groom);
+ run(.7,0,1,false,true);assert.ok(s.speed<1.2);
+ act('duck');run(.3);assert.equal(s.crouch,0);assert.equal(events.filter(x=>x==='groom').length,2)
+});
+
+test('Launch momentum, charge and steering predict the actual landing exactly',()=>{
+ const ranges=[];
+ for(const [runup,hold] of [[0,0],[0,.4],[0,.9],[1,.9]]){
+   const {s,run}=trial(at(94));if(runup)run(.54,0,1,false,true);
+   const from=s.z;assert.ok(Trail.prepare(s));run(hold,0,1);
+   assert.equal(s.z,from);assert.equal(s.speed,0);
+   const b=Trail.plan(s);ranges.push(b.range);Trail.release(s,()=>{});
+   run(b.duration*.5);assert.ok(s.h>b.lift*.99);
+   run(.9);assert.equal(s.h,0);assert.equal(s.bound,null);
+   assert.ok(Math.abs(s.z-b.toZ)<1e-8);assert.ok(Math.abs(s.x-b.toX)<1e-8)
+ }
+ for(let i=1;i<ranges.length;i++)assert.ok(ranges[i]>ranges[i-1]+.55);
+ const {s,run}=trial(at(2));Trail.prepare(s);run(1,1,0);const b=Trail.plan(s);
+ assert.ok(b.toX>2&&b.toX<2.36);assert.equal(b.toZ,2);
+ Trail.cancelCharge(s);run(.5);assert.equal(s.x,0);assert.equal(s.h,0);
+ const edge=trial(at(Trail.FORK-.36));Trail.prepare(edge.s);edge.run(1);
+ Trail.release(edge.s,()=>{});edge.run(1);assert.ok(edge.s.z<Trail.FORK);
+ edge.run(.6,0,1);assert.equal(edge.s.mode,'fork')
+});
+
+test('Walk into either end in stride, return to the entrance, duck or reload inside',()=>{
+ for(const d of Trail.dens)for(const dir of [1,-1]){
+   const z=(dir>0?d.z:d.end)-dir*1.65;
+   const opts={...at(z,d.x),yaw:dir===1?0:Math.PI};
+   const w=trial(opts);w.run(.78,0,dir);
+   assert.equal(w.s.mode,'den');assert.ok(!w.s.duck);
+   w.act('duck');assert.ok(w.s.duck&&w.s.crawl);
+   w.run(.87,0,-dir);assert.equal(w.s.mode,'walk');assert.equal(w.s.crossed,0);
+   const t=trial({...opts,x:0});
+   assert.equal(Trail.mouth(t.s,1.86)?.d,d);
+   t.act('act');t.run(3.2,0,dir);assert.equal(t.s.mode,'den');assert.equal(t.s.den.id,d.id);
+   const mid=Trail.snapshot(t.s),resume=trial(mid);
+   assert.equal(resume.s.mode,'den');assert.equal(resume.s.denDir,dir);
+   for(let j=0;j<600&&resume.s.mode==='den';j++)resume.run(1/120,0,dir);
+   assert.equal(resume.s.mode,'walk');assert.equal(resume.s.duck,false);
+   assert.equal(resume.s.crossed,1<<d.id);
+   const secret=Trail.finds.find(o=>o.den===d.id).id;
+   assert.ok(resume.s.found.includes(secret));
+   const replay=trial({...mid,found:[secret]});replay.run(4,0,dir);
+   assert.equal(replay.s.found.filter(x=>x===secret).length,1);
+   assert.ok(!replay.events.includes('secret'))
+ }
+});
+
+test('Each fallen limb stops running, can be vaulted in both directions and yields one airborne acorn',()=>{
+ for(const h of Trail.hurdles)for(const dir of [1,-1])for(const duration of [0,.9]){
+   const {s,run,events}=trial({...at(h.z-1.54*dir,h.x,h.side),yaw:dir>0?0:Math.PI});
+   run(1,0,dir);assert.ok(Math.abs(s.z-h.z)>.57);assert.equal(s.found.length,0);
+   assert.ok(Trail.prepare(s));run(duration,0,dir);
+   const b=Trail.plan(s);assert.ok((b.toZ-h.z)*dir>.59,'reach across '+h.id+' '+JSON.stringify(b));
+   Trail.release(s,k=>events.push(k));run(1.2);
+   assert.ok((s.z-h.z)*dir>.59);assert.equal(events.filter(e=>e==='high').length,1);
+   assert.equal(s.bound,null);assert.equal(s.h,0)
+ }
+});
+
+test('Sixteen trees, three takeoff heights, all sides of each trunk, return jumps and direct descent',()=>{
+ const times=new Set();
+ for(const t of Trail.trees)for(const band of [0,1,2]){
+   const alt=Trail.branchHeight(t,band);
+   const {s,act,run}=trial({...at(t.z,t.x,t.side),tree:t.id,alt,mode:band===2?'top':'climb',band});
+   run(3.6,1);assert.ok(Math.abs(Trail.delta(s.azimuth,0))<1e-6);assert.equal(s.alt,alt);
+   run(1.8,-1);assert.ok(Trail.farSide(s));assert.equal(s.alt,alt);
+   if(band!==2)assert.equal(Trail.rung(s),band);
+   act(band===2?'jump':'branch');times.add(s.duration);run(.3);assert.equal(s.mode,'swing');
+   assert.equal(Trail.create(Trail.snapshot(s)).tree.id,t.id);
+   run(1.6);assert.equal(s.mode,'top');assert.equal(s.tree,Trail.partner(t));
+   assert.equal(s.alt,Trail.branchHeight(s.tree,band));assert.ok(s.perched&&s.landed);
+   const mid=trial(Trail.snapshot(s));assert.equal(mid.s.mode,'top');assert.equal(mid.s.band,band);
+   mid.act('jump');mid.run(1.6);assert.equal(mid.s.tree,t);assert.equal(mid.s.found.length,band===2?1:0);
+   act('act');run(5.2);assert.equal(s.mode,'walk');assert.equal(Trail.near(s)?.id,Trail.partner(t).id)
+ }
+ assert.equal(new Set([...times].map(t=>t.toFixed(5))).size,24)
+});
+
+test('Once all ten treasures are home, the peaceful loop is completable at all speeds on both paths with no special moves',()=>{
+ for(const paceId of [0,1,2])for(const side of [-1,1]){
+   const {s,run,act}=trial({...at(0),paceId,album:{items:1023}});
+   run(40,0,1);assert.equal(s.mode,'fork');
+   act(side===1?'jump':'act');run((Trail.LENGTH-Trail.FORK)/Trail.speeds[paceId]+3,0,1);
+   assert.ok(Trail.won(s));assert.equal(s.found.length,17);assert.equal(s.crossed,3)
+ }
+});
+
+test('Controller responds to the new gestures and keys, cancels held jumps and completes Level 0',async()=>{
+ const mem=storage(),routes=[],controller=(await file('game.js')).replace(/^import .*$/gm,'');
+ mem.setItem('sammy-waldlauf.sound','off');mem.setItem('wald61.best','93');
+ async function boot(){
+   let raf,s,clock=5;
+   const pads=[],stirs=[],portraitView={left:0,blocked:false};
+   const handlers={},nodes={},addEventListener=(k,cb)=>handlers[k]=cb;
+   const el=id=>nodes[id]??={id,hidden:false,style:{},dataset:{},children:[],classList:{toggle(){}},focus(){},setAttribute(){},setPointerCapture(){},getBoundingClientRect:()=>({left:0,top:0,width:100,height:100}),querySelector(){return this},getContext:()=>({clearRect(){},drawImage(){}})};
+   const Scene={ready:Promise.resolve(),draw:v=>s=v,emit(){},reset(){},atBranch:(x,y)=>x===90&&y===35,atLog:(x,y)=>x===70&&y===42,
+      pick:x=>x===348?{kind:'landing',band:2,rail:true}:x===66?{kind:'sammy'}:x===62?{kind:'landing',band:0}:x===65?{kind:'hammer'}:x===77?Trail.trees[0]:x===45?Glade.meadows[0]:x===57?{kind:'height',band:1}:null,
+      stir:o=>{if(o.kind!=='meadow')return false;stirs.push(o);return true}
+   };
+   runInNewContext(controller,{Trail,Backup,...Controls,Scene,navigator:{getGamepads:()=>pads},innerWidth:100,createForestProgress,forestStorage:()=>mem,matchMedia:()=>({matches:true}),
+     document:{getElementById:el,addEventListener},window:{addEventListener,portraitView},requestAnimationFrame:cb=>raf=cb,location:{replace:p=>routes.push(p)}});
+   await Promise.resolve();
+   const frames=n=>{for(let i=0;i<n;i++)raf(clock+=1000/60)};
+   const press=(code,on=true)=>handlers[on?'keydown':'keyup']({code,preventDefault(){},target:{}});
+   const touch=(id,x,y,pid=1)=>el(id).onpointerdown({button:0,currentTarget:el(id),pointerId:pid,clientX:x,clientY:y,preventDefault(){}});
+   const lift=(id,pid=1)=>el(id).onpointerup({pointerId:pid});
+   el('help').onclick();el('resume').onclick();frames(3);
+   return {get s(){return s},el,frames,press,touch,lift,handlers,pads,stirs,portraitView}
+ }
+
+ // The new right-hand orbit must not steal a left thumb. A cancelled
+ // orbit or a visit home must never start the object under that finger.
+ const demo=await boot();
+ assert.equal(demo.el('score').textContent,'0/10');
+ demo.touch('act',0,0);demo.lift('act');demo.frames(3);
+ assert.equal(Trail.tracking(demo.s),Trail.curios[0]);
+ assert.equal(Trail.readNest(mem).tracked,0);
+ Trail.traceItem(demo.s,8);
+ demo.touch('act',0,0);demo.lift('act');demo.frames(3);
+ assert.equal(Trail.tracking(demo.s),Trail.curios[8]);
+ Trail.traceItem(demo.s,8);
+ demo.el('stage').dataset.spatial='true';
+ Object.assign(demo.portraitView,{width:390,height:844});
+ demo.touch('game',334,308,7);
+ demo.el('game').onpointermove({clientX:223,clientY:358,pointerId:7});
+ demo.frames(101);assert.equal(demo.s.z,0);assert.ok(demo.s.orbit.pan>1);
+ demo.touch('stick',50,31,9);demo.frames(19);assert.ok(demo.s.speed>1);
+ demo.lift('stick',9);demo.el('game').onpointercancel({pointerId:7});demo.frames(202);
+ assert.equal(demo.s.orbit.pan,0);
+ const old=demo.s,origin=old.z;
+ demo.el('supply').onclick();demo.frames(4);
+ assert.equal(demo.s.mode,'nest');assert.equal(demo.el('sheet').hidden,true);
+ demo.el('album').onclick();demo.frames(2);
+ assert.equal(demo.el('stage').dataset.state,'album');
+ demo.el('resume').onclick();demo.el('sleep').onclick();demo.frames(71);
+ assert.ok(demo.s.sleep>.8);demo.frames(286);assert.equal(old.album.day,2);
+ demo.el('leaveNest').onclick();demo.frames(6);assert.equal(demo.s,old);
+ assert.equal(old.z,origin);assert.equal(demo.s.album.day,2);
+ demo.el('pause').onclick();demo.el('weather').onclick();demo.el('weather').onclick();
+ demo.el('resume').onclick();demo.frames(4);assert.equal(demo.s.sky.rain,1);
+ assert.equal(Trail.readNest(mem).day,2);
+ const find=id=>demo.el('copy').onclick({target:{closest:()=>({dataset:{find:String(id)}})}});
+ demo.el('supply').onclick();demo.frames(3);demo.el('album').onclick();
+ assert.match(demo.el('copy').innerHTML,/Spur folgen/);
+ find(0);demo.frames(3);assert.equal(demo.s,old);
+ assert.equal(Trail.tracking(old),Trail.curios[0]);
+ assert.equal(Trail.readNest(mem).tracked,0);
+ demo.el('compass').onclick();assert.match(demo.el('copy').innerHTML,/Spur beenden/);find(0);
+ demo.frames(4);assert.equal(Trail.tracking(old),null);
+ old.album.items=9;demo.el('supply').onclick();demo.frames(3);demo.el('album').onclick();find(0);
+ demo.frames(3);assert.equal(demo.s.exhibit,Trail.curios[0]);
+ const angle=demo.s.turntable;
+ demo.touch('game',150,340,19);
+ demo.el('game').onpointermove({clientX:240,clientY:312,pointerId:19});
+ demo.lift('game',19);demo.frames(4);assert.ok(demo.s.turntable-angle>1);
+ demo.el('sleep').onclick();demo.frames(4);
+ assert.equal(demo.s.exhibit,Trail.curios[3]);assert.equal(demo.s.nap,0);
+ demo.el('leaveNest').onclick();demo.frames(4);assert.equal(demo.s.exhibit,null);
+ demo.el('leaveNest').onclick();demo.frames(3);assert.equal(demo.s,old);assert.equal(demo.s.z,origin);
+ mem.removeItem(Trail.NEST);mem.removeItem(Trail.SAVE);
+ const a=await boot(),{s,el,frames,press,touch,lift,handlers}=a;
+ const tap=(id,pid=1)=>{touch(id,2,2,pid);lift(id,pid)};
+ const key=k=>{press(k);press(k,false)};
+ assert.ok(el('drop').hidden);
+ el('pause').onclick();assert.equal(el('viewOptions').hidden,false);
+ el('distance').onclick();el('overlay').onclick();
+ assert.equal(el('stage').dataset.quiet,'true');
+ assert.equal(el('distance').textContent,'Kamera · Nah');
+ el('resume').onclick();frames(24);assert.ok(s.camera>.13);
+ assert.equal(s.z,0);
+ el('pause').onclick();el('distance').onclick();el('overlay').onclick();el('resume').onclick();frames(32);
+ assert.ok(s.camera<-.12);assert.equal(el('stage').dataset.quiet,'false');
+ el('pause').onclick();el('distance').onclick();el('resume').onclick();frames(50);
+ assert.ok(Math.abs(s.camera)<.01);
+ key('KeyR');assert.equal(s.paceId,2);key('KeyR');assert.equal(s.paceId,0);
+ key('KeyK');frames(38);assert.ok(s.groom);touch('game',66,51);lift('game');assert.ok(!s.groom);
+ touch('game',66,51);lift('game');frames(36);assert.ok(s.groom);key('KeyK');
+ const stickTap=()=>{touch('stick',50,50);lift('stick')};
+ stickTap();frames(6);assert.ok(!s.duck);stickTap();assert.ok(s.duck);assert.equal(el('stick').dataset.low,'true');
+ key('KeyC');assert.ok(!s.duck);assert.equal(el('stick').dataset.low,'false');
+ press('ShiftLeft');press('ArrowUp');frames(21);press('ArrowUp',false);press('ShiftLeft',false);
+ assert.ok(s.speed>5);frames(15);assert.equal(el('what').textContent,'Hinein',JSON.stringify(Trail.snapshot(s)));
+ tap('act');touch('stick',50,15);frames(210);assert.equal(s.mode,'den');assert.equal(el('act').hidden,true);assert.equal(el('buttons').hidden,false);assert.equal(el('leap').disabled,false);
+ tap('leap');frames(5);assert.ok(s.vault&&s.h>0);
+ frames(265);lift('stick');assert.equal(s.mode,'walk');assert.equal(s.crossed,1);assert.equal(el('act').hidden,false);
+ assert.ok(!el('buttons').hidden);frames(10);
+ touch('leap',20,10,3);frames(36);assert.ok(s.charging);assert.match(el('leapText').textContent,/ m$/);
+ el('leap').onpointercancel({pointerId:3});frames(2);
+ assert.ok(!s.charging&&!s.bound);
+ press('Space');frames(20);handlers.blur();assert.ok(!s.charging);
+ press('Space',false);el('resume').onclick();frames(2);assert.equal(s.bound,null);
+ press('Space');frames(3);press('Space',false);frames(3);assert.ok(s.h>0&&s.bound.range<1.1);frames(42);
+ touch('stick',50,16);frames(50);touch('leap',20,10,2);frames(48);
+ assert.equal(s.charge,Trail.CHARGE);lift('leap',2);assert.ok(s.bound.range>3,JSON.stringify(s.bound));
+ frames(72);lift('stick');assert.ok(!s.bound);
+ el('compass').onclick();assert.equal(el('stage').dataset.state,'map');
+ assert.match(el('copy').innerHTML,/Wegprofil/);assert.match(el('copy').innerHTML,/157,5 m/);
+ assert.doesNotMatch(el('copy').innerHTML,/NaN|undefined/);el('resume').onclick();frames(3);
+ mem.setItem(Trail.SAVE,JSON.stringify(at(9,-1.23)));
+ const c=await boot();
+ c.touch('act',0,0);c.lift('act');c.frames(136);assert.equal(c.el('branch').hidden,false);assert.equal(c.s.mode,'top');
+ c.touch('leap',1,1);c.lift('leap');c.frames(90);assert.equal(c.s.mode,'top');assert.equal(c.s.band,0);
+ c.press('KeyJ');c.press('KeyJ',false);c.frames(142);assert.equal(Trail.readyBranch(c.s),1);
+ c.press('Space');c.press('Space',false);c.frames(98);assert.equal(c.s.band,1);assert.equal(c.s.tree.id,0);
+ c.press('KeyE');c.press('KeyE',false);c.frames(183);assert.equal(c.s.mode,'walk');
+ mem.setItem(Trail.SAVE,JSON.stringify(at(8.13)));
+ const gestures=await boot();
+ gestures.touch('game',66,51);
+ gestures.el('game').onpointermove({clientX:66,clientY:-20,pointerId:1});
+ gestures.frames(3);gestures.lift('game');assert.equal(gestures.s.groom,0);
+ gestures.touch('game',77,12);
+ gestures.el('game').onpointermove({clientX:79,clientY:-58,pointerId:1});
+ gestures.frames(21);assert.ok(gestures.s.speed>5);
+ gestures.touch('game',45,30,2);gestures.lift('game',2);
+ assert.equal(gestures.stirs.length,1);gestures.lift('game');
+ gestures.frames(16);assert.ok(!gestures.s.intent);
+ gestures.touch('game',77,12);gestures.lift('game');gestures.frames(360);
+ assert.equal(gestures.s.mode,'top');assert.equal(gestures.s.tree.id,0);
+ gestures.touch('stick',50,17);gestures.touch('game',90,35,3);gestures.lift('game',3);
+ gestures.frames(152);assert.equal(gestures.s.tree.id,6);assert.equal(gestures.s.mode,'top');assert.equal(gestures.s.band,0);
+ gestures.lift('stick');gestures.frames(4);
+ gestures.touch('game',90,35);gestures.lift('game');gestures.frames(145);
+ assert.equal(gestures.s.tree.id,0);assert.equal(gestures.s.mode,'top');
+ assert.equal(gestures.el('drop').hidden,false);
+ gestures.touch('drop',12,10);gestures.lift('drop');gestures.frames(28);
+ assert.equal(gestures.s.mode,'drop');assert.equal(gestures.el('drop').hidden,true);
+ gestures.touch('stick',50,18);gestures.press('Space');gestures.press('Space',false);
+ gestures.el('pause').onclick();gestures.frames(16);const heldHeight=gestures.s.h;
+ gestures.frames(42);assert.equal(gestures.s.h,heldHeight);
+ gestures.el('resume').onclick();gestures.frames(152);
+ assert.equal(gestures.s.mode,'walk');assert.equal(gestures.s.tree,null);
+ assert.equal(gestures.s.x,0);assert.equal(gestures.s.h,0);assert.equal(gestures.s.z,10.57);
+ mem.setItem(Trail.SAVE,JSON.stringify({...at(9,-1.96),tree:0,alt:6,mode:'climb'}));
+ const heights=await boot();
+ heights.portraitView.left=70;
+ heights.touch('game',127,20);heights.lift('game');heights.frames(95);
+ assert.equal(heights.s.tree.id,0);assert.equal(heights.s.alt,8);
+ assert.equal(heights.s.mode,'top');assert.equal(heights.s.band,1);
+ heights.touch('game',160,35);heights.lift('game');heights.frames(133);
+ assert.equal(heights.s.tree.id,6);assert.ok(heights.s.x>0&&heights.s.z>11);
+ heights.touch('game',132,55);heights.lift('game');heights.frames(158);
+ assert.equal(heights.s.tree.id,0);assert.equal(heights.s.alt,4);
+ mem.setItem(Trail.SAVE,JSON.stringify({...at(9,-1.96),mode:'top',tree:0,band:2,alt:12}));
+ const sight=await boot();
+ Object.assign(sight.portraitView,{width:390,height:844});sight.el('stage').dataset.spatial='true';
+ const pointAt=(id,x=348,y=386)=>sight.el('game').onpointermove({clientX:x,clientY:y,pointerId:id});
+ sight.touch('game',348,386,4);sight.frames(16);assert.equal(sight.s.aimBand,2);
+ pointAt(4,348,476);sight.frames(20);assert.equal(sight.s.aimBand,1);
+ pointAt(4,170,476);sight.frames(3);assert.equal(sight.s.aimBand,null);
+ sight.lift('game',4);sight.frames(14);assert.equal(sight.s.mode,'top');
+ sight.touch('game',348,386,5);sight.frames(24);
+ sight.el('game').onpointercancel({pointerId:5});sight.frames(16);
+ assert.equal(sight.s.aimBand,null);assert.equal(sight.s.mode,'top');
+ sight.touch('game',348,386,6);sight.frames(21);
+ sight.el('pause').onclick();sight.el('resume').onclick();sight.lift('game',6);sight.frames(6);
+ assert.equal(sight.s.mode,'top');assert.equal(sight.s.aimBand,null);
+ sight.touch('game',348,386,7);pointAt(7,348,562);sight.frames(59);
+ assert.equal(sight.s.aimBand,0);sight.lift('game',7);sight.frames(209);
+ assert.equal(sight.s.tree.id,6);assert.equal(sight.s.alt,4);
+ mem.setItem(Trail.SAVE,JSON.stringify({...at(9,-1.96),mode:'top',tree:0,band:2,alt:12}));
+ const keyAim=await boot();
+ keyAim.press('Digit2');keyAim.press('Digit2',false);keyAim.frames(160);
+ assert.equal(keyAim.s.tree.id,6);assert.equal(keyAim.s.alt,8);
+ mem.setItem(Trail.SAVE,JSON.stringify({...at(78.45,1.62),mode:'den',den:1,denDir:1}));
+ const hidden=await boot();
+ hidden.touch('game',65,60);hidden.lift('game');hidden.frames(2);
+ assert.ok(!hidden.s.hammer);assert.notEqual(mem.getItem(Trail.HAMMER),'found');
+ hidden.frames(54);assert.equal(hidden.s.mode,'digging');hidden.frames(149);
+ assert.ok(hidden.s.hammer);assert.equal(mem.getItem(Trail.HAMMER),'found');
+ hidden.el('pause').onclick();assert.match(hidden.el('copy').innerHTML,/Kleiner Hammer/);
+ hidden.el('again').onclick();hidden.el('again').onclick();hidden.frames(4);
+ assert.equal(hidden.s.z,0);assert.ok(hidden.s.hammer);assert.deepEqual(hidden.s.found,[]);
+ mem.setItem(Trail.SAVE,JSON.stringify(at(Trail.OVER)));
+ const upper=await boot();
+ assert.equal(upper.el('dropText').textContent,'Zum Bach');
+ upper.press('KeyF');upper.press('KeyF',false);upper.frames(106);
+ assert.equal(upper.s.z,Trail.UNDER);assert.equal(upper.s.mode,'walk');
+ mem.setItem(Trail.SAVE,JSON.stringify(at(0)));
+ const rotation=await boot();
+ rotation.touch('stick',50,18);rotation.frames(36);
+ rotation.touch('leap',0,0,9);rotation.frames(15);
+ assert.ok(rotation.s.charging);
+ const zBefore=rotation.s.z;
+ rotation.portraitView.blocked=true;rotation.handlers.portraitchange();
+ rotation.frames(120);rotation.lift('leap',9);
+ assert.equal(rotation.el('stage').dataset.state,'pause');
+ assert.ok(!rotation.s.charging&&!rotation.s.bound);
+ assert.equal(Trail.load(mem).z,zBefore);
+ rotation.el('resume').onclick();rotation.frames(5);
+ assert.equal(rotation.s.z,zBefore);
+ rotation.portraitView.blocked=false;rotation.handlers.portraitchange();
+ rotation.frames(8);assert.equal(rotation.el('stage').dataset.state,'pause');
+ rotation.el('resume').onclick();rotation.frames(38);assert.equal(rotation.s.z,zBefore);
+ rotation.portraitView.left=310;
+ rotation.touch('game',355,30);rotation.lift('game');
+ assert.equal(rotation.stirs.length,1);
+ mem.setItem(Trail.SAVE,JSON.stringify(at(0)));
+ const controllerPlayer=await boot(),pad={mapping:'standard',connected:true,index:0,buttons:[],axes:[0,-1]};
+ controllerPlayer.pads.push(pad);controllerPlayer.frames(23);assert.ok(controllerPlayer.s.speed>2);
+ pad.buttons[0]={pressed:true};controllerPlayer.frames(18);assert.ok(controllerPlayer.s.charging);
+ controllerPlayer.pads.length=0;controllerPlayer.frames(2);
+ assert.ok(!controllerPlayer.s.bound&&!controllerPlayer.s.charging);assert.equal(controllerPlayer.el('stage').dataset.state,'pause');
+ mem.setItem(Trail.SAVE,JSON.stringify(at(0)));
+ mem.setItem(Trail.NEST,JSON.stringify({items:1023}));
+ const b=await boot();assert.equal(b.el('score').textContent,'10/10');b.press('KeyW');b.frames(950);
+ assert.equal(b.s.mode,'fork');b.touch('leap',0,0);b.lift('leap');b.frames(Math.ceil((Trail.LENGTH-Trail.FORK)/Trail.speeds[1]*60)+60);
+ assert.equal(b.el('stage').dataset.state,'won');assert.ok(createForestProgress(mem).isDone(0));
+ assert.match(b.el('copy').innerHTML,/Alle zehn Waldschätze/);
+ assert.ok(!createForestProgress(mem).isDone(3));assert.equal(mem.getItem(Trail.SAVE),null);
+ const winter=Trail.readNest(mem).pantry;
+ assert.ok(winter>=8);
+ b.el('visit').onclick();b.frames(2);assert.equal(b.s.mode,'nest');
+ b.el('leaveNest').onclick();b.frames(3);assert.equal(b.el('stage').dataset.state,'won');
+ assert.equal(Trail.readNest(mem).pantry,winter);
+ b.el('again').onclick();b.frames(3);assert.equal(b.s.z,0);assert.equal(b.s.found.length,0);
+ assert.equal(mem.getItem('wald61.best'),'93');
+ b.el('pause').onclick();b.el('backup').onclick();
+ assert.equal(b.el('stage').dataset.state,'backup');
+ const incoming=Backup.encode(Trail.snapshot(Trail.create(at(18))),Trail.archive({items:5,day:7}),true,false);
+ const fileEvent={target:{files:[{size:incoming.length,text:async()=>incoming}]}};
+ await b.el('saveFile').onchange(fileEvent);assert.equal(b.el('stage').dataset.state,'restore');
+ b.el('resume').onclick();assert.equal(b.el('stage').dataset.state,'backup');
+ assert.notEqual(Trail.readNest(mem).day,7);
+ await b.el('saveFile').onchange(fileEvent);b.el('restore').onclick();
+ assert.equal(Trail.readNest(mem).day,7);assert.equal(Trail.load(mem).z,18);
+ b.el('start').onclick();b.frames(3);assert.equal(b.s.z,18);
+ b.el('pause').onclick();b.el('home').onclick();assert.equal(b.el('stage').dataset.state,'title');
+ assert.deepEqual(routes,[]);
+ const before=mem.getItem(Trail.SAVE);
+ b.el('stage').dataset.spatial='true';
+ b.el('model').onclick();b.frames(3);assert.ok(b.s.portrait);
+ b.press('ArrowRight');assert.ok(b.s.turntable>0);
+ b.touch('game',12,40,2);b.el('game').onpointermove({clientX:49,clientY:40,pointerId:2});b.lift('game',2);
+ assert.ok(b.s.turntable>1);b.el('sleep').onclick();b.frames(3);assert.ok(b.s.groom>0);
+ b.el('leaveNest').onclick();assert.equal(b.el('stage').dataset.state,'title');
+ assert.equal(mem.getItem(Trail.SAVE),before);assert.deepEqual(routes,[])
+});
+
+test('The shoreline and log are both continuous walking routes, including the opposite bank',()=>{
+ for(const control of ['straight','button','stick','late','change'])for(const side of [-1,1]){
+   const {s,run,act,events}=trial();
+   s.album.items=1023;
+   run(4.5,0,1);assert.equal(Trail.choice(s),1);
+   if(control==='button')act();
+   if(control==='stick')run(.28,.92,1);
+   if(control==='change'){act();run(.45,0,1);act()}
+   if(control==='late'){
+     run(1.95,0,1);assert.ok(s.z>16&&s.z<18);
+     run(.12,1,1);assert.equal(s.mode,'water');assert.ok(s.flight.side);
+     assert.equal(Trail.create(Trail.snapshot(s)).mode,'walk')
+   }
+   const cross=!['straight','change'].includes(control);
+   run(5.15,0,1);assert.equal(s.bridge,cross,control);
+   assert.equal(Trail.create(Trail.snapshot(s)).bridge,cross);
+   run(8,0,1);assert.equal(s.mode,'fork');assert.equal(s.passed,cross);
+   assert.equal(events.filter(x=>x==='hop').length,cross?4:0);
+   act(side===1?'jump':'act');run((Trail.LENGTH-Trail.FORK)/Trail.speeds[s.paceId]+3,0,1);assert.ok(Trail.won(s),control+' / '+side)
+ }
+});
+test('Reverse entrance, turning round on the log and edge steering do not trap Sammy',()=>{
+ for(const cross of [false,true]){
+   const {s,run,act,events}=trial(at(38.85));
+   run(.68,0,-1);assert.equal(Trail.choice(s),-1);
+   if(cross)act();
+   run(4.8,0,-1);
+   assert.equal(s.bridge,cross);
+   run(7,0,-1);assert.ok(s.z<16);
+   if(s.mode==='den'){assert.equal(s.den.id,0);run(3,0,-1)}
+   assert.equal(s.mode,'walk');
+   assert.equal(events.includes('river'),cross)
+ }
+ const t=trial(at(14,0));
+ t.run(2.7,1,0);assert.equal(t.s.mode,'water');assert.ok(t.s.z>17.35);
+ t.run(.8,0,-1);const middle=t.s.z;t.run(3);
+ assert.ok(middle>=17.35&&middle<21.3);assert.equal(t.s.z,middle);
+ t.run(4,0,-1);assert.ok(t.s.z<16)
+});
+
+test('Crown and lower branch touch targets track all portrait sizes, new poses use the correct atlas',async()=>{
+ const {sheets:base,frames:ordinary}=await import('../dist/sammy.js');
+ const {sheets:extra,frames:more}=await import('../dist/atlas.js');
+ const {sheets:closeSheets,frames:closeFrames}=await import('../dist/jump-poses.js');
+ const code=(await file('scene.js')).replace(/^import .*$/gm,'').replace('export const Scene','globalThis.Scene');
+ const size=new Map([...base,...extra,...closeSheets].map(([name,w,h])=>[name,[w,h]]));
+ let rendered=0,poses=0;
+ class Picture{
+   set src(v){
+     this.name=v;
+     [this.width,this.height]=size.get(v)||[1254,1254];
+     this.onload()
+   }
+ }
+ function canvas(){
+   const gradient=()=>({addColorStop(){}});
+   const context=new Proxy({
+     createLinearGradient:gradient,createRadialGradient:gradient,
+     drawImage(img,...args){
+       assert.ok(img);assert.ok(args.every(Number.isFinite));
+       if(img.name?.includes('motion-')||img.name?.startsWith('wild-')||img.name?.startsWith('leap-')){
+         if(img.name.startsWith('wild-'))poses++;
+         rendered++;
+         assert.ok(args[2]>0&&args[3]>0&&args[6]>0&&args[7]>0);
+         assert.ok(args[0]+args[2]<=img.width&&args[1]+args[3]<=img.height)
+       }
+     }
+   },{get:(obj,key)=>obj[key]??(()=>{})});
+   return {getContext:()=>context}
+ }
+ const screen=canvas(),map=canvas();
+ let resize;
+ const env={...Trail,...Lens,...Glade,mapView,ordinary,more,base,extra,closeSheets,closeFrames,Image:Picture,matchMedia:()=>({matches:false}),
+   document:{getElementById:id=>id==='game'?screen:map,createElement:canvas},
+   innerWidth:960,innerHeight:540,devicePixelRatio:1,addEventListener:(k,cb)=>{if(k==='resize')resize=cb}};
+ runInNewContext(code,env);const scene=env.Scene;await scene.ready;
+ for(const [w,h,dpr] of [[320,568,2],[360,740,2],[390,844,3],[430,932,3],[540,900,1],[768,1024,2]]){
+   Object.assign(env,{innerWidth:w,innerHeight:h,devicePixelRatio:dpr});resize();
+   const visitor=Trail.visitor(Trail.create());
+   visitor.album.items=1023;visitor.album.pantry=17;
+   scene.reset();scene.draw(visitor,0);
+   visitor.veil=.72;visitor.sleep=1;scene.draw(visitor,1);
+   assert.equal(scene.pick(40,40),null);
+   for(const [save,kind] of [[at(0),'sammy'],[{...at(78.55,1.59),den:1,mode:'den',denDir:1},'hammer'],[at(.18),'meadow'],[at(2.6,.81),'door'],[at(8.12),'oak'],[at(18),'ripple'],
+      [{...at(77.9,1.59),den:1,mode:'den',denDir:1},'cap']]){
+     const f=trial(save);scene.reset();scene.draw(f.s,0);
+     let found;
+     for(let y=1;y<h&&!found;y+=8)for(let x=1;x<w&&!found;x+=8){
+       const target=scene.pick(x,y);
+       if(target?.kind===kind)found=target
+     }
+     assert.ok(found,kind+' at '+w+' x '+h);
+     if(['meadow','cap','ripple'].includes(kind)){
+       assert.ok(scene.stir(found));f.run(.23);scene.draw(f.s,.23);
+     }
+   }
+   for(const key of ['duck','groom','pace']){
+     const f=trial(at(1.71));
+     f.act(key);f.run(.88,0,key==='pace'?1:0);poses=0;scene.draw(f.s,0);assert.ok(poses>0);
+     if(key==='duck'){
+       f.run(3.2,0,1);assert.equal(f.s.mode,'den');scene.draw(f.s,0);f.run(6,0,1);scene.draw(f.s,0);
+     }
+   }
+   for(const source of [
+      ...Trail.levels.map(([alt],band)=>({...at(9,-1.96),tree:0,band,alt,mode:'top'})),
+      at(Trail.OVER),at(Trail.STEPS[0]),at(Trail.LINKS[0],0,-1),at(Trail.LINKS[1],0,1)
+   ]){
+     const f=trial(source);scene.reset();scene.draw(f.s,0);
+     let marked=false;
+     for(let y=.26*h;y<.76*h&&!marked;y+=6)for(let x=0;x<w&&!marked;x+=6)marked=scene.pick(x,y)?.kind==='down';
+     assert.ok(marked,'Downward marker missing at '+w+' x '+h+' '+JSON.stringify(source));
+     f.act('drop');const {prep,duration}=f.s.transit;
+     for(const dt of [prep*.85,prep*.15+duration*.42,duration*.56,duration*.02+.14,.3]){
+       f.run(dt);rendered=0;scene.draw(f.s,f.s.time);assert.ok(rendered)
+     }
+     assert.equal(f.s.mode,'walk')
+   }
+   // Select the actual projected tip on either side of the road, in each camera setting.
+   const floorLine=Trail.clamp(1-(Math.max(44,h*.059)+2*Math.max(46,h*.0645)+Math.max(14,h*.024)+53)/h,.506,.657);
+   for(const t of [Trail.trees[0],Trail.trees[6]])for(const band of [0,1,2])for(const camera of [-.16,0,.177]){
+     const f=trial({...at(t.z,t.x),tree:t.id,band,alt:(band+1)*4,mode:'top'});
+     f.s.camera=camera;scene.reset();scene.draw(f.s,0);
+     const lens=Lens.lens(f.s,w,h,false,floorLine);
+     assert.equal(scene.pick(lens.cx,lens.cy-lens.unit*.4)?.kind,'sammy');
+     for(let k=0;k<=band;k++){
+       const q=lens.project(Trail.SPAN-Trail.reachFor(Trail.partner(t),k),(k+1)*4);
+       const selected=scene.pick(q.x,q.y);
+       assert.equal(selected?.kind,'landing',JSON.stringify({w,h,q,band,k,camera,selected}));
+       assert.equal(selected.band,k);
+       assert.ok(q.y<h*.692&&q.y>h*.25);
+       if(k<band){
+         const mid=lens.project(Trail.SPAN-Trail.reachFor(Trail.partner(t),k)*.46,(k+1)*4-.058);
+         assert.equal(scene.pick(mid.x,mid.y)?.band,k)
+       }
+     }
+     f.act('groom');f.run(.86);poses=0;scene.draw(f.s,f.s.time);assert.ok(poses>0);
+     assert.ok(Trail.jumpTo(f.s,0,()=>{}));
+     f.run(.88);scene.draw(f.s,f.s.time);assert.equal(f.s.groom,0);
+     assert.equal(Trail.place(f.s),'Ziel · 4 m')
+   }
+   // Both heights remain separately tappable through the actual canvas
+   // hit test at phone and tablet densities, even from the far bank.
+   for(const t of [Trail.trees[0],Trail.trees[6]]){
+     const f=trial({...at(t.z,t.x),tree:t.id,alt:6,mode:'climb'});
+     scene.reset();scene.draw(f.s,0);
+     const visible=new Set();
+     for(let y=.18*h;y<h*.69;y+=6)for(let x=w*.31;x<w*.69;x+=7){
+       const target=scene.pick(x,y);
+       if(target?.kind==='height')visible.add(target.band)
+     }
+     assert.deepEqual([...visible].sort(),[0,1]);
+     f.act('next');f.run(1.7);scene.draw(f.s,f.s.time);
+     assert.equal(f.s.band,1)
+   }
+   for(const k of [0,1]){
+     const f=trial({...at(9,-1.96),tree:0,alt:Trail.levels[k][0],mode:'climb'});
+     scene.draw(f.s,0);
+     let aimed=false;
+     for(let y=.30*h;y<.67*h&&!aimed;y+=5)for(let x=.62*w;x<w&&!aimed;x+=5)aimed=scene.atBranch(x,y);
+     assert.ok(aimed,'Lower branch can be selected at '+w+' x '+h);
+     f.act('branch');f.run(.26);scene.draw(f.s,0);
+     f.run(.68);scene.draw(f.s,0);
+     f.run(.78);scene.draw(f.s,0);assert.equal(f.s.tree.id,6);
+   }
+   for(const t of Trail.trees)for(const azimuth of [0,Math.PI]){
+     const a=trial({...at(t.z,t.x,t.side),tree:t.id,alt:12,azimuth});
+     a.run(.44);rendered=0;scene.draw(a.s,0);assert.ok(rendered);
+     const dir=Math.sign(Trail.partner(t).x-t.x)*(azimuth?-1:1);
+     const goal=Lens.lens(a.s,w,h).project(Lens.SPAN-Trail.reachFor(Trail.partner(t),2),12);
+     assert.ok(goal.x>0&&goal.x<w&&goal.y>0&&goal.y<h);
+     const offset=goal.x-w/2;assert.equal(Math.sign(offset),dir);
+     assert.ok(scene.atBranch(goal.x,goal.y));
+     assert.ok(!scene.atBranch(w/2-offset,goal.y));
+     a.act('jump');a.run(.59);rendered=0;scene.draw(a.s,0);assert.ok(rendered);
+     a.run(1.81);scene.draw(a.s,0);
+     assert.ok(scene.atBranch(w/2-offset,goal.y));
+     a.act();a.run(.16);scene.draw(a.s,0);
+     a.run(1.7);a.run(.53,1,0);rendered=0;scene.draw(a.s,0);assert.ok(rendered);
+     assert.ok(!scene.atBranch(w/2+offset,h*.56));
+   }
+ }
+});
+
+test('Angled landings stay outside the whole footprint of the obstacle',()=>{
+ for(const h of Trail.hurdles)for(const dir of [-1,1])for(const lead of [.59,.93,1.26,1.76,2.4])
+ for(const pressure of [0,.28,.48,.7])for(let n=-18;n<=18;n++){
+   const yaw=n/12;
+   const s=Trail.create({...at(h.z-lead*dir,h.x,h.side),yaw:dir===1?yaw:Math.PI-yaw});
+   Trail.prepare(s);s.charge=pressure;
+   const b=Trail.plan(s);
+   assert.ok(Math.abs(b.toZ-h.z)>=.59-1e-8||Math.abs(b.toX-h.x)>=1.02-1e-8);
+   assert.ok(Math.abs(b.toX)<=2.35);
+ }
+});
+
+test('The 330 close camera projections have valid texture rectangles, no frame substitution',async()=>{
+ const {sheets,frames}=await import('../dist/jump-poses.js');
+ assert.equal(frames.length,330);
+ for(const [name] of sheets)assert.ok((await stat(new URL(name,root))).size>0);
+ for(const [i,x,y,w,h,dx,dy] of frames){
+   assert.ok(x>=0&&y>=0&&w>0&&h>0&&x+w<=sheets[i][1]&&y+h<=sheets[i][2]);
+   assert.ok(dx>-240&&dy>-224&&dx+w<240&&dy+h<224)
+ }
+});
+
+test('Tapping a tree from either approach stops at each branch and jumping has one control',()=>{
+ for(const t of Trail.trees) {
+   const from=t.z-2.95;
+   const tunnel=Trail.dens.find(d=>from>d.z&&from<d.end);
+   const {s,run,act,events}=trial(at(tunnel?tunnel.end+.02:from,0,t.side));
+   assert.ok(Trail.pointTo(s,t,e=>events.push(e)));run(6);
+   assert.equal(s.mode,'top');assert.equal(s.tree,t);assert.equal(s.band,0);
+   assert.equal(s.perch,1);assert.equal(s.alt,Trail.branchHeight(t,0));
+   for(const k of [1,2]){
+     act('next');run(3);
+     assert.equal(s.band,k);assert.equal(s.perch,1);assert.equal(s.alt,Trail.branchHeight(t,k));
+   }
+   act('jump');run(2);
+   assert.equal(s.tree,Trail.partner(t));assert.equal(s.found.filter(i=>Trail.finds[i].kind==='gold').length,1);
+   act('act');run(5);assert.equal(s.mode,'walk')
+ }
+});
+
+test('Pointed dig, acorn and tunnel approaches work without holding a second button and cancel on steering',()=>{
+ for(const d of Trail.dens)for(const dir of [1,-1]){
+   const z=dir>0?d.z:d.end;
+   const {s,run}=trial(at(z-1.6*dir));
+   assert.ok(Trail.pointTo(s,{kind:'door',den:d.id,z,x:d.x},()=>{}));
+   run(10);assert.ok(s.crossed&(1<<d.id));assert.equal(s.mode,'walk');
+   assert.ok(s.found.some(k=>Trail.finds[k].den===d.id));assert.ok(!s.intent&&!s.duck);
+ }
+ for(const o of Trail.finds.filter(o=>o.kind==='nut'||o.kind==='dig')){
+   const start=o.z-2.5;
+   const f=trial(at(start,0,o.side));
+   if(f.s.mode!=='walk')continue;
+   assert.ok(Trail.pointTo(f.s,o,()=>{}));
+   f.run(4);assert.ok(f.s.found.includes(o.id),'missing '+o.kind+' at '+o.z);assert.equal(f.s.intent,null)
+ }
+ const w=trial(at(8.13));assert.ok(Trail.pointTo(w.s,Trail.trees[0],()=>{}));
+ w.run(.32);w.run(.2,1);assert.equal(w.s.intent,null);
+ assert.ok(!Trail.pointTo(w.s,Trail.trees[5],()=>{}))
+});
+
+test('Branch camera is continuous across the tree swap on all heights, sides and aspect ratios',()=>{
+ for(const t of Trail.trees)for(const azimuth of [0,Math.PI])for(const band of [0,1,2]){
+   for(const [w,h] of [[320,740],[390,844],[768,1024]]){
+     const {s,act}=trial({...at(t.z,t.x,t.side),tree:t.id,alt:Trail.branchHeight(t,band),mode:'top',band,azimuth});
+     const before=Lens.lens(s,w,h);
+     const target=before.project(Lens.SPAN-before.reach,Trail.branchHeight(Trail.partner(t),band));
+     assert.ok(target.depth>0&&target.x>0&&target.x<w&&target.y>0&&target.y<h);
+     assert.ok(target.u<before.unit);
+     act('jump');s.elapsed=s.launch;
+     const launch=Lens.lens(s,w,h);
+     assert.ok(Math.abs(Math.abs(launch.angle)-.95)<.001);
+     s.elapsed+=s.duration*.32;
+     assert.ok(Math.abs(Lens.lens(s,w,h).angle)>1.4);
+     s.elapsed=s.launch+s.duration-1e-8;
+     const atEnd=Lens.lens(s,w,h);
+     Trail.step(s,1/120,{x:0,z:0},()=>{});
+     const planted=Lens.lens(s,w,h);
+     for(const key of ['cx','cy','unit','angle','alt','pano'])assert.ok(Math.abs(planted[key]-atEnd[key])<.001,key);
+     for(const [pos,y] of [[0,0],[Lens.SPAN,s.alt],[Lens.SPAN-Trail.reachFor(s.tree,band),s.alt]]){
+       const a=atEnd.project(pos,y),b=planted.project(Lens.SPAN-pos,y);
+       for(const key of ['x','y','u'])assert.ok(Math.abs(a[key]-b[key])<.002,key)
+     }
+   }
+ }
+});
+
+test('A held up stick cannot accidentally skip the landing. Down still works immediately.',()=>{
+ for(const band of [0,1,2]){
+   const f=trial({...at(9,-1.96),tree:0,band,alt:Trail.levels[band][0],mode:'top'});
+   f.act('jump');f.run(2.4,0,1);
+   assert.equal(f.s.mode,'top');assert.equal(f.s.tree.id,6);
+   assert.equal(f.s.alt,Trail.levels[band][1]);
+   f.run(.5,0,-1);assert.equal(f.s.mode,'climb');assert.ok(f.s.alt<Trail.levels[band][1]);
+   f.run(5,0,-1);assert.ok(!f.s.tree);
+ }
+});
+
+test('Both mouse and thumb have a dead zone, an analog range and hysteresis on fast running',()=>{
+ const t=Controls.thumb;
+ assert.equal(t(1,1,38,true,false).x,0);
+ assert.ok(t(0,-17,38,true,false).z>0&&t(0,-17,38,true,false).z<.55);
+ assert.ok(!t(0,-42,38,false,false).fast);
+ assert.ok(t(0,-66,38,false,false).fast&&t(0,-55,38,false,true).fast);
+ assert.ok(!t(0,-41,38,false,true).fast);
+ const pad={mapping:'standard',connected:true,axes:[.09,-.08],buttons:[]};
+ assert.equal(Controls.readPad(pad).x,0);
+ pad.buttons=[{pressed:true},null,{pressed:true},null,null,{pressed:true}];pad.axes=[0,-1];
+ assert.deepEqual(Controls.readPad(pad).buttons,['jump','act']);
+ assert.ok(Controls.readPad(pad).sprint&&Controls.readPad(pad).hold&&Controls.readPad(pad).z===1);
+ assert.deepEqual(Controls.readPad(null).buttons,[])
+});
+
+test('A butterfly flees when tapped or approached, then settles without retriggering while Sammy waits',()=>{
+ const g=Glade.createGlade(),o=Glade.meadows[0],s=Trail.create();
+ assert.ok(g.visit(o,s).dt>1);
+ s.x=o.x;s.z=o.z;s.speed=4;s.time=.2;
+ assert.equal(g.visit(o,s).dt,0);
+ s.time=.8;
+ const flight=g.visit(o,s);assert.ok(Math.abs(flight.dt-.6)<1e-8);
+ assert.ok(Glade.flutter(0,0,s.time,flight,false).y>Glade.flutter(0,0,s.time,{...flight,power:0},false).y+.6);
+ s.time=5;assert.ok(g.visit(o,s).dt>4);
+ g.wake(o.id,s.time);assert.equal(g.visit(o,s).dt,0);
+ const reduced=Glade.flutter(0,0,.2,flight,true);
+ assert.deepEqual(reduced,Glade.flutter(0,0,30,flight,true));
+ g.reset();s.z=99;assert.ok(g.visit(o,s).dt>1)
+});
+
+test('A save from the previous release keeps the same branch and winter stash',async()=>{
+ const w={...at(12.75,-1.96),found:[0,1,2],tree:6,band:1,mode:'top',alt:8.06,azimuth:2.33};
+ const m=storage();m.setItem(Trail.SAVE,JSON.stringify(w));
+ const s=Trail.create(Trail.load(m));assert.equal(s.tree.id,6);assert.equal(s.mode,'top');
+ assert.equal(s.alt,8);assert.deepEqual(s.found,[0,1,2])
+});
+
+test('Run or leap directly into each end. Jump inside and across each exit without dropping the arc',()=>{
+ for(const d of Trail.dens)for(const dir of [1,-1]){
+   const enter=dir>0?d.z:d.end,exit=dir>0?d.end:d.z;
+   const opts={...at(enter-dir*1.08,d.x),yaw:dir===1?0:Math.PI};
+   const f=trial(opts);
+   f.act('jump');
+   assert.equal(f.s.bound.opening?.d,d);
+   f.run(.316,0,dir);
+   assert.equal(f.s.mode,'den');assert.ok(f.s.vault&&f.s.h>.07);
+   const reloaded=Trail.create(Trail.snapshot(f.s));
+   assert.equal(reloaded.mode,'den');assert.ok(!reloaded.vault&&!reloaded.h);
+   f.run(.32,0,dir);assert.equal(f.s.vault,null);assert.equal(f.s.h,0);
+   f.act('jump');assert.ok(f.s.vault);f.run(.54,0,dir);
+   assert.equal(f.events.filter(k=>k==='secret').length,1);
+   for(let j=0;j<320&&(exit-f.s.z)*dir>.59;j++)f.run(1/120,0,dir);
+   f.act('jump');f.run(.22,0,dir);
+   assert.equal(f.s.mode,'walk');assert.ok(f.s.h>0&&f.s.bound);
+   assert.equal(f.s.crossed,1<<d.id);
+   assert.ok((Trail.create(Trail.snapshot(f.s)).z-exit)*dir>0);
+   f.run(.58);assert.equal(f.s.h,0);assert.equal(f.s.bound,null);
+   assert.ok((f.s.z-exit)*dir>1);
+   assert.equal(f.events.filter(k=>k==='jump').length,3);
+   assert.equal(f.events.filter(k=>k==='land').length,3);
+   assert.equal(f.events.filter(k=>k==='enter').length,1);
+   assert.equal(f.events.filter(k=>k==='exit').length,1);
+   const sprint=trial(opts);sprint.run(1.69,0,dir,false,true);
+   assert.equal(sprint.s.crossed,1<<d.id);assert.equal(sprint.s.mode,'walk')
+ }
+});
+test('A charged jump from the centre of either approach lands on the roof',()=>{
+ for(const d of Trail.dens)for(const dir of [1,-1]){
+   const z=(dir>0?d.z:d.end)-dir*1.2;
+   const f=trial({...at(z),yaw:dir===1?0:Math.PI});
+   Trail.prepare(f.s);f.run(.76,0,dir);Trail.release(f.s,()=>{});
+   assert.ok(f.s.vault.roof);f.run(1);
+   assert.equal(f.s.mode,'roof');assert.ok(!f.s.crossed);
+   assert.ok((f.s.z-z)*dir>2);assert.equal(f.s.den,d);assert.ok(Trail.deck(f.s)>2.3)
+ }
+});
+test('Every marked oak can catch a direct leap or a running approach. Descend on the same trunk.',()=>{
+ for(const tree of Trail.trees)for(const leap of [false,true]){
+   const x=tree.x-Math.sign(tree.x)*1.24;
+   const axis=Math.sign(tree.x);
+   const f=trial({...at(tree.z,x,tree.side),yaw:axis*Math.PI*.5});
+   if(leap){
+     f.act('jump');assert.equal(f.s.bound?.oak,tree);
+     f.run(f.s.bound.duration+.01);assert.ok(f.s.alt>.7&&f.s.mode==='climb')
+   }else f.run(.266,axis,0);
+   assert.equal(f.s.tree,tree);
+   assert.equal(f.events.filter(k=>k==='bark').length,1);
+   assert.ok(!f.s.bound&&!f.s.h);
+   f.run(2.6);assert.equal(f.s.mode,'top');assert.equal(f.s.band,0);
+   f.act();f.run(2);assert.equal(f.s.mode,'walk');assert.equal(f.s.tree,null)
+ }
+});
+test('All 2264 ground, climbing and resting frames are on their own pages.',async()=>{
+ const {sheets,frames}=await import('../dist/sammy.js');
+ assert.equal(frames.length,2264);
+ for(const [name] of sheets)assert.ok((await stat(new URL(name,root))).size>0);
+ for(const [id,x,y,w,h,dx,dy] of frames){
+   const [,W,H]=sheets[id];
+   assert.ok(w>0&&h>0&&x>0&&y>0&&x+w<=W&&y+h<=H);
+   assert.ok(dx>-240&&dy>-224&&dx+w<240&&dy+h<224)
+ }
+ assert.ok((await stat(new URL('forest-air.mp3',root))).size>200000)
+});
+test('First glance and listening pose are interruptible and never change facing, momentum or goals',()=>{
+ const f=trial();f.run(2.09);assert.equal(f.s.poise,1);assert.equal(f.s.z,0);
+ f.run(.42,0,1);assert.equal(f.s.poise,0);assert.equal(f.s.openingPose,0);
+ assert.ok(f.s.z>.84&&f.s.x===0);f.run(2);assert.equal(f.s.poise,1);
+ f.act('groom');f.run(.32);assert.ok(!f.s.poise&&f.s.groom);
+ f.run(.22,0,-1);assert.equal(f.s.groom,0)
+});
+
+
+test('The right bank is a jump target with a continuous arc and recoverable takeoff',()=>{
+ for(const z of [13.66,14.4,15.9]){
+   const f=trial(at(z,1.52));Trail.prepare(f.s);f.run(.8,0,1);
+   const p=Trail.plan(f.s);assert.ok(p.board&&p.toZ>=17.35&&p.toZ<=21.3);
+   Trail.release(f.s,()=>{});
+   for(let j=0;j<125&&!f.s.flight;j++)f.run(1/120);
+   assert.equal(f.s.mode,'water');assert.ok(f.s.flight?.side);
+   const paused=Trail.create(Trail.snapshot(f.s));
+   assert.equal(paused.mode,'walk');assert.equal(paused.z,z);
+   f.run(.88);assert.equal(f.s.flight,null);assert.equal(f.s.z,p.toZ);
+   assert.equal(f.s.h,0);assert.ok(f.events.includes('stone'));
+   f.run(7,0,1);assert.ok(f.s.passed)
+ }
+ const shore=trial(at(14));Trail.prepare(shore.s);shore.run(.8,0,1);
+ assert.ok(!Trail.plan(shore.s).board)
+});
+test('Phone artwork has every movement page. All camera options keep the next branch reachable.',async()=>{
+ for(const atlas of ['sammy','atlas']){
+   const {sheets}=await import('../dist/'+atlas+'.js');
+   for(const [name] of sheets){
+     const mobile=await stat(new URL(name,root));
+     assert.ok(mobile.size>5000&&mobile.size<800000)
+   }
+ }
+ for(const camera of [-.16,0,.177])for(const [w,h] of [[320,734],[768,1024],[412,915],[540,900]]){
+   for(const band of [0,1,2])for(const t of Trail.trees){
+     const f=trial({...at(t.z,t.x,t.side),tree:t.id,alt:Trail.branchHeight(t,band),mode:'top',band});
+     f.s.camera=camera;
+     const rig=Lens.lens(f.s,w,h);
+     const target=rig.project(Lens.SPAN-rig.reach,Trail.branchHeight(Trail.partner(t),band));
+     assert.ok(target.x>0&&target.x<w&&target.y>0&&target.y<h)
+   }
+ }
+});

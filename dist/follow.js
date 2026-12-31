@@ -1,0 +1,422 @@
+import {matrix,interpolateAxes} from './camera-math.js';
+import * as T from './trail.js';
+import {track,base,across,along,limb,airPoint,trunkAt,trunkWidth} from './forest.js';
+import {U,add,sub,times,unit,cross,mix,distance,dot} from './mesh.js';
+
+const {max,min,abs,sin,cos,PI}=Math,{smooth,clamp}=T;
+const lerp=(a,b,t)=>a+(b-a)*t;
+const rotate=(a,b,t)=>add(times(a,cos(t)),b,sin(t));
+const flat=(a,b)=>{const d=sub(b,a);d[1]=0;return unit(d)};
+// The camera and the animal use the same yaw during the turn on the
+// receiving branch, including when a second jump is queued immediately.
+function recovery(s){
+ if(s.mode==='swing'&&s.reframe){
+   // Let the final part of a return turn overlap the new crouch.
+   const turnTime=s.reframe+min(.21,.32*s.returnFrom);
+   return s.returnFrom*(1-clamp(s.elapsed/turnTime,0,1))
+ }
+ return s.impact
+}
+// Smooth a velocity corner over a short exposure. The lens accelerates a
+// moment before lift-off, tracks the true parabola and coasts into contact.
+function dolly(s){
+ const radius=.146,flying=s.mode==='swing';
+ // A new drop can start before the last turn has finished. Its band
+ // already names the new launch point, not the previous landing.
+ if(!flying&&(s.transit||s.impact<=T.SETTLE-radius))return [0,0,0];
+ const t=flying?s.tree:T.partner(s.tree);
+ const start=limb(t,flying?s.band:s.band+(s.arrivalDrop||0));
+ const end=limb(T.partner(t),flying?s.toBand:s.band);
+ const span=s.duration;
+ if(!span)return [0,0,0];
+ const dt=flying?s.elapsed-s.launch:span+T.SETTLE-s.impact;
+ const soft=x=>x<=-radius?0:x>=radius?x:(x+radius)**2/(4*radius);
+ const a=clamp(dt/span,0,1),b=(soft(dt)-soft(dt-span))/span;
+ const offset=times(sub(end,start),b-a);
+ offset[1]+=4*s.arc*(b*(1-b)-a*(1-a));
+ return offset
+}
+const slope=z=>Math.atan2(T.elevation(z+.4)-T.elevation(z-.4),.8);
+// Short hand-over between a horizontal stance and the bark. The support
+// point moves around the trunk, never straight through its centre.
+function handOver(body,transfer,t){
+ const a=pose(transfer.from),b=body,root=base(transfer.tree),v=smooth(t);
+ const rot=interpolateAxes(a,b,v);
+ const delta=sub(a.origin,root),offset=sub(b.origin,root);
+ const rho=o=>Math.atan2(o[2],o[0]);
+ const yaw=rho(delta)+v*T.delta(rho(offset),rho(delta));
+ const r=lerp(Math.hypot(delta[0],delta[2]),Math.hypot(offset[0],offset[2]),v);
+ const origin=add(root,[r*cos(yaw),lerp(delta[1],offset[1],v)+.088*sin(PI*v),r*sin(yaw)]);
+ return {...b,origin,x:rot(1,0,0),y:rot(0,1,0),z:rot(0,0,-1),
+   load:.38*sin(PI*v),tree:lerp(a.tree,b.tree,v),scale:lerp(a.scale,b.scale,v)}
+}
+export function pose(s){
+ let twig=[0,-50,0,0];
+ const tr=s.transit,b=s.vault||s.bound||s.flight;
+ const f=along(s.z),side=across(s.z);
+ let origin=track(s.z,s.x+T.offset(s)+s.shift,s.side,s.h+T.deck(s));
+ let y=U,z=rotate(f,side,s.yaw+s.openingPose*2.22);
+ let angle=slope(s.z)*cos(s.yaw),tree=0,air=0,load=0,arcTime=-1,pivot=0;
+ if(b){
+   const t=arcTime=b.t;
+   air=smooth(t*5)*smooth((1-t)*5);
+   angle=clamp(s.vy*.085,-.45,.41)*air;
+   if(s.flight){
+     const y0=s.flight.side?0:T.bridgeY(s.flight.from-T.WATER);
+     origin[1]+=lerp(y0,T.bridgeY(s.flight.to-T.WATER),t)
+   }
+ }else if(s.mode==='water')origin[1]+=T.bridgeY(s.z-T.WATER);
+ if(tr&&!s.tree&&tr.kind!=='link'){
+   const a=track(tr.saved.z,tr.saved.x,tr.saved.side),b=track(tr.z,tr.x,tr.side);
+   origin=mix(a,b,tr.t);origin[1]=b[1]+s.h;
+   z=flat(a,b);
+   if(!dot(z,z))z=f;
+   air=smooth(tr.t*5)*smooth((1-tr.t)*6);angle=air*clamp(s.vy*.064,-.55,.28)
+ }
+ if(s.tree){
+   const a=s.tree,b=T.partner(a),root=base(a),axis=flat(root,base(b));
+   const cameraSide=times(cross(axis,U),Math.sign(b.x-a.x));
+   const radial=rotate(cameraSide,times(axis,Math.sign(b.x-a.x)),s.azimuth);
+   const tangential=unit(cross(U,radial));
+   // Match the flare at the foot and taper above the first fork.
+   const radius=trunkWidth(s.alt);
+   const stem=trunkAt(a,max(.35,s.alt),root);
+   const attach=add(stem,radial,radius);
+   const perch=smooth(s.perch),k=s.band;
+   let branch=limb(a,k),direction=axis;
+   const elapsed=s.mode==='swing'?s.elapsed-s.launch:tr?tr.elapsed-tr.prep:0;
+   if(s.mode==='swing'){
+     const t=arcTime=clamp(elapsed/s.duration,0,1);
+     const target=limb(b,s.toBand),fall=target[1]-branch[1];
+     // Push with the hocks, stretch, then lower the chest before the paws
+     // arrive. Include the elevation change in the vertical velocity.
+     const vy=(fall+4*s.arc*(1-2*t))/s.duration;
+     branch=airPoint(branch,target,s.arc,t);
+     air=smooth(t*7.9)*smooth((1-t)*7.1);
+     angle=air*clamp(Math.atan2(vy,5.9)*.81,-.96,.6);
+     load=sin(PI*smooth(1+elapsed/T.LOAD))
+   }else if(tr){
+     const land=track(tr.z,tr.x,tr.side),t=tr.t;
+     arcTime=t;
+     const takeoff=unit(mix(axis,flat(branch,land),smooth(1+elapsed/T.LOAD)));
+     direction=unit(mix(takeoff,f,smooth(t)));
+     branch=mix(branch,land,t*(1+.68*t*(1-t)));branch[1]=land[1]+s.h;
+     angle=clamp(s.vy*.09,-.61,.39);air=smooth(t*4.6)*smooth((1-t)*6.2);
+     load=sin(PI*smooth(1+elapsed/T.LOAD))
+   }
+   const impact=recovery(s);
+   if(impact>0){
+     const turn=smooth((T.SETTLE-impact-.19)/.86);
+     pivot=sin(PI*turn);
+     direction=rotate(times(axis,-1),cameraSide,turn*PI)
+   }
+   // Pressure point for the branch shader. Apply the same offset to the
+   // feet as to the supporting wood, with a damped rebound after contact.
+   // At first contact the pad is still at its unloaded height. Transfer
+   // weight to the wood only once the paw is planted.
+   const loadTime=max(0,T.SETTLE-impact-.022);
+   const spring=impact>0?-.086*sin(20*loadTime)*Math.exp(-5.3*loadTime)*smooth(loadTime/.045):0;
+   const flex=clamp(T.reachFor(a,k)/1.18,.74,1.26);
+   const bend=(spring-.046*load)*perch*flex;
+   const release=elapsed>0?.034*sin(22*elapsed)*Math.exp(-6*elapsed):0;
+   twig=[...limb(a,k),bend+release];
+   branch[1]+=bend;
+   origin=mix(attach,branch,perch);
+   // Follow the bark around to the crotch instead of cutting through it.
+   if(perch>0&&perch<1){
+     const a=s.coil?.around??Math.atan2(dot(axis,tangential),dot(axis,radial));
+     const rim=rotate(radial,tangential,a*perch);
+     const r=lerp(radius,distance([branch[0],root[1],branch[2]],root),perch);
+     const n=add(mix(stem,root,perch),rim,r);
+     origin=[n[0],origin[1]+.117*sin(PI*perch),n[2]]
+   }
+   tree=1-perch;
+   // Roll the local climbing plane onto the branch, then swivel in
+   // that plane. No division by a vanishing cross product on a descent.
+   const roll=PI*.5*perch;
+   y=rotate(radial,U,roll);
+   const tilt=rotate(U,radial,-roll);
+   const heading=Math.atan2(dot(direction,tangential),-dot(direction,radial));
+   const grip=s.coil?.grip??s.grip;
+   const aim=s.coil?s.coil.heading+T.delta(heading,s.coil.heading):grip+T.delta(heading,grip);
+   z=rotate(tilt,tangential,lerp(grip,aim,perch))
+ }
+ const height=s.tree&&tr?min(s.alt,s.h):s.alt;
+ const x=unit(cross(z,y)),scale=1+.22*smooth(height/3);
+ const body={origin,x,y,z,tree,air,angle,load,scale,arcTime,pivot,twig};
+ return s.transfer?handOver(body,s.transfer,(s.time-s.transfer.start)/s.transfer.duration):body
+}
+function nestCamera(s,aspect){
+ const sleep=s.sleep,angle=.29+(s.portrait?s.turntable:0)+.42*sleep+.018*sin(s.time*1.41);
+ const origin=[.036,.112,s.portrait?.43:.053],z=[sin(angle),0,cos(angle)],twig=[0,-50,0,0];
+ const body={origin,x:cross(z,U),y:U,z,tree:0,air:0,load:0,angle:0,pivot:0,scale:1.04,arcTime:-1,twig};
+ const hero=add(origin,U,.4-.19*sleep);
+ const eye=[.11+.045*sin(s.time*.48),1.23+.173*sleep,3.8*clamp(.467/aspect,.87,1.31)-.39*sleep];
+ const focus=[0,.663-.227*sleep,0];
+ let fov=56;
+ if(s.portrait){
+   // Give the brush room in profile without shrinking a front view.
+   const profile=.9*sin(angle)-.435*cos(angle);
+   const rear=smooth((.59-cos(angle)-.36*sin(angle))/1.51);
+   const shift=.036-(.476+.085*rear)*profile-.055*rear;
+   eye[0]=shift;eye[1]=1.06;
+   eye[2]=5.6;
+   const width=(3.26+1.42*profile*profile+.55*rear)*clamp(.467/aspect,.86,1.58);
+   fov=360/PI*Math.atan(Math.tan(28*PI/180)*width/(eye[2]-.43));
+   focus[0]=shift;focus[1]=.612;focus[2]=.43;
+ }
+ if(s.exhibit){
+   const zoom=clamp(.467/aspect,.87,1.44);
+   fov=44;eye[0]=0;eye[1]=1.272;eye[2]=1.022+2.32*zoom;
+   focus[1]=.864;focus[2]=1.022
+ }
+ return {vp:matrix(eye,focus,fov,aspect),room:true,body,hero,eye,focus,fov,twig,time:s.time,
+   sky:[0,0,s.exhibit?1:s.portrait?.3:0,-1-s.veil],gate:[30,30,30,0],shadow:[...origin,.84]}
+}
+export function camera(s,aspect,previous=null,dt=0){
+ if(s.mode==='nest')return nestCamera(s,aspect);
+ if(previous?.room)previous=null;
+ const body=pose(s),p=body.origin,lead=s.lead;
+ const f=along(s.z),right=across(s.z),d=1-(s.camera||0);
+ const reverse=smooth(s.reverse);
+ const look=rotate(f,right,PI*reverse);
+ const side=unit(cross(look,U));
+ const hero=add(p,body.y,.39*body.scale);
+ const den=T.dens.reduce((a,b)=>abs(s.z-a.z)<abs(s.z-b.z)?a:b);
+ const center=track((den.z+den.end)*.5);
+ const gate=[...center,(den.end-den.z)*.5+.11];
+ const overlook=smooth(s.overlook||0);
+ const under=s.mode!=='roof'?(1-overlook)*smooth((s.z-den.z+1.6)/1.77)*smooth((den.end+1.62-s.z)/1.8):0;
+ const factor=clamp(.46/aspect,.87,1.35);
+ let range=lerp(3.84+.52*lead,2.93,under)*factor*d;
+ const behind=add(p,look,-range);
+ let eye=add(behind,side,lerp(.47,.19,under)+s.sway*.22);
+ const slopeHere=slope(s.z)*cos(PI*reverse);
+ eye[1]+=lerp(1.82+.13*lead,1.12,under)*d-.24*s.h-.78*Math.sin(slopeHere);
+ eye[1]=max(eye[1],T.elevation(s.z-range*cos(PI*reverse))+.64);
+ // Above the descending moss terraces the old shoulder height crossed
+ // the previous lip and exposed the underside of the path. Ease above
+ // the grade over the entire flight of steps rather than chasing each lip.
+ const terrace=smooth((s.z-127)/4)*smooth((158-s.z)/4)*smooth(.67-reverse);
+ eye[1]+=terrace*max(0,p[1]+range*1.065-eye[1]);
+ let focus=add(add(p,U,.611+.19*Math.sin(slopeHere)),look,1.14);
+ if(!s.tree&&!s.bridge&&!s.transit&&s.mode!=='roof'){
+   const ahead=track(s.z+cos(PI*reverse)*2.1,s.x*.5,s.side,.58);
+   focus=mix(focus,ahead,.28*(1-sin(PI*reverse)))
+ }
+ focus[1]-=.13*s.h;
+ if(s.mode==='water'){
+   const ahead=T.clamp(s.z+2.6*s.waterDir,T.WATER,T.BANK);
+   const target=track(ahead,T.spanX(ahead),0,.68+T.bridgeY(ahead-T.WATER));
+   // As the player reverses on the log, let the lens swing past the
+   // shoulders before looking down the newly selected route.
+   const heading=cos(PI*reverse);
+   focus=mix(focus,target,.49*smooth(heading*s.waterDir));
+   eye=add(eye,side,-.84*heading);eye[1]+=.42
+ }
+ if(s.mode==='roof'||overlook){
+   const preserve=s.mode==='roof'?1:overlook;
+   const after=s.vault?.exit?smooth(s.vault.t):s.mode==='roof'?0:1;
+   eye=add(eye,look,after*preserve*1.28);
+   eye[1]=lerp(eye[1],max(eye[1],T.elevation(s.z)+3.09+after*.25),preserve);
+   focus[1]=lerp(focus[1],p[1]+.47,preserve)
+ }
+ // Stay inside the lining when Sammy steps into daylight before the lens.
+ if(s.mode!=='roof'){
+   const z=s.z-range*cos(PI*reverse);
+   const through=smooth((z-den.z+1.28)/1.35)*smooth((den.end+1.24-z)/1.32);
+   if(through>0){
+     const safe=track(z,clamp(s.x*.57+.11-1.11*sin(PI*reverse),-1.08,.78),0,1.12);
+     eye=mix(eye,safe,through*.94*(1-overlook))
+   }
+ }
+ // When the player taps Sammy for a scratch, briefly frame the face and
+ // forepaws. Release with the same damping on movement or cancellation.
+ const scratch=s.mode==='walk'&&s.groom?smooth((T.GROOM-s.groom)/.51)*smooth(s.groom/.49):0;
+ if(scratch>0){
+   const portrait=add(add(add(p,look,-2.16),side,.63*s.look),U,1.015);
+   eye=mix(eye,portrait,scratch);
+   focus=mix(focus,add(add(p,U,.608),side,.036*s.look),scratch)
+ }
+ // The hole and the nose share the frame. Remain inside the hollow
+ // and keep both forepaws clear of the line of sight from either end.
+ const work=T.digging(s);
+ if(work?.view){
+   const axis=times(f,s.reverse>.5?-1:1);
+   const close=add(add(add(p,axis,-(s.den?2.16:2.23)),right,s.dx*.65),U,s.den?1.03:1.09);
+   eye=mix(eye,close,work.view);
+   const centre=add(add(p,U,.316+.084*work.present),right,s.dx*.178);
+   focus=mix(focus,centre,work.view)
+ }
+ let fov=60,tether=0;
+ if(s.tree){
+   const t=s.tree,b=T.partner(t),a=base(t),g=base(b);
+   const axis=flat(a,g),normal=cross(axis,U);
+   const sign=Math.sign(b.x-t.x);
+   const out=rotate(times(normal,sign),times(axis,sign),s.azimuth);
+   const perched=smooth(s.perch);
+   const swing=s.mode==='swing',drop=s.transit;
+   const elapsed=swing?s.elapsed-s.launch:drop?drop.elapsed-drop.prep:0;
+   const move=swing||drop?smooth(1+elapsed/T.LOAD):0;
+   const flight=max(0,body.arcTime),impact=recovery(s);
+   const follow=perched===1?body.z:axis;
+   const away=times(follow,-1);
+   // Rotate about the trunk when moving up from a climbing hold. Interpolating
+   // the two eye positions directly would carry the lens through the trunk.
+   const crosswise=cross(out,U);
+   const lookAngle=Math.atan2(dot(away,crosswise),dot(away,out));
+   const yaw=s.coil?s.coil.orbit+T.delta(lookAngle,s.coil.orbit):lookAngle;
+   // When leaving an arbitrary grip, distribute the turn over the climb
+   // onto the branch and the beginning of the crouch. Avoid doing a
+   // half-circle while the tail is still swinging over the bark.
+   const orbit=swing&&s.launchPerch<1?
+     smooth(lerp(s.launchPerch,1,clamp(s.elapsed/(s.launch-.095),0,1))):perched;
+   const radial=rotate(out,crosswise,yaw*orbit);
+   const lateral=cross(U,radial);
+   const vista=smooth(s.vista||0);
+   let pitch=lerp(.56+.065*s.band,.076,vista);
+   // Ease through the same tracking angle used in the dive. The residual
+   // weight decays on cancellation and while the paws load for take-off.
+   const tiltTo=drop=>drop<1?lerp(.56,.965,drop):lerp(.965,1.12,drop-1);
+   if(s.sight>.001)pitch=lerp(pitch,tiltTo(s.depression/s.sight)+.116*min(1,s.depression/s.sight),s.sight);
+   if(swing){
+     const fall=s.band-s.toBand;
+     const diving=smooth(flight/.77);
+     const steep=tiltTo(fall);
+     pitch=lerp(pitch,steep+diving*(fall?.12:.07),move);
+     pitch-=move*.039*(sin(PI*min(1,flight*2))**2)
+   }
+   if(impact>0){
+     const angle=s.arrivalDrop===2?1.24:s.arrivalDrop===1?1.04:.63;
+     pitch=lerp(pitch,angle,smooth((impact-.36)/.72))
+   }
+   if(drop){
+     const home=smooth((flight-.55)/.45);
+     pitch=lerp(pitch,lerp(.96+.12*s.band,.385,home),move)
+   }
+   // The shoulder offset is independent of the direction across the path.
+   // Preserve the horizon, not the pitch of the squirrel's neck or spine.
+   // Keep the arm length continuous when a lower branch becomes home.
+   const landing=smooth((flight-.51)/.49);
+   const tier=swing?lerp(s.band,s.toBand,landing):s.band;
+   const arc=sin(PI*flight)**2;
+   const range=(3.92+.094*tier-.126*move*(1-landing)+.19*arc)*clamp(.46/aspect,.96,1.22)*lerp(1,d,.56);
+   const lensUp=rotate(U,radial,-pitch);
+   // Shift just enough to separate the lowest perch from Sammy's
+   // silhouette. Centre the lens again before his paws leave the wood.
+   const peek=min(1,s.depression||0)*(1-move);
+   const shoulder=min(.97,range*cos(pitch)*.29)*(1-.48*body.pivot)+.83*peek;
+   const chase=add(add(hero,rotate(radial,U,pitch),range),lateral,shoulder);
+   // Ease the line of sight toward the selected landing before launch.
+   const aim=swing?lerp(s.sight,1,move)*(1-landing):s.sight;
+   const stare=add(add(add(hero,lensUp,.49+.055*aim),lateral,.073-.021*peek),follow,.22*aim);
+   stare[1]-=.082*(swing?lerp(s.depression,s.band-s.toBand,move)*(1-landing):s.depression);
+   // Lead by a handhold, then hold the horizon still as the feet catch
+   // up. The shoulder stays on the same side of the tree throughout.
+   const advance=clamp(s.rise,-1,1);
+   const climb=add(a,U,max(1.55,s.alt+1.045+.61*advance));
+   // Look past the gripping paw when moving around a trunk. The shoulder
+   // remains on the same side as the next branch, including on reversal.
+   const scan=.134*s.traverse*(1-perched);
+   climb[0]+=crosswise[0]*scan;climb[2]+=crosswise[2]*scan;
+   const wide=(4.7+1.86*smooth(s.alt/3)+.19*advance*advance)*lerp(1,d,.57);
+   const stepIn=smooth(s.perch/.82);
+   const tetherPoint=mix(climb,add(hero,U,.48),stepIn);
+   const hook=add(add(tetherPoint,radial,lerp(wide,3.87,stepIn)),U,.28-.32*advance);
+   eye=mix(hook,chase,perched);
+   focus=mix(tetherPoint,stare,perched);
+   const coast=dolly(s);
+   eye=add(eye,coast,.97);focus=add(focus,coast,.73);
+   fov=59+1.65*arc;
+   tether=perched
+ }
+ // Ease the lens to a stop on the landing surface, independently of
+ // the much faster compression of the paws. No camera shake or roll.
+ const absorb=(s.touchForce||0)*sin(PI*smooth((s.touchTime??1)/.365))**2;
+ eye[1]-=.061*absorb;focus[1]-=.024*absorb;
+ // Orbit on the sphere centred at Sammy, preserving the original framing
+ // when the finger is released. Limit elevation at the pole and on slopes.
+ const pan=s.orbit?.pan||0,tilt=s.orbit?.tilt||0;
+ if(pan||tilt){
+   const relative=sub(eye,hero),r=distance(eye,hero),a=Math.atan2(relative[2],relative[0])-pan;
+   const pitch=clamp(Math.asin(relative[1]/r)+tilt,.064,1.364);
+   const target=add(hero,[cos(a)*cos(pitch),sin(pitch),sin(a)*cos(pitch)],r);
+   if(!s.tree&&terrace>0)target[1]=max(target[1],p[1]+terrace*range*.984);
+   if(!s.tree)target[1]=max(target[1],p[1]+.58);
+   eye=target;
+   focus=mix(focus,add(hero,U,.122),smooth(Math.hypot(pan,tilt)*1.8))
+ }
+ let realign=false;
+ if(previous&&dt>0){
+   const rate=s.tree?lerp(7.5,lerp(13.4,19.5,smooth((body.air||0)+s.sight+body.pivot)),tether):s.transit||s.vault?13:work?9:11;
+   const blend=1-Math.exp(-dt*rate);
+   // Carry platform motion into both endpoints. That keeps the framing
+   // stable on a long descent while still damping changes of perspective.
+   const carriage=s.tree?lerp(.38,.69,tether):s.transit?.kind==='cross'?.93:.49;
+   const delta=times(sub(p,previous.body.origin),previous.onTree!==!!s.tree?0:carriage);
+   const start=add(previous.eye,delta),from=add(previous.focus,delta);
+   if(s.transfer||previous.support>0||(s.tree&&previous.onTree&&(tether<1||body.pivot>0))||abs(pan)>.02||abs(previous.pan||0)>.02||previous.realign){
+     // Orbit the focus when the two eye directions oppose one another.
+     // A straight interpolation would pass through Sammy on dismount.
+     // Aim at the shoulders until the orbit has caught up with a player
+     // who reached the floor on the far side of the tree.
+     const stability=s.transfer?1:smooth((previous.support||0)/.34);
+     if(!s.tree){
+       focus=mix(focus,add(hero,U,.242),stability);
+       eye=add(eye,look,-.78*stability)
+     }
+     const a=sub(start,from),b=sub(eye,focus);
+     const yaw=Math.atan2(a[2],a[0]);
+     const diff=T.delta(Math.atan2(b[2],b[0]),yaw);
+     const turn=yaw+clamp(diff*blend,-6.5*dt,6.5*dt);
+     realign=abs(diff)>.19&&(abs(pan)>.001||!!previous.realign||abs(previous.pan||0)>.001);
+     const r=lerp(Math.hypot(a[0],a[2]),Math.hypot(b[0],b[2]),blend);
+     focus=mix(from,focus,blend);
+     eye=add(focus,[r*cos(turn),lerp(a[1],b[1],blend),r*sin(turn)])
+   }else{
+     eye=mix(start,eye,blend);
+     focus=mix(from,focus,blend)
+   }
+   fov=lerp(previous.fov,fov,blend)
+ }
+ const shadow=[...p,1];
+ if(!s.tree&&s.h>0)shadow[1]-=s.h;
+ shadow[3]=1/(1+abs(s.h)*1.95);
+ if(s.vault?.exit||s.vault?.roof){
+   const inSpan=s.z>=s.den.z&&s.z<=s.den.end;
+   shadow[1]=T.elevation(s.z)+(inSpan?T.roofHeight(s.x):0);
+   shadow[3]=1/(1+abs(shadow[1]-p[1])*1.9)
+ }
+ const {rain,fog,dusk,wind}=s.sky;
+ return {vp:matrix(eye,focus,fov,aspect),pan,realign,sky:[rain,fog,dusk,wind],support:s.transfer ? .51 : max(0,(previous?.support||0)-dt),onTree:!!s.tree,twig:body.twig,body,eye,hero,shadow,gate,focus,fov,time:s.time}
+}
+export function project(frame,p,w,h){
+ const a=frame.vp,[x,y,z]=p;
+ const q=i=>a[i]*x+a[i+4]*y+a[i+8]*z+a[i+12],depth=q(3);
+ if(depth<=.06)return null;
+ return {x:(1+q(0)/depth)*w*.5,y:(1-q(1)/depth)*h*.5,depth}
+}
+// Reject a static section only if its entire padded box lies beyond
+// one view plane. The narrow portrait field otherwise draws both verges
+// behind the camera and every crown even when facing the forest floor.
+function outside(vp,p,r){
+ for(let j=0;j<3;j++)for(let sign=-1;sign<=1;sign+=2){
+   const a=vp[3]+sign*vp[j],b=vp[7]+sign*vp[j+4],c=vp[11]+sign*vp[j+8];
+   const offset=vp[15]+sign*vp[j+12];
+   if(a*p[0]+b*p[1]+c*p[2]+offset+abs(a)*r[0]+abs(b)*r[1]+abs(c)*r[2]<0)return true
+ }
+ return false
+}
+export function visible(frame,chunk){
+ if(chunk.radius>80)return true;
+ if(chunk.middle&&outside(frame.vp,chunk.middle,chunk.extent))return false;
+ if(chunk.crown&&frame.onTree&&frame.hero[1]>chunk.origin[1]-2.9){
+   const f=flat(frame.eye,frame.hero),toStem=sub(chunk.origin,frame.hero);
+   if(dot(f,toStem)<-.08&&Math.hypot(toStem[0],toStem[2])<5.4)return false
+ }
+ const dir=unit(sub(frame.focus,frame.eye)),d=sub(chunk.origin,frame.eye);
+ // Keep decorations attached when the lens backs through a hollow.
+ if(chunk.isHollow&&frame.onTree&&frame.hero[1]<chunk.origin[1]+3.54&&
+    distance(frame.hero,chunk.origin)<6.4&&dot(dir,sub(chunk.origin,frame.hero))<-.42)return false;
+ return dot(d,dir)>-chunk.radius-5&&distance(frame.eye,chunk.origin)<chunk.radius+21
+}

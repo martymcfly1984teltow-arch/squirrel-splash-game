@@ -1,0 +1,63 @@
+import assert from 'node:assert/strict';
+import {readFile,readdir,stat} from 'node:fs/promises';
+import {fileURLToPath} from 'node:url';
+import {join,normalize} from 'node:path';
+import {spawnSync} from 'node:child_process';
+import {textures} from '../dist/light.js';
+import {sheets as base} from '../dist/sammy.js';
+import {sheets as wild} from '../dist/atlas.js';
+import {sheets as leap} from '../dist/jump-poses.js';
+const dir=fileURLToPath(new URL('../dist/',import.meta.url));
+const content=path=>readFile(join(dir,path),'utf8');
+const files=new Map(),normal=new Set(),extra=new Set();
+for(const name of (await readdir(dir,{recursive:true})).sort()){
+ const st=await stat(join(dir,name));if(st.isFile())files.set(name,st.size);
+}
+async function inspect(input,group=normal){
+ const path=normalize(input);
+ assert.ok(files.get(path),'Missing '+path);
+ if(group.has(path))return;
+ group.add(path);
+ if(!/\.(js|css|html|webmanifest)$/.test(path))return;
+ const src=await content(path);
+ assert.doesNotMatch(src,/jet[- ]?ski|squirrel[- ]splash|zombie-|v68\/|wald66\.|wald68\.|\.\.\//i,path);
+ if(path.endsWith('.js')){
+   const check=spawnSync(process.execPath,['--check',join(dir,path)],{encoding:'utf8'});
+   assert.equal(check.status,0,check.stderr);
+   for(const [,url] of src.matchAll(/\b(?:from\s+|fetch\()['"]([^'"]+)['"]/g))await inspect(url,group);
+   for(const [,url] of src.matchAll(/\bimport\(['"]([^'"]+)['"]/g))await inspect(url,extra);
+ }else if(path.endsWith('.html')){
+   for(const [,url] of src.matchAll(/(?:href|src)="(?!#)([^"]+)"/g))await inspect(url,group);
+ }else if(path.endsWith('.css')){
+   for(const [,url] of src.matchAll(/url\(([^)]+)\)/g))await inspect(url,group);
+ }else{
+   const manifest=JSON.parse(src);
+   assert.equal(manifest.display,'standalone');assert.equal(manifest.orientation,'portrait');
+   for(const k of ['id','start_url','scope'])assert.equal(manifest[k],'./');
+   assert.equal(manifest.name,'Sammy Waldlauf V01');
+   assert.deepEqual(manifest.icons.map(i=>i.purpose),['any','any','maskable']);
+   for(const icon of manifest.icons)await inspect(icon.src,group)
+ }
+}
+await inspect('index.html');
+for(const t of textures)await inspect(t);
+for(const [name] of [...base,...wild,...leap])await inspect(name,extra);
+for(const path of ['assets/items.webp','woodland.webp','dens.webp','cascade.webp'])await inspect(path,extra);
+for(const file of files.keys()){
+ assert.ok(normal.has(file)||extra.has(file)||file.endsWith('.txt'),'Unused file '+file);
+}
+const html=await content('index.html');
+const ids=[...html.matchAll(/\bid="([^"]+)"/g)].map(m=>m[1]);
+assert.equal(ids.length,new Set(ids).size);
+assert.match(html,/apple-touch-icon".*sammy-v01-180\.png/);
+assert.match(html,/apple-mobile-web-app-title" content="Sammy V01"/);
+assert.match(html,/id="version".*>V01</);
+for(const [,id] of (await content('game.js')).matchAll(/\$\('([^']+)'\)/g))assert.ok(ids.includes(id),id);
+for(const [,id] of html.matchAll(/<use href="#(.*?)"/g))assert.ok(ids.includes(id),id);
+for(const size of [32,180,192,512,'maskable']){
+ const p=await readFile(join(dir,'icons/sammy-v01-'+size+'.png'));
+ const n=size==='maskable'?512:size;assert.equal(p.readUInt32BE(16),n);assert.equal(p.readUInt32BE(20),n)
+}
+for(const [name] of [...base,...wild,...leap])assert.ok(!normal.has(name),'3D cannot depend on '+name);
+const bytes=names=>[...names].reduce((n,k)=>n+files.get(k),0);
+console.log({files:files.size,allBytes:bytes(files.keys()),webGLWithIconsAndAudio:bytes(normal),fallbackOnly:bytes([...extra].filter(n=>!normal.has(n)))});

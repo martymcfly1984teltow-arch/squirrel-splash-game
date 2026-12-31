@@ -1,0 +1,1027 @@
+import * as Backup from './backup.js';
+import {readPad,thumb} from './controls.js';
+import * as Trail from './trail.js';
+import {Scene} from './forest3d.js';
+import {createForestProgress,forestStorage} from './progress.js';
+(()=>{
+ const nodes=Object.create(null),$=id=>nodes[id]??=document.getElementById(id);
+ const viewport=window.portraitView;
+ const blocked=()=>viewport?.blocked||document.hidden;
+ let previousSave,progress=-1,nextHud=0,loadLabel=-1;
+ const stage=$('stage'),sheet=$('sheet'),tools=$('tools');
+ const storage=forestStorage();
+ let campaign=createForestProgress(storage),candidate=null;
+ const key='sammy-waldlauf.sound';
+ const get=()=>{try{return storage?.getItem(key)??'on'}catch{return 'on'}};
+ const put=(_,value)=>{try{storage?.setItem(key,value)}catch{}};
+ let save=Trail.load(storage),mode='title',state=null,loaded=false,error=false,requested=false;
+ let keepsake=save?.hammer===true;
+ let book=Trail.readNest(storage),pet=null,orbitFinger=null,sighting=null,turnFinger=null;
+ // Old saves already contain the IDs of any gold acorns in this round.
+ for(const id of save?.found||[]){
+   const o=Trail.finds[id];if(o?.kind==='gold')book.gold|=1<<o.tree
+ }
+ if(save?.album){book.items|=save.album.items;book.gold|=save.album.gold}
+ const keepBook=()=>{
+   book=Trail.remember(state);
+   try{storage?.setItem(Trail.NEST,JSON.stringify(book))}catch{}
+ };
+ try{keepsake ||= storage?.getItem(Trail.HAMMER)==='found'}catch{}
+ const hammerNote=()=>keepsake?'<p class="keepsake"><i aria-hidden="true"></i>Kleiner Hammer im Rucksack</p>':'';
+ let last=0,wall=0,nextDrip=0,stepClock=0,expiry=0,notice='',acc=0,redraw=true,nextSave=0;
+ const keys=new Set(),stick=$('stick'),knob=$('knob'),act=$('act');
+ let finger=null,lastStickTap=-1,held=null,chargingId=null,ax=0,az=0,pad=readPad(null),padIndex=null;
+ let audio=null,bus,wind,noise,creek,grove,foliage,nextWater=0,enabled=get()==='on';
+ function tone(freq,end,duration,vol,delay=0,wave='sine'){
+   if(!enabled||!audio||audio.state!=='running')return;
+   const o=audio.createOscillator(),gain=audio.createGain(),t=audio.currentTime+delay;
+   o.type=wave;o.frequency.setValueAtTime(freq,t);o.frequency.exponentialRampToValueAtTime(end,t+duration);
+   gain.gain.setValueAtTime(.0001,t);gain.gain.exponentialRampToValueAtTime(vol,t+.014);
+   gain.gain.exponentialRampToValueAtTime(.0001,t+duration);
+   o.connect(gain);gain.connect(bus);o.start(t);o.stop(t+duration+.01)
+ }
+ function rustle(vol=.05,delay=0,duration=.13,freq=826){
+   if(!enabled||!noise||audio.state!=='running')return;
+   const o=audio.createBufferSource(),filter=audio.createBiquadFilter(),gain=audio.createGain(),t=audio.currentTime+delay;
+   o.buffer=noise;filter.type='bandpass';filter.frequency.value=freq;filter.Q.value=.83;
+   gain.gain.setValueAtTime(.0001,t);gain.gain.exponentialRampToValueAtTime(vol,t+.016);
+   gain.gain.exponentialRampToValueAtTime(.0001,t+duration);
+   o.connect(filter);filter.connect(gain);gain.connect(bus);o.start(t,Math.random()*1.7,duration)
+ }
+ function ambience(){
+   if(!audio)return;
+   bus.gain.setTargetAtTime(enabled?1:0,audio.currentTime,.025);
+   wind.gain.setTargetAtTime(mode==='play'?(grove?.004:.029)+(state?.sky.rain||0)*(state?.den?.013:.076):0,audio.currentTime,.22);
+   if(grove){
+     const den=state&&Trail.inDen(state)&&state.den;
+     grove.gain.setTargetAtTime(mode==='nest'?.24:mode!=='play'?0:den?.32:Trail.high(state)?.65:.52,audio.currentTime,.29);
+     foliage.frequency.setTargetAtTime(mode==='nest'?920:den?den.id===0?1140:2210:14900,audio.currentTime,.17)
+   }
+   const vol=mode!=='play'||!state?0:Trail.high(state)?.02:(state.mode==='den'&&state.den.id===1)?.85:state.mode==='water'?1.46:Math.max(.06,1.08-Math.abs(21-state.z)*.05);
+   if(creek)creek.gain.setTargetAtTime(vol,audio.currentTime,.34)
+ }
+ function unlock(){
+   if(!enabled)return;
+   try{
+     if(!audio){
+       const A=window.AudioContext||window.webkitAudioContext;if(!A)return;
+       audio=new A();bus=audio.createGain();bus.connect(audio.destination);
+       wind=audio.createGain();wind.gain.value=0;wind.connect(bus);
+       const b=audio.createBuffer(1,audio.sampleRate*3,audio.sampleRate),v=b.getChannelData(0);
+       for(let i=0;i<v.length;i++)v[i]=Math.random()*2-1;
+       const loop=audio.createBufferSource(),filter=audio.createBiquadFilter();
+       noise=b;loop.buffer=b;loop.loop=true;filter.type='lowpass';filter.frequency.value=980;
+       loop.connect(filter);filter.connect(wind);loop.start();
+       if(typeof fetch==='function')fetch('./forest-air.mp3').then(r=>r.arrayBuffer()).then(buf=>audio.decodeAudioData(buf)).then(decoded=>{
+         const bed=audio.createBufferSource();bed.loop=true;bed.buffer=decoded;
+         foliage=audio.createBiquadFilter();foliage.type='lowpass';foliage.Q.value=.49;
+         grove=audio.createGain();grove.gain.value=0;
+         bed.connect(foliage);foliage.connect(grove);grove.connect(bus);bed.start();ambience()
+       }).catch(()=>{});
+       if(typeof fetch==='function')fetch('./water.wav').then(r=>r.arrayBuffer()).then(buf=>audio.decodeAudioData(buf)).then(decoded=>{
+         const water=audio.createBufferSource();water.loop=true;water.buffer=decoded;
+         creek=audio.createGain();creek.gain.value=0;water.connect(creek);creek.connect(bus);water.start();ambience()
+       }).catch(()=>{})
+     }
+     if(audio.state==='suspended')audio.resume().catch(()=>{});
+     ambience()
+   }catch{}
+ }
+ function icon(id,key,label){
+   const b=$(id);b.querySelector('use').setAttribute('href','#'+key);
+   b.setAttribute('aria-label',label);b.title=label
+ }
+ function soundUI(){icon('sound',enabled?'speaker':'mute',enabled?'Ton ausschalten':'Ton einschalten')}
+ soundUI();
+ $('sound').onclick=()=>{enabled=!enabled;put('sound',enabled?'on':'off');unlock();ambience();soundUI();tone(600,800,.15,.07)};
+ const full=()=>document.fullscreenElement||document.webkitFullscreenElement;
+ if(!document.fullscreenEnabled&&!document.webkitFullscreenEnabled)$('full').hidden=true;
+ $('full').onclick=async()=>{try{
+   if(full())await (document.exitFullscreen||document.webkitExitFullscreen).call(document);
+   else{
+     const root=document.documentElement;
+     await (root.requestFullscreen||root.webkitRequestFullscreen).call(root)
+   }
+ }catch{$('full').hidden=true}};
+ for(let name of ['fullscreenchange','webkitfullscreenchange'])document.addEventListener(name,()=>icon('full',full()?'shrink':'expand',full()?'Vollbild beenden':'Vollbild'));
+ const touchScreen=matchMedia('(pointer:coarse)');
+ const stillView=matchMedia('(prefers-reduced-motion: reduce)');
+ const coarse=()=>touchScreen.matches;
+ const total=Trail.GOAL;
+ const distances=[0,.177,-.16],cameraNames=['Folgen','Nah','Weit'];
+ const viewKey='sammy-waldlauf.camera';
+ let cameraId=0,quiet=false;
+ try{
+   const prefs=JSON.parse(storage?.getItem(viewKey));
+   if([0,1,2].includes(prefs?.cameraId))cameraId=prefs.cameraId;
+   quiet=prefs?.quiet===true
+ }catch{}
+ function viewUI(change=false){
+   $('distance').textContent='Kamera · '+cameraNames[cameraId];
+   $('overlay').textContent=quiet?'Anzeige · Dezent':'Anzeige · Normal';
+   $('overlay').setAttribute('aria-pressed',String(quiet));
+   stage.dataset.quiet=String(quiet);
+   if(change)try{storage?.setItem(viewKey,JSON.stringify({cameraId,quiet}))}catch{}
+ }
+ $('distance').onclick=()=>{cameraId=(cameraId+1)%3;viewUI(true)};
+ $('overlay').onclick=()=>{quiet=!quiet;viewUI(true)};
+ viewUI();
+ function center(){
+   finger=null;ax=az=0;knob.style.transform='none';stick.dataset.fast='false'
+ }
+ function clear(){turnFinger=null;sighting=null;if(state)state.aimBand=null;keys.clear();orbitFinger=null;center();lastStickTap=-1;held=null;chargingId=null;if(state){Trail.cancelCharge(state);state.buffer=0}}
+ function set(m){
+   if(state&&mode==='play'&&m!=='play'){state.vx=state.vz=0;state.pace=0;state.turn=0;state.intent=state.align=null;state.ladder=-1}
+   clear();mode=stage.dataset.state=m;redraw=true;nextHud=0;sheet.hidden=m==='title'||m==='play'||m==='nest';
+   $('nest').hidden=m!=='nest';
+   tools.inert=!sheet.hidden;last=0;acc=0;
+   if(document.activeElement?.tagName==='BUTTON')document.activeElement.blur();
+   ambience()
+ }
+ function write(){
+   if(!state||pet?.portrait)return;
+   keepBook();
+   save=state.status==='won'?null:Trail.snapshot(state);
+   const serialized=save?JSON.stringify(save):null;
+   if(previousSave===serialized)return;
+   try{
+     if(save)storage?.setItem(Trail.SAVE,serialized);else storage?.removeItem(Trail.SAVE);
+     previousSave=serialized;
+   }catch{}
+ }
+ const instructions=`<div class="instructions">
+   <p>Finde <strong>alle zehn Waldschätze</strong> und kehre zur alten Eiche zurück. Du kannst mehrere Runden gehen. Eicheln füllen Sammys Wintervorrat.</p>
+   <p><strong>Ziehen oder tippen</strong> · Ziehe auf der linken Bildhälfte oder am Stick. Mit kurzen Bewegungen schleicht Sammy. Ziehe weiter zum Laufen und bis zum Rand zum Rennen. Tippe auf markierte Bäume, Eicheln, Erdhügel oder einen Eingang. Lenke selbst, um den Weg abzubrechen.</p>
+   <p><strong>Umschauen</strong> · Wische im 3D-Wald auf der rechten Bildhälfte, auch während du links läufst. Lass los, damit die Kamera von selbst zurückkehrt. Ein kurzer Tipp wählt weiterhin ein Ziel.</p>
+   <p><strong>Zu Hause</strong> · Tippe auf den Kristall oben links oder wähle in der Pause „Sammys Kobel“. Hier schläft Sammy bis zum nächsten Morgen. Anschließend geht es an derselben Stelle weiter. In der Pause kannst du auch das Wetter wählen.</p>
+   <p><strong>Waldschätze</strong> · Achte auf Sammys Nase und das Funkeln am Weg. Tippe auf Fundstücke oder laufe zu ihnen. „Suchen“ zeigt dir die Spur zu einem fehlenden Schatz. Wähle im Kobel unter „Waldschätze“ einen leeren Platz. Die Karte markiert dein Ziel. Im 3D-Wald zeigen dir kleine Lichter den Weg. Tippe auf einen deiner Funde und wische, um ihn von allen Seiten anzusehen. Erst mit allen zehn verschiedenen Schätzen kannst du die Runde an der alten Eiche abschließen.</p>
+   <p><strong>Sammy</strong> · Tippe direkt auf Sammy, wenn er auf dem Waldweg oder auf einem Ast steht. Er kratzt sich am Ohr. Sobald du ihn wieder bewegst, hört er auf.</p>
+   <p><strong>Springen</strong> · Kurz antippen für einen Satz, für weite Sprünge halten und loslassen. Lenke währenddessen zum Zielen. Mit Anlauf geht es weiter.</p>
+   <p><strong>Hohle Eiche und Moosgrotte</strong> · Beide Stämme liegen quer über dem Weg. Tippe auf „Hinein“, lauf geradeaus oder spring kurz in die Öffnung. Für den oberen Weg tippe auf das Dach oder halte am Eingang die Sprungtaste, bis „Auf den Stamm“ erscheint. Lauf oben bis zum Rand, dann springt Sammy sanft hinunter. Tippe zweimal kurz auf die Mitte des Sticks, um zu schleichen oder wieder aufzustehen.</p>
+   <p><strong>Klettern</strong> · Lauf oder spring an einen markierten Stamm. Du kannst ihn auch antippen. Lass los, damit Sammy am nächsten Ast anhält. Tippe auf eine Höhe, um am Stamm dorthin zu klettern. Mit dem Stick kannst du jederzeit selbst steuern und den Stamm umrunden.</p>
+   <p><strong>Von Ast zu Ast</strong> · Wähle eine goldene Höhe für den Sprung zum Nachbarbaum. Von 12 Metern erreichst du auch 8 und 4 Meter. Halte im 3D-Wald die goldene Höhe, um die Landung zu sehen. Ziehe hoch oder runter zum Wechseln, zur Bildmitte zum Abbrechen. Lass für den Sprung los. Die Kamera folgt Sammy von hinten. „Springen“ führt auf die gleiche Höhe. Im 3D-Wald wechselst du mit den türkisfarbenen Höhen links den Ast am eigenen Baum. Der Pfeil nach unten und „Hinunter“ führen zum Weg. Sammy landet von selbst.</p>
+   <p><strong>Waldacht</strong> · Über zwei Stege kannst du zwischen Farnweg und Pilzpfad wechseln. Oben an der Kreuzung geht es mit „Zum Bach“ zurück auf die untere Schleife. Bleib oben, um auf den Moosstufen zur alten Eiche hinabzuspringen.</p>
+   <p><strong>Am Wasser</strong> · Wähle den Ast oder den Uferweg und bewege dich vorwärts. Auf dem Ast springt Sammy selbst von Stein zu Stein. Du kannst jederzeit umkehren.</p>
+   <p><strong>Entdecken</strong> · Tippe Schmetterlinge an oder streiche mit Sammy durchs Gras. In der Moosgrotte leuchten die Pilze bei Berührung.</p>
+   <p><strong>Graben</strong> · Tippe auf die goldene Pfote über einem Erdhügel oder drücke in seiner Nähe E. Sammy schnuppert und gräbt den Fund aus. Wenn du wieder lenkst, bricht er ab. In einem Hügel wartet ein kleiner Hammer. Er bleibt im Rucksack.</p>
+   <p><strong>Tastatur</strong> · WASD oder Pfeiltasten zum Lenken, Umschalt zum Rennen, R fürs Tempo. Leertaste zum Springen, E für die angezeigte Aktion, Q für das Dach, J zum nächsten Ast hinauf. Mit 1, 2 und 3 wählst du den Zielast auf 4, 8 und 12 Metern. Mit F springst du hinunter oder wechselst den Weg. C duckt Sammy, K lässt ihn am Ohr kratzen. M öffnet die Karte, H den Kobel, P pausiert. In der Pause kannst du den Kameraabstand und die Anzeige wählen.</p>
+    <p><strong>Spielstand</strong> · Dein Fortschritt bleibt in diesem Browser. Öffne in der Pause „Spielstand“, um eine Sicherung auf deinem Gerät zu speichern oder auf einem anderen Gerät zu laden.</p>
+   <p><strong>Controller</strong> · Linker Stick oder Steuerkreuz zum Bewegen. A springt, X interagiert, B duckt, Y kratzt. Die rechte Schultertaste beschleunigt, die linke klettert zum nächsten Ast. LT bringt dich hinunter oder über den Steg.</p>
+ </div>`;
+ function dialog(m,line,title,content,label){
+   set(m);$('overline').textContent=line;$('heading').textContent=title;
+   $('copy').innerHTML=content;$('resume').textContent=label;
+   $('overview').hidden=m!=='map';
+   $('saveTools').hidden=m!=='backup';$('restore').hidden=m!=='restore';
+   $('visit').hidden=m!=='pause'&&m!=='won';$('viewOptions').hidden=m!=='pause';
+   $('again').hidden=!['pause','won','reset'].includes(m);
+   $('again').textContent=m==='won'?'Noch eine Runde':m==='reset'?'Vorrat leeren und neu starten':'Neu starten';
+   $('home').hidden=['reset','map','album','won','backup','restore'].includes(m);
+   $('home').textContent=m==='help'?'Zurück':'Zum Start';
+   sheet.querySelector('section').scrollTop=0;
+   $('resume').focus({preventScroll:true})
+ }
+ const stash=n=>n+(n===1?' Eichel':' Eicheln');
+ const missing=n=>n+(n===1?' Waldschatz':' Waldschätze');
+ const objective=s=>Trail.completeSet(s)?'Alle zehn gefunden! Kehre zur alten Eiche zurück.':
+   'Noch '+missing(total-Trail.collection(s).length)+'. Im Kobel kannst du eine Spur wählen.';
+ function home(){
+   pet=null;state=null;requested=false;Scene.reset();set('title');
+   const n=Trail.collection({album:book}).length;
+   $('record').hidden=!save&&!n;$('mission').hidden=!!(save||n);
+   $('record').textContent=n+' von '+total+' Waldschätzen · '+(n===total?(save?'Zurück zur alten Eiche':'Sammlung vollständig'):save?stash(save.found.length)+' im Vorrat':'Suche im Wald weiter');
+   $('start').querySelector('span').textContent=save?'Weitergehen':campaign.isDone(0)?'Noch eine Runde':'In den Wald'
+ }
+ function loading(){
+   const value=Scene.progress??0;
+   if(value===loadLabel)return;
+   loadLabel=value;
+   const msg='Wald lädt · '+value+' %';
+   $('start').querySelector('span').textContent=msg;
+   if(mode==='help')$('resume').textContent=msg
+ }
+ function start(){
+   if(error){location.reload();return}
+   if(!blocked())unlock();
+   if(!loaded||blocked()){
+     requested=true;loading();return
+   }
+   requested=false;progress=-1;
+   Scene.reset();state=Trail.create(save);state.album=book;state.sky=Trail.sky(book);state.hammer ||= keepsake;state.camera=distances[cameraId];set('play');
+   stepClock=0;nextDrip=.46;nextSave=1;nextWater=0;expiry=0;
+   hud();tone(523,523,.24,.065);tone(784,784,.35,.07,.13)
+ }
+ function pause(){
+   if(mode!=='play')return;
+   write();pauseInfo()
+ }
+ function pauseInfo(){
+   $('weather').textContent='Wetter · '+Trail.weatherNames[book.weather];
+   dialog('pause',state.sky.phase+' · Tag '+book.day,'Pause',
+     hammerNote()+'<p><strong>'+Trail.place(state)+' · '+stash(state.found.length)+'</strong></p><p>'+objective(state)+'</p>','Weitergehen')
+ }
+ // Draw only when the map opens. Sample the same ground curve as the path.
+ function profile(s){
+   const z=Trail.high(s)?Trail.crownPosition(s).z:s.z;
+   const height=Trail.elevation(z);
+   const x=(6+308*z/Trail.LENGTH).toFixed(2),y=(47-3.9*height).toFixed(2);
+   const format=n=>Number(n.toFixed(1)).toLocaleString('de-DE',{maximumFractionDigits:1});
+   const line=Array.from({length:309},(_,j)=>(6+j)+','+(47-3.9*Trail.elevation(Trail.LENGTH*j/308)).toFixed(2)).join(' ');
+   return '<div class="profile"><div><strong>Wegprofil</strong><span>'+format(z)+' von '+format(Trail.LENGTH)+' m</span></div>'+
+     '<svg viewBox="0 0 320 60" aria-hidden="true"><defs><linearGradient id="heightTint" x2="0" y2="1">'+
+     '<stop stop-color="#ffdc80"/><stop offset="1" stop-color="#83e9c2"/></linearGradient></defs>'+
+     '<path d="M6 57 L'+line+' L314 57Z" fill="url(#heightTint)" opacity=".21"/>'+
+     '<path d="M6 47H314" stroke="#fff5" stroke-dasharray="3 4"/>'+
+     '<polyline points="'+line+'" fill="none" stroke="url(#heightTint)" stroke-width="2.5"/>'+
+     '<path d="M'+x+' 57V'+y+'" stroke="#fff8d4" stroke-width="2"/>'+
+     '<circle cx="'+x+'" cy="'+y+'" r="4.4" fill="white" stroke="#142b24" stroke-width="1.7"/></svg>'+
+     '<div><span>Gelände am Weg</span><strong>'+(height<-.05?format(-height)+' m unter':height>.05?format(height)+' m über':'auf')+' Bachhöhe</strong></div></div>'
+ }
+ // The portrait shares the live skeleton, fur shader and den. Never write it to the trail save.
+ $('model').onclick=()=>{
+   if(mode!=='title'||!loaded||blocked()||stage.dataset.spatial!=='true')return;
+   state=Trail.create();pet=Trail.visitor(state);pet.portrait=true;
+   pet.spinAt=stillView.matches?Infinity:1.75;
+   Scene.reset();set('nest');nestInfo();
+   $('sleep').focus({preventScroll:true})
+ };
+ function nestInfo(msg=''){
+   const item=pet.exhibit;
+   $('album').hidden=!!pet.portrait;
+   $('nest').dataset.portrait=String(!!pet.portrait);
+   if(pet.portrait){
+     $('nestTitle').hidden=true;$('exhibitName').hidden=false;
+     $('nest').dataset.inspect='false';$('sleep').hidden=$('sleep').disabled=false;
+     setText('daylight','Waldlauf · V01');setText('exhibitName','Sammy');
+     setText('harvest','Wische, um Sammy zu drehen.');
+     setText('night','Kratzen');setText('leaveNest','Zurück');
+     setText('nestStatus','');
+     return
+   }
+   $('nestTitle').hidden=!!item;$('exhibitName').hidden=!item;
+   $('nest').dataset.inspect=String(!!item);
+   if(item){
+     const n=Trail.collection(state);
+     setText('daylight','Waldschatz '+(n.indexOf(item)+1)+' von '+n.length);
+     setText('exhibitName',item.name);
+     setText('harvest',landmark(item));
+     setText('album','Alle Waldschätze');
+     setText('night','Weiter');
+     setText('leaveNest','Zum Kobel');
+     setText('nestStatus',Trail.observations[item.key]);
+     $('sleep').hidden=n.length<2;
+     return
+   }
+   $('sleep').hidden=false;
+   setText('daylight',pet.nap?'Gute Nacht':state.sky.phase+' · Tag '+book.day);
+   setText('harvest',stash(Trail.stock(state))+' im Wintervorrat');
+   setText('album','Waldschätze  ·  '+Trail.collection(state).length+' / '+Trail.curios.length);
+   setText('night',pet.nap?'Schläft …':'Schlafen');
+   setText('nestStatus',msg);
+   $('sleep').disabled=$('album').disabled=!!pet.nap;
+   $('leaveNest').textContent=state.status==='won'?'Zum Ziel':'Zum Wald'
+ }
+ function visit(){
+   if(!['play','pause','won'].includes(mode))return;
+   if(mode==='play'&&(state.transit||state.mode==='swing'||state.mode==='digging'))return;
+   write();unlock();pet=Trail.visitor(state);set('nest');
+   nestInfo(Trail.collection(state).length?(stage.dataset.spatial==='true'?'Tippe auf einen Schatz im Regal oder öffne die Sammlung.':'Öffne die Sammlung, um deine Waldschätze zu sehen.'):'Tippe auf „Waldschätze“ und wähle einen Ort für die Suche.');
+   $('sleep').focus({preventScroll:true})
+ }
+ function leaveNest(){
+   if(mode!=='nest'||blocked())return;
+   if(pet.portrait){home();$('model').focus({preventScroll:true});return}
+   if(pet.exhibit){
+     pet.exhibit=null;turnFinger=null;Scene.reset();nestInfo('Wähle einen Fund oder ruhe dich aus.');
+     $('album').focus({preventScroll:true});return
+   }
+   pet=null;Scene.reset();write();
+   if(state.status==='won'){finish();return}
+   set('play');unlock();hud()
+ }
+ $('supply').onclick=$('visit').onclick=visit;
+ $('leaveNest').onclick=leaveNest;
+ $('sleep').onclick=()=>{
+   if(mode!=='nest'||pet.nap)return;
+   if(pet.portrait){pet.groom=Trail.GROOM;restTurntable();return}
+   if(pet.exhibit){
+     const found=Trail.collection(state);
+     showPiece(found[(found.indexOf(pet.exhibit)+1)%found.length]);return
+   }
+   pet.groom=0;pet.nap=.001;nestInfo('Sammy kuschelt sich ins Moos.');
+   tone(523,440,.64,.04);tone(392,329,.82,.04,.45);tone(330,261,1.3,.04,1.06);
+   $('leaveNest').focus({preventScroll:true})
+ };
+ // The same trail section can contain more than one empty slot.
+ const whereabouts={
+   hazel:'Vor der hohlen Eiche',walnut:'Am Teichanfang',
+   amber:'Hinter dem Teich',morel:'Farnweg am ersten Steg',
+   feather:'Ende des Farnwegs',drift:'Erste Moosstufe'
+ };
+ const landmark=o=>whereabouts[o.key]||Trail.place({mode:'walk',z:o.z,side:o.side});
+ function showPiece(item){
+   if(!pet||!Trail.owns(state,item))return;
+   turnFinger=null;pet.exhibit=item;pet.turntable=-.32;pet.spinAt=stillView.matches?Infinity:pet.time+.33;
+   Scene.reset();set('nest');nestInfo();
+   $('leaveNest').focus({preventScroll:true});tone(885,985,.21,.019)
+ }
+ const magnifier='<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="10" cy="10" r="6.8"/><path d="m15 15 6 6"/></svg>';
+ $('album').onclick=()=>{
+   if(mode!=='nest'||pet.nap)return;
+   const gold=book.gold.toString(2).split('1').length-1;
+   const active=Trail.tracking(state),count=Trail.collection(state).length;
+   const rows=Trail.curios.map(o=>{
+     const kept=Trail.owns(state,o),activeRow=active===o;
+     const color=o.color.toString(16).padStart(6,'0');
+     const button=kept?'Ansehen':activeRow?'Spur beenden':'Spur folgen';
+     return '<button type="button" class="'+(kept?'kept':activeRow?'tracked':'lost')+'" data-find="'+o.id+'"'+
+       (kept?'':' aria-pressed="'+activeRow+'"')+'>'+(kept?'<i style="--tone:#'+color+'"></i>':magnifier)+
+       '<span>'+(kept?o.name:landmark(o))+'<small>'+button+'</small></span></button>'
+   }).join('');
+   const help=count===Trail.curios.length?'Der Kobel ist voll! Wähle einen Fund, um ihn genauer zu betrachten.':
+     'Tippe auf einen Ort, um seine Spur zu sehen. Finde alle zehn und kehre zur alten Eiche zurück.';
+   dialog('album',count+' von '+Trail.curios.length+' im Kobel','Waldschätze','<p>'+help+'</p><div class="stored">'+rows+'</div><p>'+gold+' von 8 goldenen Eicheln aus den Baumkronen</p>'+hammerNote(),'Zum Kobel')
+ };
+ $('copy').onclick=e=>{
+   const hit=e.target.closest?.('[data-find]');
+   if(!hit||!['album','map'].includes(mode)||blocked())return;
+   const item=Trail.curios[Number(hit.dataset.find)];
+   if(!item)return;
+   if(Trail.owns(state,item)){
+     if(mode==='album')showPiece(item);
+     return
+   }
+   const active=Trail.traceItem(state,item.id);
+   write();tone(active?785:523,active?1050:392,.21,.028);
+   const msg=active?landmark(item)+' · Spur über die Karte beenden':'Spur beendet';
+   if(mode==='album'){
+     pet.exhibit=null;set('nest');nestInfo();
+     if(state.status==='won'){nestInfo(active?'Die Spur wartet in deiner nächsten Runde.':'Spur beendet');return}
+     leaveNest()
+   }else resume();
+   say(msg,2.1);hud()
+ };
+ $('weather').onclick=()=>{
+   book.weather=(book.weather+1)%Trail.weatherNames.length;
+   state.sky=Trail.sky(book);write();redraw=true;
+   setText('weather','Wetter · '+Trail.weatherNames[book.weather])
+ };
+ function overview(){
+   if(mode!=='play')return;
+   write();
+   const active=Trail.tracking(state);
+   const stop=active?'<button class="viewChoice endTrail" data-find="'+active.id+'">'+magnifier+landmark(active)+' · Spur beenden</button>':'';
+   dialog('map','Wintervorrat · '+stash(state.found.length),'Die Waldacht',
+     stop+profile(state)+hammerNote()+'<div class="legend"><span><i></i>Sammy</span><span><i class="tree"></i>Kletterbaum</span><span><i class="nut"></i>Eichel</span><span><i class="dig"></i>Erdhügel</span><span><i class="curio"></i>Waldschatz</span><span><i class="den"></i>Baumhöhle</span><span><i class="linkway"></i>Steg</span></div><p>Gold markiert Höhenwege, Mint die Senken und Blau den Teichpfad. Bleib an der Kreuzung oben, um über die fünf Moosstufen zur alten Eiche am orangefarbenen Punkt zurückzukehren.</p>','Weiter');
+   const map=$('overview'),c=map.getContext('2d');
+   c.clearRect(0,0,map.width,map.height);
+   c.drawImage($('radar'),0,0,map.width,map.height)
+ }
+ function backupInfo(message=''){
+   candidate=null;
+   const note=message?'<p role="alert">'+message+'</p>':'';
+   dialog('backup','Sammy Waldlauf · V01','Spielstand',
+     note+'<p>Tag '+book.day+' · '+Trail.collection(state).length+' von '+total+' Waldschätzen</p>'+
+     '<p>Eine Sicherung enthält deinen Weg, den Kobel, den Wintervorrat und deine Funde. Sie bleibt auf deinem Gerät.</p>','Zur Pause')
+ }
+ $('backup').onclick=()=>{if(mode==='pause')backupInfo()};
+ $('export').onclick=()=>{
+   if(mode!=='backup')return;
+   try{Backup.download(Backup.encode(save,book,keepsake,campaign.isDone(0)))}
+   catch{backupInfo('Sichern fehlgeschlagen. Prüfe, ob der Browser Downloads zulässt.')}
+ };
+ $('import').onclick=()=>{
+   if(mode!=='backup')return;
+   $('saveFile').value='';$('saveFile').click()
+ };
+ $('saveFile').onchange=async e=>{
+   const file=e.target.files?.[0];
+   if(mode!=='backup'||!file)return;
+   try{
+     if(file.size>65536)throw Error('size');
+     const record=Backup.decode(await file.text());
+     if(mode!=='backup')return;
+     candidate=record;
+     dialog('restore','Sicherung prüfen','Spielstand laden?',
+       '<p>Tag '+record.album.day+' · '+Trail.collection(record).length+' von '+total+' Waldschätzen · '+stash(record.checkpoint.found.length)+'</p>'+
+       '<p>Der Spielstand auf diesem Gerät wird durch die ausgewählte Sicherung ersetzt.</p>','Abbrechen')
+   }catch{if(mode==='backup')backupInfo('Diese Datei ist keine gültige Sicherung von Sammy Waldlauf.')}
+ };
+ $('restore').onclick=()=>{
+   if(mode!=='restore'||!candidate)return;
+   try{Backup.commit(storage,candidate)}
+   catch{backupInfo('Laden fehlgeschlagen. Prüfe den freien Speicher im Browser.');return}
+   save=candidate.checkpoint;book=candidate.album;keepsake=candidate.hammer;
+   previousSave=undefined;candidate=null;campaign=createForestProgress(storage);home()
+ };
+ function resume(){
+   if(blocked())return;
+   if(mode==='backup'){pauseInfo();return}
+   if(mode==='restore'){backupInfo();return}
+   if(mode==='won'){home();return}
+   if(mode==='album'){pet.exhibit=null;set('nest');Scene.reset();nestInfo();$('album').focus();return}
+   if(['pause','map','reset'].includes(mode)){unlock();set('play')}
+   else start()
+ }
+ function finish(){
+   campaign.complete(0,state);write();
+   const hidden=state.crossed===3?'Sammy hat die hohle Eiche und die Moosgrotte durchquert.':state.crossed?'Sammy hat die '+(state.crossed===1?'hohle Eiche':'Moosgrotte')+' durchquert.':'';
+   const gold=state.found.filter(i=>Trail.finds[i].kind==='gold').length;
+   dialog('won','Waldlauf · Level 0','Wieder zu Hause!',
+    hammerNote()+'<p><strong>Alle zehn Waldschätze im Kobel!</strong><br>'+stash(state.found.length)+' für den Winter</p><p>Sammy ist '+(state.passed?'über den Ast und ':'über den Uferweg und ')+(state.visited===3?'beide Pfade':state.visited===2?'den Pilzpfad':'den Farnweg')+' zurück zur alten Eiche gekommen.</p>'+(hidden?'<p>'+hidden+'</p>':'')+(gold?'<p>'+gold+(gold===1?' goldene Eichel':' goldene Eicheln')+' aus den Baumkronen</p>':''),'Zum Start');
+   [523,659,784,1046].forEach((n,i)=>tone(n,n,.56,.08,i*.155))
+ }
+ $('start').onclick=start;$('resume').onclick=resume;
+ $('home').onclick=()=>{write();home()};
+ $('again').onclick=()=>{
+   if(mode==='pause'){
+     dialog('reset','Waldlauf · Level 0','Neu anfangen?','<p>Die Eicheln dieser Runde werden zurückgelegt. Deine Waldschätze und dein bisheriger Abschluss bleiben erhalten.</p>','Weitergehen');
+     return
+   }
+   save=null;start();write()
+ };
+ $('pause').onclick=pause;$('compass').onclick=overview;
+ $('help').onclick=()=>{
+   requested=false;loadLabel=-1;
+   dialog('help','Waldlauf · Level 0','So spielst du',instructions,save?'Weitergehen':'In den Wald')
+ };
+ function say(txt,seconds){notice=txt;expiry=state.time+seconds}
+ function event(k,target){
+   switch(k){
+    case 'birdsong':tone(1740,2430,.125,.02);tone(2100,1800,.13,.016,.15);break;
+    case 'scent':rustle(.018,0,.079,1705);rustle(.018,.138,.079,1980);break;
+    case 'curio':
+     Scene.emit('curio');tone(682,972,.17,.035);tone(1184,1262,.43,.042,.127);
+     say(Trail.completeSet(state)?'10 von 10 · Zurück zur alten Eiche!':target.name+' · '+Trail.collection(state).length+' von '+total+' Waldschätzen',Trail.completeSet(state)?4:2.24);
+     write();break;
+    case 'hammer':
+     keepsake=true;
+     try{storage?.setItem(Trail.HAMMER,'found')}catch{}
+     [659,988,1319].forEach((n,j)=>tone(n,n*.998,.51,.055,.116*j));
+     Scene.emit('hammer');say('Kleinen Hammer ausgegraben! Er ist im Rucksack.',3.1);write();break;
+    case 'secret':case 'high':case 'nut':case 'dig':case 'gold':
+     Scene.emit(k);tone(710+(state.found.length%4)*85,1130,.23,.041);
+     if(k==='gold'||k==='secret'||k==='high')tone(1320,1760,.48,.052,.105);
+     say(k==='secret'?'Versteckte Eichel gefunden!':k==='high'?'Eichel im Sprung gefangen!':k==='gold'?'Goldene Eichel gefunden!':k==='dig'?'Eichel ausgegraben!':'+1 Eichel',1.2);
+     write();break;
+    case 'tempo':say(Trail.paces[state.paceId]+' · Mit R das Tempo wechseln',1.4);write();break;
+    case 'stepping':clear();expiry=0;rustle(.07);break;
+    case 'duck':expiry=0;rustle(.044);write();break;
+    case 'branch':rustle(.03);break;
+    case 'groom':expiry=0;stepClock=state.time+.51;break;
+    case 'enter':case 'exit':nextDrip=state.time+.32;expiry=0;rustle(.05,0,.26);write();ambience();break;
+    case 'sniff':rustle(.037,0,.097,2080);rustle(.032,.16,.09,2540);expiry=0;break;
+    case 'scratch':
+      rustle(.073,0,.152,811+state.depth*48);rustle(.044,.045,.089,1750);
+      tone(107+state.depth*5,54,.126,.023);break;
+    case 'stopDig':expiry=0;break;
+    case 'hop':case 'jump':{
+     if(state.transit)clear();
+     const delay=state.mode==='swing'?state.launch:state.transit?.prep||0;
+     if(delay)rustle(.055,0,.18,557);
+     rustle(.07,delay,.22,945);rustle(.039,delay+.045,.106,1914);expiry=0;
+     break
+    }
+    case 'land':case 'stone':
+     Scene.emit(k);rustle(.07,0,.16,525);tone(145,62,.13,.04);
+     rustle(k==='stone'?.062:.036,.071,.156,k==='stone'?2780:875);break;
+    case 'bark':rustle(.06,0,.24);tone(194,392,.32,.034);ambience();expiry=0;break;
+    case 'twig':rustle(.09,0,.28,780);rustle(.04,.165,.22,1270);tone(116,71,.124,.026);write();ambience();expiry=0;break;
+    case 'blocked':say('Hier geht es seitlich vorbei',1.25);break;
+    case 'perch':rustle(.064,0,.24,883);write();expiry=0;break;
+    case 'crown':case 'choice':case 'ground':case 'fork':
+    case 'route':case 'bank':case 'merge':case 'river':case 'shore':case 'join':write();ambience();expiry=0;break;
+    case 'more':say(objective(state),4);write();break;
+    case 'won':finish();break
+   }
+ }
+ const setText=(id,msg)=>{const e=$(id);if(e.textContent!==msg)e.textContent=msg};
+ function disable(el,on){if(el.disabled!==on)el.disabled=on}
+ function hud(){
+   const s=state,o=Trail.near(s),tap=coarse(),count=Trail.collection(s).length;
+   setText('score',count+'/'+total);
+   const supply=$('supply');
+   if(supply.dataset.found!==String(count)){
+     supply.dataset.found=String(count);
+     supply.setAttribute('aria-label',count+' von '+total+' Waldschätzen gefunden. Sammys Kobel öffnen')
+   }
+   setText('zone',Trail.place(s));
+   const part=Math.round(s.z*100/Trail.LENGTH);
+   if(part!==progress){
+     progress=part;
+     const bar=$('trailProgress');
+     bar.style.setProperty?.('--part',String(part/100));
+     bar.setAttribute('aria-valuenow',String(part))
+   }
+   const ground=s.mode==='walk',rung=Trail.rung(s),door=Trail.mouth(s,1.86);
+   const path=Trail.passageAt(s);
+   const rooftop=door&&!s.intent&&!s.charging&&stage.dataset.spatial!=='true';
+   $('drop').hidden=!path&&!rooftop;
+   if(rooftop){setText('dropText','Aufs Dach');$('drop').dataset.link='up'}
+   if(path){
+     setText('dropText',path.label);
+     $('drop').dataset.link=path.kind==='link'?(path.side>0?'right':'left'):''
+   }
+   const showBranch=(rung>=0||s.mode==='top'&&s.band<2);
+   if($('branch').hidden!==!showBranch)$('branch').hidden=!showBranch;
+   if(stage.dataset.travel!==s.mode)stage.dataset.travel=s.mode;
+   const crest=String(Trail.readyBranch(s)>=0);
+   if(stage.dataset.crest!==crest)stage.dataset.crest=crest;
+   if(stick.dataset.low!==String(s.duck))stick.dataset.low=String(s.duck);
+   const hideAct=(Trail.inDen(s)&&!Trail.hammerReach(s))||s.mode==='roof'||(stage.dataset.spatial==='true'&&door&&!s.intent&&!o);
+   if(act.hidden!==!!hideAct)act.hidden=!!hideAct;
+   const busy=s.charging||!!s.bound,air=!!s.transit||s.mode==='swing'||!!s.vault||s.mode==='digging';
+   disable(act,busy||air);disable($('leap'),air);
+   const aiming=s.charging?'1':'0';
+   if($('leap').dataset.aim!==aiming||s.charging){
+     $('leap').dataset.aim=aiming;
+     $('power').style.transform='scaleX('+(s.charge/Trail.CHARGE)+')'
+   }
+   const ring=$('treeDial');
+   const hideRing=!Trail.high(s)||s.mode==='swing'||s.perch>.75;
+   if(ring.hidden!==hideRing)ring.hidden=hideRing;
+   if(!ring.hidden)ring.style.transform='rotate('+(-s.azimuth)+'rad)';
+   let txt=s.time<expiry?notice:'',left='Suchen',right='Springen',arrow='',arrow2='';
+   switch(s.mode){
+     case 'roof':
+       left='Weiter';arrow='up';
+       if(!s.vault)txt='Zum Rand laufen oder abspringen';
+       break;
+     case 'den':
+       if(Trail.hammerReach(s)){
+         left='Graben';
+         if(s.intent?.obj===Trail.treasure){left='Stopp';arrow='still';txt='Zum Erdhügel · Lenken zum Abbrechen'}
+         else if(!txt)txt=tap?'Lockere Erde · Tippe auf „Graben“':'Lockere Erde · E zum Graben';
+         break
+       }
+       if(!txt&&!s.speed)txt=s.denDir>0?'↑ Weiter · ↓ Zurück zum Eingang':'↓ Weiter · ↑ Zurück zum Eingang';
+       break;
+     case 'fork':
+       left='Farnweg';right='Pilzpfad';arrow='left';arrow2='right';
+       txt='Links zum Farnweg · Rechts zum Pilzpfad';break;
+     case 'water':
+       left=s.pace===-1?'Anhalten':'Zurück';right=s.pace===1?'Anhalten':'Weiter';
+       arrow=s.pace===-1?'still':'left';arrow2=s.pace===1?'still':'right';
+       if(!s.speed&&!s.flight&&!s.wait)txt=s.waterDir===1?'Nach oben oder rechts zum anderen Ufer':'Nach unten oder links zum ersten Ufer';
+       break;
+     case 'digging':left='Graben';txt='';break;
+     case 'climb':
+       left=s.turn===-1?'Anhalten':'Absteigen';right=s.turn===1?'Anhalten':'Klettern';
+       arrow=s.turn===-1?'still':'down';arrow2=s.turn===1?'still':'up';
+       if(rung>=0){
+         right='Springen';arrow2='';
+         txt=tap?'Springen oder weiterklettern':'Leertaste für den Astsprung'
+       }
+       else if(!txt&&Math.abs(s.traverse)<.04)txt=tap?'Höhe antippen · Seitlich drehen':'Höhe anklicken · A und D zum Drehen';
+       break;
+     case 'top':case 'swing':
+       left='Absteigen';right=s.landed?'Rücksprung':'Springen';arrow='down';
+       if(s.groom)txt='Eine kleine Kratzpause …';
+       if(!txt&&s.mode==='top'&&!s.speed&&s.impact<.37){
+         const distance=Trail.gapFor(s.band,s.tree).toFixed(1).replace('.',',')+' m';
+         txt=s.band>0?(tap?'Goldene Höhe zum Springen antippen':'Zielast wählen · '+(s.band===2?'1, 2 oder 3':'1 oder 2')):
+           tap?'Gold zum Ast · ↓ zum Weg':'Leertaste · '+distance+' oder F zum Weg'
+       }
+       if(s.mode==='swing')txt='';
+       else if(sighting?.cancel)txt='Loslassen zum Abbrechen';
+       else if(s.aimBand!=null)txt=(s.aimBand===s.band?'Gleiche Höhe':(s.band-s.aimBand)*4+' m tiefer')+' · Zur Mitte zum Abbrechen';
+       else if(stage.dataset.spatial==='true'&&s.perch>.8&&!s.groom&&!s.impact)txt=s.vista>.97&&s.still>2.65?'':'Gold halten zum Zielen · Tippen zum Springen';
+       break;
+     case 'walk':
+       if(s.intent){
+         const name={curio:'Zum Waldschatz',roof:'Auf den Stamm',door:'Zum Eingang',nut:'Zur Eichel',oak:'Zum Baum',dig:'Zum Erdhügel'}[s.intent.obj.kind];
+         txt=name+' · Lenken zum Abbrechen';left='Stopp';arrow='still'
+       }else if(s.charging){
+         const plan=Trail.plan(s);
+         right=plan.range.toFixed(1).replace('.',',')+' m';
+         txt=plan.roof?'Auf den Stamm · Loslassen':plan.board?'Auf den Ast springen':plan.oak?'Zum Stamm springen':plan.opening?'In die Öffnung springen':plan.range<.4?'Kein Platz · Ändere die Richtung':'Zielen und zum Springen loslassen'
+       }else if(s.groom||s.bound){
+         txt=s.groom?'Eine kleine Kratzpause …':txt
+       }else if((s.align||door)&&!o){
+         const m=s.align||door;
+         left='Hinein';arrow=m.dir===1?'up':'down';
+         const direction=m.dir===1?'vorwärts':'zurück';
+         if(s.align)txt=m.d.name+' · Jetzt '+direction+' gehen';
+         else if(!txt)txt=m.d.name+' · '+(tap?'Dach antippen oder hineinlaufen':'Q aufs Dach · E hinein')
+       }else if(Trail.choice(s)&&!o){
+         const toward=Trail.choice(s)===1;
+         left=Trail.wantsLog(s)?'Uferweg':'Zum Ast';
+         arrow=Trail.wantsLog(s)?'left':'right';
+         txt=Trail.wantsLog(s)?(toward?'Zum Ast · Geh weiter nach vorn':'Zum Ast · Geh weiter zurück'):'Geradeaus am Ufer · Rechts zum Ast'
+       }else if(o?.kind==='dig'){
+         left='Graben';if(!txt)txt=tap?'Tippe auf den Hügel oder auf „Graben“':'E zum Graben'
+       }else if(o?.kind==='oak'){
+         left='Klettern';arrow='up';if(!txt)txt=tap?'Antippen oder anspringen':'Anspringen oder E drücken'
+       }else if(!txt&&!s.h){
+         if(Trail.obstacle(s))txt=tap?'Für mehr Weite „Springen“ halten':'Leertaste für den Sprung halten';
+         else if(!s.speed&&s.still>8&&s.still<13&&s.z<1.6)txt='Tippe auf den Kristall oben links für Sammys Kobel';
+         else if(!s.speed&&s.still>3.7&&s.still<8&&s.z<1.6&&!count)txt=tap?'Tippe Sammy an, damit er sich am Ohr kratzt':'Klicke auf Sammy für eine Kratzpause';
+         else if(s.z<1.6&&!s.round&&!count)txt=tap?'Ziehen oder Ziel antippen · Finde 10 Waldschätze':'WASD oder Ziel anklicken · Finde 10 Waldschätze';
+         else if(s.z>Trail.LENGTH-5)txt=count>=total?'Noch ein paar Schritte bis zur alten Eiche':'Noch '+missing(total-count)+' · Du kannst weitersuchen';
+         else if(s.z>7&&s.z<11&&!s.speed)txt='Lauf auf den markierten Stamm zu'
+       }
+   }
+   if(s.scent&&s.sniffing>.44&&!txt&&!s.speed&&!s.groom)
+     txt='Sammy wittert etwas '+(s.scentSide<0?'links':'rechts')+' von sich';
+   if(!txt&&ground&&s.still>9&&s.still<13&&!s.intent&&!s.charging)txt='Tippe auf den Kristall oben links für Sammys Kobel';
+   if(!txt&&path&&ground){
+     const key=tap?'':'F · ';
+     txt=key+(path.kind==='link'?(s.side<0?'Über den Steg zum Pilzpfad':'Über den Steg zum Farnweg'):
+       path.kind==='cross'?'Zum Bach springen oder oben weiter':'Zur nächsten Moosstufe springen')
+   }
+   if($('what').textContent!==left||$('leapText').textContent!==right||act.dataset.arrow!==arrow||$('leap').dataset.arrow!==arrow2){
+     const leap=$('leap');
+     setText('what',left);setText('leapText',right);
+     act.dataset.arrow=arrow;leap.dataset.arrow=arrow2;
+     act.dataset.near=left==='Suchen'||s.mode==='water'||s.mode==='climb'?'0':'1';
+     leap.dataset.gold=['water','fork','climb','top'].includes(s.mode)?'1':'0';
+     $('actIcon').setAttribute('href',arrow==='back'?'#chev':arrow==='still'?'#pausesym':arrow?'#jump':left==='Graben'?'#paw':'#acorn');
+     leap.querySelector('use').setAttribute('href',arrow2==='still'?'#pausesym':'#jump')
+   }
+   const pathHint=Trail.guide(s);
+   if(pathHint&&s.time>=expiry&&!s.charging&&!s.intent&&!s.groom&&!s.bound){
+     if((s.mode==='walk'&&!s.align&&o?.kind!=='dig')||(s.mode==='water'&&!s.flight)||(s.mode==='fork'&&pathHint.kind==='fork'))txt=pathHint.text
+   }
+   setText('hint',txt)
+ }
+ function samplePad(){
+   if(typeof navigator==='undefined'||!navigator.getGamepads)return;
+   let device;
+   try{for(const p of navigator.getGamepads())if(p?.connected&&p.mapping==='standard'){device=p;break}}catch{return}
+   if(!device&&padIndex===null)return;
+   if(padIndex!==null&&device?.index!==padIndex){
+     endJump('pad',true);pad=readPad(null);padIndex=null;
+     if(mode==='play')pause();
+     return
+   }
+   padIndex=device.index;
+   const last=pad.buttons;pad=readPad(device);
+   if(last.includes('jump')&&!pad.buttons.includes('jump'))endJump('pad');
+   for(const name of pad.buttons){
+     if(last.includes(name))continue;
+     if(mode==='play'){
+       if(name==='jump')pressJump('pad');
+       else if(name==='pause')pause();
+       else if(name==='map')overview();
+       else trigger(name)
+     }else if(name==='jump'||name==='pause'||mode==='map'&&name==='map'){
+       if(mode==='title')start();
+       else if(mode==='nest')leaveNest();
+       else if(['pause','map','help','album','won','backup','restore'].includes(mode))resume()
+     }
+   }
+ }
+ function input(){
+   const key=(a,b)=>Number(keys.has(a)||keys.has(b));
+   return {analog:!!finger||Math.hypot(pad.x,pad.z)>.1,x:ax+pad.x+key('KeyD','ArrowRight')-key('KeyA','ArrowLeft'),
+    z:az+pad.z+key('KeyW','ArrowUp')-key('KeyS','ArrowDown'),hold:held!==null||keys.has('KeyE')||pad.hold,sprint:pad.sprint||!!finger?.fast||keys.has('ShiftLeft')||keys.has('ShiftRight')}
+ }
+ function trigger(k){
+   if(mode!=='play'||state.transit)return;
+   if(k==='act'&&state.intent&&(state.mode==='walk'||state.intent.obj===Trail.treasure)){
+     state.intent=state.align=null;state.duck=false;state.vx=state.vz=0;expiry=0;hud();return
+   }
+   if(k==='branch')k='next';
+   if(k==='drop'&&Trail.mouth(state))k='roof';
+   if(k==='act'&&state.mode==='walk'&&!Trail.near(state)&&!state.duck){
+     const gate=Trail.mouth(state,1.86);
+     if(gate&&Trail.pointTo(state,{kind:'door',den:gate.d.id,x:gate.d.x,z:gate.z},event)){
+       hud();return
+     }
+   }
+   if(k==='act'&&state.mode==='walk'&&!Trail.near(state)&&!Trail.choice(state)&&!Trail.mouth(state,1.86)&&!state.h&&!state.bound&&!state.charging){
+     // The same search action now helps with the required collection.
+     // Respect a hand-picked trail, even if a different slot is closer.
+     if(!Trail.completeSet(state)){
+       if(!Trail.tracking(state)){
+         const nearby=Trail.nearestTreasure(state);
+         if(nearby){Trail.traceItem(state,nearby.id);write()}
+       }
+       const hint=Trail.guide(state);
+       if(hint){say(hint.text,2.4);hud();return}
+     }
+     const o=Trail.closestFind(state);
+     if(!o){say(objective(state),3);return}
+     const a=Math.round(Math.atan2(o.x-state.x,o.z-state.z)*4/Math.PI);
+     const dir=['oben','rechts oben','rechts','rechts unten','unten','links unten','links','links oben'][(8+a)%8];
+     const name={secret:'Durchgang',high:'Eichel über dem Ast',nut:'Eichel',dig:'Erdhügel',gold:'Baum mit goldener Eichel'}[o.kind];
+     say(name+' · '+dir+' · '+Math.ceil(Math.hypot(o.x-state.x,o.z-state.z))+' m',2.55);hud();return
+   }
+   Trail.action(state,state.mode==='water'&&k==='act'?'back':k,event);hud()
+ }
+ function pressJump(id){
+   if(mode!=='play'||chargingId!==null)return;
+   if(state.mode!=='walk'){trigger('jump');return}
+   if(state.bound){
+     // Remember a second tap just before touchdown. Ignore early taps.
+     if((1-state.bound.t)*state.bound.duration<.19)state.buffer=.215;
+     return
+   }
+   if(Trail.prepare(state)){chargingId=id;hud()}
+ }
+ function endJump(id,cancel=false){
+   if(id!==chargingId||mode!=='play')return;
+   chargingId=null;
+   if(cancel)Trail.cancelCharge(state);else Trail.release(state,event);
+   hud()
+ }
+ // The thumb can start on the fixed stick or anywhere in the forest.
+ // A short tap is resolved on release. Dragging cancels the tentative target.
+ function preview(){
+   const a=sighting;
+   if(!a)return;
+   if(state.mode!=='top'||state.tree!==a.tree||state.perch<.75||state.band!==a.level){
+     state.aimBand=null;sighting=null;return
+   }
+   if(a.cancel){state.aimBand=null;return}
+   if(state.time-a.press<.17&&a.band===a.first)return;
+   const change=state.aimBand!==a.band;
+   if(Trail.aimAt(state,a.band)&&change){
+     tone([523,659,784][a.band],659,.114,.022);expiry=0
+   }
+ }
+ function move(e){
+   if(turnFinger?.id===e.pointerId){
+     pet.turntable+=(e.clientX-turnFinger.x)*6.28/(viewport?.width||innerWidth);
+     turnFinger.x=e.clientX;return
+   }
+   if(sighting?.id===e.pointerId){
+     const a=sighting;
+     a.cancel=Math.abs(e.clientX-a.x)>.25*a.width;
+     a.band=Trail.clamp(a.first-Math.round((e.clientY-a.y)/Trail.bandSpacing(a.height)),0,a.level);
+     preview();return
+   }
+   if(orbitFinger?.id===e.pointerId){
+     const drag=orbitFinger;
+     if(!drag.dragged&&Math.hypot(e.clientX-drag.x,e.clientY-drag.y)<8)return;
+     drag.dragged=true;
+     Trail.orbit(state,(e.clientX-drag.x)/drag.width,(e.clientY-drag.y)/drag.height);
+     drag.x=e.clientX;drag.y=e.clientY;return
+   }
+   if(!finger||finger.id!==e.pointerId)return;
+   const stickInput=thumb(e.clientX-finger.x,e.clientY-finger.y,finger.r,finger.free,finger.fast);
+   if(stickInput.dragged){finger.tap=null;finger.dragged=true;lastStickTap=-1}
+   ax=stickInput.x;az=stickInput.z;finger.fast=stickInput.fast;
+   if(stick.dataset.fast!==String(finger.fast))stick.dataset.fast=String(finger.fast);
+   knob.style.transform='translate('+ax*finger.r+'px,'+(-az*finger.r)+'px)';
+ }
+ function target(e){
+   const x=e.clientX-(viewport?.left||0),y=e.clientY;
+   const item=Scene.pick?.(x,y);
+   if(item?.kind==='landing'||item?.kind==='down')return item;
+   if(Trail.readyBranch(state)>=0&&Scene.atBranch?.(x,y))return {kind:'bough'};
+   if(item&&item.kind!=='ripple')return item;
+   if(Trail.choice(state)&&Scene.atLog?.(x,y))return {kind:'log'};
+   return item
+ }
+ function touchTarget(o){
+   if(!o||mode!=='play')return;
+   if(o.kind==='wildlife'){
+     state.startled={id:o.id,at:state.time};state.listen=.68;
+     if(o.species==='bird')event('birdsong');
+     else if(o.species==='frog'){tone(167,78,.17,.052);tone(131,89,.103,.034,.137)}
+     else rustle(.034,0,.21,1900);
+     return
+   }
+   if(o.kind==='roof'){Trail.pointTo(state,o,event);hud();return}
+   if(o.kind==='sammy'){trigger('groom');return}
+   if(o.kind==='nest'){visit();return}
+   if(o.kind==='hammer'){Trail.takeHammer(state,event);hud();return}
+   if(o.kind==='landing'){Trail.jumpTo(state,o.band,event);hud();return}
+   if(o.kind==='height'){Trail.seekLimb(state,o.band);hud();return}
+   if(o.kind==='down'){trigger('drop');return}
+   if(o.kind==='bough'){if(Trail.readyBranch(state)>=0)trigger('jump');return}
+   if(o.kind==='log'){Trail.select(state,true,event);hud();return}
+   if(Scene.stir?.(o)){
+     if(o.kind==='meadow'){state.flushed={id:o.id,at:state.time};rustle(.082,0,.24,1900);rustle(.046,.124,.21,2720)}
+     else if(o.kind==='cap'){tone(665,984,.54,.041);tone(1328,1521,.42,.03,.066)}
+     else{rustle(.098,0,.32,512);tone(293,675,.13,.021)}
+     return
+   }
+   if(Trail.pointTo(state,o,event)){expiry=0;hud()}
+ }
+ function grab(e,free){
+   if(mode==='nest'&&free&&!pet.nap){
+     if(pet.exhibit||pet.portrait){
+       if(!turnFinger){
+         e.preventDefault();e.currentTarget.setPointerCapture(e.pointerId);
+         turnFinger={id:e.pointerId,x:e.clientX};pet.spinAt=Infinity
+       }
+       return
+     }
+     const piece=Scene.pick?.(e.clientX-(viewport?.left||0),e.clientY);
+     if(piece?.kind==='curio'&&Trail.owns(state,piece)){showPiece(piece);return}
+     const x=(e.clientX-(viewport?.left||0))/(viewport?.width||innerWidth),y=e.clientY/(viewport?.height||innerHeight);
+     if(Math.abs(x-.5)<.29&&Math.abs(y-.56)<.185){pet.groom=Trail.GROOM;rustle(.04)}
+     return
+   }
+   if(mode!=='play'||state.transit||e.button!==0)return;
+   const tap=free?target(e):null;
+   if(sighting)return;
+   if(tap?.rail&&tap.kind==='landing'&&state.mode==='top'&&!orbitFinger){
+     e.preventDefault();e.currentTarget.setPointerCapture(e.pointerId);
+     sighting={id:e.pointerId,x:e.clientX,y:e.clientY,width:viewport?.width||innerWidth,
+       height:viewport?.height||innerHeight,tree:state.tree,level:state.band,
+       press:state.time,first:tap.band,band:tap.band,cancel:false};
+     return
+   }
+   if(free&&stage.dataset.spatial==='true'&&(finger||e.clientX-(viewport?.left||0)>(viewport?.width||innerWidth)*.5)&&!orbitFinger){
+     e.preventDefault();e.currentTarget.setPointerCapture(e.pointerId);
+     orbitFinger={id:e.pointerId,x:e.clientX,y:e.clientY,width:viewport?.width||innerWidth,
+       height:viewport?.height||innerHeight,dragged:false,tap};
+     return
+   }
+   if(finger){
+     if(tap&&finger.id!==e.pointerId){e.preventDefault();touchTarget(tap)}
+     return
+   }
+   const r=stick.getBoundingClientRect();
+   e.preventDefault();e.currentTarget.setPointerCapture(e.pointerId);
+   finger={id:e.pointerId,tap,free,pressed:state.time,dragged:false,fast:false,x:free?e.clientX:r.left+r.width*.5,y:free?e.clientY:r.top+r.height*.5,r:r.width*.29};
+   move(e)
+ }
+ function restTurntable(){
+   turnFinger=null;pet.spinAt=stillView.matches?Infinity:pet.time+1.79
+ }
+ for(const el of [stick,$('game')]){
+   el.onpointerdown=e=>grab(e,el!==stick);el.onpointermove=move;
+   el.onpointerup=e=>{
+     if(turnFinger?.id===e.pointerId){restTurntable();return}
+     if(sighting?.id===e.pointerId){
+       const a=sighting;sighting=null;state.aimBand=null;
+       if(!a.cancel&&mode==='play'&&state.mode==='top'&&a.tree===state.tree&&state.band===a.level)
+         touchTarget({kind:'landing',band:a.band});
+       return
+     }
+     if(orbitFinger?.id===e.pointerId){
+       const drag=orbitFinger;orbitFinger=null;
+       if(!drag.dragged)touchTarget(drag.tap);return
+     }
+     if(finger?.id!==e.pointerId)return;
+     const tap=!finger.free&&!finger.dragged&&state.time-finger.pressed<.24&&mode==='play'&&
+       (state.mode==='walk'||Trail.inDen(state));
+     const o=finger.tap;center();
+     if(tap){
+       if(state.time-lastStickTap<=.34){lastStickTap=-1;trigger('duck')}
+       else lastStickTap=state.time;
+       return
+     }
+     lastStickTap=-1;touchTarget(o)
+   };
+   el.onlostpointercapture=el.onpointercancel=e=>{
+     if(turnFinger?.id===e.pointerId)restTurntable();
+     if(sighting?.id===e.pointerId){sighting=null;state.aimBand=null}
+     if(orbitFinger?.id===e.pointerId)orbitFinger=null;if(finger?.id===e.pointerId){center();lastStickTap=-1}}
+ }
+ for(const [el,k] of [[act,'act'],[$('leap'),'jump'],[$('drop'),'drop'],[$('branch'),'branch']]){
+   el.onpointerdown=e=>{
+     if(e.button!==0)return;
+     e.preventDefault();el.setPointerCapture(e.pointerId);
+     if(el===act)held=e.pointerId;
+     if(k==='jump')pressJump(e.pointerId);else trigger(k)
+   };
+   el.onpointerup=e=>{if(held===e.pointerId)held=null;if(k==='jump')endJump(e.pointerId)};
+   el.onpointercancel=el.onlostpointercapture=e=>{
+     if(held===e.pointerId)held=null;
+     if(k==='jump')endJump(e.pointerId,true)
+   };
+   el.onclick=e=>{if(e.detail===0)trigger(k)};
+ }
+ document.addEventListener('keydown',e=>{
+   if(mode==='play'&&audio?.state!=='running')unlock();
+   const k=e.code;
+   if(k==='KeyH'&&!e.repeat&&mode==='play'){visit();return}
+   if(mode==='nest'){
+     if(k==='Tab'){
+       const first=pet.nap?$('leaveNest'):pet.portrait?$('sleep'):$('album');
+       if((e.shiftKey&&document.activeElement===first)||(!e.shiftKey&&document.activeElement===$('leaveNest'))){
+         e.preventDefault();(e.shiftKey?$('leaveNest'):first).focus()
+       }
+     }
+     if((pet.exhibit||pet.portrait)&&['ArrowRight','ArrowLeft'].includes(k)){
+       e.preventDefault();pet.turntable+=k==='ArrowRight'?.2:-.2;restTurntable()
+     }
+     if(!e.repeat&&['Escape','KeyH','KeyP'].includes(k))leaveNest();
+     return
+   }
+   if(k==='Tab'&&!sheet.hidden){
+     const nodes=[...sheet.querySelectorAll('button:not([hidden])')].filter(n=>!n.closest?.('[hidden]'));
+     if((e.shiftKey&&document.activeElement===nodes[0])||(!e.shiftKey&&document.activeElement===nodes.at(-1))){
+       e.preventDefault();nodes[e.shiftKey?nodes.length-1:0].focus()
+     }return
+   }
+   if(k==='Escape'||k==='KeyP'||k==='KeyM'){
+     if(!e.repeat){
+       if(mode==='play'){if(k==='KeyM')overview();else pause()}
+       else if(['pause','map','reset','album','backup','restore'].includes(mode))resume();
+       else if(mode==='help')home()
+     }return
+   }
+   if(e.target.closest?.('button,a')&&(k==='Enter'||(k==='Space'&&mode!=='play')))return;
+   if(k==='Enter'&&mode==='title'){start();return}
+   if(mode!=='play')return;
+   if(/^(Digit|Numpad)[123]$/.test(k)&&Trail.readyBranch(state)>=0){
+     e.preventDefault();
+     if(!e.repeat&&!Trail.jumpTo(state,Number(k.at(-1))-1,event))say('Dieser Ast liegt zu hoch.',1.4);
+     hud();return
+   }
+   if(['ArrowLeft','ArrowRight','ArrowUp','ArrowDown','KeyW','KeyS','KeyA','KeyD','KeyE','Space','KeyC','KeyQ','KeyR','KeyK','KeyJ','KeyF','ShiftLeft','ShiftRight'].includes(k)){
+     e.preventDefault();if(e.repeat||state.transit)return;
+     keys.add(k);
+     const action={KeyQ:'roof',KeyE:'act',KeyC:'duck',KeyR:'pace',KeyK:'groom',KeyJ:'branch',KeyF:'drop'}[k];
+     if(k==='Space')pressJump(k);
+     else if(action)trigger(action);
+     else if(state.mode==='fork'){
+       if(k==='KeyA'||k==='ArrowLeft')Trail.choose(state,-1,event);
+       if(k==='KeyD'||k==='ArrowRight')Trail.choose(state,1,event)
+     }
+   }
+ });
+ document.addEventListener('keyup',e=>{keys.delete(e.code);if(e.code==='Space')endJump('Space')});
+ function orientation(){
+   last=0;acc=0;
+   if(blocked()){
+     clear();pause();
+     if(audio?.state==='running')audio.suspend?.().catch(()=>{});
+     return
+   }
+   redraw=true;
+   if(requested&&loaded)start()
+ }
+ document.addEventListener('visibilitychange',orientation);
+ window.addEventListener('portraitchange',orientation);
+ // Unlock the sound bed on the first direct gesture after opening the game.
+ document.addEventListener('pointerdown',()=>{
+   if(mode==='play'&&audio?.state!=='running')unlock()
+ },{once:true,capture:true});
+ window.addEventListener('pageshow',e=>{
+   if(e.persisted){enabled=get()==='on';soundUI();ambience();if(mode==='title'){previousSave=undefined;save=Trail.load(storage);book=Trail.readNest(storage);home()}}
+ });
+ window.addEventListener('pagehide',pause);window.addEventListener('blur',pause);
+ window.addEventListener('resize',()=>{redraw=true});
+ function tick(t){
+   requestAnimationFrame(tick);
+   if(blocked()){last=0;return}
+   if(requested&&!loaded)loading();
+   samplePad();
+   const dt=last?Math.min(.1,(t-last)/1000):0;last=t;wall+=dt;
+   if((mode==='play'||mode==='nest')&&dt)Scene.frameTime?.(dt);
+   if(mode==='nest'){
+     if(Trail.visit(state,pet,dt)){
+       write();nestInfo('Guten Morgen! Die Vögel sind schon wach.');
+       tone(1380,2120,.32,.022);tone(1620,2060,.19,.021,.22)
+     }
+     Scene.draw(pet,wall);redraw=false;return
+   }
+   if(mode==='album')return;
+   if(mode==='play'){
+     acc+=dt;
+     const i=input();
+     if(sighting)preview();
+     if(orbitFinger?.dragged)state.orbit.hold=1.28;
+     while(acc>=1/120&&mode==='play'){acc-=1/120;Trail.step(state,1/120,i,event)}
+     if(state.camera!==distances[cameraId]){
+       const diff=distances[cameraId]-state.camera;
+       state.camera+=Math.abs(diff)<.0002?diff:diff*(1-Math.exp(-dt*6))
+     }
+     if(state.time>=nextWater){ambience();nextWater=state.time+.35}
+     if((state.mode==='den'&&state.den.id===1)&&state.time>=nextDrip){
+       const note=475+Math.random()*165;
+       tone(note,note*2.35,.107,.013);
+       tone(note*1.18,note*1.8,.26,.004,.08);
+       nextDrip=state.time+.93+Math.random()*1.34
+     }
+     if(state.time>=stepClock){
+       if(state.speed>.2&&!state.h&&(state.mode==='walk'||state.mode==='water'||state.mode==='link'||state.mode==='roof'||Trail.inDen(state))){
+         const wood=state.mode==='water'||state.mode==='link'||state.den?.id===0||Math.abs(state.z-Trail.OVER)<=3.1;
+         if((state.mode==='den'&&state.den.id===1)){
+           rustle(.042,0,.19,2410);
+           rustle(.027,.043,.15,3510)
+         }
+         tone(wood?158:105,64,.082,state.duck?.008:.017);
+         rustle(state.duck?.016:wood?.021:.033,0,.099,(wood?453:921)+Math.random()*439);
+         if(state.speed>2.45)rustle(.018,.056,.091,1400);Scene.emit('step')
+       }
+       if(state.groom>.5&&state.groom<1.78)rustle(.046,0,.1,2020)
+       if((state.mode==='climb'||state.mode==='top')&&state.speed>.2)tone(210,108,.105,.032);
+       stepClock=state.time+(state.groom?.163:Math.min(.46,.529/Math.max(.7,state.speed)))
+     }
+     if(state.time>=nextSave&&state.status==='play'){
+       if(state.walk>0||state.tree||state.mode==='water')write();else keepBook();
+       nextSave=state.time+2
+     }
+     // Input events update immediately. Static text needs at most 30 updates/sec.
+     if(state.time>=nextHud||state.charging){hud();nextHud=state.time+1/30}
+   }
+   if(state&&(redraw||mode==='play')){Scene.draw(state,wall);redraw=false}
+ }
+ Scene.ready.then(()=>{loaded=true;$('model').hidden=stage.dataset.spatial!=='true';if(requested&&!blocked())start()}).catch(()=>{
+   requested=false;error=true;dialog('error','Sammy Waldlauf · V01','Wald nicht geladen','<p>Ein Bild fehlt. Prüfe deine Verbindung und lade das Spiel erneut.</p>','Neu laden')
+ });
+ home();
+ if(location.hash==='#spielen'){
+   history.replaceState(null,'',location.pathname+location.search);
+   requested=true;loading()
+ }
+ requestAnimationFrame(tick);
+})();

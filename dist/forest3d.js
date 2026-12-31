@@ -1,0 +1,123 @@
+import {Mesh,U,add} from './mesh.js';
+import {textures} from './light.js';
+import {moving} from './moving.js';
+import {camera} from './follow.js';
+import {renderer} from './renderer.js';
+import {targets,hit,marks} from './targets.js';
+import {mapView} from './map.js';
+import {clamp} from './trail.js';
+
+function createScene(){
+ const canvas=document.getElementById('game'),surface=document.createElement('canvas');
+ const gl=surface.getContext('webgl2',{alpha:false,antialias:true,depth:true,powerPreference:'high-performance'});
+ let fallback,progress=0;
+ const legacy=async()=>{
+   fallback=(await import('./scene.js')).Scene;
+   await fallback.ready;return fallback
+ };
+ if(!gl)return new Proxy({ready:legacy(),reset(){fallback?.reset()}},{get:(obj,key)=>obj[key]??fallback?.[key]});
+ const ctx=canvas.getContext('2d',{alpha:true}),map=mapView(document.getElementById('radar'));
+ const compact=(navigator.deviceMemory||8)<=4;
+ const reduce=matchMedia('(prefers-reduced-motion: reduce)').matches;
+ const actors=new Mesh(compact?34000:56000);
+ const ceiling=compact?460000:890000;
+ let render,frame=null,points=[],effects=[],lastPick,previous=0,budget=ceiling;
+ let fine=!compact;
+ let estimate=1/60,samples=0,images,current;
+ surface.id='glForest';surface.setAttribute('aria-hidden','true');
+ canvas.before(surface);
+ const ready=Promise.all(textures.map(path=>new Promise((resolve,reject)=>{
+   const image=new Image();
+   image.decoding='async';
+   image.onload=()=>{image.onload=image.onerror=null;progress+=10;resolve(image)};image.onerror=reject;image.src=path
+ }))).then(data=>{
+   images=data;render=renderer(gl,data);progress=100;
+   document.getElementById('stage').dataset.spatial='true'
+ }).catch(error=>{
+   console.warn('3D-Wald nicht verfügbar',error);
+   images=null;surface.remove();return legacy()
+ });
+ surface.addEventListener('webglcontextlost',event=>{
+   event.preventDefault();render=null;
+   if(document.getElementById('stage').dataset.state==='play')document.getElementById('pause').click()
+ });
+ surface.addEventListener('webglcontextrestored',()=>{
+   render=renderer(gl,images);frame=null;
+   if(current)draw(current)
+ });
+ function frameTime(dt){
+   if(fallback)return fallback.frameTime(dt);
+   if(dt<=0||dt>.11)return;
+   estimate+=(dt-estimate)*.066;
+   // Drop secondary hairs and distant particles first. Allow plenty
+   // of headroom before bringing them back to avoid oscillation.
+   if(++samples<(estimate>.035?28:96))return;
+   samples=0;
+   if(estimate>.03){
+     if(fine){fine=false;return}
+     budget=Math.max(246000,Math.floor(budget*.76))
+   }else if(estimate<.0183){
+     if(budget===ceiling)fine=true;
+     else budget=Math.min(ceiling,Math.ceil(budget*1.18))
+   }
+ }
+ function draw(s,time){
+   if(fallback)return fallback.draw(s,time);
+   if(!s||!render)return;
+   current=s;
+   const view=globalThis.portraitView;
+   const w=view?.width||innerWidth,h=view?.height||innerHeight;
+   const scale=Math.min(devicePixelRatio||1,Math.sqrt(budget/(w*h)),2);
+   const W=Math.round(w*scale),H=Math.round(h*scale);
+   if(surface.width!==W||surface.height!==H){surface.width=W;surface.height=H}
+   // Keep the text, targeting dots and pickup marks sharp. Reallocating
+   // the 3D framebuffer should never clear the touch layer.
+   const pixel=Math.min(devicePixelRatio||1,Math.sqrt(ceiling/(w*h)),2);
+   const cw=Math.round(w*pixel),ch=Math.round(h*pixel);
+   if(canvas.width!==cw||canvas.height!==ch){
+     canvas.width=cw;canvas.height=ch;ctx.setTransform(cw/w,0,0,ch/h,0,0)
+   }
+   const dt=clamp(s.time-previous,0,.1);previous=s.time;
+   if(!frame||dt>0||frame.aspect!==w/h||!!frame.room!==(s.mode==='nest')){
+     frame=camera(s,w/h,frame,dt);frame.aspect=w/h
+   }
+   while(effects.length&&s.time-effects[0].time>=.82)effects.shift();
+   const nearby=moving(actors.clear(),s,frame,fine,effects);
+   render(frame,actors,s);
+   if(frame.room){
+     ctx.clearRect(0,0,w,h);
+     points=s.portrait?[]:targets(s,frame,w,h,nearby);
+     return
+   }
+   points=targets(s,frame,w,h,nearby);
+   marks(ctx,frame,w,h,points,s);map.radar(s)
+ }
+ function burst(p,color){
+   if(reduce||!frame)return;
+   if(effects.length>=7)effects.shift();
+   effects.push({p,time:frame.time,color})
+ }
+ return {ready,get progress(){return fallback?.progress??progress},frameTime,draw,
+   reset(){
+     if(fallback)return fallback.reset();
+     frame=lastPick=current=null;points=[];effects=[];previous=0;map.clear()
+   },
+   pick(x,y){
+     if(fallback)return fallback.pick(x,y);
+     lastPick=hit(points,x,y);return lastPick?.item
+   },
+   atLog:(x,y)=>fallback?.atLog(x,y),atBranch:(x,y)=>fallback?.atBranch(x,y),
+   emit(kind){
+     if(fallback)return fallback.emit(kind);
+     if(!frame)return;
+     if(['land','scratch'].includes(kind))burst(add(frame.body.origin,U,.08),0xb7854e);
+     if(['nut','secret','high','gold','dig','hammer','curio'].includes(kind))burst(frame.hero,0xffdc71)
+   },
+   stir(item){
+     if(fallback)return fallback.stir(item);
+     if(!lastPick||!['cap','meadow'].includes(item.kind))return false;
+     burst(lastPick.p,item.kind==='cap'?0x71ffea:0xffe890);return true
+   }
+ }
+}
+export const Scene=createScene();
