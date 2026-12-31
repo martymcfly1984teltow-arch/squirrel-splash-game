@@ -193,7 +193,14 @@ function fallingLeaves(m,s,frame,detail){
      if(distance(p,c)>8||distance(p,frame.eye)<1.17)continue;
      const a=[cos(angle),0,sin(angle)],v=unit([sin(angle),.65*sin(t*5+phase),-cos(angle)]);
      const color=phase>4?0xbb7323:phase<2?0xd7b732:0x9ca43e;
-     m.ell(p,[.04,.008,.086],color,M.wing,6,a,cross(v,a),v)
+     // Roll around the midrib as the leaf settles through the canopy.
+     const roll=1.27*sin(phase+2.35*t),w=add(times(a,cos(roll)),cross(v,a),sin(roll)),n=cross(v,w);
+     const o=m.vertex(add(p,v,-.081),n,color,0,0,M.wing);
+     m.vertex(add(p,w,-.035),unit(add(n,w,-.44)),color,0,0,M.wing);
+     m.vertex(add(p,n,.014),n,0xecc662,0,0,M.wing);
+     m.vertex(add(p,w,.036),unit(add(n,w,.44)),color,0,0,M.wing);
+     m.vertex(add(add(p,n,.01),v,.083),n,color,0,0,M.wing);
+     m.tri(o,o+1,o+2);m.tri(o,o+2,o+3);m.tri(o+1,o+4,o+2);m.tri(o+2,o+4,o+3)
    }
  }
  if(rain>.01){

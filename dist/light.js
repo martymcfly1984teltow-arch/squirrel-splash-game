@@ -29,6 +29,13 @@ void main(){
    float flutter=sin(5.1*time+6.*P.x+2.7*P.z)+.4*sin(11.*time+4.*P.y);
    P.xz+=vec2(.0037,.0024)*guard*skyState.w*flutter;
  }
+ if(kind==30){
+   vec3 delta=P-hero+vec3(0.,.27,0.);
+   float pressure=(1.-smoothstep(.15,.64,length(delta)))*uv.y;
+   float air=sin(2.12*time+P.z*1.14+P.x*.66);
+   P.xz+=delta.xz*.61*pressure+skyState.w*uv.y*vec2(.048,.026)*air;
+   P.y-=.107*pressure;
+ }
  if(kind==4||kind==21||kind==5){
    float breeze=sin(time*1.9+P.z*.7+P.x*.33);
    float touch=1.-smoothstep(.0,.86,distance(hero,P));
@@ -84,6 +91,11 @@ void main(){
  float beam=pow(max(0.,dot(-v,sun)),6.);
  float rain=skyState.x,fog=skyState.y,dusk=skyState.z;
  bool home=skyState.w<0.;
+ if(kind==29){
+   float glow=(.915+.046*sin(2.77*time)+.018*sin(7.13*time))*(home?.921+.079*max(0.,dot(n,v)):1.);
+   if(home)glow*=1.-.53*clamp(-skyState.w-1.,0.,1.);
+   outColor=vec4(C*glow+vec3(.11,.055,.008)*max(.0,dot(n,v)),1.);return;
+ }
  if(kind==9){
    vec3 tint=mix(sky(-v),vec3(.87,.902,.814),.46*fog*(1.-.72*smoothstep(8.,13.,hero.y)))+beam*vec3(.21,.17,.078);
    tint=mix(tint,vec3(.54,.635,.67),.65*rain);
@@ -91,16 +103,17 @@ void main(){
  }
  if(kind==27){
    vec3 windowColor=texture(forest,vec2(uv.x,1.-uv.y)).rgb;
-   vec3 windowLight=mix(windowColor*1.35+vec3(.18,.16,.09),vec3(.07,.101,.183),-skyState.w-1.);
+   vec3 windowLight=mix(windowColor*1.35+vec3(.18,.16,.09),vec3(.07,.101,.183),max(0.,-skyState.w-1.));
    outColor=vec4(windowLight*(1.-.77*dusk),1.);return;
  }
  bool animal=kind>=12&&kind<=18&&kind!=16;
  if(!home&&!animal && kind!=14 && kind!=20&&kind!=28){
+   if(gate.w<0.&&dist<2.77&&kind!=1&&kind!=16)discard;
    vec3 line=hero-eye;
    float along=dot(P-hero,normalize(line));
    // A trailing camera can pass inside the right bank oak while joining
    // the water route. Clip the wood behind the subject even at floor level.
-   if(twig.y< -40.&&(kind==26||kind==2||kind==10||kind==23||kind==24)){
+   if(gate.w>=0.&&twig.y< -40.&&(kind==26||kind==2||kind==10||kind==23||kind==24)){
      float center=length(cross(P-eye,normalize(line)));
      if(along<-.24&&(dist<1.38||center<mix(1.02,.66,smoothstep(-3.,-.3,along))))discard;
    }
@@ -131,7 +144,7 @@ void main(){
    if((kind==2||kind==3||kind==7||kind==6||kind==11||kind==10)&&length(line)>4.4&&dist<length(line)*.66)discard;
    float t=dot(P-eye,line)/max(dot(line,line),.001);
    bool slopeBehind=kind==1||kind==16;
-   if(!slopeBehind&&t>0.&&t<.96&&(kind<22||kind==26&&twig.y< -40.)&&length(line)>2.87&&!(twig.y>-40.&&kind==2)){
+   if(gate.w>=0.&&!slopeBehind&&t>0.&&t<.96&&(kind<22||kind==26&&twig.y< -40.)&&length(line)>2.87&&!(twig.y>-40.&&kind==2)){
      float radius=mix(.91,.42,t)+1.08*smoothstep(3.,7.,length(line));
      float k=distance(P,eye+t*line)/radius;
      if(k<1.&&hash(floor(gl_FragCoord.xy))>smoothstep(.55,1.,k))discard;
@@ -146,7 +159,9 @@ void main(){
    if(kind==3)q=vec2(.075+.071*sin(P.x*2.7+noise(P.xz*1.5)*5.),P.z*.4+P.y*.32+.21*noise(P.xz*1.7));
    albedo*=texture(dirt,q).rgb;
    if(kind==1){
-     float verge=smoothstep(.376,.475,abs(uv.x-.5));
+     float fleck=noise(P.xz*4.3+P.y);
+     float verge=smoothstep(.327,.492,abs(uv.x-.5)+.086*(fleck-.5));
+     albedo*=.935+.13*fleck;
      if(verge>.001){
        vec2 soil=vec2(.055+.044*sin(P.x*5.+3.*noise(P.xz)),P.z*.35+.46*P.y);
        vec3 earth=texture(dirt,soil+noise(P.xz*1.81+P.y)*.129).rgb;
@@ -172,6 +187,13 @@ void main(){
      b=mix(b,b*vec3(.84,1.02,.58)+vec3(.07,.1,.036),lichens*.72);
    }
    albedo*=b; rough=.22;
+ }else if(kind==30){
+   albedo*=(.36+.82*sqrt(max(.0,uv.y)))*(.86+.22*(1.-abs(uv.x*2.-1.)));
+   lambert=.32+.5*abs(dot(n,sun));
+ }else if(kind==31){
+   float cells=noise(P.xz*53.+P.y*26.);
+   albedo*=.71+.36*cells+.16*noise(P.xy*116.);
+   lambert=.36+.43*abs(dot(n,sun));
  }else if(kind==24){
    albedo*=.67+.55*noise(P.xz*56.+P.y);
    rough=.23;
@@ -197,7 +219,10 @@ void main(){
    }
  }else if(kind==7){
    vec3 b=texture(bark,uv).rgb;
-   albedo*=.57+.89*b.g;rough=.22;
+   float grain=noise(P.xz*26.+P.y*16.);
+   float patina=smoothstep(.5,.71,noise(P.xz*5.+P.y)*.78+.22*grain)*smoothstep(.04,.77,n.y);
+   albedo=mix(albedo*(.54+.81*b.g+.16*grain),vec3(.37,.445,.195)*(.64+.62*grain),patina*.84);
+   rough=.22;
  }else if(kind==8){
    // Undulating highlights on a slow current. The reflected forest
    // remains anchored to the water when the camera turns on the log.
@@ -241,7 +266,7 @@ void main(){
  if(kind==4)lighting+=vec3(.234,.227,.162)*key*(.26+beam)*smoothstep(.72,.93,1.6-uv.y);
  if(kind==1||kind==3||kind==7||kind==2||kind==26)
    lighting*=.87+.185*sunspot+.068*smoothstep(2.,11.,P.y);
- if(kind==5||kind==21||kind==25)
+ if(kind==5||kind==21||kind==25||kind==30)
    lighting+=vec3(.32,.36,.15)*key*(.26+.74*pow(max(0.,dot(-v,sun)),2.));
  lighting*=1.-inside*.35;
  lighting+=vec3(.23,.097,.022)*inside*(.55+.45*sin(P.y*.9+P.z));
@@ -306,10 +331,30 @@ void main(){
  if(kind==19)result=albedo*(.84+.29*lambert);
  result*=1.+rough*(noise(uv*230.)-.5);
  if(home){
-   float warmth=1.-smoothstep(.03,1.63,distance(P,vec3(.57,.31,.72)));
+   float warmth=1.-smoothstep(.03,1.49,distance(P,vec3(.57,.31,.72)));
    vec3 glow=vec3(1.,.51,.173)*warmth*(.166+.026*sin(time*2.7));
    float wake=-skyState.w-1.;
-   result=result*(vec3(1.09,.94,.78)+.14*warmth)+glow;
+   // Bounce light off the sill. The right-hand lamp and the woodland
+   // through the window have different colour temperatures.
+   vec3 toward=vec3(.672,1.755,-.397)-P;
+   float lamp=1./(1.+6.75*dot(toward,toward));
+   float window=1.-smoothstep(.12,1.,length((P.xy-vec2(-.21,1.57))+.2*vec2(1.,3.4)*(P.z+1.23)));
+   float side=max(0.,dot(n,normalize(vec3(-.69,.67,-.51))));
+   vec3 windowRim=vec3(.308,.276,.179)*rim*side;
+   if(animal){
+     result*=vec3(.95,.938,.876)+.082*warmth;
+     result+=windowRim+glow*.35;
+   }else{
+     float edge=1.-smoothstep(.61,1.99,abs(P.x));
+     float floorLight=1.-smoothstep(.65,1.98,P.z);
+     result*=vec3(.723,.734,.71)*(.52+.48*edge)*(.55+.45*floorLight);
+     result+=glow*.68;
+     result+=vec3(.104,.126,.087)*window*max(.18,side);
+   }
+   result+=lamp*vec3(.88,.464,.121)*(.88+.051*sin(time*2.77));
+   result+=vec3(.141,.138,.083)*window*(.19+.44*side)*(1.-wake);
+   if(kind==11)result*=.72+.28*smoothstep(.35,2.15,P.y);
+   if(kind==12||kind==18)result*=vec3(.86,.91,.94);
    if(kind==14)result=albedo;
    result=mix(result,result*vec3(.24,.30,.48)+glow*.84,wake);
    // Window light follows the shelf edge. For a close-up, shade the
@@ -322,7 +367,7 @@ void main(){
      float pool=1.-smoothstep(.42,1.76,length((P-hero)*vec3(.69,.86,1.)));
      if(animal){
        float edge=pow(1.-clamp(abs(dot(n,v)),0.,1.),2.)*max(0.,dot(n,normalize(vec3(-.69,.67,-.51))));
-       result=(result-glow*.83)*vec3(.77,.85,.9)+albedo*vec3(.056,.076,.094);
+       result=(result-glow*.27)*vec3(1.016,1.015,1.01)+albedo*vec3(.056,.076,.094);
        result+=edge*vec3(.31,.245,.144);
      }else{
        result*=mix(vec3(.4,.45,.48),vec3(.81,.8,.69),pool);
@@ -335,7 +380,15 @@ void main(){
      result+=lit*rim*vec3(.13,.11,.08);
      vec3 peak=max(result-.805,vec3(0.));result-=peak*peak/(.21+peak);
    }
+   vec3 hot=max(result-.805,vec3(0.));result-=hot*hot/(.193+hot);
    outColor=vec4(result,1.);return;
+ }
+ if(gate.w<0.){
+   vec3 lamp=gate.xyz+vec3(1.23,.264,-.36);
+   float falloff=1./(1.+8.*dot(P-lamp,P-lamp));
+   float spill=1.-smoothstep(.17,1.36,distance(P,gate.xyz));
+   result+=vec3(.84,.376,.064)*falloff*(.86+.044*sin(time*2.7));
+   result+=vec3(.72,.283,.048)*spill*(animal?.26:.367);
  }
  if(kind==28){outColor=vec4(C,1.);return;}
  float haze=1.-exp(-(.00268+.0031*rain+.0038*fog)*sq(max(0.,dist-4.1)));

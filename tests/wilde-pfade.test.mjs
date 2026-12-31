@@ -37,7 +37,7 @@ test('All 416 additional projected motion frames fit in their texture pages',asy
 
 test('Only Level 0 remains. Existing saves are isolated',async()=>{
  const html=await file('index.html');
- assert.match(html,/<title>Sammy Waldlauf V01<\/title>/);
+ assert.match(html,/<title>Sammy Waldlauf V02<\/title>/);
  assert.doesNotMatch(html,/level[123]|id="(?:pace|duck|skills|groom|toMap)"|\.\.\//);
  for(const id of ['drop','leap','branch','power','model'])assert.match(html,new RegExp('id="'+id+'"'));
  for(const name of ['cover.webp','props.webp','woodland.webp','dens.webp','sammy.js','water.wav','canopy.webp','brook.webp','bark.webp','cascade.webp']){
@@ -163,23 +163,25 @@ test('Once all ten treasures are home, the peaceful loop is completable at all s
 test('Controller responds to the new gestures and keys, cancels held jumps and completes Level 0',async()=>{
  const mem=storage(),routes=[],controller=(await file('game.js')).replace(/^import .*$/gm,'');
  mem.setItem('sammy-waldlauf.sound','off');mem.setItem('wald61.best','93');
- async function boot(){
+ async function boot({link='',reduced=true,menu=false,ready=Promise.resolve()}={}){
    let raf,s,clock=5;
    const pads=[],stirs=[],portraitView={left:0,blocked:false};
    const handlers={},nodes={},addEventListener=(k,cb)=>handlers[k]=cb;
    const el=id=>nodes[id]??={id,hidden:false,style:{},dataset:{},children:[],classList:{toggle(){}},focus(){},setAttribute(){},setPointerCapture(){},getBoundingClientRect:()=>({left:0,top:0,width:100,height:100}),querySelector(){return this},getContext:()=>({clearRect(){},drawImage(){}})};
-   const Scene={ready:Promise.resolve(),draw:v=>s=v,emit(){},reset(){},atBranch:(x,y)=>x===90&&y===35,atLog:(x,y)=>x===70&&y===42,
-      pick:x=>x===348?{kind:'landing',band:2,rail:true}:x===66?{kind:'sammy'}:x===62?{kind:'landing',band:0}:x===65?{kind:'hammer'}:x===77?Trail.trees[0]:x===45?Glade.meadows[0]:x===57?{kind:'height',band:1}:null,
+   const Scene={ready,draw:v=>s=v,emit(){},reset(){},atBranch:(x,y)=>x===90&&y===35,atLog:(x,y)=>x===70&&y===42,
+      pick:x=>x===97?{kind:'nest'}:x===348?{kind:'landing',band:2,rail:true}:x===66?{kind:'sammy'}:x===62?{kind:'landing',band:0}:x===65?{kind:'hammer'}:x===77?Trail.trees[0]:x===45?Glade.meadows[0]:x===57?{kind:'height',band:1}:null,
       stir:o=>{if(o.kind!=='meadow')return false;stirs.push(o);return true}
    };
-   runInNewContext(controller,{Trail,Backup,...Controls,Scene,navigator:{getGamepads:()=>pads},innerWidth:100,createForestProgress,forestStorage:()=>mem,matchMedia:()=>({matches:true}),
-     document:{getElementById:el,addEventListener},window:{addEventListener,portraitView},requestAnimationFrame:cb=>raf=cb,location:{replace:p=>routes.push(p)}});
+   el('stage').dataset.spatial='true';
+   runInNewContext(controller,{Trail,Backup,...Controls,Scene,navigator:{getGamepads:()=>pads},innerWidth:100,innerHeight:216,createForestProgress,forestStorage:()=>mem,matchMedia:q=>({matches:!q.includes('reduced-motion')||reduced}),
+     document:{getElementById:el,addEventListener},window:{addEventListener,portraitView},requestAnimationFrame:cb=>raf=cb,history:{replaceState(){}},location:{hash:link,pathname:'/',search:'',replace:p=>routes.push(p)}});
    await Promise.resolve();
    const frames=n=>{for(let i=0;i<n;i++)raf(clock+=1000/60)};
    const press=(code,on=true)=>handlers[on?'keydown':'keyup']({code,preventDefault(){},target:{}});
    const touch=(id,x,y,pid=1)=>el(id).onpointerdown({button:0,currentTarget:el(id),pointerId:pid,clientX:x,clientY:y,preventDefault(){}});
    const lift=(id,pid=1)=>el(id).onpointerup({pointerId:pid});
-   el('help').onclick();el('resume').onclick();frames(3);
+   if(!menu&&!link){el('stage').dataset.spatial='false';el('help').onclick();el('resume').onclick()}
+   frames(3);
    return {get s(){return s},el,frames,press,touch,lift,handlers,pads,stirs,portraitView}
  }
 
@@ -274,7 +276,12 @@ test('Controller responds to the new gestures and keys, cancels held jumps and c
  mem.setItem(Trail.SAVE,JSON.stringify(at(9,-1.23)));
  const c=await boot();
  c.touch('act',0,0);c.lift('act');c.frames(136);assert.equal(c.el('branch').hidden,false);assert.equal(c.s.mode,'top');
- c.touch('leap',1,1);c.lift('leap');c.frames(90);assert.equal(c.s.mode,'top');assert.equal(c.s.band,0);
+ c.touch('leap',1,1);c.lift('leap');c.frames(30);
+ const airborne=c.s,moment=airborne.elapsed;
+ assert.equal(airborne.mode,'swing');
+ c.el('supply').onclick();c.frames(9);assert.equal(c.s.mode,'nest');
+ assert.equal(airborne.elapsed,moment);
+ c.el('leaveNest').onclick();c.frames(61);assert.equal(c.s,airborne);assert.equal(c.s.mode,'top');assert.equal(c.s.band,0);
  c.press('KeyJ');c.press('KeyJ',false);c.frames(142);assert.equal(Trail.readyBranch(c.s),1);
  c.press('Space');c.press('Space',false);c.frames(98);assert.equal(c.s.band,1);assert.equal(c.s.tree.id,0);
  c.press('KeyE');c.press('KeyE',false);c.frames(183);assert.equal(c.s.mode,'walk');
@@ -408,7 +415,33 @@ test('Controller responds to the new gestures and keys, cancels held jumps and c
  b.touch('game',12,40,2);b.el('game').onpointermove({clientX:49,clientY:40,pointerId:2});b.lift('game',2);
  assert.ok(b.s.turntable>1);b.el('sleep').onclick();b.frames(3);assert.ok(b.s.groom>0);
  b.el('leaveNest').onclick();assert.equal(b.el('stage').dataset.state,'title');
- assert.equal(mem.getItem(Trail.SAVE),before);assert.deepEqual(routes,[])
+ assert.equal(mem.getItem(Trail.SAVE),before);assert.deepEqual(routes,[]);
+ // Direct title entry with reduced motion, then a swipe and tap at the door.
+ b.el('menuNest').onclick();b.frames(3);assert.equal(b.s.mode,'nest');assert.equal(b.s.outside,false);
+ b.el('porch').onclick();b.frames(2);assert.ok(b.s.outside);
+ b.touch('game',53,60,8);b.el('game').onpointermove({clientX:87,clientY:66,pointerId:8});
+ b.lift('game',8);assert.ok(b.s.outside&&b.s.outlook<0);
+ b.touch('game',53,60,7);b.el('game').onpointermove({clientX:53,clientY:96,pointerId:7});
+ b.lift('game',7);assert.ok(b.s.outside);
+ b.touch('game',50,40);b.lift('game');b.frames(2);assert.ok(!b.s.outside);
+ b.el('leaveNest').onclick();b.frames(3);assert.equal(b.s.z,18);
+ b.press('KeyH');b.press('KeyH',false);b.frames(3);assert.equal(b.s.mode,'nest');
+ b.press('KeyH');b.press('KeyH',false);b.frames(3);assert.equal(b.s.z,18);
+ const direct=await boot({link:'#zuhause',reduced:false});
+ assert.ok(direct.s.outside&&direct.s.entering);direct.frames(114);
+ assert.equal(direct.s.mode,'nest');assert.ok(!direct.s.outside);assert.equal(direct.s.fade,0);
+ direct.el('porch').onclick();direct.frames(3);assert.ok(!direct.s.entering);
+ direct.el('sleep').onclick();direct.frames(16);assert.ok(direct.s.entering&&direct.s.turnIn);
+ direct.el('sleep').onclick();direct.frames(20);assert.ok(!direct.s.outside);
+ direct.el('leaveNest').onclick();direct.frames(3);assert.equal(direct.s.z,18);
+ direct.touch('game',97,45);direct.lift('game');direct.frames(2);assert.equal(direct.s.mode,'nest');
+ assert.ok(direct.s.entering);direct.el('leaveNest').onclick();direct.frames(2);
+ assert.equal(direct.s.z,18);assert.equal(direct.el('veil').style.opacity,'0');
+ let release;
+ const delayed=await boot({menu:true,ready:new Promise(ok=>release=ok)});
+ delayed.el('menuNest').onclick();delayed.frames(2);
+ assert.match(delayed.el('start').textContent,/Zuhause lädt/);
+ release();await Promise.resolve();delayed.frames(2);assert.equal(delayed.s.mode,'nest')
 });
 
 test('The shoreline and log are both continuous walking routes, including the opposite bank',()=>{

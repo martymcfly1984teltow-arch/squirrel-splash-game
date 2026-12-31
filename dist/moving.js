@@ -1,6 +1,7 @@
 import * as T from './trail.js';
 import {MAT as M,add,sub,times,mix,U,unit,cross,random,TAU,distance} from './mesh.js';
-import {track,along,across,cachePoint,hammer,capPoint} from './forest.js';
+import {doorPanel} from './homestead.js';
+import {track,along,across,cachePoint,hammer,capPoint,homeTree} from './forest.js';
 import {collectionView,dust} from './cabinet.js';
 import {sammy} from './animal.js';
 import {discoveries,outdoors} from './undergrowth.js';
@@ -90,12 +91,18 @@ function patch(m,s,frame,o,done,detail,hands){
 }
 export function moving(m,s,frame,detail=true,effects=[]){
  const pick=[],p=frame.body.origin,time=s.time;
+ if(frame.porch){
+   doorPanel(m,homeTree,s.entering?s.doorTime:0);
+   sammy(m,s,frame.body,detail);
+   return pick
+ }
  if(frame.room){
    if(detail)dust(m,s);
    if(s.exhibit)collectionView(m,s);
    else sammy(m,s,frame.body,detail);
    return pick
  }
+ if(distance(p,homeTree.door)<18)doorPanel(m,homeTree,0);
  const hands=sammy(m,s,frame.body,detail);
  discoveries(m,s,frame,pick);
  outdoors(m,s,frame,detail,pick);

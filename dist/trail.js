@@ -346,7 +346,7 @@ function createBase(){
    azimuth:0,grip:0,gripTarget:0,traverse:0,rise:0,vista:0,perch:0,perched:false,launch:0,landed:false,impact:0,
    realm:'wild',creep:0,plant:0,groom:0,look:1,duck:false,crouch:0,align:null,
    paceId:1,rapid:0,den:null,denDir:1,crossed:0,band:2,arc:0,duration:0,
-   transit:null,bound:null,vault:null,crawl:false,regrip:0,still:0,poise:0,sway:0,lead:0,plume:0,plumeSpeed:0,openingPose:1,charging:false,charge:0,takeoff:0,
+   transit:null,bound:null,vault:null,crawl:false,regrip:0,still:0,poise:0,sway:0,lead:0,plume:0,plumeSpeed:0,bank:0,bankRate:0,compression:0,openingPose:1,charging:false,charge:0,takeoff:0,
    intent:null,holdStill:false,buffer:0,ladder:-1,
    flight:null,turn:0,entry:0,wait:0,dig:null,depth:0,elapsed:0,
    waterDir:1,pace:0,blend:0,bridge:false,pref:0,passed:false,shift:0,
@@ -1078,6 +1078,9 @@ function posture(s){
  }
  return low
 }
+function lerpPace(speed,forward){
+ return 16-3.8*smooth((speed-2.85)/2.4)+3.6*smooth(-forward)
+}
 function move(s,dt,i,emit){
  if(s.status!=='play')return;
  s.regrip=Math.max(0,s.regrip-dt);s.time+=dt;
@@ -1142,7 +1145,10 @@ function move(s,dt,i,emit){
  const swivel=.14+.86*smooth((forward+.71)/1.04);
  const pace=s.duck?1.19:i.analog&&!s.intent?mix(speeds[1],speeds[2],i.sprint?1:smooth((len-.81)/.19)):speeds[i.sprint?2:s.paceId];
  const v=Math.min(1,len)*swivel*pace/Math.max(1,Math.hypot(ax,az,az*bend));
- const ease=1-Math.exp(-dt*(ax||az?16:37));
+ // Ease into full speed. Keep a short stopping distance for a precise
+ // approach to a cache or the lip of a log.
+ const acceleration=ax||az?lerpPace(v,forward):34;
+ const ease=1-Math.exp(-dt*acceleration);
  s.vx=mix(s.vx,ax*v,ease);s.vz=mix(s.vz,az*v,ease);
  if(Math.abs(s.vx)<.02)s.vx=0;if(Math.abs(s.vz)<.02)s.vz=0;
  if(s.bound){
@@ -1250,6 +1256,14 @@ export function step(s,dt,i,emit){
  const counter=clamp(-s.spin*.041-s.traverse*.21,-.47,.47);
  s.plumeSpeed+=((counter-s.plume)*106-s.plumeSpeed*13.4)*dt;
  s.plume=clamp(s.plume+s.plumeSpeed*dt,-.59,.59);
+ // Lean the upper body into the turn while the pads stay planted. A
+ // critically damped response suppresses the kick of a rapid reversal.
+ const aimLean=s.mode==='walk'&&!s.bound&&!s.charging?
+   clamp(s.spin*s.speed*.06,-1,1):0;
+ s.bankRate+=((aimLean-s.bank)*277-32*s.bankRate)*dt;
+ s.bank=clamp(s.bank+s.bankRate*dt,-1,1);
+ const coil=s.charging?.51+.42*smooth(s.charge/CHARGE):0;
+ s.compression+=(coil-s.compression)*(1-Math.exp(-dt*(s.charging?18:26)));
  const turn=clamp(s.spin*dt,-abs,abs);
  s.yaw+=turn;
  if(abs<.002){s.yaw+=error;s.spin=0}

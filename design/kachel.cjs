@@ -1,7 +1,7 @@
-// Rebuild the install icons with node design/kachel.cjs 01. Only for artwork updates.
+// Rebuild the install icons with node design/kachel.cjs 02. Only for artwork updates.
 const {createCanvas,loadImage,GlobalFonts}=require('@napi-rs/canvas')
 const fs=require('node:fs')
-const version=process.argv[2]||'01'
+const version=process.argv[2]||'02'
 if(!/^[0-9]{2}$/.test(version)) throw Error('Bitte zweistellige Version verwenden')
 GlobalFonts.registerFromPath('dist/assets/ui.ttf','DM')
 async function build(){

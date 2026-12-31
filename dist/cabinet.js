@@ -137,6 +137,91 @@ function garland(m,r,a,b,drops,green){
  }
  m.tube(line,w,0xa16938,M.solid,5)
 }
+// The window and the interior use the same split twigs as the outer frame.
+// These details are baked into the static room once per change of inventory.
+function furnishings(m){
+ const r=random(42731),wood=[0xc78953,0xab6738,0xb87842,0xba824e];
+ // Sapwood ribs curve along the wall to the nest. A second, thinner
+ // shoot overlaps each rib, leaving an alcove for the two display shelves.
+ for(const side of [-1,1]){
+   const pt=(x,y,z)=>[x*side,y,z],q=[pt(1.17,-.18,.49),pt(1.21,.38,.04),pt(1.19,1.04,-.23),
+     pt(1.14,1.49,-.48),pt(.89,2.14,-.47),pt(.52,2.43,-.44),pt(.11,2.64,-.42)];
+   m.tube(q,[.241,.135,.123,.114,.092,.057,.032],0xffdfb8,M.bark,11);
+   m.tube([q[2],pt(1.02,1.38,-.565),pt(.61,1.54,-.891),pt(.51,1.72,-.99)],[.079,.054,.03,.014],0xe9b177,M.bark,8);
+   for(let j=0;j<20;j++){
+     const a=j/20*3.94,b=mix(q[2],q[4],j/21);
+     b[0]+=.09*cos(a);b[2]+=.133*sin(a);
+     leaf(m,b,unit([-side*(.35+r()*.54),-.33+.85*r(),.132]),Z,.037,.091+.134*r(),j%3?0x75943a:0xb8a444)
+   }
+   for(let j=0;j<3;j++){
+     const y=.32+.413*j;
+     const o=pt(.84,y,-.584);
+     const lip=[],sizes=[];
+     for(let i=0;i<18;i++){
+       const t=i/17,a=t*Math.PI;
+       lip.push(add(o,[.302*cos(a),-.021+.005*sin(4*a),.273*sin(a)]));sizes.push(.026+.004*cos(a*3));
+     }
+     m.tube(lip,sizes,0xedc086,M.bark,6);
+     for(const k of [-1,1]){
+       const top=add(o,[k*.196,-.016,.134]);
+       m.tube([add(o,[0,-.238,-.216]),add(top,[0,-.083,-.028]),top],[.035,.037,.017],0xd39562,M.wood,6)
+     }
+   }
+ }
+ // Casement, little sill and glossy young shoots.
+ const win=[-.21,1.57,-1.043];
+ for(let j=0;j<2;j++){
+   const d=j?X:U;
+   m.tube([add(win,d,-.51),add(win,[.008,-.012,.025]),add(win,d,.51)],[.036,.022,.028],0xc98743,M.wood,7)
+ }
+ m.ell([-.21,1.037,-1.01],[.56,.055,.17],0xffc777,M.wood,19);
+ for(let i=0;i<12;i++){
+   const a=i/12*TAU,b=[-.21+.525*cos(a),1.57+.518*sin(a),-.995];
+   m.ell(b,[.016,.017,.013],0xdc9848,M.gold,6)
+ }
+ // A lamp made from an acorn cup hanging by a twisted cord.
+ const lamp=[.672,1.755,-.397];
+ for(const j of [-1,1]){
+   const q=[];
+   for(let i=0;i<=18;i++)q.push(add(lamp,[.007*j*sin(1.47*i),.11+i*.055,.007*j*cos(1.47*i)]));
+   m.tube(q,q.map(()=>.007),j<0?0xc39453:0xa67842,M.wood,4)
+ }
+ m.ell(lamp,[.104,.146,.11],0xffda73,M.amber,16);
+ m.ell(add(lamp,U,.113),[.135,.083,.135],0xe3aa64,M.bark,14);
+ for(let j=0;j<9;j++){
+   const a=TAU*j/9,d=[cos(a),0,sin(a)];
+   m.tube([add(add(lamp,d,.097),U,.104),add(lamp,d,.119),add(lamp,U,-.16)],[.008,.007,.012],0xb77637,M.wood,5);
+   m.ell(add(add(lamp,d,.112),U,.113),[.023,.022,.024],0xd68532,M.gold,6)
+ }
+ // Weave a shallow basket around the acorn pile. Each strand alternates
+ // over and under the stakes instead of occupying the same radius.
+ for(let j=0;j<6;j++){
+   const pts=[],rad=[];
+   for(let i=0;i<=56;i++){
+     const a=TAU*i/56,d=.182+.008*j+.008*cos(7*a+j*Math.PI);
+     pts.push([-.47+d*cos(a),.066+j*.021+.004*sin(a*7),.68+d*sin(a)]);rad.push(.0128)
+   }
+   m.tube(pts,rad,j%2?0xd79449:0xffc771,M.wood,5)
+ }
+ for(let i=0;i<14;i++){
+   const a=TAU*i/14,u=cos(a),v=sin(a);
+   m.tube([[-.47+.167*u,.021,.68+.167*v],[-.47+.228*u,.177,.68+.228*v]],[.012,.009],0xc68a47,M.wood,5)
+ }
+ // An uneven ring of soft dried grass and down runs along the inner wall.
+ for(let i=0;i<228;i++){
+   const a=i*2.399,q=.52+.19*r(),d=[cos(a),0,sin(a)];
+   const o=[cos(a)*q,.104+.061*r(),.062+sin(a)*q*.83];
+   const tip=add(add(o,d,.064+.064*r()),U,.039+.052*r());
+   leaf(m,o,unit(sub(tip,o)),U,.01,.093+.05*r(),i%4?0xcfa45e:0xf9dd99)
+ }
+ // Quarter-sawn floorboards fill the foreground up to the lens.
+ for(let j=-6;j<=6;j++){
+   const x=j*.323;
+   m.grid(4,8,(u,v)=>m.vertex([x+(u-.5)*.319,-.036+.006*sin(j*6.66)-.003*cos(u*TAU),v*2.61+.28],
+     U,wood[Math.abs(j)%4],.328*j+v,u*.77,M.wood));
+   for(const z of [1.32,1.37,2.29])m.ell([x+.124,-.031,z],[.009,.007,.009],0x542a18,M.solid,6)
+ }
+}
 export function cupboard(m,s){
  const r=random(408),p=[-.21,1.57,-1.23],n=stock(s);
  const amount=curios.filter(o=>owns(s,o)).length;
@@ -150,7 +235,8 @@ export function cupboard(m,s){
  // Forest panorama visible beyond the rim. Different depths give parallax.
  m.grid(16,12,(u,v)=>m.vertex([(u-.5)*7,v*6-1,-4.1],Z,0xeafabe,u,v,27));
  for(let j=0;j<12;j++){
-   const x=r()*4-2,z=-3.88+r()*1.05;
+   let x=r()*4-2;const z=-3.88+r()*1.05;
+   if(x>-.89&&x<.49)x=x>-.21?.47+r()*.45:-.92-r()*.45;
    m.tube([[x,0,z],[x+.07,1.88,z],[x-.15,4,z]],[.16,.098,.086],0xefd194,M.bark,7);
    for(let i=0;i<12;i++){
      const y=1.2+r()*2.2;
@@ -163,11 +249,12 @@ export function cupboard(m,s){
    leaf(m,[p[0]+.64*cos(a),p[1]+.64*sin(a),-1.026],unit([cos(a+.83),sin(a+.83),.2]),Z,.043,.15,i%2?0x819944:0x607a35)
  }
  // A moss floor with tiny bark chips and an actual interwoven rim.
- m.ell([0,-.16,.12],[2.25,.148,2.28],0x966438,M.stone,24);
+ furnishings(m);
+ m.ell([0,-.24,.12],[2.25,.148,2.28],0x63442d,M.stone,24);
  const moss=[0x67732c,0x465929,0x71832f,0x657934,0x8a932e];
  for(let j=0;j<78;j++){
    const a=j*2.4,t=.65+r()*.54;
-   m.ell([cos(a)*t,-.021,.18+sin(a)*t],[.116+r()*.21,.074+r()*.061,.125],moss[j%5],M.stone,8)
+   m.ell([cos(a)*t,-.021,.18+sin(a)*t],[.116+r()*.21,.074+r()*.061,.125],moss[j%5],M.velour,8)
  }
  for(let j=0;j<13;j++){
    const pts=[],rad=[];
@@ -178,7 +265,7 @@ export function cupboard(m,s){
    }
    m.tube(pts,rad,j%3?0xe7a852:0xffd796,M.bark,6)
  }
- m.ell([0,.035,.068],[.674,.071,.556],0x8c972e,M.stone,18);
+ m.ell([0,.035,.068],[.674,.071,.556],0x8c972e,M.velour,18);
  for(let j=0;j<280;j++){
    const a=r()*TAU,q=Math.sqrt(r())*.77;
    const o=[cos(a)*q,.081+.095*q*r(),.067+sin(a)*q*.81];
@@ -221,16 +308,16 @@ export function cupboard(m,s){
  // Build the pile in widening rows. Full stores have a second layer.
  for(let i=0;i<Math.min(n,26);i++){
    const t=i%13,a=t*2.4+.98*Math.floor(i/13),v=Math.sqrt(t)*.047;
-   const q=[-.47+v*cos(a),.108+Math.floor(i/13)*.111+.032*sin(i*.88)+.047*(1-v/.17),.68+v*sin(a)];
+   const q=[-.47+v*cos(a),.142+Math.floor(i/13)*.111+.032*sin(i*.88)+.047*(1-v/.17),.68+v*sin(a)];
    const up=unit([.77*sin(i*7.77),1,.71*cos(i*2.26)]),u=cross(up,Z),v1=unit(u),v2=cross(v1,up);
    m.ell(q,[.052,.074,.053],i%3?0xc57928:0xdb9331,M.gold,10,v1,up,v2);
    m.ell(add(q,up,.049),[.062,.037,.063],0x854518,M.wood,10,v1,up,v2);
    m.tube([add(q,up,.072),add(q,up,.11)],[.012,.008],0xe8a04a,M.wood,5)
  }
  for(let j=0;j<4;j++){
-   const q=[.39+j*.079,.138,.66+.087*cos(j*2.1)],h=.054+r()*.146;
+   const q=[.47+j*.068,.12,.622+.076*cos(j*2.1)],h=.054+r()*.146;
    m.tube([q,add(q,U,h)],[.015,.009],0xffe290,M.solid,6);
-   m.ell(add(q,U,h),[.055,.043,.053],j===2?0xffec93:0xffb84e,M.light,9)
+   m.ell(add(q,U,h),[.056,.039,.056],j===2?0xffefb8:0xff9a42,M.amber,11)
  }
  return m
 }

@@ -78,12 +78,13 @@ function createScene(){
      canvas.width=cw;canvas.height=ch;ctx.setTransform(cw/w,0,0,ch/h,0,0)
    }
    const dt=clamp(s.time-previous,0,.1);previous=s.time;
-   if(!frame||dt>0||frame.aspect!==w/h||!!frame.room!==(s.mode==='nest')){
+   if(!frame||dt>0||frame.aspect!==w/h||!!frame.room!==(s.mode==='nest'&&!s.outside)||!!frame.porch!==!!s.outside){
      frame=camera(s,w/h,frame,dt);frame.aspect=w/h
    }
    while(effects.length&&s.time-effects[0].time>=.82)effects.shift();
    const nearby=moving(actors.clear(),s,frame,fine,effects);
    render(frame,actors,s);
+   if(frame.porch){points=[];ctx.clearRect(0,0,w,h);return}
    if(frame.room){
      ctx.clearRect(0,0,w,h);
      points=s.portrait?[]:targets(s,frame,w,h,nearby);

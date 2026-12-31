@@ -20,7 +20,7 @@ export function targets(s,frame,w,h,nearby){
    list.push({x,y,px:q.x,py:q.y,rx:width,ry:label?22:r,p,label,item,priority})
  }
  if(frame.room){
-   if(!s.nap&&!s.exhibit){
+   if(!s.nap&&!s.exhibit&&!s.portrait){
      for(const item of T.collection(s))offer(add(seatOf(item),U,.097),item,'',25,1)
    }
    return list
@@ -98,11 +98,13 @@ export function targets(s,frame,w,h,nearby){
        offer(add(base(t),U,1.33),t,'↑',33,5,true);
        for(const y of [.36,.81,1.79,2.32])offer(add(base(t),U,y),t,'',26,2)
      }
-     if((s.z>T.LENGTH-12.5||s.z<3.8)&&!s.intent){
+     if(s.z>T.LENGTH-15.35||s.z<3.8){
        const screen=point(threshold);
-       if(screen&&screen.depth>1&&screen.x>0&&screen.x<w){
-         offer(add(threshold,U,1.15),{kind:'nest'},'Kobel',28,5,true);
-         offer(threshold,{kind:'nest'},'',30,4)
+       if(screen&&screen.depth>1&&screen.x>-w*.08&&screen.x<w*1.08){
+         offer(add(threshold,U,1.36),{kind:'nest'},'Kobel',32,6,true);
+         for(const height of [-.69,0,.68,1.83]){
+           offer(add(threshold,U,height),{kind:'nest'},'',T.clamp(h*.5/screen.depth,31,74),5)
+         }
        }
      }
      if(T.choice(s)){

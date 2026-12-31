@@ -1,6 +1,6 @@
 import {matrix,interpolateAxes} from './camera-math.js';
 import * as T from './trail.js';
-import {track,base,across,along,limb,airPoint,trunkAt,trunkWidth} from './forest.js';
+import {homeTree,track,base,across,along,limb,airPoint,trunkAt,trunkWidth} from './forest.js';
 import {U,add,sub,times,unit,cross,mix,distance,dot} from './mesh.js';
 
 const {max,min,abs,sin,cos,PI}=Math,{smooth,clamp}=T;
@@ -146,7 +146,31 @@ export function pose(s){
  const body={origin,x,y,z,tree,air,angle,load,scale,arcTime,pivot,twig};
  return s.transfer?handOver(body,s.transfer,(s.time-s.transfer.start)/s.transfer.duration):body
 }
+// A short, interruptible approach on the same sill seen at the end of the loop.
+// The first two contacts use the radii of the steps in homestead.js.
+function doorstep(s,aspect){
+ const {at,right,front,door}=homeTree;
+ const time=s.entering?clamp(s.doorTime,0,1.52):0;
+ const turn=s.outlook||0,a=smooth((time-.12)/.51),b=smooth((time-.73)/.58);
+ const t=time<.69?a:b, arc=4*t*(1-t),back=1-smooth(time/.24);
+ const origin=at(-.19+.106*a+.084*b,.435+.133*a+.131*b+.263*arc,2.74-.48*a-.92*b-.205*smooth((time-1.23)/.25));
+ const rest=Math.PI-.29+.062*sin(s.time*1.17);
+ const heading=s.entering?-.074*(1-b)+(s.turnIn?(rest+.074)*(1-smooth(time/.288)):0):rest;
+ const z=rotate(times(front,-1),right,heading),twig=[0,-50,0,0];
+ const body={origin,x:cross(z,U),y:U,z,tree:0,air:arc,load:s.entering?.49*(sin(PI*smooth(time/.21))+sin(PI*smooth((time-.56)/.26))):0,
+    angle:arc*(.49-.74*t),pivot:0,scale:.91,arcTime:s.entering?t:-1,twig};
+ const hero=add(origin,U,.35);
+ const advance=smooth(time/1.53);
+ const radius=6.236-1.347*advance;
+ const eye=at((.356-.246*advance)+radius*sin(turn),1.641+.22*back+.118*cos(turn),1.16+radius*cos(turn));
+ const focus=at(-.044,1.786-.482*advance,1.42+.156*advance);
+ const fov=360/PI*Math.atan(.513*clamp(.467/aspect,.87,1.45));
+ const {rain,fog,dusk,wind}=s.sky;
+ return {vp:matrix(eye,focus,fov,aspect),porch:true,body,hero,eye,focus,fov,twig,time:s.time,
+   sky:[rain,fog*.64,dusk,wind],gate:[...door,-1],shadow:[origin[0],origin[1]-.263*arc,origin[2],.97-.59*arc]}
+}
 function nestCamera(s,aspect){
+ if(s.outside)return doorstep(s,aspect);
  const sleep=s.sleep,angle=.29+(s.portrait?s.turntable:0)+.42*sleep+.018*sin(s.time*1.41);
  const origin=[.036,.112,s.portrait?.43:.053],z=[sin(angle),0,cos(angle)],twig=[0,-50,0,0];
  const body={origin,x:cross(z,U),y:U,z,tree:0,air:0,load:0,angle:0,pivot:0,scale:1.04,arcTime:-1,twig};
@@ -200,6 +224,12 @@ export function camera(s,aspect,previous=null,dt=0){
  const terrace=smooth((s.z-127)/4)*smooth((158-s.z)/4)*smooth(.67-reverse);
  eye[1]+=terrace*max(0,p[1]+range*1.065-eye[1]);
  let focus=add(add(p,U,.611+.19*Math.sin(slopeHere)),look,1.14);
+ if(s.mode==='walk'&&!s.bridge&&!s.bound&&!s.transfer){
+   const curve=(s.bank||0)*(1-under)*(1-terrace);
+   focus=add(focus,side,.165*curve);
+   eye=add(eye,side,-.062*curve);
+   focus[1]-=.033*(s.compression||0)
+ }
  if(!s.tree&&!s.bridge&&!s.transit&&s.mode!=='roof'){
    const ahead=track(s.z+cos(PI*reverse)*2.1,s.x*.5,s.side,.58);
    focus=mix(focus,ahead,.28*(1-sin(PI*reverse)))

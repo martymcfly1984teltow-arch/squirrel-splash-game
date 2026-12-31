@@ -161,12 +161,21 @@ export function splash(s){
 // A visit uses a separate pose, so even a suspended mid-air game resumes at
 // the same instant. Only the album and the morning clock are shared.
 export function visitor(s){
- return {...s,mode:'nest',heave:0,touchTime:1,touchForce:0,time:0,groom:0,walk:0,tree:null,h:0,impact:0,dig:null,den:null,duck:false,
+ return {...s,mode:'nest',heave:0,bank:0,bankRate:0,compression:0,touchTime:1,touchForce:0,time:0,groom:0,walk:0,tree:null,h:0,impact:0,dig:null,den:null,duck:false,
   aimBand:null,sight:0,depression:0,idleGroom:0,sniffing:0,listen:0,drive:0,sway:0,spin:0,plume:0,plumeSpeed:0,traverse:0,plant:0,creep:0,poise:1,
-  exhibit:null,spinAt:0,turntable:0,openingPose:0,crouch:0,sleep:0,veil:0,nap:0,look:1,charging:false}
+  exhibit:null,spinAt:0,turntable:0,
+  outside:false,entering:false,turnIn:false,outlook:0,doorTime:0,fade:0,openingPose:0,crouch:0,sleep:0,veil:0,nap:0,look:1,charging:false,flight:null,bound:null,transit:null,vault:null,transfer:null,vista:0,rise:0,rapid:0,vy:0,speed:0}
 }
 export function visit(s,pet,dt){
  pet.time+=dt;
+ if(pet.outside&&pet.entering){
+   pet.doorTime+=dt;
+   pet.poise=pet.turnIn?1-ease(pet.doorTime/.24):0;
+   pet.fade=ease((pet.doorTime-1.19)/.27);
+   if(pet.doorTime>=1.46){
+     pet.outside=pet.entering=false;pet.poise=1;pet.fade=1
+   }
+ }else if(pet.fade>0)pet.fade=Math.max(0,pet.fade-dt*3.65);
  if((pet.exhibit||pet.portrait)&&pet.time>=pet.spinAt)pet.turntable+=dt*(pet.portrait?.33:.48);
  pet.groom=Math.max(0,pet.groom-dt);
  if(!pet.nap)return false;

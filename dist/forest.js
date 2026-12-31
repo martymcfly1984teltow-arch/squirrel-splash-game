@@ -1,4 +1,5 @@
 import * as T from './trail.js';
+import {house,makeOakFrame} from './homestead.js';
 import {Mesh,MAT as M,add,sub,times,mix,unit,cross,distance,random,U,TAU,rgb} from './mesh.js';
 const {sin,cos,abs,min,max,PI}=Math;
 export function track(z,x=0,side=0,y=0){
@@ -39,6 +40,9 @@ function tuft(m,p,size,r){
 }
 function fern(m,p,h,r){
  const a=r()*PI;
+ if(distance(p,threshold)<2.06){
+   r();r();r();return
+ }
  for(let j=0;j<3;j++)m.card(p,h*1.52,h,a+j*PI/3,[8,867,395,362],M.fern,0xe1e6cb,h*(r()-.5)*.8)
 }
 const rock=(m,p,h,r)=>m.ell(p,[h*(1+r()*.5),h*(.5+r()*.36),h],r()>.36?0x89857a:0x696b46,M.stone,8);
@@ -120,6 +124,47 @@ function borders(m,z0){
    const p=track(z,lane,side,-.027);
    if(clearings.some(o=>distance(p,o)<.78))continue;
    blossom(m,p,.28+r()*.27,r)
+ }
+}
+// Close silhouettes on the shoulder of the path. UV.y is the bend weight.
+// A separate seed leaves the rest of the woodland unchanged across updates.
+function verge(m,z0){
+ const r=random(22771+Math.round(z0*83));
+ for(const side of [-1,1])for(let i=0;i<8;i++){
+   const z=z0+.9375*(i+.22+.55*r());
+   if(z>152||abs(z-T.OVER)<6.13||side>0&&z>15.45&&z<34||T.dens.some(o=>z>o.z-.4&&z<o.end+.4))continue;
+   const p=track(z,side*(1.19+.57*r()),side,-.028);
+   if(clearings.some(o=>distance(p,o)<.73))continue;
+   if(i===2||i===6&&r()<.32){
+     const phase=r()*TAU,size=.37+.21*r();
+     for(let j=0;j<5;j++){
+       const a=phase+j*2.39996,h=size*(.81+.4*r());
+       const d=[cos(a),0,sin(a)],axis=cross(d,U),ink=mix(rgb(0x578033),rgb(0x99ac3f),r()*.8);
+       const arc=t=>add(add(p,d,h*t*(.67+.067*j)),U,h*(1.56-.082*j-.95*t)*t);
+       m.grid(1,6,(u,t)=>m.vertex(add(arc(t),axis,(u-.5)*(.012-.008*t)),U,0x899936,u,t,M.sedge));
+       for(let k=1;k<=6;k++)for(const sign of [-1,1]){
+         const t=k/6-.064,o=arc(t),span=(.044+.19*sin(PI*t))*h;
+         const edge=add(add(arc(t+.095),axis,sign*span),U,.023-.033*t);
+         const n=unit(add(U,d,t-.72)),c=times(ink,.55+.58*t);
+         const q=m.vertex(o,n,c,.5,t,M.sedge);
+         m.vertex(add(mix(o,edge,.43),d,-.043*h),n,c,0,t+.043,M.sedge);
+         m.vertex(add(mix(o,edge,.53),U,.011),n,times(c,1.22),.5,t+.061,M.sedge);
+         m.vertex(add(mix(o,edge,.43),d,.056*h),n,c,1,t+.043,M.sedge);
+         m.vertex(edge,n,times(c,1.18),.5,t+.095,M.sedge);
+         m.tri(q,q+1,q+2);m.tri(q,q+2,q+3);m.tri(q+1,q+4,q+2);m.tri(q+2,q+4,q+3)
+       }
+     }
+   }else{
+     const color=mix(rgb(0x759239),rgb(0xc2b856),r()**3),height=.152+.19*r();
+     for(let j=0;j<10;j++){
+       const a=r()*TAU,d=[sin(a),0,cos(a)],axis=cross(d,U);
+       const root=add(p,d,r()*.12),h=height*(.45+.62*r()),bow=.055+.19*r();
+       m.grid(1,2,(u,t)=>{
+         const q=add(add(root,d,bow*t*t),U,h*t*(1.42-.42*t));
+         m.vertex(add(q,axis,(u-.5)*(.02-.019*t)),unit(add(times(d,-1),U,.26+t)),color,u,t,M.sedge)
+       })
+     }
+   }
  }
 }
 // Broken outer lip, radially split end grain and ivy on the cross-cut.
@@ -249,6 +294,10 @@ function roads(m,z0,z1,r){
  }
 }
 function wildTree(m,p,w,h,r){
+ // Keep the living oak's ledge and skylight clear, including the last
+ // curve of the path. Relocate a tree without reseeding its neighbours.
+ if(distance(p,threshold)<3.05||distance(p,oldOakRoot)<2.57)
+   p=add(add(p,homeTree.right,2.52),front,-3.96);
  // The exposed ridge carries a lower surrounding stand than the
  // valley. Keep the high pair above its neighbours, including the
  // downhill view back towards the moss steps.
@@ -543,33 +592,26 @@ function crossings(m,r){
 const oldOakZ=T.LENGTH-.2;
 const front=unit(add(times(along(oldOakZ),-.88),across(oldOakZ),-.53));
 const oldOakRoot=track(oldOakZ,3.54);
-export const threshold=add(add(oldOakRoot,front,1.31),U,1.68);
+export const homeTree=makeOakFrame(oldOakRoot,front);
+export const threshold=homeTree.door;
 function oldOak(m){
- const r=random(1731),p=oldOakRoot,x=cross(front,U);
- const path=[-.9,0,1.1,2.1,3.8,5.86,8.31,10.48].map(y=>add(p,U,y));
- m.tube(path,[1.58,1.49,1.26,1.17,1.13,.77,.45,.17],0xffdeb4,M.bark,36,3.9);
- for(let i=0;i<11;i++){
-   const a=i/11*TAU,dir=[cos(a),0,sin(a)];
-   m.tube([add(p,U,1.5),add(add(p,U,.3),dir,1.13),add(p,dir,2.49)],
-    [.393,.314,.048],0xd9c38b,M.bark,9);
-   const from=add(p,U,3.62+.51*i);
-   const tip=add(add(from,dir,2.61),U,1.97);
-   m.tube([from,add(from,dir,1.39),tip],[.38,.29,.052],0xe9cea5,M.bark,9);
-   leaves(m,tip,3.57,r)
+ const r=random(1731),p=oldOakRoot;
+ house(m,homeTree);
+ for(let i=0;i<13;i++){
+   const a=i/13*TAU,dir=[cos(a),0,sin(a)];
+   if(distance(dir,front)>.826){
+     const n=cross(U,dir);
+     m.tube([add(p,U,1.96+.48*sin(i)),add(add(p,U,.68),dir,1.27),
+       add(add(add(p,U,.21),dir,1.87),n,.43*sin(i)),add(p,dir,2.52)],
+     [.367,.34,.213,.043],0xdfc79a,M.oak,10)
+   }
+   const from=add(p,U,3.98+.414*i);
+   const elbow=add(add(from,dir,1.31),U,.34*sin(i*7.7));
+   const tip=add(add(from,dir,2.51+.483*r()),U,1.55+1.67*r());
+   m.tube([from,elbow,mix(elbow,tip,.423),tip],[.41,.331,.17,.052],0xe9cea5,M.oak,9);
+   leaves(m,tip,3.98,r);
+   spray(m,mix(tip,elbow,.45),dir,.78,r)
  }
- const q=threshold;
- for(let j=0;j<3;j++){
-   const radius=.517-.071*j;
-   m.ell(add(q,front,.054*j),[radius,radius*1.35,.098],j===2?0x391a0c:j?0xdb9956:0x492f18,
-     j===1?M.wood:M.solid,21,x,U,front)
- }
- for(let i=0;i<6;i++){
-   const q1=add(add(q,x,(i-2.5)*.11),U,-.37+.039*Math.cos(4*i));
-   m.ell(add(q1,front,.21),[.064,.099,.056],0xfdb951,M.gold,8)
- }
- const ledge=add(add(q,U,-.57),front,.18);
- m.ell(ledge,[.82,.122,.43],0xffd691,M.wood,14,x,U,front);
- for(let j=0;j<3;j++)spray(m,add(ledge,x,(j-1)*.47),add(front,x,j-1),.43,r)
 }
 // Conservative bounds include leaf sway and a loaded branch. Compute
 // them once on upload, keeping the per-frame work independent of polycount.
@@ -597,7 +639,7 @@ export function forest(upload){
  for(let i=0;i<21;i++){
    const z=i*7.5;
    section(z+3.75,11,m=>{
-     roads(m,z,z+7.5,r);borders(m,z);
+     roads(m,z,z+7.5,r);borders(m,z);verge(m,z);
      for(const t of T.trees)if(t.z>=z&&t.z<z+7.5)oak(m,t,r,accept)
    })
  }

@@ -1,10 +1,10 @@
-# Sammy Waldlauf V01
+# Sammy Waldlauf V02
 
 Eigenständiges Waldabenteuer im Hochformat, Stand 31. Dezember 2026. **Level 0 · Wilde Pfade** ist das einzige Spiel in dieser Version. Alle künftigen Waldlauf-Fassungen gehören in den Zweig `sammy-waldlauf`.
 
 ## Spielen
 
-Öffne die Startadresse des Waldlaufs und wähle **In den Wald**. Auf dem Handy kannst du die Seite über das Teilen- oder das Browsermenü zum Home-Bildschirm hinzufügen. Das neue Symbol zeigt Sammy und die rote Aufschrift **V01**. Ein bereits gespeichertes Symbol für das frühere Gesamtspiel behält seine eigene Adresse.
+Öffne die Startadresse des Waldlaufs und wähle **In den Wald**. Auf dem Handy kannst du die Seite über das Teilen- oder das Browsermenü zum Home-Bildschirm hinzufügen. Das neue Symbol zeigt Sammy und die rote Aufschrift **V02**. Ein bereits gespeichertes Symbol für das frühere Gesamtspiel behält seine eigene Adresse.
 
 Finde die zehn verschiedenen Waldschätze und kehre zur alten Eiche zurück. Das geht über mehrere Runden. Eicheln füllen Sammys Wintervorrat. Der kleine Hammer bleibt ein besonderer Fund im Rucksack.
 
@@ -17,7 +17,17 @@ Finde die zehn verschiedenen Waldschätze und kehre zur alten Eiche zurück. Das
 | Zielast wählen | Goldene Höhe halten, verschieben und loslassen | 1, 2 oder 3 |
 | Nächste Asthöhe, hinunter | Angezeigte Aktion wählen | J oder F |
 | Kratzen, ducken | Sammy antippen, Stickmitte doppelt antippen | K oder C |
-| Karte, Kobel, Pause | Karte, Kristall oder Pause antippen | M, H oder P |
+| Nach Hause | **Zuhause** oben links oder die Tür der alten Eiche antippen | H |
+| Karte oder Pause | Karte oder Pause antippen | M oder P |
+
+### Sammys Zuhause
+
+[Direkt zum Kobel](https://sammy-waldlauf.enthusiastichelix.chatgpt.site/#zuhause) oder oben links **Zuhause** wählen. Das funktioniert schon auf dem Startbildschirm. Im 3D-Wald hüpft Sammy die Stufen hoch. **Direkt hinein** überspringt die Bewegung. Unterwegs öffnet die Taste den Kobel sofort. Am Gamepad drückst du den rechten Stick.
+
+- **Vor die Tür** zeigt die alte Eiche in 3D. Wische seitwärts, um dich umzusehen. Ein Tipp auf das Bild oder auf **Hinein** genügt zum Eintreten.
+- Im Kobel kannst du Schätze im Regal antippen und drehen. Tippe auf Sammy, damit er sich am Ohr kratzt. **Schlafen** beginnt einen neuen Waldtag.
+- Mit **Zum Wald** geht es an derselben Stelle weiter. Du kannst einen Astsprung für einen Besuch unterbrechen und anschließend fortsetzen. Der Besuch zählt nicht als Rundenziel.
+- Bei reduzierter Bewegung öffnet der Innenraum direkt. Geräte ohne WebGL 2 zeigen den Kobel in der vereinfachten Ansicht ohne den Außenrundblick.
 
 Auf der Startseite öffnet **Sammy drehen** im 3D-Modus ein frei drehbares Modell. Die Ansicht ändert weder Standort noch Fortschritt.
 
@@ -28,6 +38,14 @@ Der Browser speichert den Weg, die Sammlung und den Abschluss auf diesem Gerät.
 - Wähle **Pause → Spielstand → Sicherung speichern**, um den aktuellen Waldlauf als kleine JSON-Datei zu sichern. Die Sicherung enthält nur Spielwerte.
 - Öffne auf dem Zielgerät **Pause → Spielstand → Datei auswählen**. Vergleiche Tag und Anzahl der Schätze. Erst **Spielstand ersetzen** übernimmt die Daten. Eine laufende Sprung- oder Grabbewegung startet beim letzten sicheren Stand.
 - Sichere bei Bedarf zuerst den Stand des Zielgeräts. Die Daten bleiben lokal. Ton- und Anzeigeeinstellungen gehören zum jeweiligen Gerät.
+
+## Änderungen in V02
+
+- Ein Eingang mit Stufen aus Wurzeln, aufschwingender Holztür und Eichellaterne. Im Kobel fallen Tageslicht und Lampenschein auf ein Moosbett, ein geflochtenes Vorratskörbchen und das Regal.
+- Am Weg stehen gebogene Farnwedel und Gräser, die auf Sammy und Wind reagieren. Blätter drehen sich im Fallen. Steine und Waldboden haben feiner abgestufte Oberflächen.
+- Sammy trägt helles Wangenfell. Ohren, Blick und Schwanz reagieren auf seine Haltung. Sammy legt sich in Kurven und federt vor dem Sprung mit den Beinen ein. Die Kamera folgt der Bewegung.
+- Das App-Symbol zeigt V02. Spielstände und Sicherungen aus V01 bleiben kompatibel.
+- Die Messung mit `npm run check` umfasst rund 22,9 MB für die gesamte Auslieferung und 7,6 MB für die 3D-Dateien samt Symbolen und Ton. Das sind unkomprimierte Dateisummen.
 
 ## Änderungen in V01
 
@@ -53,9 +71,10 @@ npm test
 | Simulation, Funde und Spielstand | `dist/trail.js`, `dist/seasons.js`, `dist/progress.js`, `dist/backup.js` |
 | Bewegung und Kamera | `dist/animal.js`, `dist/follow.js`, `dist/camera-math.js` |
 | Wald, Licht und Geometrie | `dist/forest.js`, `dist/forest3d.js`, `dist/light.js`, `dist/renderer.js`, `dist/static-mesh.js` |
+| Alte Eiche, Kobel und Schätze | `dist/homestead.js`, `dist/cabinet.js`, `dist/targets.js` |
 | Darstellung ohne WebGL 2 | `dist/scene.js` und die gemeinsam genutzten Animationsseiten |
 | Auslieferungsprüfung und Spieltests | `tests/` |
 
-Für eine neue Kachelnummer gibt es das Originalmotiv in `design/sammy.webp` und den Generator `design/kachel.cjs`. Der Generator benutzt `@napi-rs/canvas` 0.1.100 nur für die Erstellung der Symbole. Mit `node design/kachel.cjs 01` entstehen die V01-Dateien. Bei einer neuen Version Dateinamen, Anzeigen, Manifest, Sicherungsnamen und Prüfungen gemeinsam anpassen. Die Kennung der installierten App sowie die Spielstandschlüssel bleiben versionsübergreifend gleich.
+Für eine neue Kachelnummer gibt es das Originalmotiv in `design/sammy.webp` und den Generator `design/kachel.cjs`. Der Generator benutzt `@napi-rs/canvas` 0.1.100 nur für die Erstellung der Symbole. Mit `node design/kachel.cjs 02` entstehen die V02-Dateien. Bei einer neuen Version Dateinamen, Anzeigen, Manifest, Sicherungsnamen und Prüfungen gemeinsam anpassen. Die Kennung der installierten App sowie die Spielstandschlüssel bleiben versionsübergreifend gleich.
 
 Die Herkunft des Quellstands und Hinweise zur späteren Integration stehen in [TRENNUNG.md](TRENNUNG.md).

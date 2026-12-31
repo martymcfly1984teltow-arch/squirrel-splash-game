@@ -9,7 +9,7 @@ export function readPad(pad){
  result.x=(+pressed(15)-pressed(14))||x*amount;
  result.z=(+pressed(12)-pressed(13))||z*amount;
  result.hold=pressed(2);result.sprint=pressed(5)||pressed(7);
- for(const [n,k] of [[0,'jump'],[1,'duck'],[2,'act'],[3,'groom'],[4,'branch'],[6,'drop'],[8,'map'],[9,'pause']])
+ for(const [n,k] of [[0,'jump'],[1,'duck'],[2,'act'],[3,'groom'],[4,'branch'],[6,'drop'],[8,'map'],[9,'pause'],[11,'home']])
    if(pressed(n))result.buttons.push(k);
  return result
 }
