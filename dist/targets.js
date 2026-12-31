@@ -22,7 +22,7 @@ export function targets(s,frame,w,h,nearby){
  function offerSammy(priority){
    const {origin,y,z,scale}=frame.body;
    const d=distance(frame.hero,frame.eye);
-   const r=T.clamp(h*.31*scale/d,29,w*.237),item={kind:'sammy'};
+   const r=T.clamp(h*.31*scale/d*(1+1.35*(s.zoom||0)),29,w*(s.portrait?.31:.237)),item={kind:'sammy'};
    offer(frame.hero,item,'',r,priority);
    offer(add(frame.hero,z,.28*scale),item,'',r*.83,priority);
    if(s.poise>.3||s.groom||s.openingPose||frame.room){

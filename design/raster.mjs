@@ -1,0 +1,91 @@
+// Software z-buffer for the 3D squirrel's Canvas projections. Offline only.
+import {createRequire} from 'node:module';
+import {MAT} from '../dist/mesh.js';
+const {createCanvas}=createRequire(import.meta.url)('@napi-rs/canvas');
+export function raster(clip,scale=3){
+const {width:w,height:h,cx,cy}=clip;
+const W=w*scale,H=h*scale,raw=createCanvas(W,H),ctx=raw.getContext('2d');
+const resolved=createCanvas(w,h),small=resolved.getContext('2d'), pixels=small.createImageData(w,h);
+const depth=new Float32Array(W*H),rgba=ctx.createImageData(W,H);
+const {floor,ceil,max,min}=Math;
+const vx=new Float32Array(70000*6);
+function draw(model){
+ const rgb=rgba.data;
+ depth.fill(-Infinity);rgb.fill(0);
+ const src=model.v;
+ for(let i=0,k=0;i<model.n;i++,k+=12){
+   const j=i*6;
+   const nz=src[k+5],nx=src[k+3],ny=src[k+4],mat=src[k+11];
+   vx[j]=(cx+src[k]*clip.size)*scale;
+   vx[j+1]=(cy-(src[k+1]-.08*src[k+2])*clip.size)*scale;
+   vx[j+2]=src[k+2]+.08*src[k+1];
+   const diff=max(0,-.53*nx+.68*ny+.51*nz);
+   const hair=mat===MAT.hair||mat===MAT.fur;
+   const rim=hair?max(0,.76*nx+.53*ny-.26*nz)**3:0;
+   const ao=.69+.31*min(1,max(0,src[k+1]*4.3));
+   const tip=mat===MAT.hair?src[k+10]:0;
+   const light=mat===MAT.light?1:ao*(.65+.54*diff+.125*ny+.28*rim+.075*tip);
+   const spec=max(0,-.26*nx+.27*ny+.92*nz);
+   const shine=mat===MAT.gloss||mat===MAT.eye?77*spec**32:
+     mat===MAT.gold?146*spec**10:mat===MAT.leather?42*spec**12:hair?13*spec**6:0;
+   for(let c=0;c<3;c++){
+     const value=src[k+6+c]*light*(c===0?269:c===1?252:240)+shine+
+       rim*(1+.48*tip)*(c===0?129:c===1?79:31);
+     vx[j+3+c]=value<218?value:218+37*(value-218)/(value-181)
+   }
+ }
+ // Orthographic z-buffer. Supersample the tufts, eyelids and whiskers
+ // before resolving a frame with transparent surroundings.
+ for(let i=0;i<model.count;i+=3){
+   const a=model.i[i]*6,b=model.i[i+1]*6,c=model.i[i+2]*6;
+   const x0=vx[a],y0=vx[a+1],x1=vx[b],y1=vx[b+1],x2=vx[c],y2=vx[c+1];
+   const dx1=x1-x0,dy1=y1-y0,dx2=x2-x0,dy2=y2-y0;
+   const d=dx1*dy2-dx2*dy1;if(Math.abs(d)<.00001)continue;
+   const l=max(0,ceil(min(x0,x1,x2))),r=min(W-1,floor(max(x0,x1,x2)));
+   const top=max(0,ceil(min(y0,y1,y2))),bottom=min(H-1,floor(max(y0,y1,y2)));
+   for(let y=top;y<=bottom;y++)for(let x=l;x<=r;x++){
+     const v=((x-x0)*dy2-(y-y0)*dx2)/d,u=((y-y0)*dx1-(x-x0)*dy1)/d;
+     if(v<0||u<0||u+v>1)continue;
+     const t=1-v-u,z=t*vx[a+2]+v*vx[b+2]+u*vx[c+2],p=y*W+x;
+     if(depth[p]>=z)continue;
+     depth[p]=z;
+     let fibre=1;
+     if(clip.portrait){
+       const mat=src[a*2+11];
+       if(mat===MAT.fur||mat===MAT.hair||mat===MAT.leather){
+         const s=t*src[a*2+9]+v*src[b*2+9]+u*src[c*2+9];
+         const f=t*src[a*2+10]+v*src[b*2+10]+u*src[c*2+10];
+         const grain=s*(mat===MAT.hair?12:934)+4*Math.sin(f*13)+f*17;
+         fibre+=.081*Math.sin(grain)+.066*Math.sin(grain*2.013+f*21);
+         if(mat===MAT.leather&&f>2&&Math.abs(Math.min(s,1-s)-.15)<.043&&(f*82)%1<.61)fibre+=.69
+       }
+     }
+     for(let k=3;k<6;k++)rgb[p*4+k-3]=fibre*(t*vx[a+k]+v*vx[b+k]+u*vx[c+k]);
+     rgb[p*4+3]=255
+   }
+ }
+ for(let y=0;y<h;y++)for(let x=0;x<w;x++){
+   let red=0,green=0,blue=0,n=0;
+   for(let j=0;j<scale;j++)for(let i=0;i<scale;i++){
+     const l=((y*scale+j)*W+x*scale+i)*4;
+     if(!rgb[l+3])continue;
+     let shadow=1;
+     if(clip.portrait){
+       // Short-range occlusion where paws, leather and fur meet.
+       const q=l/4;
+       for(const off of [-7,7,-W*8,W*8,-W*19-9,W*19+9]){
+         const delta=depth[q+off]-depth[q];
+         if(delta>.017&&delta<.35)shadow-=.054*min(1,(delta-.017)*22)
+       }
+     }
+     n++;red+=rgb[l]*shadow;green+=rgb[l+1]*shadow;blue+=rgb[l+2]*shadow
+   }
+   const pos=(y*w+x)*4;
+   pixels.data[pos]=red/(n||1);pixels.data[pos+1]=green/(n||1);
+   pixels.data[pos+2]=blue/(n||1);pixels.data[pos+3]=255*n/(scale*scale)
+ }
+ small.putImageData(pixels,0,0);
+ return resolved
+}
+return {draw,depth,scale,W,H,pixels};
+}

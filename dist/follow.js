@@ -182,14 +182,15 @@ function nestCamera(s,aspect){
  let fov=56;
  if(s.portrait){
    // Give the brush room in profile without shrinking a front view.
-   const profile=.9*sin(angle)-.435*cos(angle);
+   const profile=.9*sin(angle)+.28*cos(angle);
    const rear=smooth((.59-cos(angle)-.36*sin(angle))/1.51);
    const shift=.036-(.476+.085*rear)*profile-.055*rear;
-   eye[0]=shift;eye[1]=1.06;
+   const detail=s.zoom||0;
+   eye[0]=lerp(shift,.035+.126*sin(angle),detail);eye[1]=lerp(1.06,.99,detail);
    eye[2]=5.6;
-   const width=(3.26+1.42*profile*profile+.55*rear)*clamp(.467/aspect,.86,1.58);
+   const width=lerp(3.26+1.42*profile*profile+.55*rear,1.69,detail)*clamp(.467/aspect,.86,1.58);
    fov=360/PI*Math.atan(Math.tan(28*PI/180)*width/(eye[2]-.43));
-   focus[0]=shift;focus[1]=.612;focus[2]=.43;
+   focus[0]=eye[0];focus[1]=lerp(.612,.821,detail);focus[2]=.43;
  }
  if(s.exhibit){
    const zoom=clamp(.467/aspect,.87,1.44);

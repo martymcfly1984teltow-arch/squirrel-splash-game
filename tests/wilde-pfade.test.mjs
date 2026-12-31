@@ -37,7 +37,7 @@ test('All 384 locomotion poses and 22 sequences of 32 frames fit in their textur
 
 test('Only Level 0 remains. Existing saves are isolated',async()=>{
  const html=await file('index.html');
- assert.match(html,/<title>Sammy Waldlauf V06<\/title>/);
+ assert.match(html,/<title>Sammy Waldlauf V07<\/title>/);
  assert.doesNotMatch(html,/level[123]|id="(?:pace|duck|skills|groom|toMap)"|\.\.\//);
  for(const id of ['drop','leap','branch','power','model'])assert.match(html,new RegExp('id="'+id+'"'));
  for(const name of ['cover.webp','props.webp','woodland.webp','dens.webp','sammy.js','water.wav','canopy.webp','brook.webp','bark.webp','cascade.webp']){
@@ -429,7 +429,9 @@ test('Controller responds to the new gestures and keys, cancels held jumps and c
  const before=mem.getItem(Trail.SAVE);
  b.el('stage').dataset.spatial='true';
  b.el('model').onclick();b.frames(3);assert.ok(b.s.portrait);
- b.press('ArrowRight');assert.ok(b.s.turntable>0);
+ b.el('zoomSammy').onclick();b.frames(15);assert.ok(b.s.zoom>.5);
+ b.el('zoomSammy').onclick();b.frames(30);assert.ok(b.s.zoom<.1);
+ const initial=b.s.turntable;b.press('ArrowRight');assert.ok(b.s.turntable>initial);
  b.touch('game',12,40,2);b.el('game').onpointermove({clientX:49,clientY:40,pointerId:2});b.lift('game',2);
  assert.ok(b.s.turntable>1);assert.equal(b.s.groom,0);
  b.touch('game',66,51,2);b.el('game').onpointermove({clientX:69,clientY:54,pointerId:2});b.lift('game',2);
@@ -510,8 +512,9 @@ test('Crown and lower branch touch targets track all portrait sizes, new poses u
  const {sheets:base,frames:ordinary}=await import('../dist/sammy.js');
  const {sheets:extra,frames:more,clip}=await import('../dist/atlas.js');
  const {sheets:closeSheets,frames:closeFrames}=await import('../dist/jump-poses.js');
+ const {sheets:turnSheets,frames:turnFrames}=await import('../dist/turn.js');
  const code=(await file('scene.js')).replace(/^import .*$/gm,'').replace('export const Scene','globalThis.Scene');
- const size=new Map([...base,...extra,...closeSheets].map(([name,w,h])=>[name,[w,h]]));
+ const size=new Map([...base,...extra,...closeSheets,...turnSheets].map(([name,w,h])=>[name,[w,h]]));
  let rendered=0,poses=0;
  const loaded=[],reactionPages=new Set(more.slice(clip.start).map(([id])=>extra[id][0]));
  class Picture{
@@ -529,7 +532,7 @@ test('Crown and lower branch touch targets track all portrait sizes, new poses u
      createLinearGradient:gradient,createRadialGradient:gradient,
      drawImage(img,...args){
        assert.ok(img);assert.ok(args.every(Number.isFinite));
-       if(img.name?.includes('motion-')||img.name?.startsWith('wild-')||img.name?.startsWith('leap-')){
+       if(img.name?.includes('motion-')||img.name?.startsWith('wild-')||img.name?.startsWith('leap-')||img.name?.startsWith('turn-')){
          if(img.name.startsWith('wild-'))poses++;
          rendered++;
          assert.ok(args[2]>0&&args[3]>0&&args[6]>0&&args[7]>0);
@@ -541,7 +544,7 @@ test('Crown and lower branch touch targets track all portrait sizes, new poses u
  }
  const screen=canvas(),map=canvas();
  let resize;
- const env={...Trail,...Lens,...Glade,mapView,ordinary,more,base,extra,clip,closeSheets,closeFrames,Image:Picture,matchMedia:()=>({matches:false}),
+ const env={...Trail,...Lens,...Glade,mapView,ordinary,more,base,extra,clip,closeSheets,closeFrames,turnSheets,turnFrames,Image:Picture,matchMedia:()=>({matches:false}),
    document:{getElementById:id=>id==='game'?screen:map,createElement:canvas},
    innerWidth:960,innerHeight:540,devicePixelRatio:1,addEventListener:(k,cb)=>{if(k==='resize')resize=cb}};
  runInNewContext(code,env);const scene=env.Scene;await scene.ready;
@@ -555,6 +558,13 @@ test('Crown and lower branch touch targets track all portrait sizes, new poses u
  for(const [w,h,dpr] of [[320,568,2],[360,740,2],[390,844,3],[430,932,3],[540,900,1],[768,1024,2]]){
    Object.assign(env,{innerWidth:w,innerHeight:h,devicePixelRatio:dpr});resize();
    const visitor=Trail.visitor(Trail.create());
+   visitor.portrait=true;
+   for(let j=0;j<64;j++){
+     visitor.turntable=j*Trail.TAU/64;visitor.zoom=j%2;
+     rendered=0;scene.draw(visitor,0);assert.ok(rendered>0);
+     assert.ok([.3,.4,.5,.6,.7].some(k=>scene.pick(w*k,.5*h)?.kind==='sammy'))
+   }
+   visitor.portrait=false;visitor.zoom=0;
    visitor.album.items=1023;visitor.album.pantry=17;
    scene.reset();scene.draw(visitor,0);
    visitor.veil=.72;visitor.sleep=1;scene.draw(visitor,1);

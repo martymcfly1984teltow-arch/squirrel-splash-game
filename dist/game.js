@@ -48,6 +48,26 @@ import {createForestProgress,forestStorage} from './progress.js';
    gain.gain.exponentialRampToValueAtTime(.0001,t+duration);
    o.connect(filter);filter.connect(gain);gain.connect(bus);o.start(t,Math.random()*1.7,duration)
  }
+ // Each surface has a low impact, a short scrape and a different decay.
+ // The hind pair is heavier. Crouching softens both parts of the sound.
+ const steps={
+   earth:[118,64,836,.106],leaves:[105,64,1710,.152],mud:[89,48,610,.131],
+   wood:[186,119,535,.096],bark:[146,91,995,.086],stone:[218,126,2070,.081],cave:[194,115,2330,.124]
+ };
+ function footSound(surface,front,landing=false){
+   if(!enabled||!audio||audio.state!=='running')return;
+   const [start,end,grain,duration]=steps[surface];
+   const pressure=landing?1.86:(state.duck?.42:.67+.089*Math.min(5,state.speed))*(front?.82:1);
+   const variation=.95+.1*Math.random();
+   tone(start*variation,end,duration,.016*pressure);
+   rustle(.034*pressure,0,duration,grain*variation);
+   if(surface==='leaves'||surface==='bark')rustle(.018*pressure,.036,.105,2580*variation);
+   if(surface==='mud'||surface==='stone'||surface==='cave'){
+     rustle(.025*pressure,.032,.126,3240*variation);
+     if(surface==='cave')rustle(.013*pressure,.091,.18,1370)
+   }
+   if(landing)rustle(.047,.031,.18,455)
+ }
  function ambience(){
    if(!audio)return;
    bus.gain.setTargetAtTime(enabled?1:0,audio.currentTime,.025);
@@ -245,13 +265,17 @@ import {createForestProgress,forestStorage} from './progress.js';
      '<circle cx="'+x+'" cy="'+y+'" r="4.4" fill="white" stroke="#142b24" stroke-width="1.7"/></svg>'+
      '<div><span>Gelände am Weg</span><strong>'+(height<-.05?format(-height)+' m unter':height>.05?format(height)+' m über':'auf')+' Bachhöhe</strong></div></div>'
  }
- // The portrait shares the live skeleton, fur shader and den. Never write it to the trail save.
+ // The portrait uses an independent visitor. Never write it to the trail save.
  $('model').onclick=()=>{
-   if(mode!=='title'||!loaded||blocked()||stage.dataset.spatial!=='true')return;
+   if(mode!=='title'||!loaded||blocked())return;
    state=session();pet=Trail.visitor(state);pet.portrait=true;
-   pet.spinAt=stillView.matches?Infinity:1.75;
+   pet.turntable=.29;pet.spinAt=stillView.matches?Infinity:1.75;
    Scene.reset();set('nest');nestInfo();
    $('sleep').focus({preventScroll:true})
+ };
+ $('zoomSammy').onclick=()=>{
+   if(mode!=='nest'||!pet?.portrait)return;
+   pet.closeUp=!pet.closeUp;restTurntable();nestInfo()
  };
  function nestInfo(msg=''){
    const item=pet.exhibit;
@@ -260,6 +284,9 @@ import {createForestProgress,forestStorage} from './progress.js';
    $('nest').setAttribute('aria-labelledby',outside||item||pet.portrait?'exhibitName':'nestTitle');
    $('porch').hidden=!!(outside||item||pet.portrait||pet.nap||stage.dataset.spatial!=='true');
    $('album').hidden=!!pet.portrait||outside;
+   $('zoomSammy').hidden=!pet.portrait;
+   $('zoomSammy').setAttribute('aria-pressed',String(!!pet.closeUp));
+   setText('zoomSammy',pet.closeUp?'Ganz anzeigen':'Nahansicht');
    $('nest').dataset.portrait=String(!!pet.portrait);
    if(outside){
      $('nestTitle').hidden=true;$('exhibitName').hidden=false;
@@ -272,7 +299,7 @@ import {createForestProgress,forestStorage} from './progress.js';
    if(pet.portrait){
      $('nestTitle').hidden=true;$('exhibitName').hidden=false;
      $('nest').dataset.inspect='false';$('sleep').hidden=$('sleep').disabled=false;
-     setText('daylight','Waldlauf · V06');setText('exhibitName','Sammy');
+     setText('daylight','Waldlauf · V07');setText('exhibitName','Sammy');
      setText('harvest','Zum Drehen wischen · Sammy antippen');
      setText('night','Überraschung');setText('leaveNest','Zurück');
      setText('nestStatus','');
@@ -434,7 +461,7 @@ import {createForestProgress,forestStorage} from './progress.js';
  function backupInfo(message=''){
    candidate=null;
    const note=message?'<p role="alert">'+message+'</p>':'';
-   dialog('backup','Sammy Waldlauf · V06','Spielstand',
+   dialog('backup','Sammy Waldlauf · V07','Spielstand',
      note+'<p>Tag '+book.day+' · '+Trail.collection(state).length+' von '+total+' Waldschätzen</p>'+
      '<p>Eine Sicherung enthält deinen Weg, den Kobel, den Wintervorrat und deine Funde. Sie bleibt auf deinem Gerät.</p>','Zur Pause')
  }
@@ -537,8 +564,7 @@ import {createForestProgress,forestStorage} from './progress.js';
      break
     }
     case 'land':case 'stone':
-     Scene.emit(k);rustle(.07,0,.16,525);tone(145,62,.13,.04);
-     rustle(k==='stone'?.062:.036,.071,.156,k==='stone'?2780:875);break;
+     Scene.emit(k);footSound(Trail.footing(state),false,true);break;
     case 'bark':rustle(.06,0,.24);tone(194,392,.32,.034);ambience();expiry=0;break;
     case 'twig':rustle(.09,0,.28,780);rustle(.04,.165,.22,1270);tone(116,71,.124,.026);write();ambience();expiry=0;break;
     case 'blocked':say('Hier geht es seitlich vorbei',1.25);break;
@@ -1105,24 +1131,16 @@ import {createForestProgress,forestStorage} from './progress.js';
        tone(note*1.18,note*1.8,.26,.004,.08);
        nextDrip=state.time+.93+Math.random()*1.34
      }
-     if(state.time>=stepClock){
-       if(state.speed>.2&&!state.h&&(state.mode==='walk'||state.mode==='water'||state.mode==='link'||state.mode==='roof'||Trail.inDen(state))){
-         const wood=state.mode==='water'||state.mode==='link'||state.den?.id===0||Math.abs(state.z-Trail.OVER)<=3.1;
-         if((state.mode==='den'&&state.den.id===1)){
-           rustle(.042,0,.19,2410);
-           rustle(.027,.043,.15,3510)
-         }
-         tone(wood?158:105,64,.082,state.duck?.008:.017);
-         rustle(state.duck?.016:wood?.021:.033,0,.099,(wood?453:921)+Math.random()*439);
-         if(state.speed>2.45)rustle(.018,.056,.091,1400);Scene.emit('step')
-       }
+     if(state.strike?.at>before){
+       footSound(state.strike.surface,state.strike.front);Scene.emit('step')
+     }
+     if(state.groom&&state.time>=stepClock){
        if(state.groom>.5&&state.groom<1.78){
          const id=state.gesture.id;
          if(id==='scratch'||id==='wash'||id==='shake')rustle(id==='shake'?.049:.034,0,.11,id==='wash'?1430:2020)
          else if(id==='sniff'&&state.groom>1.3)rustle(.022,0,.075,2850)
        }
-       if((state.mode==='climb'||state.mode==='top')&&state.speed>.2)tone(210,108,.105,.032);
-       stepClock=state.time+(state.groom?.163:Math.min(.46,.529/Math.max(.7,state.speed)))
+       stepClock=state.time+.163
      }
      if(state.time>=nextSave&&state.status==='play'){
        if(state.walk>0||state.tree||state.mode==='water')write();else keepBook();
@@ -1136,8 +1154,8 @@ import {createForestProgress,forestStorage} from './progress.js';
  function openRequest(){
    if(requested==='nest')visit(true);else start()
  }
- Scene.ready.then(()=>{loaded=true;$('model').hidden=stage.dataset.spatial!=='true';if(requested&&!blocked())openRequest()}).catch(()=>{
-   requested=false;error=true;dialog('error','Sammy Waldlauf · V06','Wald nicht geladen','<p>Ein Bild fehlt. Prüfe deine Verbindung und lade das Spiel erneut.</p>','Neu laden')
+ Scene.ready.then(()=>{loaded=true;$('model').hidden=false;if(requested&&!blocked())openRequest()}).catch(()=>{
+   requested=false;error=true;dialog('error','Sammy Waldlauf · V07','Wald nicht geladen','<p>Ein Bild fehlt. Prüfe deine Verbindung und lade das Spiel erneut.</p>','Neu laden')
  });
  home();
  if(location.hash==='#spielen'||location.hash==='#zuhause'){

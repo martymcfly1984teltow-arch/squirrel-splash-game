@@ -69,6 +69,8 @@ flat in int kind;
 uniform sampler2D dirt,bark,leaves,plants,litter,horizon,forest,brook;
 uniform vec3 eye,hero;
 uniform vec4 shadow,gate,twig,skyState;
+uniform vec3 joints[9];
+uniform float damp,bodyScale;
 uniform float time;
 out vec4 outColor;
 float hash(vec2 p){
@@ -80,6 +82,38 @@ float noise(vec2 p){
  return mix(mix(hash(a),hash(a+vec2(1,0)),f.x),mix(hash(a+vec2(0,1)),hash(a+1.),f.x),f.y);
 }
 float sq(float a){return a*a;}
+// Project a tapered, soft segment down the light ray onto the actual
+// receiving surface. This works on a vertical trunk as well as a trail.
+float penumbra(vec3 a,vec3 b,vec3 light,float width){
+ vec3 v=b-a,base=a-P;
+ vec3 d=v-light*dot(light,v);
+ float t=clamp(-dot(base,d)/max(dot(d,d),.00001),0.,1.);
+ vec3 delta=base+t*v;
+ float height=dot(light,delta);
+ vec3 off=delta-light*height;
+ float blur=.037+.114*max(0.,height);
+ float radius=bodyScale*width;
+ return (1.-smoothstep(sq(max(0.,radius-blur)),sq(radius+blur),dot(off,off)))*
+        smoothstep(-.075,.096,height)*(1.-smoothstep(.59,2.52,height));
+}
+float shadeFromSammy(vec3 light,float key){
+ vec3 offset=hero-P;
+ if(bodyScale<.01||dot(offset,offset)>12.25)return 1.;
+ float contactShadow=max(penumbra(joints[0],joints[1],light,.213),
+                penumbra(joints[1],joints[2],light,.156));
+ contactShadow=max(contactShadow,max(penumbra(joints[0],joints[3],light,.127),
+                   penumbra(joints[3],joints[4],light,.174)));
+ float paw2=1.;
+ for(int i=5;i<9;++i){
+   vec3 d=P-joints[i];paw2=min(paw2,dot(d,d));
+ }
+ float scale2=bodyScale*bodyScale;
+ float foot=1.-smoothstep(.001*scale2,.024*scale2,paw2);
+ vec3 hip=P-joints[0],neck=P-joints[1];
+ float nearBody=min(dot(hip,hip),dot(neck,neck))/scale2;
+ float ambient=1.-smoothstep(.027,.35,nearBody);
+ return (1.-.49*key*contactShadow)*(1.-.48*ambient)*(1.-.59*foot);
+}
 float tunnel(vec3 pos){
  return (1.-smoothstep(gate.w-.45,gate.w+.52,length(pos.xz-gate.xz)))*(1.-smoothstep(1.6,2.4,pos.y-gate.y));
 }
@@ -136,7 +170,7 @@ void main(){
    float along=dot(P-hero,normalize(line));
    // A trailing camera can pass inside the right bank oak while joining
    // the water route. Clip the wood behind the subject even at floor level.
-   if(gate.w>=0.&&twig.y< -40.&&(kind==26||kind==2||kind==10||kind==23||kind==24)){
+   if(gate.w>=0.&&twig.y< -40.&&(kind==26||kind==2||kind==10||kind==33||kind==23||kind==24)){
      float center=length(cross(P-eye,normalize(line)));
      // Keep overhead limbs from crossing the lens on the approach
      // to a climbing tree. Leave the grounded root and far trunk intact.
@@ -153,7 +187,7 @@ void main(){
      if(kind==2&&facing<-.3&&along<-.18&&offAxis<1.53)discard;
      // Keep the silhouettes of ears, face and paws clear when a higher
      // limb crosses the camera line. Leave the support underfoot intact.
-     if((kind==2||kind==10||kind==11||(kind>=23&&kind<=25))&&along<0.&&offAxis<1.54){
+     if((kind==2||kind==10||kind==11||kind==33||(kind>=23&&kind<=25))&&along<0.&&offAxis<1.54){
        float edge=1.-smoothstep(1.21,1.49,offAxis);
        float front=smoothstep(.0,.18,-along)*smoothstep(.012,.085,P.y-shadow.y);
        if(kind>=23)front=max(front,smoothstep(.66,1.,-along));
@@ -172,10 +206,10 @@ void main(){
    }
    if(twig.y>-40.&&along<-.61&&kind==22)discard;
    if(kind==21&&along<-.83&&dist<length(line)*.45)discard;
-   if((kind==2||kind==3||kind==7||kind==6||kind==11||kind==10)&&length(line)>4.4&&dist<length(line)*.66)discard;
+   if((kind==2||kind==3||kind==7||kind==6||kind==11||kind==10||kind==33)&&length(line)>4.4&&dist<length(line)*.66)discard;
    float t=dot(P-eye,line)/max(dot(line,line),.001);
    bool slopeBehind=kind==1||kind==16;
-   if(gate.w>=0.&&!slopeBehind&&t>0.&&t<.96&&(kind<22||kind==26&&twig.y< -40.)&&length(line)>2.87&&!(twig.y>-40.&&kind==2)){
+   if(gate.w>=0.&&!slopeBehind&&t>0.&&t<.96&&(kind<22||kind==33||kind==26&&twig.y< -40.)&&length(line)>2.87&&!(twig.y>-40.&&kind==2)){
      float radius=mix(.91,.42,t)+1.08*smoothstep(3.,7.,length(line));
      float k=distance(P,eye+t*line)/radius;
      if(k<1.&&hash(floor(gl_FragCoord.xy))>smoothstep(.55,1.,k))discard;
@@ -201,7 +235,7 @@ void main(){
    }
    if(kind==3)albedo*=1.83;
    rough=.18;
- }else if(kind==2||kind==10||kind==11||kind==23||kind==26){
+ }else if(kind==2||kind==10||kind==11||kind==23||kind==26||kind==33){
    vec3 b=texture(bark,uv).rgb;
    if(kind==26||kind==23||kind==2){
      // Long broken furrows, shallow grey ridges. Filter narrow fissures
@@ -227,14 +261,31 @@ void main(){
      b.g*=.83+.25*grain+.073*fibre*(1.-smoothstep(.002,.021,fwidth(uv.y)));
      b=vec3(.79,.57,.34)*(.69+b.g*.96+rings*.116)*(.84+.16*smoothstep(.02,.23,uv.y));
    }
+   if(kind==33){
+     // End grain. Growth bands meander round old scars, while the
+     // splits run radially from the bark towards the heartwood.
+     float swell=noise(uv*vec2(4.,2.3)),chip=noise(uv*vec2(83.,19.));
+     float ring=uv.y*13.+1.47*swell+.39*noise(uv*vec2(13.,6.))+.16*chip;
+     float fine=1.-smoothstep(.2,.82,fwidth(ring));
+     float groove=1.-smoothstep(.03,.24,abs(fract(ring)-.5));
+     float split=uv.x*9.+.18*noise(uv*vec2(34.,7.))+.05*chip;
+     float w=abs(fract(split)-.5);
+     float crack=(1.-smoothstep(.002,.046,w))*smoothstep(.08,.57,uv.y-.44*hash(vec2(floor(split),1.)));
+     float rind=smoothstep(.71,.91,uv.y+.23*(swell-.47)+.14*(chip-.5));
+     float rot=1.-smoothstep(.01,.24,uv.y+.16*(chip-.5));
+     vec3 core=mix(vec3(.478,.252,.131),vec3(.923,.703,.422),.36*swell+.37*chip+.29*b.r);
+     vec3 edge=mix(b*.82,vec3(.27,.385,.088)*(.54+chip),smoothstep(.39,.69,.66*swell+.34*chip));
+     b=mix(core*(1.-.235*fine*groove),edge,rind);
+     b*=(1.-.53*rot)*(1.-.76*crack)*(.83+.34*chip);
+   }
    if(kind==11){
      float curl=sin(uv.x*21.+uv.y*3.+4.*noise(uv*vec2(1.8,4.7)));
      b=mix(b,vec3(.74,.431,.213)*(.53+b.r+.049*curl),.61);
    }
    if(kind==23||kind==26){
      float slope=smoothstep(.08,.72,n.y);
-     float damp=smoothstep(.12,.79,-n.z*.65-n.x*.45)*(1.-smoothstep(6.,15.,P.y));
-     float moss=smoothstep(.411,.657,noise(P.xz*4.2+P.y)*.65+noise(P.xz*11.)*.35)*max(slope,.614*damp);
+     float shadeSide=smoothstep(.12,.79,-n.z*.65-n.x*.45)*(1.-smoothstep(6.,15.,P.y));
+     float moss=smoothstep(.411,.657,noise(P.xz*4.2+P.y)*.65+noise(P.xz*11.)*.35)*max(slope,.614*shadeSide);
      b=mix(b,vec3(.385,.45,.153)*(.46+b.g*1.1),moss*.87);
      b*=.79+.62*texture(bark,uv*vec2(3.2,2.)).r;
      float lichens=smoothstep(.57,.74,noise(P.xz*5.+P.y*.87)+.24*(noise(uv*39.)-.56));
@@ -303,6 +354,17 @@ void main(){
    float roll=noise(flow*vec2(1.7,1.43)+vec2(.32,.44)*time);
    float chop=noise(flow*2.7+vec2(.63,-.69)*time);
    vec2 wave=(vec2(roll,chop)-.5)*(.22+.16*rain);
+   if(rain>.01&&dist<10.){
+     // Each patch of the surface receives a drop on its own beat. The
+     // ripples perturb the reflected forest and fade before the cell edge.
+     vec2 cell=P.xz*2.7;
+     float seed=hash(floor(cell));
+     vec2 d=fract(cell)-.5+.21*vec2(seed-.5,fract(seed*37.)-.5);
+     float radius=length(d),age=fract(time*(1.17+.24*seed)+seed*13.);
+     float ring=radius-.39*age;
+     float wavelet=sin(106.*ring)*exp(-1250.*ring*ring);
+     wave+=rain*(1.-smoothstep(5.,10.,dist))*.17*d/max(radius,.001)*wavelet*(1.-age);
+   }
    vec3 refl=reflect(-v,normalize(vec3(wave.x,1.,wave.y)));
    vec3 bank=texture(forest,vec2(.5+refl.x*.39,.41-.33*refl.y+wave.x)).rgb;
    vec2 q=uv+wave*.07;
@@ -330,7 +392,16 @@ void main(){
      albedo*=.87+.121*uv.y+.149*fibre;
      albedo+=vec3(.031,.024,.016)*glint;
    }
- }else if(kind==15){albedo*=.84+.27*noise(uv*64.);}
+ }else if(kind==15){
+   albedo*=.87+.23*noise(uv*vec2(56.,95.));
+   if(uv.y>=2.){
+     float edge=min(uv.x,1.-uv.x);
+     float row=1.-smoothstep(.012,.06,abs(edge-.145));
+     float stitch=1.-smoothstep(.254,.43,abs(fract(uv.y*82.)-.5));
+     float visible=1.-smoothstep(.037,.24,fwidth(uv.x));
+     albedo=mix(albedo,vec3(.846,.51,.24),.83*row*stitch*visible);
+   }
+ }
  vec2 projected=P.xz-P.y*sun.xz/sun.y;
  float breeze=max(.0,skyState.w);
  float swaying=breeze*(.058*sin(time*1.11+projected.x*.44)+.026*sin(2.38*time+projected.y));
@@ -369,7 +440,11 @@ void main(){
      // the grazing edge of individual guard hairs.
      float sheen=pow(max(0.,dot(n,normalize(sun+v))),9.);
      float wrap=.5+.5*dot(n,sun);
-     result*=vec3(.883,.934,.979)*(.837+.191*wrap);
+     result*=vec3(.94,.926,.924)*(.797+.227*wrap);
+     // Water darkens the roots and concentrates highlights at the tips.
+     float moisture=damp*(.67+.33*max(0.,n.y));
+     float bead=pow(max(0.,dot(n,normalize(sun+v))),38.);
+     result=result*(1.-.22*moisture)+vec3(.19,.21,.23)*bead*moisture;
      // Warm backscatter in the soft tips, darker at the hair roots.
      if(kind==18)result*=.902+.136*uv.y;
      else result+=vec3(.039,.028,.018)*rim*smoothstep(.1,.76,wrap);
@@ -383,8 +458,8 @@ void main(){
      result+=vec3(.315,.245,.164)*rim*lightEdge*(.59+translucence);
      if(!home){
        float soft=rim*wrap*key*(1.-inside);
-       result+=vec3(.162,.091,.032)*soft*(.47+evening);
-       result=mix(result,result*vec3(.86,.91,.94)+sheen*vec3(.079,.101,.123),rain*(1.-inside));
+       result+=vec3(.24,.113,.029)*soft*(.62+evening);
+       result+=vec3(.098,.115,.134)*sheen*rain*(1.-inside);
      }
      if(kind==18){
        // A broad glint at the ends of the guard hairs shifts as the head
@@ -394,7 +469,7 @@ void main(){
        float silk=smoothstep(.22,.96,uv.y)*(1.-smoothstep(2.2,6.,dist));
        result*=.936+.039*uv.y;
        result+=vec3(.104,.082,.054)*reflection*silk*lightEdge;
-       result+=vec3(.091,.059,.027)*silk*rim*translucence;
+       result+=vec3(.29,.145,.037)*silk*rim*(.29+translucence)*(.53+key);
      }
    }
    if(kind==13||kind==17||kind==15){
@@ -403,20 +478,19 @@ void main(){
      if(kind==17){
        vec3 reflected=reflect(-v,n);
        float skyWindow=smoothstep(.03,.56,reflected.y);
-       vec3 canopyTint=mix(vec3(.113,.06,.021),vec3(.34,.405,.421),skyWindow);
+       vec3 grove=texture(forest,clamp(vec2(.5,.46)+reflected.xy*vec2(.42,-.45),.02,.98)).rgb;
+       vec3 canopyTint=mix(vec3(.084,.056,.024),vec3(.59,.77,.94),skyWindow);
+       canopyTint=mix(canopyTint,grove,home?.24:.57);
        float shine=smoothstep(.053,.43,reflected.y)*(.59+.41*noise(reflected.xz*7.));
        shine*=1.-.49*smoothstep(.16,.76,-reflected.x)*smoothstep(.35,.68,reflected.y);
        float iris=.5+.5*noise(normalize(uv-.5+vec2(.0001))*24.);
-       result=albedo*(.62+.58*iris)+canopyTint*(.044+.32*shine)+spec*.34+rim*vec3(.112,.074,.032);
+       float clearcoat=1.-.64*smoothstep(.31,.6,albedo.g);
+       result=albedo*(.68+.54*iris)+canopyTint*(.013+.344*shine)*clearcoat+spec*.18+rim*vec3(.112,.074,.032);
        result*=.66+.34*smoothstep(.0,.28,1.-uv.y);
      }
    }
  }else{
-   vec3 diff=P-shadow.xyz;
-   float ao=exp(-dot(diff.xz,diff.xz)*7.4-abs(diff.y)*10.)*shadow.w;
-   vec2 castOffset=diff.xz+sun.xz*.35;
-   float penumbra=exp(-dot(castOffset,castOffset)*4.65-abs(diff.y)*7.)*shadow.w;
-   result*=(1.-.76*ao)*(1.-.49*key*penumbra);
+   result*=shadeFromSammy(sun,key);
    if(kind==22){
      float spec=pow(max(0.,dot(n,normalize(sun+v))),18.);
      result=albedo*(.72+.35*n.y+.3*lambert)+rim*.23+spec*.74;
@@ -440,6 +514,7 @@ void main(){
    if(animal){
      result*=vec3(.95,.938,.876)+.082*warmth;
      result+=windowRim+glow*.35;
+     if(kind==17)result*=.82;
    }else{
      float edge=1.-smoothstep(.61,1.99,abs(P.x));
      float floorLight=1.-smoothstep(.65,1.98,P.z);
@@ -470,7 +545,7 @@ void main(){
      float pool=1.-smoothstep(.42,1.76,length((P-hero)*vec3(.69,.86,1.)));
      if(animal){
        float edge=pow(1.-clamp(abs(dot(n,v)),0.,1.),2.)*max(0.,dot(n,normalize(vec3(-.69,.67,-.51))));
-       result=(result-glow*.27)*vec3(1.016,1.015,1.01)+albedo*vec3(.056,.076,.094);
+       result=(result-glow*.27)*vec3(.979,.953,.929)+albedo*vec3(.046,.068,.084);
        result+=edge*vec3(.31,.245,.144);
      }else{
        result*=mix(vec3(.4,.45,.48),vec3(.81,.8,.69),pool);

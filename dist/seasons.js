@@ -75,7 +75,7 @@ export function sky(album){
  return {rain,fog,dusk,wind,phase:t<38?'Morgen':t<147?'Tag':t<205?'Abend':'Dämmerung'}
 }
 export function newDay(s){
- s.album.day++;s.album.clock=0;s.sky=sky(s.album);s.traces.length=0;s.splashes.length=0;
+ s.album.day++;s.album.clock=0;s.sky=sky(s.album);s.traces.length=0;s.splashes.length=0;s.damp=0;
  s.trailStep=s.walk;s.scent=null;s.listen=0
 }
 // A short sweep on the right half of the glass controls the orbit. Keep
@@ -93,7 +93,7 @@ export function field(){
  const album=archive();
  return {album,sky:sky(album),heave:0,heaveRate:0,coast:0,touchTime:1,touchForce:0,orbit:{yaw:0,pitch:0,pan:0,tilt:0,hold:0},
   aimBand:null,sight:0,depression:0,traces:[],splashes:[],trailStep:0,scent:null,scentSide:0,sniffing:0,listen:0,
-  idleGroom:0,callAt:3.72}
+  idleGroom:0,callAt:3.72,damp:0}
 }
 export function trailLife(s,dt,emit,finds,hammer,onPath){
  const o=s.orbit;
@@ -107,6 +107,11 @@ export function trailLife(s,dt,emit,finds,hammer,onPath){
  s.album.clock+=dt;
  if(s.album.clock>=DAY){s.album.clock-=DAY;s.album.day++}
  s.sky=sky(s.album);
+ // The undercoat takes several seconds to soak through. Shelter stops
+ // new droplets, while drying in moving air takes longer than getting wet.
+ const exposure=s.mode==='den'?0:s.sky.rain;
+ const change=exposure>s.damp?.58:.039+.015*s.sky.wind;
+ s.damp+=(exposure-s.damp)*(1-Math.exp(-dt*change));
  const ground=s.mode==='walk'&&!s.h&&!s.bridge&&!s.bound;
  const resting=ground&&!s.charging&&!s.duck&&!s.intent&&!s.groom;
  if(ground){
@@ -145,16 +150,18 @@ export function trailLife(s,dt,emit,finds,hammer,onPath){
  s.idleGroom=resting?ease((idle-5.3)*2.5)*ease((7.7-idle)*2.4):Math.max(0,s.idleGroom-dt*6);
  while(s.traces.length&&s.time-s.traces[0].at>7)s.traces.shift();
  while(s.splashes.length&&s.time-s.splashes[0].at>.8)s.splashes.shift();
- if(s.walk-s.trailStep>.35){
+ if(s.strike?.at===s.time){
    s.trailStep=s.walk;
-   if(ground&&(s.sky.rain>.18||s.sky.fog>.13||s.z>=14&&s.z<29)){
+   if(ground&&(s.strike.surface==='mud'||s.sky.fog>.13)&&s.strike.surface!=='wood'){
      s.paw=-(s.paw||1);
      if(s.traces.length>=18)s.traces.shift();
-     s.traces.push({x:s.x,z:s.z,yaw:s.yaw,paw:s.paw,side:s.side,at:s.time})
+     const forward=s.strike.front?.22:-.17;
+     s.traces.push({x:s.x+forward*Math.sin(s.yaw),z:s.z+forward*Math.cos(s.yaw),yaw:s.yaw,paw:s.paw,side:s.side,at:s.time})
    }
  }
 }
 export function splash(s){
+ s.damp=Math.min(1,s.damp+.18);
  if(s.splashes.length>=4)s.splashes.shift();
  s.splashes.push({at:s.time,z:s.z,x:s.x})
 }
@@ -164,11 +171,15 @@ export function splash(s){
 export function visitor(s){
  return {...s,mode:'nest',heave:0,bank:0,bankRate:0,compression:0,touchTime:1,touchForce:0,time:0,groom:0,gesture:null,releasePose:null,walk:0,tree:null,h:0,impact:0,dig:null,den:null,duck:false,
   aimBand:null,sight:0,depression:0,idleGroom:0,sniffing:0,listen:0,drive:0,sway:0,spin:0,plume:0,plumeSpeed:0,traverse:0,plant:0,creep:0,poise:1,
-  exhibit:null,spinAt:0,turntable:0,
+  exhibit:null,spinAt:0,turntable:0,closeUp:false,zoom:0,
   outside:false,entering:false,turnIn:false,outlook:0,doorTime:0,fade:0,openingPose:0,crouch:0,sleep:0,veil:0,nap:0,look:1,charging:false,flight:null,bound:null,transit:null,vault:null,transfer:null,vista:0,rise:0,rapid:0,vy:0,speed:0}
 }
 export function visit(s,pet,dt){
  pet.time+=dt;
+ if(pet.portrait){
+   const aim=pet.closeUp&&!pet.groom?1:0;
+   pet.zoom+=(aim-pet.zoom)*(pet.gentle?1:1-Math.exp(-dt*(pet.groom?20:9)))
+ }
  if(pet.outside&&pet.entering){
    pet.doorTime+=dt;
    pet.poise=pet.turnIn?1-ease(pet.doorTime/.24):0;
@@ -184,6 +195,6 @@ export function visit(s,pet,dt){
  pet.sleep=ease(a/1.26)*ease((NAP-a)/1.44);
  pet.veil=ease((a-1.11)/1.81)*ease((NAP-a)/2.54);
  if(a<NAP)return false;
- newDay(s);pet.nap=pet.sleep=pet.veil=0;pet.sky=s.sky;
+ newDay(s);pet.nap=pet.sleep=pet.veil=pet.damp=0;pet.sky=s.sky;
  return true
 }

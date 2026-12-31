@@ -3,71 +3,16 @@
 import {createRequire} from 'node:module';
 import {writeFileSync} from 'node:fs';
 import {sammy} from '../dist/animal.js';
-import {Mesh,MAT} from '../dist/mesh.js';
+import {Mesh} from '../dist/mesh.js';
+import {raster} from './raster.mjs';
 import {visitor,create} from '../dist/trail.js';
 import {GROOM,reactions} from '../dist/reactions.js';
 import {clip} from '../dist/atlas.js';
 const {createCanvas}=createRequire(import.meta.url)('@napi-rs/canvas');
 const {width:w,height:h,cx,cy,cols,rows,steps}=clip;
-const scale=3,W=w*scale,H=h*scale,raw=createCanvas(W,H),ctx=raw.getContext('2d');
-const resolved=createCanvas(w,h),small=resolved.getContext('2d'), pixels=small.createImageData(w,h);
-const mesh=new Mesh(52000),depth=new Float32Array(W*H),rgba=ctx.createImageData(W,H);
-const {floor,ceil,max,min,cos,sin}=Math;
-const vx=new Float32Array(70000*6);
-function draw(model){
- const rgb=rgba.data;
- depth.fill(-Infinity);rgb.fill(0);
- const src=model.v;
- for(let i=0,k=0;i<model.n;i++,k+=12){
-   const j=i*6;
-   const nz=src[k+5],nx=src[k+3],ny=src[k+4],mat=src[k+11];
-   vx[j]=(cx+src[k]*clip.size)*scale;
-   vx[j+1]=(cy-(src[k+1]-.08*src[k+2])*clip.size)*scale;
-   vx[j+2]=src[k+2]+.08*src[k+1];
-   const diff=max(0,-.42*nx+.73*ny+.54*nz);
-   const hair=mat===MAT.hair||mat===MAT.fur;
-   const rim=hair?max(0,.82*nx+.51*ny-.43*nz)**3:0;
-   const ao=.76+.24*min(1,max(0,src[k+1]*4));
-   const light=mat===MAT.light?1:ao*(.72+.65*diff+.13*ny+.36*rim);
-   const shine=mat===MAT.gloss||mat===MAT.eye?93*max(0,-.26*nx+.27*ny+.92*nz)**32:0;
-   for(let c=0;c<3;c++){
-     vx[j+3+c]=src[k+6+c]*light*(c===0?267:255)+shine+rim*(c===0?92:58)
-   }
- }
- // Orthographic z-buffer. Supersample the tufts, eyelids and whiskers
- // before resolving a frame with transparent surroundings.
- for(let i=0;i<model.count;i+=3){
-   const a=model.i[i]*6,b=model.i[i+1]*6,c=model.i[i+2]*6;
-   const x0=vx[a],y0=vx[a+1],x1=vx[b],y1=vx[b+1],x2=vx[c],y2=vx[c+1];
-   const dx1=x1-x0,dy1=y1-y0,dx2=x2-x0,dy2=y2-y0;
-   const d=dx1*dy2-dx2*dy1;if(Math.abs(d)<.00001)continue;
-   const l=max(0,ceil(min(x0,x1,x2))),r=min(W-1,floor(max(x0,x1,x2)));
-   const top=max(0,ceil(min(y0,y1,y2))),bottom=min(H-1,floor(max(y0,y1,y2)));
-   for(let y=top;y<=bottom;y++)for(let x=l;x<=r;x++){
-     const v=((x-x0)*dy2-(y-y0)*dx2)/d,u=((y-y0)*dx1-(x-x0)*dy1)/d;
-     if(v<0||u<0||u+v>1)continue;
-     const t=1-v-u,z=t*vx[a+2]+v*vx[b+2]+u*vx[c+2],p=y*W+x;
-     if(depth[p]>=z)continue;
-     depth[p]=z;
-     for(let k=3;k<6;k++)rgb[p*4+k-3]=t*vx[a+k]+v*vx[b+k]+u*vx[c+k];
-     rgb[p*4+3]=255
-   }
- }
- for(let y=0;y<h;y++)for(let x=0;x<w;x++){
-   let red=0,green=0,blue=0,n=0;
-   for(let j=0;j<scale;j++)for(let i=0;i<scale;i++){
-     const l=((y*scale+j)*W+x*scale+i)*4;
-     if(!rgb[l+3])continue;
-     n++;red+=rgb[l];green+=rgb[l+1];blue+=rgb[l+2]
-   }
-   const pos=(y*w+x)*4;
-   pixels.data[pos]=red/(n||1);pixels.data[pos+1]=green/(n||1);
-   pixels.data[pos+2]=blue/(n||1);pixels.data[pos+3]=255*n/(scale*scale)
- }
- small.putImageData(pixels,0,0);
- return resolved
-}
-const s=visitor(create());s.portrait=true;
+const mesh=new Mesh(52000),{draw,depth,scale,W,H}=raster(clip);
+const {cos,sin,min,floor,ceil}=Math;
+const s=visitor(create());
 const sheet=createCanvas(w*cols,h*rows),out=sheet.getContext('2d');
 out.imageSmoothingQuality='high';
 const ids=Object.keys(reactions);

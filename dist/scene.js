@@ -3,6 +3,7 @@ import {mapView} from './map.js';
 import {meadows,createGlade,flutter,butterfly} from './glade.js';
 import {lens,SPAN,followDrop,chaseLens} from './bough.js';
 import {sheets as closeSheets,frames as closeFrames} from './jump-poses.js';
+import {sheets as turnSheets,frames as turnFrames} from './turn.js';
 import {UNDER,OVER,STEPS,LINKS,routePoint,elevation,passageAt} from './trail.js';
 import {curios,owns,stock,LOAD,SETTLE,crownPosition,treasure,digging,hammerReach} from './trail.js';
 import {sheets as base,frames as ordinary} from './sammy.js';
@@ -20,7 +21,7 @@ export const Scene=(()=>{
  const {sin,cos,pow,PI,min,max,floor}=Math,lerp=(a,b,t)=>a+(b-a)*t;
  let seed=35297;
  function random(){seed=(Math.imul(seed,1664525)+1013904223)>>>0;return seed/4294967296}
- let W,H,scale,horizon,unit,D,earth,shade,sun,flare,glow,world,camX,camZ,span,slope,top,focus;
+ let W,H,scale,horizon,unit,D,earth,shade,sun,flare,glow,world,camX,camZ,span,slope,top,focus,shafts;
  let floorLine=.64;
  const screenView=globalThis.portraitView;
  const reduce=matchMedia('(prefers-reduced-motion: reduce)').matches;
@@ -40,6 +41,28 @@ export const Scene=(()=>{
    shade.addColorStop(0,'#0000');shade.addColorStop(.63,'#07160011');shade.addColorStop(1,'#0211049e');
    sun=ctx.createRadialGradient(W*.53,H*.17,0,W*.53,H*.17,max(W*.27,H*.36));
    sun.addColorStop(0,'#fff6b74f');sun.addColorStop(.52,'#ffec870f');sun.addColorStop(1,'#ffdb6b00');
+   // Precompute the feathered edges of the light between the branches.
+   shafts=surface(360,480);
+   const c=shafts.getContext('2d');
+   for(const [x,w] of [[109,12],[144,33],[193,6],[217,18],[264,43],[308,5]]){
+     const g=c.createLinearGradient(x-w,0,x+w,0);
+     g.addColorStop(0,'#fff1c100');g.addColorStop(.55,'#fff3b568');g.addColorStop(1,'#ffdb8100');
+     c.fillStyle=g;c.fillRect(x-w,0,w*2,480)
+   }
+   const fade=c.createLinearGradient(0,0,0,480);
+   fade.addColorStop(0,'#fff');fade.addColorStop(.51,'#ffffff97');fade.addColorStop(1,'#fff0');
+   c.globalCompositeOperation='destination-in';c.fillStyle=fade;c.fillRect(0,0,360,480)
+ }
+ function skylight(s){
+   const {rain=0,fog=0,dusk=0}=s.sky||{};
+   const strength=(1-rain*.94)*(.24+.23*fog+.14*dusk);
+   if(strength<.04)return;
+   ctx.save();ctx.globalAlpha=strength;
+   const t=reduce?0:s.time;
+   ctx.translate(W*(.31+.041*sin(s.z*.55)+.011*cos(t*.81)),0);
+   ctx.transform(1,0,-.34-.18*dusk,1,0,0);
+   ctx.drawImage(shafts,0,0,W,.76*H);
+   ctx.restore()
  }
  function halo(color){
    const b=surface(128,128),c=b.getContext('2d'),g=c.createRadialGradient(64,64,0,64,64,64);
@@ -665,7 +688,7 @@ export const Scene=(()=>{
      pose(1632+floor(s.elapsed*32)%16,0,0,k);
      ctx.restore();return
    }
-   const yaw=mode==='den'&&s.denDir<0?s.yaw+PI:s.yaw-(reduce?0:2.08*smooth(s.openingPose));
+   const yaw=mode==='den'&&s.denDir<0?s.yaw+PI:s.yaw+(reduce?0:2.22*smooth(s.openingPose));
    if(s.poise>.012&&!s.groom&&!s.charging&&!s.duck&&s.crouch<.03&&s.mode==='walk'&&!air){
      listen(s,x,y,k,yaw,s.poise);return
    }
@@ -1186,6 +1209,46 @@ export const Scene=(()=>{
    waymark(clamp(clear,r+5*scale,W-r-5*scale),clamp(q.y,.31*H,floorLine*H+r),r,link?-s.side:0)
  }
 
+ function tracks(s){
+   for(const print of s.traces){
+     if(print.side!==s.side||Math.abs(s.z-print.z)>3.6)continue;
+     const atFoot=at(print.x+.119*print.paw*cos(print.yaw),print.z-.119*print.paw*sin(print.yaw));
+     if(atFoot.y>H+30)continue;
+     ctx.save();ctx.translate(atFoot.x,atFoot.y);
+     ctx.scale(atFoot.u,.47*atFoot.u);ctx.rotate(print.yaw);
+     ctx.fillStyle='#291409';ctx.globalAlpha=.52*(1-smooth((s.time-print.at-4.2)/2.8));
+     ctx.beginPath();ctx.ellipse(0,0,.052,.045,0,0,TAU);
+     for(const i of [-1.5,-.5,.5,1.5]){
+       const x=i*.03,y=-.077+.006*i*i;
+       ctx.moveTo(x,y);ctx.ellipse(x,y,.012,.021,i*.11,0,TAU)
+     }
+     ctx.fill();ctx.restore()
+   }
+ }
+ function contactShade(s,x,y,u){
+   const yaw=s.yaw+(reduce?0:2.22*smooth(s.openingPose));
+   const dx=sin(yaw),dy=-.42*cos(yaw);
+   const height=max(0,s.h),contact=1-smooth(height/.29);
+   const reach=.65+.57*(s.sky?.dusk||0),direct=(1-(s.sky?.rain||0)*.82)/(.98+height*2.7);
+   const stand=smooth(s.poise),spread=1+.39*height;
+   shadow(x,y,u*(.97+.39*Math.abs(dx)),u*.31,.81/(1+height*2.9));
+   // The ground contact releases before the longer shadow when taking off.
+   for(const front of [false,true]){
+     const along=front?.2:-.17;
+     if(contact)for(const j of [-1,1]){
+       const cycle=(s.gait+.11+(j<0?lerp(.071,.5,s.creep):0)+(front?0:lerp(.564,.48,s.creep)))%1;
+       const touch=1-s.drive*smooth((cycle-.29)/.22)*smooth((1-cycle)/.23);
+       shadow(x+u*(along*dx+j*.126*cos(yaw)),y+u*(along*dy+j*.053*dx),
+         .29*u,.102*u,.81*contact*touch*(front?1-stand:1))
+     }
+   }
+   for(const [along,lift,w] of [[-.83,.47+.41*stand,.62],[-.47,.36,.63],
+     [-.18,.27,.68],[.14,.36+.17*stand,.62],[.31-.16*stand,.56+.31*stand,.54]]){
+     const cast=(lift+height)*reach;
+     shadow(x+u*(along*dx+cast*.76),y+u*(along*dy+.26*cast),
+       w*u*spread,.44*w*u*spread,.44*direct)
+   }
+ }
  function walk(s,arrival=null){
    camera(s);
    if(arrival){
@@ -1198,7 +1261,7 @@ export const Scene=(()=>{
      span=feet-horizon+arrival.h*unit;
      top=horizon+span*D/(D+32)
    }
-   ground();pondLife();paths();
+   ground();pondLife();paths();tracks(s);
    // Depth-sorted decorations. Skip the distant side of the loop and stop
    // just behind Sammy instead of testing every object on the whole route.
    let lo=0,hi=deco.length;
@@ -1216,9 +1279,7 @@ export const Scene=(()=>{
      ctx.ellipse(a.x,a.y,a.u*.63,a.u*.21,0,0,2*PI);ctx.stroke()
    }
    aim(s);flecks(s,p.x,p.y,unit);scatter(s);
-   shadow(p.x+unit*.06,p.y,unit*1.65,unit*.36,1-s.h*.72);
-   shadow(p.x+.034*unit,p.y,unit*.88,unit*.177,.91-s.h*1.83);
-   if(!s.h)shadow(p.x-.41*unit*sin(s.yaw),p.y+.196*unit*cos(s.yaw),unit*.63,unit*.244,.48);
+   contactShade(s,p.x,p.y,unit);
    animal(p.x,p.y-s.h*unit,unit,s.dx,s.dz,s.speed>.05,s.h>.01,atPatch?'dig':'walk',atPatch?s.elapsed:s.walk*.865);
    // A finger on Sammy is still a movement stick until released as a tap.
    if(s.mode==='walk'&&!s.h&&!s.bound&&!s.charging&&!s.duck){
@@ -1731,7 +1792,57 @@ export const Scene=(()=>{
    else ctx.ellipse(0,0,.81*r,.9*r,0,0,TAU);
    ctx.fill();ctx.stroke();ctx.restore()
  }
+ // Pre-rendered views use the same camera axis as the live skeleton.
+ // They load only on a visit and never hold up a walk or the title.
+ const turnCache=new Set();
+ function turnPage(page){
+   const [key]=turnSheets[page];
+   turnCache.delete(key);turnCache.add(key);
+   if(turnCache.size>2){
+     const oldest=turnCache.values().next().value;
+     turnCache.delete(oldest);delete img[oldest]
+   }
+   if(!img[key]){
+     const image=img[key]=new Image();
+     image.decoding='async';image.src=key
+   }
+   return img[key]
+ }
+ function turntable(s,cx,feet,span,angle){
+   const count=turnFrames.length;
+   const i=(Math.round(angle/TAU*count)%count+count)%count;
+   const [page,x,y,w,h,dx,dy]=turnFrames[i];
+   const image=turnPage(page);
+   if(s.portrait&&image.complete)turnPage(turnFrames[(i+3)%count][0]);
+   if(!image.complete||!image.naturalWidth){listen(s,cx,feet,span/96,PI-angle,1);return}
+   const k=span/284;
+   ctx.drawImage(image,x,y,w,h,cx+dx*k,feet+dy*k,w*k,h*k)
+ }
+ function portrait(s){
+   cover(img.forest,.47,.3,1.5);
+   ctx.fillStyle='#0a1c12a2';ctx.fillRect(0,0,W,H);
+   skylight(s);pollen(s.time);
+   const angle=s.turntable+.29,z=s.zoom||0;
+   // Fit the whole silhouette, including the tail, before moving in
+   // toward the eyes. Sample both adjacent bounds during a finger drag.
+   const count=turnFrames.length,t=((angle/TAU)%1+1)%1*count;
+   const left=turnFrames[floor(t)],right=turnFrames[(floor(t)+1)%count];
+   const bound=i=>lerp(left[i],right[i],t%1)/284;
+   const full=min(.78*W,.41*H,W*.884/bound(3));
+   const width=lerp(full,min(1.31*W,.66*H),z);
+   const cx=W*.5-width*lerp(bound(5)+bound(3)/2,.086*sin(angle),z);
+   const feet=H*.49+width*lerp(.615,.787,z);
+   stamp(spr.moss,W*.53,feet+.558*W,1.56*W,.83*W);
+   stamp(spr.fern,.012*W,feet+.24*W,.65*W,.42*W);
+   stamp(spr.fern,.97*W,feet+.22*W,.52*W,.31*W);
+   shadow(cx,feet,.95*width,.17*width,.92);
+   offer({kind:'sammy'},cx+.13*width*sin(angle),feet-.63*width,.355*width,.65*width,.75);
+   if(s.groom&&GROOM-s.groom>.16)wildPose(s,W*.5,feet,min(width,W*.53)/96,0);
+   else turntable(s,cx,feet,width,angle);
+   ctx.fillStyle=shade;ctx.fillRect(0,0,W,H)
+ }
  function nest(s){
+   if(s.portrait){portrait(s);return}
    ctx.drawImage(spr.trunk,0,0,W,H);
    ctx.fillStyle='#502a11ad';ctx.fillRect(0,0,W,H);
    const cx=W*.5,y=H*.34,r=W*.19;
@@ -1770,8 +1881,10 @@ export const Scene=(()=>{
      stamp(spr.moss,cx+.263*W*cos(a),.67*H+.072*W*sin(a),.18*W,.096*W,.93)
    }
    if(!s.nap)offer({kind:'sammy'},cx,.647*H-.24*W,.237*W,.31*W,.75);
+   shadow(cx,.647*H,.54*W,.095*W,.89);
    if(s.groom&&GROOM-s.groom>.16)wildPose(s,cx,.647*H,W/198,0);
-   else listen(s,cx,.647*H,W/198,2.52,1);
+   else if(s.sleep||!reduce&&s.time%6.21>4.22&&s.time%6.21<4.337)listen(s,cx,.647*H,W/198,2.52,1);
+   else turntable(s,cx,.647*H,W*.486,.62+(reduce?0:.092*sin(s.time*1.32)));
    ctx.fillStyle='#331e0b';ctx.beginPath();ctx.ellipse(W*.285,H*.69,.113*W,.033*W,0,0,TAU);ctx.fill();
    for(let j=0;j<min(16,stock(s));j++)
      nut(W*(.22+.043*(j%4)),H*.69-.025*W*floor(j/4),W*.045,false,1,j);
@@ -1794,7 +1907,10 @@ export const Scene=(()=>{
    }
    lastZone=zone;
    if(high(s)||s.transit?.kind==='bough')canopy(s);else if(s.mode==='drop')descent(s);else if(inDen(s))tunnel(s);else if(s.mode==='water')sideStream(s);else walk(s);
-   ctx.fillStyle=sun;ctx.fillRect(0,0,W,H);
+   if(!inDen(s)){
+     ctx.globalAlpha=1-.86*(s.sky?.rain||0);ctx.fillStyle=sun;ctx.fillRect(0,0,W,H);
+     ctx.globalAlpha=1;skylight(s)
+   }
    for(let i=bursts.length-1;i>=0;i--){
      const b=bursts[i],dt=s.time-b.time;
      if(dt>.76){bursts.splice(i,1);continue}

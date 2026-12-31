@@ -213,13 +213,18 @@ function fallingLeaves(m,s,frame,detail){
  }
  if(rain>.01){
    const side=unit(cross(sub(frame.focus,frame.eye),U));
+   const wrap=(v,center)=>v-10*Math.floor((v-center+5)/10);
    for(let j=0;j<(detail?358:181)*rain;j++){
-     const y=((r()*9-t*6.37)%9+9)%9-3;
-     const p=add(c,[r()*9-4.5+.13*y,y,r()*9-4.5]);
-     if(distance(frame.eye,p)<1||distance(p,c)<.86)continue;
-     const a=m.vertex(add(p,side,.004),U,0xc0d5d9,0,0,28);
-     m.vertex(add(p,side,-.004),U,0xabc4cd,0,0,28);
-     m.vertex(add(p,[wind*.03,.125,0]),U,0xdfe9e8,0,0,28);m.tri(a,a+1,a+2)
+     // Wrap a world-space volume around the player. A drop in view
+     // keeps falling along its own line when the camera orbits or runs.
+     const speed=5.61+1.91*r(),gust=wind*(.62+.49*r());
+     const p=[wrap(r()*10-t*gust,c[0]),wrap(r()*10-t*speed,c[1]+1),wrap(r()*10-t*.39,c[2])];
+     const depth=distance(frame.eye,p);
+     if(depth<1.52||distance(p,c)<.86)continue;
+     const half=.0017+.00052*depth;
+     const a=m.vertex(add(p,side,half),U,0x8eabb6,0,0,28);
+     m.vertex(add(p,side,-half),U,0x819ea9,0,0,28);
+     m.vertex(add(p,[gust*.016,speed*.016,.006]),U,0xcce0e7,0,0,28);m.tri(a,a+1,a+2)
    }
    if(s.z>10&&s.z<33)for(let j=0;j<14;j++){
      const z=T.WATER+((j*7.7)%10.7),d=(.62*t+.242*j)%1;

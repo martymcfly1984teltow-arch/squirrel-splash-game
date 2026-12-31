@@ -607,10 +607,15 @@ function hollow(m,d,r){
  for(const dir of [-1,1]){
    const z=dir>0?d.z:d.end;
    rim(m,d,z,dir);
-   m.grid(72,10,(u,v)=>{
+   m.grid(96,14,(u,v)=>{
      const a=(u-.5)*4.06,n=times(along(z),-dir);
-     const p=add(arch(d,z,a,v),n,sin(v*PI)*(.064+.053*sin(a*13)));
-     m.vertex(p,n,d.id?0xc0c199:0xffe6c6,u*3,v,d.id?M.bark:M.wood)
+     // Vary the exposed end, keeping the opening and walkable roof
+     // joined to the original collision ellipse along both edges.
+     const radial=unit(add(times(across(z),sin(a)),U,cos(a)));
+     const ridges=.064+.041*sin(a*13)+.014*cos(47*a+v*3)+.009*sin(73*a);
+     const p=add(arch(d,z,a,v),n,sin(v*PI)*ridges);
+     const face=unit(add(n,radial,-.36*cos(v*PI)*(.91+.42*sin(a*13))));
+     m.vertex(p,face,d.id?0xc0c199:0xffedcd,u*3,v,d.id?M.bark:M.endGrain)
    });
    for(let j=0;j<39;j++){
      const a=(r()-.5)*3.54;

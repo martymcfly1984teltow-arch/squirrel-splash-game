@@ -1,10 +1,10 @@
-# Sammy Waldlauf V06
+# Sammy Waldlauf V07
 
 Eigenständiges Waldabenteuer im Hochformat, Stand 31. Dezember 2026. **Level 0 · Wilde Pfade** ist das einzige Spiel in dieser Version. Alle künftigen Waldlauf-Fassungen gehören in den Zweig `sammy-waldlauf`.
 
 ## Spielen
 
-Öffne [Sammy Waldlauf](https://sammy-waldlauf.enthusiastichelix.chatgpt.site/) und wähle **In den Wald**. Auf dem Handy kannst du die Seite über das Teilen- oder das Browsermenü zum Home-Bildschirm hinzufügen. Das neue Symbol zeigt Sammy und die rote Aufschrift **V06**. Ein bereits gespeichertes Symbol für das frühere Gesamtspiel behält seine eigene Adresse.
+Öffne [Sammy Waldlauf](https://sammy-waldlauf.enthusiastichelix.chatgpt.site/) und wähle **In den Wald**. Auf dem Handy kannst du die Seite über das Teilen- oder das Browsermenü zum Home-Bildschirm hinzufügen. Das neue Symbol zeigt Sammy und die rote Aufschrift **V07**. Ein bereits gespeichertes Symbol für das frühere Gesamtspiel behält seine eigene Adresse.
 
 Finde die zehn verschiedenen Waldschätze und kehre zur alten Eiche zurück. Das geht über mehrere Runden. Eicheln füllen Sammys Wintervorrat. Der kleine Hammer bleibt ein besonderer Fund im Rucksack.
 
@@ -29,7 +29,7 @@ Finde die zehn verschiedenen Waldschätze und kehre zur alten Eiche zurück. Das
 - Mit **Zum Wald** geht es an derselben Stelle weiter. Du kannst einen Astsprung für einen Besuch unterbrechen und anschließend fortsetzen. Der Besuch zählt nicht als Rundenziel.
 - Bei reduzierter Bewegung öffnet der Innenraum direkt. Geräte ohne WebGL 2 zeigen den Kobel in der vereinfachten Ansicht ohne den Außenrundblick.
 
-Auf der Startseite öffnet **Sammy drehen** im 3D-Modus ein frei drehbares Modell. Wische zum Drehen. Ein Tipp auf Sammy oder auf **Überraschung** spielt eine kurze Bewegung ab. Die Ansicht ändert weder Standort noch Fortschritt.
+Auf der Startseite öffnet **Sammy drehen** die Rundumansicht. Wische seitwärts und tippe auf **Nahansicht**, um Augen, Fell und Rucksack näher zu betrachten. **Ganz anzeigen** holt den Schwanz wieder ins Bild. Ein Tipp auf Sammy oder auf **Überraschung** spielt eine kurze Bewegung ab. Die Ansicht ändert weder Standort noch Fortschritt.
 
 ### Sammy antippen
 
@@ -42,6 +42,14 @@ Der Browser speichert den Weg, die Sammlung und den Abschluss auf diesem Gerät.
 - Wähle **Pause → Spielstand → Sicherung speichern**, um den aktuellen Waldlauf als kleine JSON-Datei zu sichern. Die Sicherung enthält nur Spielwerte.
 - Öffne auf dem Zielgerät **Pause → Spielstand → Datei auswählen**. Vergleiche Tag und Anzahl der Schätze. Erst **Spielstand ersetzen** übernimmt die Daten. Eine laufende Sprung- oder Grabbewegung startet beim letzten sicheren Stand.
 - Sichere bei Bedarf zuerst den Stand des Zielgeräts. Die Daten bleiben lokal. Ton- und Anzeigeeinstellungen gehören zum jeweiligen Gerät.
+
+## Änderungen in V07
+
+- **Sammy** trägt jetzt eine Ledertasche mit Klappe, flache Trageriemen und Messingschnallen. In den braunen Augen spiegeln sich im 3D-Wald die Baumkronen. Beim Schnuppern bewegen sich die langen Schnurrhaare.
+- **Licht und Wetter** verändern die Schatten von Pfoten, Körper und Schwanz. Bei Nieselregen zieht das 3D-Fell langsam Wasser, der Schwanz sinkt etwas ab und Tropfen erzeugen Ringe auf dem Bach. Unter der hohlen Eiche trocknet das Fell wieder.
+- **Schritte** richten sich nach dem Aufsetzen der Pfoten. Mit eingeschaltetem Ton hörst du den Wechsel zwischen Waldboden, Laub, Schlamm, Holz, Rinde, Stein und Grotte. Auf feuchtem Boden bleiben kurz Pfotenabdrücke zurück.
+- **Auf Geräten ohne WebGL 2** zeigt die Rundumansicht 64 Perspektiven. Das neue Modell liefert auch die Bilder für Laufen, Klettern, Ruhen, Springen vom Boden und alle 22 Reaktionen.
+- **Spielstände** aus V01 bis V06 bleiben mit V07 kompatibel. Die App-Kennung, Speicherorte und das Sicherungsformat sind unverändert.
 
 ## Änderungen in V06
 
@@ -115,8 +123,8 @@ npm test
 | Darstellung ohne WebGL 2 | `dist/scene.js` und die gemeinsam genutzten Animationsseiten |
 | Auslieferungsprüfung und Spieltests | `tests/` |
 
-Für eine neue Kachelnummer gibt es das Originalmotiv in `design/sammy.webp` und den Generator `design/kachel.cjs`. Der Generator benutzt `@napi-rs/canvas` 0.1.100 nur für die Erstellung der Symbole. Mit `node design/kachel.cjs 06` entstehen die V06-Dateien. Bei einer neuen Version Dateinamen, Anzeigen, Manifest, Sicherungsnamen und Prüfungen gemeinsam anpassen. Die Kennung der installierten App sowie die Spielstandschlüssel bleiben versionsübergreifend gleich.
+Für eine neue Kachelnummer gibt es das Originalmotiv in `design/sammy.webp` und den Generator `design/kachel.cjs`. Der Generator benutzt `@napi-rs/canvas` 0.1.100 nur für die Erstellung der Symbole. Mit `node design/kachel.cjs 07` entstehen die V07-Dateien. Bei einer neuen Version Dateinamen, Anzeigen, Manifest, Sicherungsnamen und Prüfungen gemeinsam anpassen. Die Kennung der installierten App sowie die Spielstandschlüssel bleiben versionsübergreifend gleich.
 
-Mit `node design/reaktionen.mjs` werden die Canvas-Ansichten in `dist/wild-4.webp` bis `dist/wild-11.webp` aus dem Bewegungsmodell erzeugt. Die Reihenfolge folgt `reactions` in `dist/reactions.js`. Die Bildmaße stehen in `dist/atlas.js`. Der Generator verwendet dasselbe Zeichenpaket wie die Kachel.
+Mit `node design/lauf.mjs` werden die Ansichten für Bewegung, Ruhe und Drehung erzeugt. Für eine einzelne Serie lässt sich `motion`, `fast` oder `portrait` als Argument angeben. Mit `node design/reaktionen.mjs` entstehen die Gesten in `dist/wild-4.webp` bis `dist/wild-11.webp`. Die Reihenfolge folgt `reactions` in `dist/reactions.js`. Beide Generatoren verwenden `design/raster.mjs` und dasselbe Zeichenpaket wie die Kachel.
 
 Die Herkunft des Quellstands und Hinweise zur späteren Integration stehen in [TRENNUNG.md](TRENNUNG.md).

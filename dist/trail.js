@@ -349,6 +349,26 @@ export function select(s,log,emit){
 // Safe footing along the log, on each mossy stone and on both banks.
 export const spans=[[0,1.35],[5.3,7.18],[7.18,8.98],[8.98,11]];
 export const stops=[0,1.35,5.3,7.18,8.98,11];
+// The sound and the imprint follow the second paw in each pair. The
+// phase offset is shared with the animation, even between walk and run.
+export const padPhase=(front,slow)=>.11+(front?0:mix(.564,.48,slow));
+export function footing(s){
+ if(s.mode==='water')return s.z-WATER>=5.3?'stone':'wood';
+ if(inDen(s))return s.den.id===1?'cave':'wood';
+ if(high(s))return 'bark';
+ if(s.mode==='roof'||s.mode==='link'||Math.abs(s.z-OVER)<3.1)return 'wood';
+ if(s.sky.rain>.18||s.z>=14&&s.z<29)return 'mud';
+ return Math.abs(s.x)>.87?'leaves':'earth'
+}
+function contacts(s,advance){
+ if(advance<=0||s.speed<.18||s.charging||s.groom||s.bound||s.flight||s.vault||s.impact||
+    s.touchTime<.078||s.mode==='swing'||s.h>0&&!high(s)&&s.mode!=='link')return;
+ const bark=high(s),slow=Math.max(s.creep,s.crouch);
+ const lands=offset=>(s.gait+offset)%1<advance;
+ const front=lands(bark?0:padPhase(true,slow));
+ if(!front&&!lands(bark?.482:padPhase(false,slow)))return;
+ s.strike={at:s.time,front,surface:footing(s)}
+}
 function createBase(){
  return {...field(),x:0,z:0,h:0,vy:0,dx:0,dz:1,speed:0,walk:0,time:0,side:0,visited:0,
    status:'play',mode:'walk',round:false,found:[],hammer:false,tree:null,alt:0,branch:0,toBand:0,
@@ -1317,7 +1337,9 @@ export function step(s,dt,i,emit){
  s.creep=clamp(s.creep+(slow?1:-1)*dt*9.5,0,1);
  const sprint=s.mode==='walk'&&s.speed>3.32&&!s.bound&&!s.duck;
  s.rapid=clamp(s.rapid+(sprint?1:-1)*dt*8,0,1);
- s.gait=(s.gait+dist/(high(s)?.76:s.duck?.69:mix(mix(1.43,.88,s.creep),1.94,s.rapid)))%1;
+ const advance=dist/(high(s)?.76:s.duck?.69:mix(mix(1.43,.88,s.creep),1.94,s.rapid));
+ s.gait=(s.gait+advance)%1;
+ contacts(s,advance);
  const back=s.mode==='digging'?s.reverse>.5:high(s)?false:s.mode==='water'?s.waterDir<0:s.dz<-.23?true:s.dz>.23?false:s.reverse>.5;
  s.reverse=mix(s.reverse,back?1:0,1-Math.exp(-dt*4.85));
  // Finish a guided move before emitting nearby animal and scent events.

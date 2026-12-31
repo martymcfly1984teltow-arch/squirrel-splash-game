@@ -18,7 +18,8 @@ export function renderer(gl,images){
  if(!gl.getProgramParameter(program,gl.LINK_STATUS))throw Error(gl.getProgramInfoLog(program));
  gl.useProgram(program);
  const loc=name=>gl.getUniformLocation(program,name);
- const uniforms=Object.fromEntries(['vp','eye','hero','shadow','gate','time','twig','skyState'].map(name=>[name,loc(name)]));
+ const uniforms=Object.fromEntries(['vp','eye','hero','shadow','gate','time','twig','skyState','damp','bodyScale'].map(name=>[name,loc(name)]));
+ const joints=loc('joints[0]');
  images.forEach((image,i)=>{
    const target=gl.TEXTURE_2D;
    gl.activeTexture(gl.TEXTURE0+i);gl.bindTexture(target,gl.createTexture());
@@ -75,6 +76,9 @@ export function renderer(gl,images){
    gl.uniform4fv(uniforms.shadow,frame.shadow);gl.uniform4fv(uniforms.gate,frame.gate);
    gl.uniform1f(uniforms.time,frame.time);gl.uniform4fv(uniforms.twig,frame.twig);
    gl.uniform4fv(uniforms.skyState,frame.sky);
+   if(frame.joints)gl.uniform3fv(joints,frame.joints);
+   gl.uniform1f(uniforms.bodyScale,frame.joints?frame.body.scale:0);
+   gl.uniform1f(uniforms.damp,pet?.damp||0);
    upload(actors,m,gl.STREAM_DRAW);draw(actors);
    if(frame.room){
      const id=[pet.album.items,pet.album.gold,pet.album.pantry,pet.found.length,pet.status].join('/');

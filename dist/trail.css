@@ -27,20 +27,16 @@ button:disabled{opacity:.5;cursor:default}
 .link svg{width:19px;height:19px}
 @media(hover:hover){button:hover,a:hover{filter:brightness(1.17)}.link:hover{text-decoration:underline;text-underline-offset:4px}}
 
-/* Keep the title above the leap and the two action rows below the stream. */
-#cover{background:linear-gradient(#07180fc7 0%,#0817057d 21%,transparent 37%,transparent 54%,#041309c4 75%,#07190efc),url(cover.webp) 50% 40%/cover}
-#title{text-align:center;pointer-events:none;padding-top:max(calc(var(--top) + var(--tool) + 7px),9.35vh);text-shadow:0 2px 12px #11200c}
+/* Keep the face and the sunlit edges of the ears clear in portrait. */
+#cover{background:linear-gradient(#06160970,#07170a18 19%,transparent 30%,transparent 59%,#0a150bba 76%,#07150bf7),url(cover.webp) 52% 33%/cover}
+#title{text-align:center;pointer-events:none;padding-top:max(calc(var(--top) + var(--tool) + 3px),7.3vh);text-shadow:0 2px 12px #11200c}
 .brand{font-size:.875rem;letter-spacing:.18em;text-transform:uppercase;display:flex;align-items:center;justify-content:center;gap:12px;color:var(--gold);font-weight:700}
 .brand span{width:4px;height:4px;background:currentColor;border-radius:50%}
 h1,h2{font:700 min(calc(var(--vw)*14.4),8.35vh)/1 Fraunces,Georgia,serif;letter-spacing:-.052em;margin:.14em 0}
-h1{font-size:min(calc(var(--vw)*22),10.9vh);letter-spacing:-.058em;line-height:.96;margin:0;text-shadow:0 .04em .04em #07130b80,0 .05em .26em #07130bc7}
+h1{font-size:min(calc(var(--vw)*20),9.3vh);letter-spacing:-.058em;line-height:.96;margin:0;text-shadow:0 .04em .04em #07130b80,0 .05em .26em #07130bc7}
 h1 em{color:var(--gold);letter-spacing:-.044em;font-size:.601em;display:flex;align-items:center;justify-content:center;gap:.22em;margin-top:.135em}
 h1 em svg{width:.9em;height:.57em;transform:rotate(12deg)}
 h1 em svg:first-child{transform:scaleX(-1) rotate(12deg)}
-@media(prefers-reduced-motion:no-preference){
- main[data-state="title"] #cover{animation:breeze 19s ease-in-out infinite alternate}
- @keyframes breeze{from{transform:scale(1)}to{transform:scale(1.043) translateY(.32%)}}
-}
 .actions{position:absolute;bottom:var(--bottom);left:6%;right:6%;display:grid;gap:clamp(8px,1.7vh,18px);justify-items:center;pointer-events:auto}
 .actions p{font-size:clamp(1rem,2.18vh,1.2rem);text-wrap:balance;max-width:20em;line-height:1.34;margin:0;text-shadow:0 1px 5px #030e05}
 #record{font-weight:700;color:var(--gold)}
@@ -191,7 +187,9 @@ main:not([data-state="title"]) #menuNest{display:none}
 #nestNav{display:flex;justify-content:center;gap:8px;max-width:100%}
 #nestNav button{padding:8px 13px;font-size:.94rem;background:#1a2316eb;white-space:nowrap}
 #nestNav button[hidden]+button[hidden]{display:none}
-#nest[data-outside="true"] #nestNav,#nest[data-portrait="true"] #nestNav{display:none}
+#nest[data-outside="true"] #nestNav{display:none}
+#nest[data-portrait="true"] #nestStatus:empty{display:none}
+#nest[data-portrait="true"] #zoomSammy{padding:9px 22px;background:#102519dc;color:var(--gold);border:1px solid #ffdc8c91}
 #nest[data-outside="true"] #sleep svg{display:none}
 #nest[data-outside="true"]{background:linear-gradient(#0b190bec,transparent 23%,transparent 73%,#09190deb 94%)}
 #nest[data-outside="true"] #nestStatus:empty{display:none}
