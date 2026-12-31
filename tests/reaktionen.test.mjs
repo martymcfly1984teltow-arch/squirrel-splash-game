@@ -15,9 +15,9 @@ function advance(s,n,x=0,z=0){
 const onTree=(t,k)=>T.create({v:1,realm:'wild',z:t.z,x:t.x,mode:'top',tree:t.id,
  side:t.side,band:k,alt:T.branchHeight(t,k),found:[]});
 
-test('All seven reactions occur once per shuffle, including across a visit and the end of each bag',()=>{
+test('All twelve reactions occur once per shuffle, including across a visit and the end of each bag',()=>{
  const ids=Object.keys(T.reactions);
- assert.equal(ids.length,7);
+ assert.equal(ids.length,12);
  for(const draw of [random(14),()=>0,()=>.999999]){
    const s=T.create(),pet=T.visitor(s);
    let last=null;
@@ -76,7 +76,7 @@ test('Each gesture animates an articulated 3D model with finite vertices and end
    T.visit(s,p,.2);
    assert.equal(p.groom,0);assert.equal(expression(p).weight,0)
  }
- assert.equal(signatures.size,7);
+ assert.equal(signatures.size,12);
  assert.deepEqual(T.snapshot(s),before)
 });
 

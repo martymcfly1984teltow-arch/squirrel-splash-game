@@ -23,9 +23,9 @@ function trial(save){
  return {s,run,act,events};
 }
 const at=(z,x=0,side=0)=>({v:1,realm:'wild',length:Trail.LENGTH,x,z,side,found:[]});
-test('All 384 locomotion poses and seven sequences of 32 frames fit in their texture pages',async()=>{
+test('All 384 locomotion poses and twelve sequences of 32 frames fit in their texture pages',async()=>{
  const {sheets,frames}=await import('../dist/atlas.js');
- assert.equal(frames.length,384+7*32);
+ assert.equal(frames.length,384+12*32);
  for(const [name] of sheets)assert.ok((await stat(new URL(name,root))).size>0);
  for(const [id,x,y,w,h,dx,dy] of frames){
    const [,W,H]=sheets[id];
@@ -37,7 +37,7 @@ test('All 384 locomotion poses and seven sequences of 32 frames fit in their tex
 
 test('Only Level 0 remains. Existing saves are isolated',async()=>{
  const html=await file('index.html');
- assert.match(html,/<title>Sammy Waldlauf V03<\/title>/);
+ assert.match(html,/<title>Sammy Waldlauf V04<\/title>/);
  assert.doesNotMatch(html,/level[123]|id="(?:pace|duck|skills|groom|toMap)"|\.\.\//);
  for(const id of ['drop','leap','branch','power','model'])assert.match(html,new RegExp('id="'+id+'"'));
  for(const name of ['cover.webp','props.webp','woodland.webp','dens.webp','sammy.js','water.wav','canopy.webp','brook.webp','bark.webp','cascade.webp']){

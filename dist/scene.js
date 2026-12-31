@@ -601,7 +601,7 @@ export const Scene=(()=>{
  // Additional model projections share the exact same paw contact point.
  function wildPose(s,x,y,k,a){
    if(s.groom&&GROOM-s.groom>.16){
-     // Canvas uses the same seven clips, sampled offline from the rig.
+     // Canvas uses the same twelve clips, sampled offline from the rig.
      const n=(clip.steps-1)*clamp((GROOM-s.groom-.16)/(GROOM-.28),0,1),t=smooth(n%1);
      const first=EXTRA+clip.start+clip.steps*max(0,gestures.indexOf(s.gesture?.id));
      ctx.save();ctx.translate(x,y);ctx.scale(s.look,1);
@@ -1292,15 +1292,16 @@ export const Scene=(()=>{
        if(base<-1.35*u||base>H+1.6*u)continue;
        const a=rough+.75+2.42*i-angle,l=sin(a),side=Math.sign(l),depth=cos(a);
        if((depth>0)!==front)continue;
-       const amt=Math.abs(l),dx=(r*.72+u*1.16)*l;
+       const span=1+.184*sin(1.94*i+rough)+.124*cos(rough*2.3-i);
+       const amt=Math.abs(l),dx=(r*.72+u*1.16*span)*l;
        const fade=alpha*smooth((amt-.18)/.5)*(1-wide*.27);
        const breeze=reduce?0:.024*sin(world.time*1.76+rough+i)+.011*sin(world.time*3.1+i*3);
        const y=base+(.25*depth+breeze*amt)*u;
        if(fade<.006)continue;
        ctx.save();ctx.translate(cx+dx,y);ctx.rotate(-side*(.14+.09*cos(i+rough)-breeze));
        ctx.scale(side,1);ctx.globalAlpha=fade;
-       ctx.drawImage(spr.bough,-1.62*amt*u,-.53*u,3.24*amt*u,.94*u);ctx.restore();
-       stamp(spr.crown,cx+dx+u*1.55*l,y+(.38+1.55*amt*breeze)*u,u*(1.68+.98*amt),u*(1.17+.59*amt),fade*.97)
+       ctx.drawImage(spr.bough,-1.62*amt*u*span,-.53*u,3.24*amt*u*span,(.74+.2*span)*u);ctx.restore();
+       stamp(spr.crown,cx+dx+u*1.55*l*span,y+(.38+1.55*amt*breeze)*u,u*(1.38*span+.3+.98*amt),u*(1.17+.59*amt*span),fade*.97)
      }
    }
    limbs(false);

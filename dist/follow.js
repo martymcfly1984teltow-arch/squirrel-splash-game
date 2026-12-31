@@ -344,15 +344,21 @@ export function camera(s,aspect,previous=null,dt=0){
    // Lead by a handhold, then hold the horizon still as the feet catch
    // up. The shoulder stays on the same side of the tree throughout.
    const advance=clamp(s.rise,-1,1);
-   const climb=add(a,U,max(1.55,s.alt+1.045+.61*advance));
+   // A three-quarter view separates the near wrist and ankle from the
+   // torso. Track part of the stem's bow without copying the gait.
+   const climb=add(mix(a,[hero[0],a[1],hero[2]],.69),U,max(1.04,s.alt+.49+.377*advance));
    // Look past the gripping paw when moving around a trunk. The shoulder
    // remains on the same side as the next branch, including on reversal.
    const scan=.134*s.traverse*(1-perched);
    climb[0]+=crosswise[0]*scan;climb[2]+=crosswise[2]*scan;
-   const wide=(4.7+1.86*smooth(s.alt/3)+.19*advance*advance)*lerp(1,d,.57);
+   const wide=(4.43+.64*smooth(s.alt/3)+.13*advance*advance)*lerp(1,d,.57);
    const stepIn=smooth(s.perch/.82);
    const tetherPoint=mix(climb,add(hero,U,.48),stepIn);
-   const hook=add(add(tetherPoint,radial,lerp(wide,3.87,stepIn)),U,.28-.32*advance);
+   // Ease back to the true jump axis before the launch. The turn
+   // shrinks continuously as the player rounds the far side of the tree.
+   const angle=-.831*dot(axis,crosswise)*(1-stepIn)*(s.gentle?.56:1);
+   const elbow=rotate(radial,cross(radial,U),angle);
+   const hook=add(add(tetherPoint,elbow,lerp(wide,3.87,stepIn)),U,.21-.35*advance);
    eye=mix(hook,chase,perched);
    focus=mix(tetherPoint,stare,perched);
    const coast=dolly(s);

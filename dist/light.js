@@ -20,7 +20,11 @@ void main(){
  if(kind>=23&&kind<=25){
    float flex=1.-smoothstep(.34,1.08,distance(P,twig.xyz));
    P.y+=flex*twig.w;
-   if(kind==25)P.y+=uv.y*.019*sin(2.2*time+dot(P.xz,vec2(4.,2.)));
+   if(kind==25){
+     float gust=sin(1.81*time+dot(P.xz,vec2(.73,.41)));
+     float tremor=sin(4.6*time+P.y*2.7+P.x*3.2);
+     P+=uv.y*max(0.,skyState.w)*vec3(.024*gust,.019*gust+.009*tremor,.01*tremor);
+   }
  }
  // The last millimetres of every hair move independently of the
  // planted root. Closeups retain the silhouette at both quality levels.
@@ -39,7 +43,8 @@ void main(){
  if(kind==4||kind==21||kind==5){
    float breeze=sin(time*1.9+P.z*.7+P.x*.33);
    float touch=1.-smoothstep(.0,.86,distance(hero,P));
-   float weight=kind==4?1.:clamp(.05+.92*(1.-uv.y),.1,1.);
+   float weight=kind==4?.37+.92*clamp((.926-uv.y)*2.59,.0,1.):clamp(.05+.92*(1.-uv.y),.1,1.);
+   if(kind==4)breeze+=.31*sin(P.y*.91+P.x*.81-time*2.53);
    P.xz+=weight*(vec2(.089,.054)*breeze*skyState.w+touch*(P.xz-hero.xz)*.27);
  }
  gl_Position=vp*vec4(P,1.);
@@ -73,7 +78,9 @@ vec3 sky(vec3 d){
  vec3 b=texture(forest,vec2(q.x,clamp(.36-d.y*1.15,.01,.98))).rgb;
  a=mix(b,a,smoothstep(3.,11.,eye.y));
  vec3 fog=mix(vec3(.52,.67,.59),vec3(.87,.916,.885),smoothstep(.05,.81,d.y));
- vec3 hills=mix(a,fog,.57+.34*smoothstep(.12,.75,d.y));
+ // Fade the last texel row out before it stretches into the sky
+ // above the treeline, including on the shaded lower trail.
+ vec3 hills=mix(a,fog,.57+.43*smoothstep(.09,.286,d.y));
  // Horizontal cloud coordinates avoid a visible seam where the camera
  // circles a tree. Keep the low woodland horizon in the shaded valley.
  float opening=smoothstep(8.,13.2,hero.y)*smoothstep(-.075,.105,d.y);
@@ -115,19 +122,24 @@ void main(){
    // the water route. Clip the wood behind the subject even at floor level.
    if(gate.w>=0.&&twig.y< -40.&&(kind==26||kind==2||kind==10||kind==23||kind==24)){
      float center=length(cross(P-eye,normalize(line)));
-     if(along<-.24&&(dist<1.38||center<mix(1.02,.66,smoothstep(-3.,-.3,along))))discard;
+     // Keep overhead limbs from crossing the lens on the approach
+     // to a climbing tree. Leave the grounded root and far trunk intact.
+     float nearLens=smoothstep(.86,2.77,-along);
+     if(along<-.24&&(dist<1.38||center<mix(1.02,.66,smoothstep(-3.,-.3,along))||
+         (P.y>shadow.y+.44&&center<1.5*nearLens)))discard;
    }
    // Leave the perch under the hind feet visible, masking only geometry
    // on the camera side of the rider while crossing the canopy.
    if(twig.y>-40.){
      float facing=dot(P.xz-hero.xz,normalize(line.xz));
-     if(kind==26&&facing<-.19)discard;
-     if(kind==2&&facing<-.3&&along<-.18)discard;
+     if(kind==26&&facing<-.19&&along<.48)discard;
+     float offAxis=length(cross(P-eye,normalize(line)));
+     if(kind==2&&facing<-.3&&along<-.18&&offAxis<1.53)discard;
      // Keep the silhouettes of ears, face and paws clear when a higher
      // limb crosses the camera line. Leave the support underfoot intact.
-     if(along<-.115&&P.y>shadow.y+.034&&
+     if(along<-.115&&offAxis<1.37&&P.y>shadow.y+.034&&
         (kind==2||kind==10||kind==11||(kind>=23&&kind<=25)))discard;
-     if(kind>=23&&kind<=25&&along<-.88)discard;
+     if(kind>=23&&kind<=25&&along<-.88&&offAxis<1.24)discard;
    }
    // Feather foreground leaves into a stipple instead of popping entire
    // cards in and out. A clear central corridor protects the landing.
@@ -135,7 +147,7 @@ void main(){
    bool footing=(kind==23||kind==24)&&P.y<=shadow.y+.09&&distance(P,shadow.xyz)<1.02;
    if(!footing&&(kind==4||kind==5||kind==21||kind==23||kind==24||kind==25)){
      float radius=length(cross(P-eye,normalize(line)));
-     float veil=(1.-smoothstep(.23,1.08,along))*(1.-smoothstep(.32,1.43,radius));
+     float veil=(1.-smoothstep(.04,.77,along))*(1.-smoothstep(.33,1.14,radius));
      if(kind==4)veil=max(veil,1.-smoothstep(.62,1.58,along));
      if(veil>0.&&hash(floor(gl_FragCoord.xy))<veil)discard;
    }
@@ -172,6 +184,18 @@ void main(){
    rough=.18;
  }else if(kind==2||kind==10||kind==11||kind==23||kind==26){
    vec3 b=texture(bark,uv).rgb;
+   if(kind==26||kind==23||kind==2){
+     // Long broken furrows, shallow grey ridges. Filter narrow fissures
+     // away as distance grows to keep the grain stable on a phone.
+     float nearWood=1.-smoothstep(3.,10.,dist);
+     vec2 cell=uv*vec2(26.,5.7);
+     float vein=noise(cell*.51);
+     float groove=noise(cell+vec2(.65*vein,1.24*vein));
+     float crack=(1.-smoothstep(.124,.355,groove))*(.36+.64*vein);
+     float lit=smoothstep(.57,.84,groove);
+     b*=1.+nearWood*(.22*lit-.57*crack+.21*(vein-.5));
+     b=mix(b,vec3(.85,.96,.93)*dot(b,vec3(.34,.55,.11)),.214*nearWood);
+   }
    if(kind==10){
      float grain=noise(uv*vec2(7.,4.));
      float rings=sin(uv.y*112.+grain*6.+1.8*noise(uv*vec2(16.,13.)));
@@ -180,7 +204,9 @@ void main(){
    }
    if(kind==11)b=mix(b,vec3(.72,.41,.19)*(.56+b.r),.56);
    if(kind==23||kind==26){
-     float moss=smoothstep(.43,.64,noise(P.xz*4.2+P.y)*.65+noise(P.xz*11.)*.35)*smoothstep(.13,.74,n.y);
+     float slope=smoothstep(.08,.72,n.y);
+     float damp=smoothstep(.12,.79,-n.z*.65-n.x*.45)*(1.-smoothstep(6.,15.,P.y));
+     float moss=smoothstep(.411,.657,noise(P.xz*4.2+P.y)*.65+noise(P.xz*11.)*.35)*max(slope,.614*damp);
      b=mix(b,vec3(.385,.45,.153)*(.46+b.g*1.1),moss*.87);
      b*=.79+.62*texture(bark,uv*vec2(3.2,2.)).r;
      float lichens=smoothstep(.57,.74,noise(P.xz*5.+P.y*.87)+.24*(noise(uv*39.)-.56));
@@ -198,7 +224,12 @@ void main(){
    albedo*=.67+.55*noise(P.xz*56.+P.y);
    rough=.23;
  }else if(kind==25){
-   lambert=.36+.55*abs(dot(n,sun));
+   float vein=1.-smoothstep(.0,.105,uv.x);
+   float fold=abs(fract(uv.y*7.31-uv.x*.58)-.5);
+   float detail=1.-smoothstep(1.28,4.87,dist);
+   albedo*=.93+detail*(.21*vein+.094*(1.-smoothstep(.01,.13,fold)));
+   albedo+=vec3(.068,.056,.016)*smoothstep(.58,.98,uv.y);
+   lambert=.32+.58*abs(dot(n,sun));
  }else if(kind>=4&&kind<=6||kind==21){
    vec4 sprite;
    if(kind==4)sprite=texture(leaves,uv);
@@ -213,6 +244,10 @@ void main(){
    if(kind==4){
      float top=smoothstep(.09,.89,(.929-uv.y)*2.59);
      float leafLight=noise(P.xz*1.35+P.y*.82);
+     // Warm light comes through the thin upper leaves. Keep the
+     // understory cool so distant overlapping crowns stay distinct.
+     float high=smoothstep(3.2,15.,P.y);
+     albedo*=mix(vec3(.84,.966,.926),vec3(1.072,1.04,.932),.68*high+.32*top);
      albedo=mix(albedo,vec3(dot(albedo,vec3(.22,.62,.16))),.136);
      albedo*=mix(vec3(.65,.72,.68),vec3(1.05,1.09,.98),.46*top+.54*leafLight);
      lambert=.36+.39*top+.24*leafLight;
@@ -253,12 +288,16 @@ void main(){
      albedo*=1.+grain*.335+.172*comb+.068*wave+.15*pass*distanceFade;
    }else{
      float fibre=noise(uv*vec2(5.,1.4));
-     albedo*=.903+.119*uv.y+.126*fibre;
+     float glint=smoothstep(.59,.96,uv.y);
+     albedo*=.87+.121*uv.y+.149*fibre;
+     albedo+=vec3(.031,.024,.016)*glint;
    }
  }else if(kind==15){albedo*=.84+.27*noise(uv*64.);}
  vec2 projected=P.xz+P.y*vec2(.56,-.60);
- float canopy=noise(projected*.52+vec2(.0,.045*time));
- float sunspot=smoothstep(.29,.77,canopy*.63+.26*noise(projected*2.7)+.11*noise(projected*8.23));
+ float breeze=max(.0,skyState.w);
+ float swaying=breeze*(.058*sin(time*1.11+projected.x*.44)+.026*sin(2.38*time+projected.y));
+ float canopy=noise(projected*.52+vec2(swaying,.27*swaying));
+ float sunspot=smoothstep(.29,.77,canopy*.63+.26*noise(projected*2.7+swaying)+.11*noise(projected*8.23-2.*swaying));
  sunspot=mix(sunspot,.53+.47*sunspot,smoothstep(10.,17.,P.y));
  float skyLight=.785+.215*n.y;
  float key=(.22+.78*sunspot)*(1.-inside*.85)*(1.-rain*.75);
@@ -300,7 +339,8 @@ void main(){
        float reflection=1.-smoothstep(.02,.31,abs(line-.47));
        float silk=smoothstep(.22,.96,uv.y)*(1.-smoothstep(2.2,6.,dist));
        result*=.936+.039*uv.y;
-       result+=vec3(.103,.078,.049)*reflection*silk*lightEdge;
+       result+=vec3(.104,.082,.054)*reflection*silk*lightEdge;
+       result+=vec3(.091,.059,.027)*silk*rim*translucence;
      }
    }
    if(kind==13||kind==17||kind==15){
@@ -310,7 +350,8 @@ void main(){
        vec3 reflected=reflect(-v,n);
        float skyWindow=smoothstep(.03,.56,reflected.y);
        vec3 canopyTint=mix(vec3(.113,.06,.021),vec3(.34,.405,.421),skyWindow);
-       float shine=smoothstep(.03,.46,reflected.y)*(.74+.26*noise(reflected.xz*7.));
+       float shine=smoothstep(.053,.43,reflected.y)*(.59+.41*noise(reflected.xz*7.));
+       shine*=1.-.49*smoothstep(.16,.76,-reflected.x)*smoothstep(.35,.68,reflected.y);
        float iris=.5+.5*noise(normalize(uv-.5+vec2(.0001))*24.);
        result=albedo*(.62+.58*iris)+canopyTint*(.044+.32*shine)+spec*.34+rim*vec3(.112,.074,.032);
        result*=.66+.34*smoothstep(.0,.28,1.-uv.y);
@@ -410,7 +451,7 @@ void main(){
  // Fine shafts of warm skylight, strongest through the far canopy.
  float shafts=smoothstep(.42,.85,noise(projected*.29+time*.016));
  float through=(1.-inside)*smoothstep(1.5,12.,dist)*(1.-.94*rain);
- float rays=smoothstep(.42,.88,noise((projected+eye.xz)*vec2(.97,.37)+.012*time));
+ float rays=smoothstep(.42,.88,noise(projected*vec2(.97,.37)+swaying));
  result+=vec3(.149,.132,.087)*(shafts+rays*(.53+.31*fog))*through*(1.-.5*haze);
  result*=mix(vec3(1.),vec3(.74,.866,.91),rain*(1.-.82*inside));
  result=mix(result,result*vec3(.81,.573,.546)+vec3(.11,.076,.136)*(.46+haze)+

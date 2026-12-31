@@ -8,7 +8,12 @@ export const reactions=Object.freeze({
   listen:'Sammy spitzt die Ohren.',
   nibble:'Sammy knabbert an der Pfote.',
   shake:'Sammy schüttelt sein Fell aus.',
-  reach:'Sammy reicht dir die Pfote.'
+  reach:'Sammy reicht dir die Pfote.',
+  wink:'Sammy zwinkert dir zu.',
+  yawn:'Sammy gähnt herzhaft.',
+  sneeze:'Sammy niest und reibt sich die Nase.',
+  peek:'Kuckuck! Sammy schaut zwischen den Pfoten hervor.',
+  warm:'Sammy reibt sich die Pfötchen.'
 });
 const ids=Object.keys(reactions);
 const {sin,cos,min,max}=Math;
@@ -44,7 +49,7 @@ export function attention(s){
 // Paw targets use the moving frame of the muzzle. Both wrists can reach
 // independently and the digits rotate from hanging down to touching the fur.
 const rest=()=>({seat:0,weight:0,yaw:0,pitch:0,roll:0,eye:0,lids:0,ears:0,tilt:0,
-  up:0,lean:0,side:0,jaw:0,nose:0,bristle:0,sweep:0,tip:0,lift:0,
+  up:0,lean:0,side:0,jaw:0,wink:0,gaze:0,nose:0,bristle:0,sweep:0,tip:0,lift:0,
   left:0,lx:0,ly:0,lz:0,lc:0,right:0,rx:0,ry:0,rz:0,rc:0});
 const neutral=Object.freeze(rest());
 const channels=Object.keys(neutral).filter(k=>k!=='seat'&&!/^[lr][xyzc]$/.test(k));
@@ -149,6 +154,63 @@ export function expression(s){
    p.yaw=-.071*j*active;p.ears=.039*stretch;p.lids=.96*beat(1.62,.143);
    p.sweep=.215*j*tail;p.tip=-.061*j*wave;p.lift=.073*tail;
    paw(p,j,active,.244+.056*wave,-.196+.106*stretch+.057*wave,.254+.046*stretch,-.26-.95*stretch+.31*wave);
+   break
+  }
+  case 'wink':{
+   // Squint on one side only. A short ear flick follows the lid.
+   const close=span(t,.53,.694,.961,1.15),lift=beat(1.47,.31);
+   p.wink=j*close;p.eye=j*(-.43*active+.25*lift);p.gaze=.25*active;
+   p.roll=j*(.262*active+.095*close-.134*lift);p.yaw=-.18*j*active;
+   p.pitch=.087*active-.18*close+.072*lift;p.tilt=-j*.109*beat(.92,.31);
+   p.up=.032*active-.017*close;p.lean=.052*active;p.nose=.005*lift;
+   p.side=.037*j*active;p.sweep=-.17*j*tail;p.tip=.158*j*beat(1.14,.42);
+   break
+  }
+  case 'yawn':{
+   const inhale=span(t,.18,.88,1.12,1.86),open=span(t,.36,.91,1.17,1.615);
+   const exhale=beat(1.61,.39);
+   p.pitch=.39*inhale-.26*exhale;p.lids=.37*active+.63*open;
+   p.gaze=.46*inhale-.34*exhale;p.jaw=.058*open;p.nose=.006*open;
+   p.up=.081*inhale-.035*exhale;p.lean=-.055*inhale+.071*exhale;
+   p.roll=.12*j*inhale;p.ears=-.109*inhale;p.bristle=.026*open;
+   p.lift=-.191*tail;p.sweep=.123*j*tail;
+   for(const k of [-1,1])paw(p,k,active,.108+.081*inhale,-.314+.053*inhale,.18+.097*inhale,.42-.86*open);
+   break
+  }
+  case 'sneeze':{
+   const itch=beat(.34,.119)+beat(.56,.112);
+   const inhale=span(t,.3,.76,.811,.962),snap=beat(.972,.159)*soft;
+   const rebound=beat(1.18,.221),rub=span(t,1.115,1.34,1.71,1.983);
+   p.pitch=.307*inhale-.484*snap+.094*rebound-.153*rub;
+   p.lids=span(t,.714,.89,1.036,1.267)+.23*rub;p.gaze=.44*inhale;
+   p.up=.052*inhale-.086*snap;p.lean=-.042*inhale+.101*snap+.031*rub;
+   p.nose=.01*itch-.005*snap;p.jaw=.021*snap;p.bristle=.039*snap;
+   p.ears=-.077*inhale+.082*snap;p.roll=.125*j*rub;
+   p.sweep=.158*j*tail;p.lift=-.083*inhale+.16*beat(1.146,.23)*soft;
+   p.tip=-.2*j*beat(1.27,.316)*soft;
+   paw(p,j,rub,.058+.038*sin(19*t),-.063+.023*cos(19*t),.271,-.74);
+   break
+  }
+  case 'peek':{
+   const hide=span(t,.265,.586,.963,1.253),look=span(t,.92,1.22,1.46,1.829);
+   p.pitch=-.27*hide+.139*look;p.roll=-.19*j*look;p.eye=.555*j*look;
+   p.yaw=.173*j*look;p.up=-.059*hide+.045*look;p.lids=.96*hide;
+   p.lean=.054*look;p.ears=-.083*hide+.048*look;p.tilt=.039*j*look;
+   p.sweep=.162*j*tail;p.lift=.092*hide;p.tip=.13*j*beat(1.46,.425);
+   for(const k of [-1,1]){
+     const lower=k===j?span(t,.91,1.21,1.62,1.92):span(t,1.34,1.615,1.72,1.97);
+     paw(p,k,span(t,.159,.559,1.7,2.025),.113+.067*lower,.006-.182*lower,.162-.029*lower,-1.34+.789*lower)
+   }
+   break
+  }
+  case 'warm':{
+   const rub=span(t,.4,.613,1.47,1.72),u=18.9*t+sin(t*3);
+   const stroke=.055*soft*rub*sin(u);
+   p.pitch=-.327*active+.049*stroke*10;p.gaze=-.81*active;
+   p.roll=.135*j*active;p.yaw=.053*j*active;p.lids=.74*beat(1.53,.174);
+   p.up=-.028*rub+.056*beat(1.84,.26);p.ears=.039*rub;p.tilt=.019*sin(u-.49)*rub;
+   p.sweep=-.203*j*tail;p.tip=.067*j*rub*sin(u*.5);
+   for(const k of [-1,1])paw(p,k,active,.105-.065*rub,-.217+k*stroke,.162+.021*k*cos(u)*rub,-.34-.38*rub);
    break
   }
  }

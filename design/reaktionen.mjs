@@ -72,7 +72,7 @@ const sheet=createCanvas(w*cols,h*rows),out=sheet.getContext('2d');
 out.imageSmoothingQuality='high';
 const ids=Object.keys(reactions);
 function frame(id,t){
- const angle=id==='listen'?2.43:id==='reach'?2.67:id==='wash'?2.33:2.1;
+ const angle=({listen:2.43,reach:2.67,wash:2.33,wink:2.96,peek:2.93,warm:2.71,yawn:2.48,sneeze:2.41})[id]||2.1;
  const pose={origin:[0,0,0],x:[cos(angle),0,sin(angle)],y:[0,1,0],z:[sin(angle),0,-cos(angle)],
    tree:0,air:0,angle:0,load:0,scale:1,arcTime:-1,pivot:0};
  s.gesture={id,side:1};s.groom=GROOM-t;s.time=t+1.6;
