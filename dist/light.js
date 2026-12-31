@@ -105,7 +105,10 @@ void main(){
  vec3 n=normalize(N),v=eye-P;
  float dist=length(v);
  v/=max(dist,.0001);
- vec3 sun=normalize(vec3(-.44,.78,.47));
+ // A lower key light at sunset grazes the branches and edges of the fur.
+ // Keep the interior's window direction independent of outdoor weather.
+ float evening=skyState.w<0.?0.:skyState.z;
+ vec3 sun=normalize(vec3(-.44,.78-.44*evening,.47));
  float beam=pow(max(0.,dot(-v,sun)),6.);
  float rain=skyState.x,fog=skyState.y,dusk=skyState.z;
  bool home=skyState.w<0.;
@@ -328,7 +331,7 @@ void main(){
      albedo+=vec3(.031,.024,.016)*glint;
    }
  }else if(kind==15){albedo*=.84+.27*noise(uv*64.);}
- vec2 projected=P.xz+P.y*vec2(.56,-.60);
+ vec2 projected=P.xz-P.y*sun.xz/sun.y;
  float breeze=max(.0,skyState.w);
  float swaying=breeze*(.058*sin(time*1.11+projected.x*.44)+.026*sin(2.38*time+projected.y));
  float canopy=noise(projected*.52+vec2(swaying,.27*swaying));
@@ -341,6 +344,13 @@ void main(){
  float skyLight=.785+.215*n.y;
  float key=(.22+.78*sunspot)*(1.-inside*.85)*(1.-rain*.75);
  vec3 lighting=skyLight*vec3(.592,.694,.744)+lambert*key*vec3(1.068,.94,.694);
+ // Warm patches on the misty path, cooler diffuse reflected light in
+ // the shade. Use the same canopy projection as the moving leaves.
+ if(!home){
+   float dawn=fog*(1.-rain)*(1.-inside);
+   lighting+=dawn*(vec3(.114,.064,.007)*sunspot+vec3(.008,.025,.054)*(1.-sunspot));
+   lighting+=vec3(.149,.061,.012)*evening*key*lambert;
+ }
  if(kind==4)lighting+=vec3(.234,.227,.162)*key*(.26+beam)*smoothstep(.72,.93,1.6-uv.y);
  if(kind==1||kind==3||kind==7||kind==2||kind==26)
    lighting*=.87+.185*sunspot+.068*smoothstep(2.,11.,P.y);
@@ -371,6 +381,11 @@ void main(){
      result=mix(result,vec3(dot(result,vec3(.26,.64,.10))),undercoat*.058);
      float translucence=pow(max(0.,dot(-v,sun)),2.);
      result+=vec3(.315,.245,.164)*rim*lightEdge*(.59+translucence);
+     if(!home){
+       float soft=rim*wrap*key*(1.-inside);
+       result+=vec3(.162,.091,.032)*soft*(.47+evening);
+       result=mix(result,result*vec3(.86,.91,.94)+sheen*vec3(.079,.101,.123),rain*(1.-inside));
+     }
      if(kind==18){
        // A broad glint at the ends of the guard hairs shifts as the head
        // turns. Fade at distance to keep the fine tips stable in motion.

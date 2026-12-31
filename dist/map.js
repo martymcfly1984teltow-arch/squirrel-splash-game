@@ -1,19 +1,36 @@
 import {curios,owns,tracking,high,crownPosition,spanX,routePoint,TAU,FORK,JOIN,LENGTH,WATER,MERGE,OVER,STEPS,LINKS,trees,partner,dens,finds} from './trail.js';
 const {min,max,PI}=Math,lerp=(a,b,t)=>a+(b-a)*t;
 export function mapView(map){
- let lastMap='';
- const mc=map.getContext('2d');
+ let lastMap='',terrainKey='';
+ const paint=map.getContext('2d');
+ // On a phone, one metre of route is about one CSS pixel. Cache the
+ // terrain behind the pointer at that scale. The arrow still follows
+ // every quarter metre, lateral move and change of direction.
+ // Only composite the two layers when the full-size map is opened.
+ const mc=map.ownerDocument?.getElementById('needle')?.getContext('2d')||paint;
+ let px=0,py=0;
+ const point=(z,side=0,local=0)=>{
+   const q=routePoint(z,side*.65,local*.65);
+   return [360+9.84*q.x,171+9.24*q.y]
+ };
  function radar(s){
    const marker=high(s)?crownPosition(s):s;
    const lane=s.bridge?spanX(s.z)*.53:marker.x;
-   const key=[Math.round(marker.z*4),s.side,s.bridge,s.found.length,s.album?.items,s.album?.tracked,Math.round(lane*4),s.reverse>.5].join('|');
+   const terrain=[Math.floor(s.z),s.side,s.visited,s.found.length,s.album?.items,s.album?.tracked].join('|');
+   const key=[terrain,Math.round(marker.z*4),s.bridge,Math.round(lane*4),s.reverse>.5].join('|');
    if(lastMap===key)return;lastMap=key;
+   if(terrainKey!==terrain||mc===paint){drawTerrain(paint,s);terrainKey=terrain}
+   if(mc!==paint)mc.clearRect(px-34,py-34,68,68);
+   const dir=routePoint(marker.z);
+   [px,py]=point(marker.z,s.side,lane);
+   mc.save();mc.translate(px,py);
+   mc.rotate(Math.atan2(dir.ty,dir.tx)+(s.reverse>.5?PI:0));
+   mc.strokeStyle='#122e20';mc.lineWidth=6;mc.fillStyle='#fffef0';mc.beginPath();
+   mc.moveTo(24,0);mc.lineTo(-14,-15);mc.lineTo(-8,0);mc.lineTo(-14,15);mc.closePath();mc.fill();mc.stroke();mc.restore()
+ }
+ function drawTerrain(mc,s){
    // Same centre line as the view through the forest. Compress the side
    // paths a little to keep both loops legible on a small touch screen.
-   const point=(z,side=0,local=0)=>{
-     const q=routePoint(z,side*.65,local*.65);
-     return [360+9.84*q.x,171+9.24*q.y]
-   };
    function path(from,to,side,color,width){
      if(to<=from)return;
      mc.strokeStyle=color;mc.lineWidth=width;mc.lineCap='round';mc.beginPath();
@@ -93,12 +110,7 @@ export function mapView(map){
      mc.strokeStyle='#86fff6';mc.lineWidth=6;mc.stroke();
      dot(find.z,find.side,10,'#b1fffc',find.x)
    }
-   const dir=routePoint(marker.z);
-   mc.save();mc.translate(...point(marker.z,s.side,lane));
-   mc.rotate(Math.atan2(dir.ty,dir.tx)+(s.reverse>.5?PI:0));
-   mc.strokeStyle='#122e20';mc.lineWidth=6;mc.fillStyle='#fffef0';mc.beginPath();
-   mc.moveTo(24,0);mc.lineTo(-14,-15);mc.lineTo(-8,0);mc.lineTo(-14,15);mc.closePath();mc.fill();mc.stroke();mc.restore()
  }
 
- return {radar,clear(){lastMap=''}}
+ return {radar,clear(){lastMap=terrainKey=''}}
 }

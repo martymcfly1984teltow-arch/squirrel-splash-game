@@ -1,5 +1,5 @@
 import * as Backup from './backup.js';
-import {readPad,thumb} from './controls.js';
+import {readPad,thumb,slideAim} from './controls.js';
 import * as Trail from './trail.js';
 import {Scene} from './forest3d.js';
 import {createForestProgress,forestStorage} from './progress.js';
@@ -159,6 +159,7 @@ import {createForestProgress,forestStorage} from './progress.js';
    <p>Finde <strong>alle zehn Waldschätze</strong> und kehre zur alten Eiche zurück. Du kannst mehrere Runden gehen. Eicheln füllen Sammys Wintervorrat.</p>
    <p><strong>Ziehen oder tippen</strong> · Ziehe auf der linken Bildhälfte oder am Stick. Mit kurzen Bewegungen schleicht Sammy. Ziehe weiter zum Laufen und bis zum Rand zum Rennen. Tippe auf markierte Bäume, Eicheln, Erdhügel oder einen Eingang. Lenke selbst, um den Weg abzubrechen.</p>
    <p><strong>Umschauen</strong> · Wische im 3D-Wald auf der rechten Bildhälfte, auch während du links läufst. Lass los, damit die Kamera von selbst zurückkehrt. Ein kurzer Tipp wählt weiterhin ein Ziel.</p>
+   <p><strong>Am Teich</strong> · Im 3D-Wald sitzt ein blau-oranger Eisvogel auf einem Zweig über dem Wasser. Tippe ihn an und beobachte seinen Sturzflug.</p>
    <p><strong>Zu Hause</strong> · Tippe oben links auf „Zuhause“. Das geht schon auf dem Startbildschirm und auch unterwegs. Du kannst auch den Eingang der alten Eiche antippen. Im Kobel zeigt „Vor die Tür“ das Baumhaus in 3D. Wische für einen anderen Blickwinkel, tippe zum Eintreten. „Zum Wald“ bringt dich genau an deine letzte Stelle.</p>
    <p><strong>Waldschätze</strong> · Achte auf Sammys Nase und das Funkeln am Weg. Tippe auf Fundstücke oder laufe zu ihnen. „Suchen“ zeigt dir die Spur zu einem fehlenden Schatz. Wähle im Kobel unter „Schätze“ einen leeren Platz. Die Karte markiert dein Ziel. Im 3D-Wald zeigen dir kleine Lichter den Weg. Tippe auf einen deiner Funde und wische, um ihn von allen Seiten anzusehen. Erst mit allen zehn verschiedenen Schätzen kannst du die Runde an der alten Eiche abschließen.</p>
    <p><strong>Sammy</strong> · Tippe Sammy auf dem Waldweg, auf einem Ast oder im Kobel an. Jeder Tipp zeigt eine andere Bewegung. Sobald du losläufst, hört er auf. Unter „Sammy drehen“ kannst du ihn aus der Nähe sehen.</p>
@@ -271,7 +272,7 @@ import {createForestProgress,forestStorage} from './progress.js';
    if(pet.portrait){
      $('nestTitle').hidden=true;$('exhibitName').hidden=false;
      $('nest').dataset.inspect='false';$('sleep').hidden=$('sleep').disabled=false;
-     setText('daylight','Waldlauf · V05');setText('exhibitName','Sammy');
+     setText('daylight','Waldlauf · V06');setText('exhibitName','Sammy');
      setText('harvest','Zum Drehen wischen · Sammy antippen');
      setText('night','Überraschung');setText('leaveNest','Zurück');
      setText('nestStatus','');
@@ -427,12 +428,13 @@ import {createForestProgress,forestStorage} from './progress.js';
      stop+profile(state)+hammerNote()+'<div class="legend"><span><i></i>Sammy</span><span><i class="tree"></i>Kletterbaum</span><span><i class="nut"></i>Eichel</span><span><i class="dig"></i>Erdhügel</span><span><i class="curio"></i>Waldschatz</span><span><i class="den"></i>Baumhöhle</span><span><i class="linkway"></i>Steg</span></div><p>Gold markiert Höhenwege, Mint die Senken und Blau den Teichpfad. Bleib an der Kreuzung oben, um über die fünf Moosstufen zur alten Eiche am orangefarbenen Punkt zurückzukehren.</p>','Weiter');
    const map=$('overview'),c=map.getContext('2d');
    c.clearRect(0,0,map.width,map.height);
-   c.drawImage($('radar'),0,0,map.width,map.height)
+   c.drawImage($('radar'),0,0,map.width,map.height);
+   c.drawImage($('needle'),0,0,map.width,map.height)
  }
  function backupInfo(message=''){
    candidate=null;
    const note=message?'<p role="alert">'+message+'</p>':'';
-   dialog('backup','Sammy Waldlauf · V05','Spielstand',
+   dialog('backup','Sammy Waldlauf · V06','Spielstand',
      note+'<p>Tag '+book.day+' · '+Trail.collection(state).length+' von '+total+' Waldschätzen</p>'+
      '<p>Eine Sicherung enthält deinen Weg, den Kobel, den Wintervorrat und deine Funde. Sie bleibt auf deinem Gerät.</p>','Zur Pause')
  }
@@ -630,13 +632,17 @@ import {createForestProgress,forestStorage} from './progress.js';
        left='Absteigen';right=s.landed?'Rücksprung':'Springen';arrow='down';
        if(s.groom)txt=Trail.reactionText(s);
        if(!txt&&s.mode==='top'&&!s.speed&&s.impact<.37){
-         const distance=Trail.gapFor(s.band,s.tree).toFixed(1).replace('.',',')+' m';
+         const distance=Trail.landingDistance(s.tree,s.band).toFixed(1).replace('.',',')+' m';
          txt=s.band>0?(tap?'Goldene Höhe zum Springen antippen':'Zielast wählen · '+(s.band===2?'1, 2 oder 3':'1 oder 2')):
            tap?'Gold zum Ast · ↓ zum Weg':'Leertaste · '+distance+' oder F zum Weg'
        }
        if(s.mode==='swing')txt='';
        else if(sighting?.cancel)txt='Loslassen zum Abbrechen';
-       else if(s.aimBand!=null)txt=(s.aimBand===s.band?'Gleiche Höhe':(s.band-s.aimBand)*4+' m tiefer')+' · Zur Mitte zum Abbrechen';
+       else if(s.aimBand!=null){
+         const span=Trail.landingDistance(s.tree,s.band,s.aimBand).toFixed(1).replace('.',',');
+         const height=Trail.branchHeight(Trail.partner(s.tree),s.aimBand);
+         txt='Ziel auf '+height+' m · '+span+' m weit · Zum Abbrechen zur Mitte ziehen'
+       }
        else if(stage.dataset.spatial==='true'&&s.perch>.8&&!s.groom&&!s.impact)txt=s.vista>.97&&s.still>2.65?'':'Gold halten zum Zielen · Tippen zum Springen';
        break;
      case 'walk':
@@ -659,7 +665,9 @@ import {createForestProgress,forestStorage} from './progress.js';
          const toward=Trail.choice(s)===1;
          left=Trail.wantsLog(s)?'Uferweg':'Zum Ast';
          arrow=Trail.wantsLog(s)?'left':'right';
-         txt=Trail.wantsLog(s)?(toward?'Zum Ast · Geh weiter nach vorn':'Zum Ast · Geh weiter zurück'):'Geradeaus am Ufer · Rechts zum Ast'
+         if(!txt&&toward&&s.diveAt==null&&s.still>.56&&s.still<5.6&&Scene.fisherVisible)
+           txt=tap?'Tippe den Eisvogel am Teich an':'Klicke auf den Eisvogel am Teich';
+         if(!txt)txt=Trail.wantsLog(s)?(toward?'Zum Ast · Geh weiter nach vorn':'Zum Ast · Geh weiter zurück'):'Geradeaus am Ufer · Rechts zum Ast'
        }else if(o?.kind==='dig'){
          left='Graben';if(!txt)txt=tap?'Tippe auf den Hügel oder auf „Graben“':'E zum Graben'
        }else if(o?.kind==='oak'){
@@ -811,8 +819,7 @@ import {createForestProgress,forestStorage} from './progress.js';
    }
    if(sighting?.id===e.pointerId){
      const a=sighting;
-     a.cancel=Math.abs(e.clientX-a.x)>.25*a.width;
-     a.band=Trail.clamp(a.first-Math.round((e.clientY-a.y)/Trail.bandSpacing(a.height)),0,a.level);
+     slideAim(a,e.clientX,e.clientY,Trail.bandSpacing(a.height));
      preview();return
    }
    if(orbitFinger?.id===e.pointerId){
@@ -823,7 +830,7 @@ import {createForestProgress,forestStorage} from './progress.js';
      drag.x=e.clientX;drag.y=e.clientY;return
    }
    if(!finger||finger.id!==e.pointerId)return;
-   const stickInput=thumb(e.clientX-finger.x,e.clientY-finger.y,finger.r,finger.free,finger.fast);
+   const stickInput=thumb(e.clientX-finger.x,e.clientY-finger.y,finger.r,finger.free,finger.fast,Trail.high(state));
    if(stickInput.dragged){finger.tap=null;finger.dragged=true;lastStickTap=-1}
    ax=stickInput.x;az=stickInput.z;finger.fast=stickInput.fast;
    if(stick.dataset.fast!==String(finger.fast))stick.dataset.fast=String(finger.fast);
@@ -841,8 +848,14 @@ import {createForestProgress,forestStorage} from './progress.js';
  function touchTarget(o){
    if(!o||mode!=='play')return;
    if(o.kind==='wildlife'){
-     state.startled={id:o.id,at:state.time};state.listen=.68;
-     if(o.species==='bird')event('birdsong');
+     const lateral=o.x-state.x-Trail.offset(state);
+     const bearing=Trail.delta(Math.atan2(lateral,o.z-state.z),state.yaw);
+     state.startled={id:o.id,at:state.time,bearing:Trail.clamp(bearing,-1,1)};state.listen=.68;
+     if(o.species==='kingfisher'){
+       state.diveAt=state.time;
+       tone(2620,3830,.158,.021);tone(3470,2330,.094,.018,.14);
+       say('Ein Eisvogel!',1.68)
+     }else if(o.species==='bird')event('birdsong');
      else if(o.species==='frog'){tone(167,78,.17,.052);tone(131,89,.103,.034,.137)}
      else rustle(.034,0,.21,1900);
      return
@@ -931,8 +944,12 @@ import {createForestProgress,forestStorage} from './progress.js';
      }
      if(sighting?.id===e.pointerId){
        const a=sighting;sighting=null;state.aimBand=null;
+       // Some touch screens deliver the last position only on release.
+       if(Number.isFinite(e.clientX)&&Number.isFinite(e.clientY))
+         slideAim(a,e.clientX,e.clientY,Trail.bandSpacing(a.height));
        if(!a.cancel&&mode==='play'&&state.mode==='top'&&a.tree===state.tree&&state.band===a.level)
          touchTarget({kind:'landing',band:a.band});
+       else hud();
        return
      }
      if(orbitFinger?.id===e.pointerId){
@@ -1071,7 +1088,12 @@ import {createForestProgress,forestStorage} from './progress.js';
      const i=input();
      if(sighting)preview();
      if(orbitFinger?.dragged)state.orbit.hold=1.28;
+     const before=state.time;
      while(acc>=1/120&&mode==='play'){acc-=1/120;Trail.step(state,1/120,i,event)}
+     const splash=state.diveAt+Trail.DIVE_LENGTH*Trail.DIVE_CONTACT;
+     if(before<splash&&state.time>=splash){
+       rustle(.054,0,.148,2430);tone(670,1420,.116,.017,.05)
+     }
      if(state.camera!==distances[cameraId]){
        const diff=distances[cameraId]-state.camera;
        state.camera+=Math.abs(diff)<.0002?diff:diff*(1-Math.exp(-dt*6))
@@ -1115,7 +1137,7 @@ import {createForestProgress,forestStorage} from './progress.js';
    if(requested==='nest')visit(true);else start()
  }
  Scene.ready.then(()=>{loaded=true;$('model').hidden=stage.dataset.spatial!=='true';if(requested&&!blocked())openRequest()}).catch(()=>{
-   requested=false;error=true;dialog('error','Sammy Waldlauf · V05','Wald nicht geladen','<p>Ein Bild fehlt. Prüfe deine Verbindung und lade das Spiel erneut.</p>','Neu laden')
+   requested=false;error=true;dialog('error','Sammy Waldlauf · V06','Wald nicht geladen','<p>Ein Bild fehlt. Prüfe deine Verbindung und lade das Spiel erneut.</p>','Neu laden')
  });
  home();
  if(location.hash==='#spielen'||location.hash==='#zuhause'){

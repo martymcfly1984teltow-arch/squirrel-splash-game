@@ -37,7 +37,7 @@ test('All 384 locomotion poses and 22 sequences of 32 frames fit in their textur
 
 test('Only Level 0 remains. Existing saves are isolated',async()=>{
  const html=await file('index.html');
- assert.match(html,/<title>Sammy Waldlauf V05<\/title>/);
+ assert.match(html,/<title>Sammy Waldlauf V06<\/title>/);
  assert.doesNotMatch(html,/level[123]|id="(?:pace|duck|skills|groom|toMap)"|\.\.\//);
  for(const id of ['drop','leap','branch','power','model'])assert.match(html,new RegExp('id="'+id+'"'));
  for(const name of ['cover.webp','props.webp','woodland.webp','dens.webp','sammy.js','water.wav','canopy.webp','brook.webp','bark.webp','cascade.webp']){
@@ -163,13 +163,14 @@ test('Once all ten treasures are home, the peaceful loop is completable at all s
 test('Controller responds to the new gestures and keys, cancels held jumps and completes Level 0',async()=>{
  const mem=storage(),routes=[],controller=(await file('game.js')).replace(/^import .*$/gm,'');
  mem.setItem('sammy-waldlauf.sound','off');mem.setItem('wald61.best','93');
- async function boot({link='',reduced=true,menu=false,ready=Promise.resolve()}={}){
+ async function boot({link='',reduced=true,menu=false,ready=Promise.resolve(),fisherVisible=false}={}){
    let raf,s,clock=5;
    const pads=[],stirs=[],portraitView={left:0,blocked:false};
    const handlers={},nodes={},addEventListener=(k,cb)=>handlers[k]=cb;
    const el=id=>nodes[id]??={id,hidden:false,style:{},dataset:{},children:[],classList:{toggle(){}},focus(){},setAttribute(){},setPointerCapture(){},getBoundingClientRect:()=>({left:0,top:0,width:100,height:100}),querySelector(){return this},getContext:()=>({clearRect(){},drawImage(){}})};
-   const Scene={ready,draw:v=>s=v,emit(){},reset(){},atBranch:(x,y)=>x===90&&y===35,atLog:(x,y)=>x===70&&y===42,
-      pick:x=>x===97?{kind:'nest'}:x===348?{kind:'landing',band:2,rail:true}:x===66?{kind:'sammy'}:x===62?{kind:'landing',band:0}:x===65?{kind:'hammer'}:x===77?Trail.trees[0]:x===45?Glade.meadows[0]:x===57?{kind:'height',band:1}:null,
+   const Scene={ready,fisherVisible,draw:v=>s=v,emit(){},reset(){},atBranch:(x,y)=>x===90&&y===35,atLog:(x,y)=>x===70&&y===42,
+      pick:x=>x===260?{kind:'wildlife',id:'kingfisher',species:'kingfisher',z:21.65,x:1.72}:
+        x===97?{kind:'nest'}:x===348?{kind:'landing',band:2,rail:true}:x===66?{kind:'sammy'}:x===62?{kind:'landing',band:0}:x===65?{kind:'hammer'}:x===77?Trail.trees[0]:x===45?Glade.meadows[0]:x===57?{kind:'height',band:1}:null,
       stir:o=>{if(o.kind!=='meadow')return false;stirs.push(o);return true}
    };
    el('stage').dataset.spatial='true';
@@ -332,6 +333,11 @@ test('Controller responds to the new gestures and keys, cancels held jumps and c
  pointAt(4,348,476);sight.frames(20);assert.equal(sight.s.aimBand,1);
  pointAt(4,170,476);sight.frames(3);assert.equal(sight.s.aimBand,null);
  sight.lift('game',4);sight.frames(14);assert.equal(sight.s.mode,'top');
+ // On a slow device the last swipe may arrive only as pointerup.
+ sight.touch('game',348,386,8);sight.frames(19);
+ assert.match(sight.el('hint').textContent,/Ziel auf 12 m · \d,\d m weit/);
+ sight.el('game').onpointerup({pointerId:8,clientX:157,clientY:550});
+ sight.frames(6);assert.equal(sight.s.mode,'top');assert.equal(sight.s.aimBand,null);
  sight.touch('game',348,386,5);sight.frames(24);
  sight.el('game').onpointercancel({pointerId:5});sight.frames(16);
  assert.equal(sight.s.aimBand,null);assert.equal(sight.s.mode,'top');
@@ -343,6 +349,16 @@ test('Controller responds to the new gestures and keys, cancels held jumps and c
  assert.equal(sight.s.tree.id,6);assert.equal(sight.s.alt,4);
  mem.setItem(Trail.SAVE,JSON.stringify({...at(9,-1.96),mode:'top',tree:0,band:2,alt:12}));
  const keyAim=await boot();
+ mem.setItem(Trail.SAVE,JSON.stringify(at(14)));
+ const pond=await boot({reduced:false,fisherVisible:true});
+ Object.assign(pond.portraitView,{width:390,height:844});pond.el('stage').dataset.spatial='true';
+ pond.frames(60);assert.match(pond.el('hint').textContent,/Eisvogel am Teich/);
+ pond.touch('game',260,320);pond.lift('game');pond.frames(4);
+ assert.equal(pond.s.startled.id,'kingfisher');assert.ok(pond.s.diveAt>=0);
+ assert.equal(pond.el('hint').textContent,'Ein Eisvogel!');
+ const time=pond.s.time;pond.el('pause').onclick();pond.frames(32);
+ assert.equal(pond.s.time,time);pond.el('resume').onclick();pond.frames(211);
+ assert.equal(pond.s.z,14);assert.ok(pond.s.time-pond.s.diveAt>Trail.DIVE_LENGTH);
  keyAim.press('Digit2');keyAim.press('Digit2',false);keyAim.frames(160);
  assert.equal(keyAim.s.tree.id,6);assert.equal(keyAim.s.alt,8);
  mem.setItem(Trail.SAVE,JSON.stringify({...at(78.45,1.62),mode:'den',den:1,denDir:1}));

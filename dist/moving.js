@@ -5,8 +5,10 @@ import {track,along,across,cachePoint,hammer,capPoint,homeTree} from './forest.j
 import {collectionView,dust} from './cabinet.js';
 import {sammy} from './animal.js';
 import {discoveries,outdoors} from './undergrowth.js';
+import {outside} from './follow.js';
 const {cos,sin,abs}=Math;
 const prizes=T.finds.map(cachePoint);
+const bounds=[.61,.87,.61],flutterBox=[.23,.23,.23],dustBox=[.034,.034,.034];
 function acorn(m,at,gold,time,scale=1){
  const cap=add(at,U,.083*scale);
  m.ell(at,[.103,.144,.103].map(v=>v*scale),gold?0xffbe24:0xdd781d,M.gold,12);
@@ -109,6 +111,11 @@ export function moving(m,s,frame,detail=true,effects=[]){
  for(const o of T.finds){
    const q=prizes[o.id];
    if(distance(q,p)>12)continue;
+   if(o!==s.dig&&outside(frame.vp,q,bounds)){
+     // Keep the edge-of-screen paw prompt available as the lens turns.
+     if(o.kind==='dig'&&!s.found.includes(o.id))pick.push([add(q,U,.14),o]);
+     continue
+   }
    const done=s.found.includes(o.id);
    if(o.kind==='dig'){
      patch(m,s,frame,o,done,detail,hands);
@@ -134,7 +141,6 @@ export function moving(m,s,frame,detail=true,effects=[]){
    for(let j=0;j<10;j++)pick.push([capPoint(d,j),{kind:'cap'}])
  }
  // Independent hinged wings and rising pollen in lit patches.
- const rand=random(305);
  for(let j=0;j<54;j++){
    const z=j*2.95+.7,side=z>T.FORK&&z<T.JOIN?(j%2?1:-1):0;
    const lane=1.19*sin(j*9+time*.94);
@@ -150,7 +156,7 @@ export function moving(m,s,frame,detail=true,effects=[]){
    q=add(add(q,U,lift*1.28),across(z),lift*(j%2?1:-1)*1.3);
    const a=along(z);
    const item={kind:'meadow',id:j};
-   if(distance(q,frame.eye)<.96)continue;
+   if(distance(q,frame.eye)<.96||outside(frame.vp,q,flutterBox))continue;
    const ink=0x3e291b,blue=j%3===0;
    const flap=sin(time*17+j)*1.06+.42;
    for(const dir of [-1,1]){
@@ -169,12 +175,25 @@ export function moving(m,s,frame,detail=true,effects=[]){
    m.ell(q,[.009,.011,.057],ink,M.wing,6,across(z),U,a);
    pick.push([q,item])
  }
- for(let j=0;j<(detail?94:50);j++){
-   const z=Math.floor(s.z/9)*9+rand()*19-4;
-   const q=track(z,(rand()-.5)*7,s.side,(rand()*5+time*.094)%5);
-   if(distance(p,q)>8)continue;
-   const h=.003+rand()*.009;
-   m.ell(add(q,[.32*sin(time+j),.047*cos(time+j),0]),[h,h,h],0xffecae,M.light,4)
+ // Fixed nine-metre cells keep pollen in place as Sammy crosses an
+ // invisible boundary. In the evening glow-worms pulse above the ferns.
+ const night=s.sky.dusk*(1-.83*s.sky.rain);
+ const clock=s.gentle?0:time,cell=Math.floor(s.z/9);
+ for(let c=cell-1;c<=cell+1;c++){
+   const rng=random(83831+c*5727);
+   for(let j=0;j<(detail?47:25);j++){
+     const z=(c+rng())*9,lane=(rng()-.5)*7,seed=rng(),size=rng();
+     if(abs(s.z-z)>8)continue;
+     const glow=j%3===0?night:0;
+     const wave=clock*.87+seed*TAU;
+     const y=(seed*5+clock*.094)%5;
+     const alt=y*(1-glow)+glow*(.86+.62*seed+.24*sin(wave*1.41));
+     const q=track(z,lane+.33*sin(wave)+glow*.23*cos(2*wave),s.side,alt+.058*cos(wave*1.5));
+     if(outside(frame.vp,q,dustBox)||distance(p,q)>8||distance(frame.eye,q)<1.17)continue;
+     const pulse=glow*(.25+.75*(.5+.5*sin(wave*2.7))**2);
+     const h=.003+size*.009+.014*pulse;
+     m.ell(q,[h,1.25*h,h],glow>.25?0xecff8a:0xffecae,M.light,4)
+   }
  }
  for(const effect of effects){
    const a=(time-effect.time)/.82;

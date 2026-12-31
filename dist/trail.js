@@ -35,6 +35,13 @@ export const SPAN=4.78;
 // Grow each landing once. The map, touch targets, lens and jump must agree.
 export const reachFor=(tree,k)=>tree.reach[k];
 export const gapFor=(k,tree,target=k)=>SPAN-reachFor(tree,k)-reachFor(partner(tree),target);
+// The nominal span drives timing. The horizontal distance the player
+// sees also accounts for the two banks on the inside of a bend.
+export function landingDistance(tree,k,target=k){
+ const b=partner(tree);
+ const a0=routePoint(tree.z,tree.side,tree.x),b0=routePoint(b.z,b.side,b.x);
+ return Math.hypot(a0.x-b0.x,a0.y-b0.y)*gapFor(k,tree,target)/SPAN
+}
 export const branchHeight=(t,k)=>levels[k][t.branch];
 export function rung(s){
  if(s.mode!=='climb'||s.perch>.1)return -1;

@@ -1,6 +1,7 @@
 // The wildlife clock is game time. Pauses, hidden tabs and saved games never
 // advance the weather or take resources away from the animal.
 export const DAY=240, NEST='sammy-waldlauf.nest.1', NAP=5.6;
+export const DIVE_LENGTH=3.24, DIVE_CONTACT=.363;
 export const weatherNames=['Wechselnd','Sonne','Nieselregen','Morgennebel'];
 export const curios=[
  ['hazel','Haselnuss',1.06,2.95,0,0xeeb252],

@@ -7,7 +7,7 @@ Die eigenständige Entwicklung von **Sammy Waldlauf** beginnt mit V01. Ausgangsp
 | GitHub-Hauptzweig bei der Trennung | `main` · `395e676289ea7ee72bae9ac5b5aa26670268289c` | Bisherige Historie mit V60 unverändert erhalten |
 | Vollständiges damaliges Quellprojekt | Veröffentlichungsstand 67 · `0ba52f6e96d13a96cc7a327a5a8a0ce4d2ec1e44` | Gemeinsames Spiel V68 mit älteren Versionen |
 | GitHub-Sicherung | `archiv-gesamtspiel-v68` · `0d98a9ad3b56c275f6d30d71c2726641a5941e2e` | Gemeinsame V68 einschließlich beider Spiele, ihrer benötigten Ressourcen und Versionshinweise |
-| Aktive Entwicklung | `sammy-waldlauf` · Spielversion V05 | Eigene Startseite, eigener Webauftritt, nur Waldlauf Level 0 |
+| Aktive Entwicklung | `sammy-waldlauf` · Spielversion V06 | Eigene Startseite, eigener Webauftritt, nur Waldlauf Level 0 |
 
 Die beiden neuen Zweige im Repository `martymcfly1984teltow-arch/squirrel-splash-game` haben den bisherigen GitHub-Stand V60 als gemeinsamen Vorfahren. Ihre Arbeitsverzeichnisse enthalten jeweils einen gezielt zusammengestellten Dateibaum. Der vollständige historische Quellstand bleibt zusätzlich am ursprünglichen Veröffentlichungsort. Die Spielressourcen des Archivs unter `dist/` summieren sich auf 52.637.739 Byte. Die rund 22,8 MB von V01 beziehen sich auf dieselbe Art von Dateisumme. Ein Git-Klon kann darüber hinaus die Geschichte anderer Zweige enthalten.
 
@@ -20,7 +20,7 @@ Die beiden neuen Zweige im Repository `martymcfly1984teltow-arch/squirrel-splash
 
 ## Zuordnung der Spielstände
 
-| Inhalt | Ursprünglicher Schlüssel | Waldlauf V01 bis V05 |
+| Inhalt | Ursprünglicher Schlüssel | Waldlauf V01 bis V06 |
 | --- | --- | --- |
 | Weg | `wald66.wilde-pfade` | `sammy-waldlauf.trail.1` |
 | Kobel | `wald68.kobel.1` | `sammy-waldlauf.nest.1` |
@@ -29,4 +29,4 @@ Die beiden neuen Zweige im Repository `martymcfly1984teltow-arch/squirrel-splash
 | Ton | `squirrel-splash-sound` | `sammy-waldlauf.sound` |
 | Kamera | `squirrel-splash-waldlauf-kamera` | `sammy-waldlauf.camera` |
 
-Git sichert den Entwicklungsstand. Der persönliche Fortschritt liegt getrennt davon im Gerät. Der Browser trennt diese Daten nach Webadresse. Das gemeinsame Dateiformat von V01 bis V05 verwendet die Kennung `sammy-waldlauf` und Formatnummer 1. Für einen späteren Import aus der ursprünglichen Adresse braucht es dort einen passenden Export der Waldwerte und die Auswahl der Datei durch den Spieler. Vorhandene Stände nur nach Bestätigung überschreiben.
+Git sichert den Entwicklungsstand. Der persönliche Fortschritt liegt getrennt davon im Gerät. Der Browser trennt diese Daten nach Webadresse. Das gemeinsame Dateiformat von V01 bis V06 verwendet die Kennung `sammy-waldlauf` und Formatnummer 1. Für einen späteren Import aus der ursprünglichen Adresse braucht es dort einen passenden Export der Waldwerte und die Auswahl der Datei durch den Spieler. Vorhandene Stände nur nach Bestätigung überschreiben.

@@ -70,6 +70,7 @@ main:has(#sheet:not([hidden])) #tools{display:none}
 #compass,#overview{background:linear-gradient(145deg,#193c25ec,#13291ce8);border:var(--line);border-radius:18px}
 #compass{position:absolute;top:calc(100% + 20px);left:0;pointer-events:auto;overflow:hidden}
 #radar{display:block;width:clamp(86px,26vw,117px);height:auto}
+#needle{position:absolute;top:50%;left:0;transform:translateY(-50%);width:100%;height:auto;pointer-events:none}
 #hint{position:absolute;top:calc(var(--top) + var(--tool) + 20px);right:var(--edge);max-width:calc(100% - var(--edge)*2 - clamp(86px,26vw,117px) - 10px);border-radius:17px;padding:9px 13px;font-size:.9rem;text-wrap:pretty;line-height:1.3;pointer-events:none;font-weight:700}
 
 /* Both thumbs stay below the projected feet, even in a short browser viewport. */

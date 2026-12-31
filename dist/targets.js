@@ -53,7 +53,7 @@ export function targets(s,frame,w,h,nearby){
          // downward cue here instead of drawing a line across Sammy.
          const anchored=q&&q.y<h*.71&&q.y>h*.17&&q.x>0&&q.x<w;
          list.push({x,y,px:anchored?q.x:x,py:anchored?q.y:y+(j<k?23:0),
-           rx:33,ry:23,p,label,item:{kind:'landing',band:j,rail:true},priority:10})
+           rx:36,ry:min(29,T.bandSpacing(h)*.495),p,label,item:{kind:'landing',band:j,rail:true},priority:10})
        }else offer(p,{kind:'landing',band:j},label,23,10,true);
        if(q&&q.y<h*.75&&q.y>h*.15)offer(p,{kind:'landing',band:j},'',26,9,false)
      }
@@ -84,6 +84,11 @@ export function targets(s,frame,w,h,nearby){
      offer(p,o,'',29,4)
    }
    for(const [p,o] of nearby){
+     if(o.species==='kingfisher'){
+       // Keep him easy to tap between the reeds, behind route choices.
+       if(s.mode==='walk'||s.mode==='water')offer(p,o,'',29,2.5);
+       continue
+     }
      if(o.kind==='hammer'){
        if(T.hammerReach(s))digTarget(p,o);
        continue
@@ -134,7 +139,9 @@ export function targets(s,frame,w,h,nearby){
 export function hit(list,x,y){
  let chosen,best=Infinity;
  for(const t of list){
-   const d=((x-t.x)/t.rx)**2+((y-t.y)/t.ry)**2;
+   const dx=(x-t.x)/t.rx,dy=(y-t.y)/t.ry;
+   // The outer corners of the fixed rail also belong to the button.
+   const d=t.item.rail?max(dx*dx,dy*dy):dx*dx+dy*dy;
    if(d<=1&&d-t.priority<best){best=d-t.priority;chosen=t}
  }
  return chosen
@@ -144,26 +151,36 @@ export function hit(list,x,y){
 // the arc is strongly foreshortened. Space the dots in screen pixels and
 // leave an opening in front of the ears.
 function trajectory(ctx,frame,w,h,s){
- const j=s.aimBand;
+ const flying=s.mode==='swing',j=flying?s.toBand:s.aimBand;
+ const t=flying?T.clamp((s.elapsed-s.launch)/s.duration,0,1):0;
+ if(t>=.83)return;
  const start=limb(s.tree,s.band),end=limb(T.partner(s.tree),j);
  const {arc}=T.flightPlan(s.tree,s.band,j);
  const hero=project(frame,frame.hero,w,h),dest=project(frame,end,w,h);
  if(!dest||!hero)return;
  ctx.save();
- ctx.globalAlpha=T.smooth(s.sight*1.6);
+ const visibility=flying?max(s.sight,T.smooth(s.elapsed/.18))*T.smooth((.83-t)/.33):T.smooth(s.sight*1.6);
+ ctx.globalAlpha=visibility;
  ctx.lineWidth=1.6;
  ctx.strokeStyle='#422813aa';ctx.fillStyle='#ffdf86';
  let last=dest;
- for(let i=63;i>=0;i--){
+ for(let i=63;i>=64*t;i--){
    const q=project(frame,airPoint(start,end,arc,i/64),w,h);
    if(!q||Math.hypot(q.x-last.x,q.y-last.y)<11||Math.hypot(q.x-dest.x,q.y-dest.y)<20)continue;
    if(((q.x-hero.x)/(.136*w))**2+((q.y-hero.y+.03*h)/(.145*h))**2<1)continue;
-   ctx.beginPath();ctx.arc(q.x,q.y,2.1,0,Math.PI*2);ctx.stroke();ctx.fill();last=q
+   const phase=s.gentle?0:max(0,1-abs(i/64-((s.time*.89)%1))/.146);
+   ctx.beginPath();ctx.arc(q.x,q.y,2+1.4*phase,0,Math.PI*2);ctx.stroke();ctx.fill();last=q
  }
- const a=15+2*Math.sin(s.time*4.8);
- ctx.beginPath();ctx.ellipse(dest.x,dest.y,a,a*.51,0,0,Math.PI*2);
- ctx.lineWidth=4;ctx.stroke();ctx.strokeStyle='#fff0b0';ctx.lineWidth=2;ctx.stroke();
- ctx.fillStyle='#ffd36066';ctx.fill();
+ // Keep the destination registered to the branch while the lens moves.
+ // The ring closes on approach, then clears the paws before contact.
+ const dx=(dest.x-hero.x)/(.15*w),dy=(dest.y-hero.y)/(.133*h);
+ ctx.globalAlpha=visibility*(flying?T.smooth((Math.hypot(dx,dy)-.64)/.48):1);
+ const a=18-6*t+(s.gentle?0:1.55*Math.sin(s.time*4.8));
+ const aspect=.42+.39*T.clamp((frame.eye[1]-end[1])/dest.depth,0,1);
+ ctx.beginPath();ctx.ellipse(dest.x,dest.y,a,a*aspect,0,0,Math.PI*2);
+ ctx.lineWidth=5;ctx.stroke();ctx.strokeStyle='#ffdf86';ctx.lineWidth=2.8;ctx.stroke();
+ ctx.fillStyle='#ffba2973';ctx.fill();
+ ctx.fillStyle='#fff5cd';ctx.beginPath();ctx.arc(dest.x,dest.y,3,0,Math.PI*2);ctx.fill();
  ctx.restore()
 }
 export function marks(ctx,frame,w,h,items,s){
@@ -172,7 +189,7 @@ export function marks(ctx,frame,w,h,items,s){
  v.addColorStop(0,'#00000000');v.addColorStop(1,'#0c180fa6');
  ctx.fillStyle=v;ctx.fillRect(0,0,w,h);
  const preview=s.mode==='top'&&s.aimBand!=null;
- if(preview)trajectory(ctx,frame,w,h,s);
+ if(preview||s.mode==='swing')trajectory(ctx,frame,w,h,s);
  if(s.charging){
    const b=T.plan(s),tint=b.range<.14?'#ff8b67':'#ffdb85';
    ctx.fillStyle=tint;ctx.strokeStyle=tint;ctx.lineWidth=2;
@@ -221,7 +238,7 @@ export function marks(ctx,frame,w,h,items,s){
    if(ctx.roundRect)ctx.roundRect(x-width,y-radius,width*2,radius*2,radius);
    else ctx.rect(x-width,y-radius,width*2,radius*2);
    ctx.fillStyle=target?'#ffde88':gold?'#362712e8':'#0b2b21e8';ctx.fill();ctx.stroke();
-   ctx.fillStyle=target?'#311801':accent;ctx.font=big?'700 18px DM,sans-serif':'700 13px DM,sans-serif';
+   ctx.fillStyle=target?'#311801':accent;ctx.font=big?'700 18px DM,sans-serif':'700 14px DM,sans-serif';
    ctx.fillText(label,x,y+.8)
  }
 }

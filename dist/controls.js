@@ -13,10 +13,28 @@ export function readPad(pad){
    if(pressed(n))result.buttons.push(k);
  return result
 }
-export function thumb(dx,dy,r,free,fast){
+export function thumb(dx,dy,r,free,fast,climbing=false){
  const len=Math.hypot(dx,dy);
  const dead=free?8:r*.086;
  const amount=Math.max(0,(len-dead)/Math.max(1,r-dead));
- const k=Math.min(1,amount)/Math.max(len,.001);
+ // Let the thumb follow an arc without making Sammy slide down the trunk.
+ // Blend back into a diagonal and keep the original radial speed.
+ if(climbing&&len){
+   const guide=(a,b)=>a*Math.min(1,Math.max(0,(Math.abs(a)-.24*Math.abs(b))/(.22*len)));
+   [dx,dy]=[guide(dx,dy),guide(dy,dx)]
+ }
+ const k=Math.min(1,amount)/Math.max(Math.hypot(dx,dy),.001);
  return {x:dx*k,z:-dy*k,fast:amount>(fast?1.38:1.61),dragged:len>8}
+}
+
+// Keep the last choice until the thumb passes the halfway point by a
+// few pixels. A single event can still cross both rows on a fast swipe.
+export function slideAim(a,x,y,spacing){
+ const distance=Math.abs(x-a.x);
+ a.cancel=distance>a.width*(a.cancel?.20:.25);
+ if(a.cancel)return;
+ const pos=a.first+(a.y-y)/spacing;
+ const extra=Math.min(8,spacing*.12)/spacing;
+ if(Math.abs(pos-a.band)>.5+extra)
+   a.band=Math.max(0,Math.min(a.level,Math.round(pos)))
 }

@@ -1,7 +1,9 @@
 import * as T from './trail.js';
 import {MAT as M,U,X,Z,add,sub,unit,times,cross,distance,TAU,mix,random} from './mesh.js';
-import {track,along,across} from './forest.js';
+import {track,along,across,limb} from './forest.js';
 import {miniature} from './cabinet.js';
+import {kingfisher} from './kingfisher.js';
+import {outside} from './follow.js';
 
 const {sin,cos,abs}=Math;
 export function discoveries(m,s,frame,pick){
@@ -97,12 +99,17 @@ const colonies=[
  ['bird',106.2,-1.5],['frog',113.2,1.08],['beetle',122.6,-.64],['bird',139.4,.48],
  ['beetle',153.47,.65],['dragonfly',18.8,2.14],['dragonfly',21.6,5.04],['dragonfly',24.3,2.16],['dragonfly',25.8,7.36]
 ].map(([species,z,x,side=0],id)=>({kind:'wildlife',species,z,x,side,id}));
+const roamingBounds={
+ bird:[2.41,2.52,2.41],frog:[1.18,.92,1.18],
+ dragonfly:[1.19,1.79,1.19],beetle:[.75,.25,.75]
+};
 function wildlife(m,s,frame,pick){
  for(const o of colonies){
    if(abs(o.z-s.z)>10||o.side&&o.side!==s.side)continue;
    const {x,z,side,species}=o,t=s.time+o.id;
    const lane=across(z),fwd=along(z);
    const dest=track(z,x,side,.034);
+   if(outside(frame.vp,dest,roamingBounds[species]))continue;
    const dir=x>0?1:-1;
    const dist=distance(dest,frame.body.origin);
    const disturbed=s.startled?.id===o.id?T.smooth((s.time-s.startled.at)/.36)*T.smooth((2.3-s.time+s.startled.at)/.65):0;
@@ -189,7 +196,8 @@ function fallingLeaves(m,s,frame,detail){
      const phase=rand()*TAU;
      const y=22-((t*(.68+rand()*.83)+22*rand())%22);
      const angle=t*1.35+phase;
-     const p=[gx+tile*(x+rand())+sin(angle)*.49,y,gz+tile*(z+rand())+cos(angle)*.34];
+     const drift=wind*sin(phase+.84*t);
+     const p=[gx+tile*(x+rand())+sin(angle)*.49+.43*drift,y,gz+tile*(z+rand())+cos(angle)*.34+.23*drift];
      if(distance(p,c)>8||distance(p,frame.eye)<1.17)continue;
      const a=[cos(angle),0,sin(angle)],v=unit([sin(angle),.65*sin(t*5+phase),-cos(angle)]);
      const color=phase>4?0xbb7323:phase<2?0xd7b732:0x9ca43e;
@@ -219,11 +227,36 @@ function fallingLeaves(m,s,frame,detail){
    }
  }
 }
+// A landing dislodges a few dry leaves from the receiving limb. Use
+// the fixed branch position so they keep falling as Sammy turns around.
+function shakenLeaves(m,s,detail){
+ if(s.gentle||s.mode!=='top'||!s.impact)return;
+ const p=limb(s.tree,s.band),age=T.SETTLE-s.impact;
+ for(let i=0;i<(detail?9:5);i++){
+   const t=age-i*.015;
+   if(t<=0||t>=.91)continue;
+   const a=i*2.4+s.tree.id,side=[cos(a),0,sin(a)];
+   const spread=.144+t*(.49+.31*sin(i*7)+.094*(s.arrivalDrop||0));
+   const q=add(add(p,side,spread),U,.041+t*(.83+.41*cos(a*3)-2.17*t));
+   const flip=a+9*t;
+   const u=add(times(side,cos(flip)),U,sin(flip)),v=cross(side,U);
+   const r=.061*T.smooth((.91-t)/.29)*T.smooth(t/.047);
+   const n=cross(u,v),hue=i%3?0xdd9426:0x9aab42;
+   const j=m.vertex(add(q,u,-r),n,hue,0,0,M.wing);
+   m.vertex(add(q,v,-r*.52),n,hue,0,0,M.wing);
+   m.vertex(add(q,n,r*.23),n,0xf5c858,0,0,M.wing);
+   m.vertex(add(q,v,r*.52),n,hue,0,0,M.wing);
+   m.vertex(add(q,u,r),n,hue,0,0,M.wing);
+   m.tri(j,j+1,j+2);m.tri(j,j+2,j+3);m.tri(j+1,j+4,j+2);m.tri(j+2,j+4,j+3)
+ }
+}
 export function outdoors(m,s,frame,detail,pick){
  if(T.tracking(s))guideLights(m,s,frame);
  if(T.inDen(s))return;
  if(!T.high(s)){
-   pawprints(m,s);spray(m,s);wildlife(m,s,frame,pick)
+   pawprints(m,s);spray(m,s);wildlife(m,s,frame,pick);
+   kingfisher(m,s,frame,detail,pick,ripples)
  }
+ shakenLeaves(m,s,detail);
  fallingLeaves(m,s,frame,detail)
 }

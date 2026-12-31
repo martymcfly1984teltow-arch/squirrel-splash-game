@@ -313,13 +313,19 @@ export function camera(s,aspect,previous=null,dt=0){
    // Ease through the same tracking angle used in the dive. The residual
    // weight decays on cancellation and while the paws load for take-off.
    const tiltTo=drop=>drop<1?lerp(.56,.965,drop):lerp(.965,1.12,drop-1);
-   if(s.sight>.001)pitch=lerp(pitch,tiltTo(s.depression/s.sight)+.116*min(1,s.depression/s.sight),s.sight);
+   if(s.sight>.001){
+     const below=clamp(s.depression/s.sight,0,2);
+     pitch=lerp(pitch,tiltTo(below)+.116*min(1,below),s.sight)
+   }
    if(swing){
      const fall=s.band-s.toBand;
      const diving=smooth(flight/.77);
      const steep=tiltTo(fall);
-     pitch=lerp(pitch,steep+diving*(fall?.12:.07),move);
-     pitch-=move*.039*(sin(PI*min(1,flight*2))**2)
+     // Carry the downhill angle through push-off after a held preview.
+     // Otherwise the camera looks back up, then down a second time.
+     const held=fall?s.sight*(1-diving):0;
+     pitch=lerp(pitch,steep+.116*held+diving*(fall?.12:.07),move);
+     if(!s.gentle)pitch-=move*.039*(1-held)*(sin(PI*min(1,flight*2))**2)
    }
    if(impact>0){
      const angle=s.arrivalDrop===2?1.24:s.arrivalDrop===1?1.04:.63;
@@ -357,7 +363,14 @@ export function camera(s,aspect,previous=null,dt=0){
    const advance=clamp(s.rise,-1,1);
    // A three-quarter view separates the near wrist and ankle from the
    // torso. Track part of the stem's bow without copying the gait.
-   const climb=add(mix(a,[hero[0],a[1],hero[2]],.69),U,max(1.04,s.alt+.43+.24*advance));
+   // Follow the curvature of the bole ahead of the gripping paw. Brake
+   // the look-ahead near a selected fork instead of overshooting it.
+   const stop=s.ladder>=0?T.branchHeight(t,s.ladder):advance>0?T.HEIGHT:0;
+   const leadIn=advance*smooth(abs(stop-s.alt)/1.07)*(s.gentle?.45:1);
+   const next=trunkAt(t,s.alt+.92*leadIn,a),stem=trunkAt(t,s.alt,a);
+   const climb=add(mix(a,[hero[0],a[1],hero[2]],.69),U,max(1.04,s.alt+.43+.24*advance+.16*leadIn));
+   climb[0]+=(next[0]-stem[0])*.42;
+   climb[2]+=(next[2]-stem[2])*.42;
    // Look past the gripping paw when moving around a trunk. The shoulder
    // remains on the same side as the next branch, including on reversal.
    const scan=.196*s.traverse*(1-perched);
@@ -458,7 +471,7 @@ export function project(frame,p,w,h){
 // Reject a static section only if its entire padded box lies beyond
 // one view plane. The narrow portrait field otherwise draws both verges
 // behind the camera and every crown even when facing the forest floor.
-function outside(vp,p,r){
+export function outside(vp,p,r){
  for(let j=0;j<3;j++)for(let sign=-1;sign<=1;sign+=2){
    const a=vp[3]+sign*vp[j],b=vp[7]+sign*vp[j+4],c=vp[11]+sign*vp[j+8];
    const offset=vp[15]+sign*vp[j+12];

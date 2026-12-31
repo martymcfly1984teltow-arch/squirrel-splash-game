@@ -86,6 +86,12 @@ function createScene(){
    effects.push({p,time:frame.time,color})
  }
  return {ready,get progress(){return fallback?.progress??progress},frameTime,draw,
+   get fisherVisible(){
+     const o=points.find(t=>t.item.species==='kingfisher');
+     if(!o)return false;
+     const w=globalThis.portraitView?.width||innerWidth,h=globalThis.portraitView?.height||innerHeight;
+     return o.x>25&&o.x<w-25&&o.y>.24*h&&o.y<.68*h&&hit(points,o.x,o.y)===o
+   },
    reset(){
      if(fallback)return fallback.reset();
      frame=lastPick=current=null;points=[];effects=[];previous=0;map.clear()
