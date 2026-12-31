@@ -14,8 +14,10 @@ export const base=t=>track(t.z,t.x,t.side);
 export function trunkAt(t,y,root=base(t)){
  const h=Math.min(12,Math.max(0,y)),a=t.id*2.39996+h*.43;
  const bow=sin(h*PI*.25);
- const drift=(.116+.066*sin(t.id*4.05))*bow;
- const twist=.067*bow*sin(.93*h+t.id*1.83);
+ // The windward side of each segment grows a little faster.
+ const shoulder=bow*bow*sin(.53*h+1.65*t.id);
+ const drift=(.142+.067*sin(t.id*4.05))*bow+.084*shoulder;
+ const twist=.071*bow*sin(.93*h+t.id*1.83)-.045*shoulder;
  return add(root,[drift*cos(a)-twist*sin(a),y,drift*sin(a)+twist*cos(a)])
 }
 export const trunkWidth=T.stemWidth;
@@ -69,7 +71,7 @@ function leaves(m,p,h,r){
  // The upper parts of a crown catch more light than the inner boughs.
  // Sample in world space so colour drifts gradually across the wood.
  const opening=.5+.5*cos(.38*p[0]-.21*p[2]+p[1]*.53);
- const shade=mix(rgb(0x9ab596),rgb(0xd7cf84),opening);
+ const shade=mix(rgb(0x85a697),rgb(0xdbd47e),opening*(.72+.28*T.smooth((p[1]-6)/12)));
  // Spread the leaf fans along the outside of a rounded crown. Four
  // samples per fan group keep all existing path seeds unchanged.
  for(let j=0;j<3;j++){
@@ -77,8 +79,9 @@ function leaves(m,p,h,r){
    if(h<.24)continue;
    const angle=a+j*2.39996+.41*lean,side=[cos(angle),0,sin(angle)];
    const o=add(add(p,U,h*(-.36+.142*j-.09*abs(lean))),side,h*(j-1)*.218);
-   const tint=mix(rgb([0x83916b,0xbaba81,0xf5eabd][j]),shade,.21);
-   m.card(o,h*(1.16-.11*j+.29*lean),h*(.72+.29*lean),angle,[630,674,621,484],M.leaves,
+   const tint=mix(rgb([0x748970,0xb2b775,0xf4e7ac][j]),shade,.36);
+   const fan=.92+.19*cos(a*3+lean);
+   m.card(o,h*(1.16-.11*j+.29*lean)*fan,h*(.72+.29*lean)/fan,angle,[630,674,621,484],M.leaves,
      tint,h*(lean*.89+.35));
    // Break up the top outline with a small offset fan, never a new
    // layer over the jump lane. No extra random draws change the trail.
@@ -316,7 +319,7 @@ function wildTree(m,p,w,h,r){
  // downhill view back towards the moss steps.
  const ridge=T.smooth((p[1]-3.2)/4.3);
  h*=1-.47*ridge;
- const q=add(add(p,U,h),[r()-.5,0,r()-.5],3.1);
+ const q=add(add(p,U,h),[r()-.5,0,r()-.5],2.65+.54*cos(p[0]));
  const crown=random(Math.floor(abs(p[0]*7417+p[2]*4633)));
  const broad=T.smooth((w-.28)/.46),exposure=sin(.47*p[0]-.33*p[2]);
  const head=add(q,[crown()-.5,.99-.46*broad,crown()-.5],2.42);
@@ -333,21 +336,21 @@ function wildTree(m,p,w,h,r){
    m.tube([add(p,U,.89),q,end],[w*.48,w*.32,.017],wood,M.bark,5)
  }
  leaves(m,head,3.14+.92*broad+crown()*1.27,crown);
- const leader=add(q,[crown()-.5,.22,crown()-.5],3.7);
+ const leader=add(q,[crown()-.5,.29-.16*broad,crown()-.5],2.9+1.53*broad);
  m.tube([trunk(.79),add(mix(q,leader,.37),U,-.21),leader],
    [w*.43,w*.189,.013],0xb0a588,M.bark,7);
  leaves(m,leader,2.52,crown);
  for(let j=0;j<3;j++){
    const a=j*2.31+r()+exposure,dir=[cos(a),.93-.54*broad+.78*r(),sin(a)];
-   const o=trunk(.32+.14*j),b=add(o,dir,(1.42+r()*2.19)*(.84+.37*broad));
+   const o=trunk(.312+.146*j+.047*sin(3.2*p[0]+j*4.1)),b=add(o,dir,(1.31+r()*2.27)*(.79+.4*broad));
    const fork=add(add(mix(o,b,.54),U,-.18-.48*crown()),cross(dir,U),crown()*.74-.37);
-   m.tube([o,add(mix(o,fork,.47),U,-.13),fork,b],[w*.54,w*.42,w*.32,.034],0xa7ab98,M.bark,7);
+   m.tube([o,add(mix(o,fork,.47),U,-.13),fork,b],[w*.54,w*.42,w*.32,.034],0xa7ab98,M.bark,6);
    const second=add(add(mix(fork,b,.72),cross(dir,U),.81+.47*broad),U,.21+.38*exposure);
-   m.tube([fork,add(mix(fork,second,.61),U,-.3),second],[w*.27,w*.15,.009],0xc0b29c,M.bark,6);
+   m.tube([fork,add(mix(fork,second,.61),U,-.3),second],[w*.27,w*.15,.009],0xc0b29c,M.bark,5);
    leaves(m,second,1.88,crown);
    leaves(m,b,2.52+r()*2.86,r);
    const elbow=add(add(fork,cross(dir,U),-.68-crown()),U,.49+crown());
-   m.tube([fork,add(mix(fork,elbow,.65),dir,.23),elbow],[w*.215,w*.098,.011],wood,M.bark,5);
+   m.tube([fork,add(mix(fork,elbow,.65),dir,.23),elbow],[w*.215,w*.098,.011],wood,M.bark,4);
    leaves(m,elbow,1.26+crown(),crown);
    if(j===0&&broad>.36)spray(m,elbow,unit(add(dir,U,-.39)),.73,random(631+Math.floor(h*107)))
  }
@@ -405,18 +408,20 @@ export function branchGrowth(t,k){
    sweep:.43+.71*r(),
    dip:.46-.77*r()-.134*vigor,
    crotch:.148+.062*vigor+.038*r(),
-   age:.47*r()+.53*vigor
+   age:.47*r()+.53*vigor,
+   forkAngle:.29+.87*r(),reach:.61+1.02*r(),
+   snapped:r()<.31
  }
 }
 function bough(m,t,k,p,f,l,r){
  const contact=limb(t,k),end=add(contact,U,-.167);
  const sign=(t.id+k)%2?-1:1;
  const at=(d,h=0,x=0)=>add(add(add(end,f,d),U,h),l,sign*x);
- const {rise,length:extension,sweep,dip,crotch:widthAtFork,age}=branchGrowth(t,k);
+ const {rise,length:extension,sweep,dip,crotch:widthAtFork,age,forkAngle,reach,snapped}=branchGrowth(t,k);
  const bias=.057+r()*.166;
  const root=trunkAt(t,T.branchHeight(t,k)-rise-.167,p);
  const crotch=add(add(mix(root,end,.29),l,-bias*sign),U,.084);
- const joint=add(add(mix(root,end,.54),l,-bias*.55*sign),U,rise*.23);
+ const joint=add(add(mix(root,end,.54),l,-bias*.55*sign),U,rise*(.21+.068*age));
  // Preserve a level palm-sized saddle while the outer twigs curl away
  // from the jump corridor. The far tip can point down or toward the light.
  const branch=[root,crotch,joint,at(-.19,-.021),end,at(.216,.009,.014),
@@ -438,12 +443,12 @@ function bough(m,t,k,p,f,l,r){
  m.tube(points,widths,(j,u)=>times(rgb(0xf8e3c2),.85+.11*sin(5*u*TAU+j*.22)+.04*sin(j)),M.bough,16,1.31);
  // A split in the wood sweeps out of the landing line. A second, older
  // limb points down the path. Both share the seam at the trunk.
- const width=.62+.61*r()+.227*age;
+ const width=.43+.53*r()+.227*age+.19*reach;
  const fork=at(.052,-.111,-.456*width),outer=at(.31,-.159-.12*dip,-.86*width);
  m.tube([joint,at(-.163,-.09,-.24),fork,at(.18,-.087,-.68*width),outer,at(.49,-.13+dip,-1.07*width)],
    [.15,.113,.087,.055,.033,.004],0xe9d5a5,M.bough,9);
- const spine=unit(add(times(f,-1),l,(.42+r()*.92)*sign));
- const back=add(add(root,spine,1.33+r()*1.31),U,-.82+1.55*r());
+ const spine=unit(add(times(f,-1),l,(.26+r()*.81+.33*forkAngle)*sign));
+ const back=add(add(root,spine,.89+reach*.78+r()*1.24),U,-.86+1.58*r());
  m.tube([root,add(mix(root,back,.3),U,.24),add(mix(root,back,.66),U,.27),back,add(add(back,spine,.77),U,.52)],
    [.255,.206,.158,.092,.008],0xc7c9a5,M.bough,10);
  leaves(m,add(add(back,spine,.91),U,.65),1.69,r);
@@ -452,10 +457,26 @@ function bough(m,t,k,p,f,l,r){
  spray(m,stub,unit(add(times(l,-sign),f,.5)),.41,r);
  const laterals=random(52861+39*t.id+738*k);
  // Secondary wood grows away from the contact and turns up at the tip.
- const join=branch[7],outward=unit(add(times(l,sign),f,-.41));
- const bud=add(add(join,outward,.34+.52*age),U,.063+.264*laterals());
- m.tube([join,add(mix(join,bud,.56),U,-.119),bud],[.051,.032,.004],0xc6b297,M.bough,7);
- spray(m,bud,outward,.31+.34*laterals(),laterals);
+ const join=branch[7],outward=unit(add(times(l,sign),f,-forkAngle));
+ // Storm damage on secondary branches. Split the end into a pale
+ // irregular face and a dark rim, outside the landing saddle.
+ const run=(.31+.64*age)*reach;
+ const bud=add(add(join,outward,run*(snapped?.58:1)),U,.063+.264*laterals());
+ const kink=add(mix(join,bud,.56),U,-.077*run);
+ if(snapped){
+   m.tube([join,kink,bud],[.072,.061,.048],0xb19976,M.bough,8);
+   const axis=unit(sub(bud,kink)),right=unit(cross(axis,U)),top=cross(right,axis);
+   const center=m.vertex(add(bud,axis,-.007),axis,0xa36c3b,.5,.5,M.wood);
+   for(let j=0;j<8;j++){
+     const a=TAU*j/8,n=add(times(right,cos(a)),top,sin(a));
+     const edge=add(add(bud,n,.048),axis,.012+.049*laterals());
+     m.vertex(edge,unit(add(axis,n,.61)),j%3?0xffdc92:0xd9a974,.5+.48*cos(a),.5+.48*sin(a),M.wood);
+     m.tri(center,center+j+1,center+1+(j+1)%8)
+   }
+ }else{
+   m.tube([join,kink,bud],[.051,.032,.004],0xc6b297,M.bough,7);
+   spray(m,bud,outward,.31+.34*laterals(),laterals)
+ }
  if(age>.38)spray(m,branch[9],unit(add(outward,f,1.34)),.29+.21*age,laterals);
  for(const [where,dir,len] of [[branch[7],.78,.41],[branch[8],.59,.48],[fork,-1.14,.47],[outer,-.56,.54],[back,1.4,.58]]){
    spray(m,where,unit(add(times(f,dir>0?.59:-.38),l,dir*sign)),len,r)
@@ -479,14 +500,21 @@ function bough(m,t,k,p,f,l,r){
    }
  }
 }
+// Broad, open crowns let light down to the understory while narrow
+// crowns reach higher. Each silhouette is stable across visits.
+export function canopyGrowth(t){
+ const seed=random(19317+3671*t.id),slim=seed(),twist=seed()*TAU;
+ return {radius:1.15-.34*slim,rise:.83+.35*slim,
+   lean:1.51*(seed()-.5),twist,opening:.64+.38*seed()}
+}
 function oak(m,t,r,accept){
  const p=base(t),other=base(T.partner(t)),f=unit(sub(other,p)),l=cross(f,U);
  const grow=random(58907+19337*t.id);
  const height=4.2+2.12*grow(),angle=grow()*TAU;
  const axis=unit(add(times(f,-1),l,(t.branch?-1:1)*(.46+grow())));
  const form=random(77531+457*t.id),windward=sin(.471*p[0]+.37*p[2]);
- const spread=.76+.54*form();
- const tip=add(trunkAt(t,12+height,p),axis,1.17+.59*spread);
+ const spread=.73+.6*form(),crownForm=canopyGrowth(t);
+ const tip=add(add(trunkAt(t,12+height,p),axis,1.17+.59*spread),l,crownForm.lean);
  const hs=[-.6,0,.35,.72,1.14,1.65,2.35,3.2,4,4.8,5.6,6.45,7.3,8,8.8,9.7,10.6,11.3,12];
  const trunk=hs.map(y=>trunkAt(t,y,p)),widths=hs.map(h=>h<0?.77:trunkWidth(h));
  const split=add(add(trunk.at(-1),U,.91),axis,.18);
@@ -519,20 +547,21 @@ function oak(m,t,r,accept){
    [.309,.32,.294,.209,.118,.016],0xe8dbc4,M.oak,16,1.28);
  // Keep the two leaders on the original seed. Successive subcrowns
  // have independent directions and heights, with a window over the gap.
- leaves(m,tip,3.18,r);leaves(m,neck,2.38,r);
+ leaves(m,tip,3.18*crownForm.radius,r);leaves(m,neck,2.38*crownForm.opening,r);
  for(let j=0;j<6;j++){
-   const a=angle+j*2.39996;
+   const a=angle+j*2.39996+.24*sin(j*4.2+crownForm.twist);
    const dir=unit(add(add([cos(a),0,sin(a)],f,-.88),l,.21*windward)),out=cross(dir,U);
    const origin=j<2?trunk[18]:j<4?split:neck;
-   const span=(1.87+grow()*1.61)*spread;
+   const lobes=.99+.135*sin(a*3+crownForm.twist);
+   const span=(1.87+grow()*1.61)*spread*crownForm.radius*lobes;
    const upward=2.28+grow()*1.62+.23*j+T.smooth((p[1]-3)/4)*1.03-.55*spread;
-   const end=add(add(origin,dir,span),U,upward);
+   const end=add(add(origin,dir,span),U,upward*crownForm.rise+.21*cos(a*3));
    const elbow=add(add(mix(origin,end,.39),out,grow()*.73-.36),U,-.21);
    const splitAt=add(add(mix(elbow,end,.49),out,.29),U,.16);
    const baseRadius=.216-.015*j;
    m.tube([origin,add(mix(origin,elbow,.54),U,.12),elbow,splitAt,end],
      [baseRadius,.84*baseRadius,.12,.063,.008],0xdac6a0,M.bark,8);
-   leaves(m,end,1.84+grow()*1.14,grow);
+   leaves(m,end,(1.84+grow()*1.14)*lobes,grow);
    for(const side of [-1,1]){
      const join=side>0?elbow:splitAt;
      const leader=add(add(add(join,out,side*(.66+.77*grow())),U,.47+grow()*1.16),dir,.34+.43*grow());

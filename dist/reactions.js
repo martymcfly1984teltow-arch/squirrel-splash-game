@@ -13,7 +13,17 @@ export const reactions=Object.freeze({
   yawn:'Sammy gähnt herzhaft.',
   sneeze:'Sammy niest und reibt sich die Nase.',
   peek:'Kuckuck! Sammy schaut zwischen den Pfoten hervor.',
-  warm:'Sammy reibt sich die Pfötchen.'
+  warm:'Sammy reibt sich die Pfötchen.',
+  wave:'Sammy winkt dir zu.',
+  brush:'Sammy kämmt seinen Schwanz.',
+  stretch:'Sammy streckt sich.',
+  pack:'Sammy prüft den Verschluss seiner Tasche.',
+  bow:'Sammy verbeugt sich vor dir.',
+  startle:'Huch! Sammy hat sich kurz erschreckt.',
+  no:'Sammy schüttelt den Kopf.',
+  watch:'Sammy folgt etwas mit den Augen.',
+  cuddle:'Sammy kuschelt sich in seinen Schwanz.',
+  joy:'Sammy hüpft vor Freude.'
 });
 const ids=Object.keys(reactions);
 const {sin,cos,min,max}=Math;
@@ -49,7 +59,7 @@ export function attention(s){
 // Paw targets use the moving frame of the muzzle. Both wrists can reach
 // independently and the digits rotate from hanging down to touching the fur.
 const rest=()=>({seat:0,weight:0,yaw:0,pitch:0,roll:0,eye:0,lids:0,ears:0,tilt:0,
-  up:0,lean:0,side:0,jaw:0,wink:0,gaze:0,nose:0,bristle:0,sweep:0,tip:0,lift:0,
+  up:0,lean:0,side:0,jaw:0,wink:0,gaze:0,nose:0,bristle:0,sweep:0,tip:0,lift:0,wrap:0,comb:0,check:0,hop:0,
   left:0,lx:0,ly:0,lz:0,lc:0,right:0,rx:0,ry:0,rz:0,rc:0});
 const neutral=Object.freeze(rest());
 const channels=Object.keys(neutral).filter(k=>k!=='seat'&&!/^[lr][xyzc]$/.test(k));
@@ -211,6 +221,103 @@ export function expression(s){
    p.up=-.028*rub+.056*beat(1.84,.26);p.ears=.039*rub;p.tilt=.019*sin(u-.49)*rub;
    p.sweep=-.203*j*tail;p.tip=.067*j*rub*sin(u*.5);
    for(const k of [-1,1])paw(p,k,active,.105-.065*rub,-.217+k*stroke,.162+.021*k*cos(u)*rub,-.34-.38*rub);
+   break
+  }
+  case 'wave':{
+   const arc=span(t,.32,.61,1.52,1.87),wave=arc*sin((t-.53)*13.2)*soft;
+   p.yaw=-.057*j*active;p.roll=j*(.174*active-.059*wave);
+   p.side=-.036*j*arc;p.pitch=.085*arc;p.eye=-.36*j*arc;
+   p.lids=.82*beat(1.71,.13);p.tilt=-.069*j*beat(.74,.26);
+   p.sweep=.172*j*tail;p.tip=-.092*j*wave;
+   paw(p,j,active,.293+.063*wave,-.168+.216*arc-.027*wave*wave,.177+.044*arc,-.24-1.11*arc+.31*wave);
+   break
+  }
+  case 'brush':{
+   const rake=beat(.87,.285)+beat(1.44,.288);
+   p.wrap=j*span(t,.14,.604,1.64,2.18);
+   p.comb=span(t,.348,.68,1.654,1.97);
+   p.yaw=.46*j*active;p.pitch=-.297*active-.134*rake;
+   p.roll=-.136*j*active;p.gaze=-.74*active;p.side=.039*j*active;
+   p.up=-.056*active-.028*rake;p.lids=.54*rake;p.ears=-.042*active;
+   // The wrist follows a point on the moving tail, even as the head turns.
+   p.tip=-.063*j*rake;
+   paw(p,j,p.comb,.165,-.195-.138*rake,.154-.062*rake,.024+.51*rake);
+   break
+  }
+  case 'stretch':{
+   const reach=span(t,.245,.88,1.29,1.89);
+   p.lean=.102*reach;p.up=.078*reach;p.pitch=.248*reach-.109*beat(1.77,.33);
+   p.ears=-.067*reach;p.lids=.9*reach;p.lift=-.146*tail;p.sweep=.133*j*tail;
+   for(const k of [-1,1]){
+     const out=span(t-.041*k*j,.263,.891,1.269,1.854);
+     paw(p,k,active,.134+.079*out,-.251+.249*out,.202+.101*out,-.31-.53*out)
+   }
+   break
+  }
+  case 'pack':{
+   // The satchel sits on the same flank on both turns of the path.
+   p.check=span(t,.285,.682,1.536,1.974);
+   p.yaw=1.28*active;p.pitch=-.87*active+.088*beat(1.6,.33);
+   p.gaze=-.79*active;p.eye=.73*active;p.roll=.152*active;
+   p.lean=.059*active;p.up=-.062*active;p.side=.035*active;
+   p.tilt=.057*beat(.7,.19);p.sweep=-.17*tail;
+   p.tip=.064*beat(1.397,.24);p.right=p.check;p.rc=.94;p.rx=.17;p.ry=-.225;
+   break
+  }
+  case 'bow':{
+   const dip=span(t,.312,.864,1.21,1.756),rise=beat(1.829,.3);
+   p.up=-.163*dip+.021*rise;p.lean=.196*dip;p.pitch=-.544*dip+.096*rise;
+   p.lids=.957*dip;p.ears=-.057*dip;p.lift=.123*tail;p.sweep=-.102*j*tail;
+   for(const k of [-1,1])paw(p,k,active,.065,-.246,.143,-.06-.36*dip);
+   break
+  }
+  case 'startle':{
+   const alert=span(t,.417,.58,.876,1.42),jump=alert*soft,relax=beat(1.52,.368);
+   p.eye=.83*j*span(t,.26,.38,.96,1.438);
+   p.yaw=.432*j*alert;p.pitch=.112*alert-.156*relax;p.jaw=.037*alert;
+   p.lids=.99*beat(.391,.103)+.85*beat(1.288,.131);
+   p.up=.081*jump-.052*relax;p.lean=-.118*jump+.048*relax;
+   p.ears=.067*alert-.058*relax;p.tilt=-j*.048*relax;p.bristle=.026*alert;
+   p.lift=.147*beat(.817,.437)*soft;p.sweep=-.227*j*tail;
+   for(const k of [-1,1])paw(p,k,active,.093+.122*jump,-.284+.136*jump,.131+.101*jump,-.65*jump);
+   break
+  }
+  case 'no':{
+   const rhythm=(t-.293)*11.86,turn=sin(rhythm)*span(t,.228,.504,1.232,1.781)*soft;
+   p.yaw=.697*j*turn;p.eye=.82*j*cos(rhythm)*active*soft;
+   p.pitch=-.084*active;p.roll=-.082*j*turn;p.tilt=-.064*j*turn;
+   p.lids=.87*beat(.87,.21);p.tip=.051*j*turn;p.ears=-.037*active;
+   break
+  }
+  case 'watch':{
+   const track=a=>span(a,.08,.374,.454,1.41)-span(a,.543,1.484,1.79,2.11);
+   const target=track(t-.118);
+   p.eye=.85*j*track(t);p.yaw=.794*j*target;
+   p.pitch=.286*beat(1.019,.713)-.089*active;p.gaze=.67*beat(.898,.584);
+   p.tilt=.09*j*track(t-.052);p.roll=.194*j*target;p.side=.043*j*target;
+   p.up=.042*active;p.lean=.062*active;p.sweep=-.139*j*target;
+   p.nose=.005*beat(1.63,.19);p.lids=.9*beat(1.817,.134);
+   break
+  }
+  case 'cuddle':{
+   const rest=span(t,.422,.893,1.497,2.003);
+   p.wrap=j*span(t,.19,.761,1.607,2.203);
+   p.up=-.134*rest;p.lean=.112*rest;p.pitch=-.328*rest;p.roll=.296*j*rest;
+   p.side=.092*j*rest;p.yaw=.109*j*rest;p.lids=rest;p.ears=-.072*rest;
+   p.nose=.004*rest*cos(14*t);
+   for(const k of [-1,1])paw(p,k,rest,.122,-.212,.159,-.103);
+   break
+  }
+  case 'joy':{
+   // Local, cosmetic hop. Neither collision nor collection state moves.
+   const load=beat(.53,.269),u=min(1,max(0,(t-.67)/.424));
+   const catchPaws=beat(1.21,.219),fly=4*u*(1-u)*soft;
+   p.hop=.134*fly;p.up=-.088*load-.09*catchPaws+.038*fly;
+   p.pitch=-.201*load+.145*fly-.136*catchPaws+.091*beat(1.647,.36);
+   p.ears=-.048*fly+.038*catchPaws;p.lids=.786*catchPaws;p.jaw=.024*fly;
+   p.lift=-.153*fly+.114*beat(1.37,.39)*soft;p.sweep=.132*j*tail;
+   p.tip=-.119*j*beat(1.467,.39);p.roll=j*.171*beat(1.627,.377);
+   for(const k of [-1,1])paw(p,k,active,.089+.152*fly,-.275+.19*fly,.158+.098*fly,-.24-.87*fly);
    break
   }
  }

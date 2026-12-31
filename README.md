@@ -1,10 +1,10 @@
-# Sammy Waldlauf V04
+# Sammy Waldlauf V05
 
 Eigenständiges Waldabenteuer im Hochformat, Stand 31. Dezember 2026. **Level 0 · Wilde Pfade** ist das einzige Spiel in dieser Version. Alle künftigen Waldlauf-Fassungen gehören in den Zweig `sammy-waldlauf`.
 
 ## Spielen
 
-Öffne die Startadresse des Waldlaufs und wähle **In den Wald**. Auf dem Handy kannst du die Seite über das Teilen- oder das Browsermenü zum Home-Bildschirm hinzufügen. Das neue Symbol zeigt Sammy und die rote Aufschrift **V04**. Ein bereits gespeichertes Symbol für das frühere Gesamtspiel behält seine eigene Adresse.
+Öffne die Startadresse des Waldlaufs und wähle **In den Wald**. Auf dem Handy kannst du die Seite über das Teilen- oder das Browsermenü zum Home-Bildschirm hinzufügen. Das neue Symbol zeigt Sammy und die rote Aufschrift **V05**. Ein bereits gespeichertes Symbol für das frühere Gesamtspiel behält seine eigene Adresse.
 
 Finde die zehn verschiedenen Waldschätze und kehre zur alten Eiche zurück. Das geht über mehrere Runden. Eicheln füllen Sammys Wintervorrat. Der kleine Hammer bleibt ein besonderer Fund im Rucksack.
 
@@ -33,7 +33,7 @@ Auf der Startseite öffnet **Sammy drehen** im 3D-Modus ein frei drehbares Model
 
 ### Sammy antippen
 
-Auf dem Waldweg, auf einem Ast und im Kobel kannst du Sammy antippen. Am Computer funktionieren auch ein Klick oder die Taste **K**, am Controller die Taste **Y**. Sammy kratzt sich am Ohr, putzt die Wangen, schnuppert, lauscht, knabbert an der Pfote, schüttelt sein Fell oder reicht dir eine Pfote. In V04 kann er auch zwinkern, gähnen, niesen, Kuckuck spielen und die Pfötchen reiben. Alle zwölf Bewegungen kommen einmal vor, bevor neu gemischt wird. Auch danach wiederholt sich die letzte Bewegung nicht direkt. Ein weiterer Tipp wechselt die Bewegung. Lenken und Springen haben Vorrang.
+Auf dem Waldweg, auf einem Ast und im Kobel kannst du Sammy antippen. Am Computer funktionieren auch ein Klick oder die Taste **K**, am Controller die Taste **Y**. Sammy kratzt sich am Ohr, putzt die Wangen, schnuppert, lauscht, knabbert an der Pfote, schüttelt sein Fell oder reicht dir eine Pfote. Seit V04 kann er auch zwinkern, gähnen, niesen, Kuckuck spielen und die Pfötchen reiben. Neu in V05 sind Winken, Schwanzpflege, Strecken, die Tasche prüfen, Verbeugen, Erschrecken, Kopfschütteln, Beobachten, Einkuscheln und ein kleiner Freudensprung. Alle 22 Bewegungen kommen einmal vor, bevor neu gemischt wird. Auch danach wiederholt sich die letzte Bewegung nicht direkt. Ein weiterer Tipp wechselt die Bewegung. Lenken und Springen haben Vorrang.
 
 ## Spielstand mitnehmen
 
@@ -42,6 +42,15 @@ Der Browser speichert den Weg, die Sammlung und den Abschluss auf diesem Gerät.
 - Wähle **Pause → Spielstand → Sicherung speichern**, um den aktuellen Waldlauf als kleine JSON-Datei zu sichern. Die Sicherung enthält nur Spielwerte.
 - Öffne auf dem Zielgerät **Pause → Spielstand → Datei auswählen**. Vergleiche Tag und Anzahl der Schätze. Erst **Spielstand ersetzen** übernimmt die Daten. Eine laufende Sprung- oder Grabbewegung startet beim letzten sicheren Stand.
 - Sichere bei Bedarf zuerst den Stand des Zielgeräts. Die Daten bleiben lokal. Ton- und Anzeigeeinstellungen gehören zum jeweiligen Gerät.
+
+## Änderungen in V05
+
+- Feine Deckhaare folgen Wangen, Rücken und Schwanz. Die Lider schließen sich unterschiedlich weit. Der Blick folgt einer Drehung und die Ohren bewegen sich unabhängig.
+- Beim Klettern zieht Sammy die Hinterläufe unter den Körper. Bei weiten Sprüngen schwingt der Schwanz hinterher. Die Kamera geht beim Ausholen zurück und richtet sich vor der Landung wieder aus.
+- Die 16 Klettereichen unterscheiden sich in Neigung, Kronenbreite und Wuchs. Die äußeren Astgabeln haben unterschiedliche Längen und teils abgebrochene Spitzen. Die 48 Landepunkte bleiben unverändert.
+- Hinter dem runden Fenster bewegen sich Blätter. Das Licht fällt auf das Moosbett. Im Schlaf hebt sich Sammys Brustkorb langsamer.
+- Im 3D-Modus wird die Auflösung bei anhaltender Last angepasst. Die Bedienoberfläche bleibt scharf. Im vereinfachten Modus werden die 22 Reaktionen bei Bedarf geladen. Davon bleiben höchstens zwei Bildseiten gleichzeitig im Spielspeicher.
+- Die rote Nummer der Home-Bildschirm-Kachel lautet V05. Die App-Kennung, Speicherorte und Sicherungen aus V01 bis V04 bleiben erhalten. Level 0 endet nach allen zehn unterschiedlichen Waldschätzen bei der Rückkehr zur alten Eiche.
 
 ## Änderungen in V04
 
@@ -90,13 +99,13 @@ npm test
 | Start, Installation und Eingabe | `dist/index.html`, `dist/manifest.webmanifest`, `dist/icons/`, `dist/game.js`, `dist/controls.js` |
 | Simulation, Funde und Spielstand | `dist/trail.js`, `dist/seasons.js`, `dist/progress.js`, `dist/backup.js` |
 | Bewegung und Kamera | `dist/animal.js`, `dist/reactions.js`, `dist/follow.js`, `dist/camera-math.js` |
-| Wald, Licht und Geometrie | `dist/forest.js`, `dist/forest3d.js`, `dist/light.js`, `dist/renderer.js`, `dist/static-mesh.js` |
+| Wald, Licht und Geometrie | `dist/forest.js`, `dist/forest3d.js`, `dist/quality.js`, `dist/light.js`, `dist/renderer.js`, `dist/static-mesh.js` |
 | Alte Eiche, Kobel und Schätze | `dist/homestead.js`, `dist/cabinet.js`, `dist/targets.js` |
 | Darstellung ohne WebGL 2 | `dist/scene.js` und die gemeinsam genutzten Animationsseiten |
 | Auslieferungsprüfung und Spieltests | `tests/` |
 
-Für eine neue Kachelnummer gibt es das Originalmotiv in `design/sammy.webp` und den Generator `design/kachel.cjs`. Der Generator benutzt `@napi-rs/canvas` 0.1.100 nur für die Erstellung der Symbole. Mit `node design/kachel.cjs 04` entstehen die V04-Dateien. Bei einer neuen Version Dateinamen, Anzeigen, Manifest, Sicherungsnamen und Prüfungen gemeinsam anpassen. Die Kennung der installierten App sowie die Spielstandschlüssel bleiben versionsübergreifend gleich.
+Für eine neue Kachelnummer gibt es das Originalmotiv in `design/sammy.webp` und den Generator `design/kachel.cjs`. Der Generator benutzt `@napi-rs/canvas` 0.1.100 nur für die Erstellung der Symbole. Mit `node design/kachel.cjs 05` entstehen die V05-Dateien. Bei einer neuen Version Dateinamen, Anzeigen, Manifest, Sicherungsnamen und Prüfungen gemeinsam anpassen. Die Kennung der installierten App sowie die Spielstandschlüssel bleiben versionsübergreifend gleich.
 
-Mit `node design/reaktionen.mjs` werden die Canvas-Ansichten in `dist/wild-4.webp` bis `dist/wild-7.webp` aus dem Bewegungsmodell erzeugt. Die Reihenfolge folgt `reactions` in `dist/reactions.js`. Die Bildmaße stehen in `dist/atlas.js`. Der Generator verwendet dasselbe Zeichenpaket wie die Kachel.
+Mit `node design/reaktionen.mjs` werden die Canvas-Ansichten in `dist/wild-4.webp` bis `dist/wild-11.webp` aus dem Bewegungsmodell erzeugt. Die Reihenfolge folgt `reactions` in `dist/reactions.js`. Die Bildmaße stehen in `dist/atlas.js`. Der Generator verwendet dasselbe Zeichenpaket wie die Kachel.
 
 Die Herkunft des Quellstands und Hinweise zur späteren Integration stehen in [TRENNUNG.md](TRENNUNG.md).

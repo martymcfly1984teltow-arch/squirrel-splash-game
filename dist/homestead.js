@@ -28,6 +28,12 @@ function buildDoor(){
  };
  m.ell([.56,.161,.076],[.263,.263,.035],0xffcd6c,M.amber,16);
  hoop(.56,.161,.101,.267,.036,0x773b1c,M.wood);
+ hoop(.56,.161,.114,.238,.009,0xe3aa64,M.gold);
+ // Recessed heads in the plank ends move with the hinged panel.
+ for(const side of [-1,1])for(let i=0;i<9;i++){
+   const x=(i-4)*.1,h=Math.sqrt(1-(x/.568)**2)*.659;
+   m.ell([x+.56,side*h,.054],[.012,.013,.008],0x835025,M.gloss,6)
+ }
  for(let i=0;i<2;i++){
    const a=i?.245:0,b=i?0:.245;
    m.tube([[.56-a,.161-b,.115],[.56+a,.161+b,.115]],[.018,.02],0x874125,M.wood,5)

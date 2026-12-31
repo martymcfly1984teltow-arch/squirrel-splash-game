@@ -105,11 +105,11 @@ export function miniature(m,o,base,scale=1,x=X,f=Z,inspect=false){
    }
  }
 }
-function leaf(m,p,f,n,width,length,ink){
+function leaf(m,p,f,n,width,length,ink,kind=M.solid){
  const x=unit(cross(f,n)),r=add(p,f,length),q=add(mix(p,r,.48),n,.021);
- const a=m.vertex(p,n,times(rgb(ink),.62)),b=m.vertex(add(q,x,width),n,ink);
- const c=m.vertex(q,n,times(rgb(ink),1.25)),d=m.vertex(add(q,x,-width),n,ink);
- const e=m.vertex(r,n,ink);
+ const a=m.vertex(p,n,times(rgb(ink),.62),0,0,kind),b=m.vertex(add(q,x,width),n,ink,1,.48,kind);
+ const c=m.vertex(q,n,times(rgb(ink),1.25),0,.48,kind),d=m.vertex(add(q,x,-width),n,ink,1,.48,kind);
+ const e=m.vertex(r,n,ink,0,1,kind);
  m.tri(a,b,c);m.tri(a,c,d);m.tri(b,c,e);m.tri(c,d,e)
 }
 function twigRing(m,x,y,z,r,thick,color,wiggle=0){
@@ -240,7 +240,7 @@ export function cupboard(m,s){
    m.tube([[x,0,z],[x+.07,1.88,z],[x-.15,4,z]],[.16,.098,.086],0xefd194,M.bark,7);
    for(let i=0;i<12;i++){
      const y=1.2+r()*2.2;
-     leaf(m,[x,y,z],unit([r()-.5,r()-.48,.08]),Z,.094,.36,i%2?0xa0bc45:0x608529)
+     leaf(m,[x,y,z],unit([r()-.5,r()-.48,.08]),Z,.094,.36,i%2?0xa0bc45:0x608529,M.windowLeaf)
    }
  }
  for(let j=0;j<4;j++)twigRing(m,...p,.518+j*.056,j?.04:.066,j%2?0xffbf79:0xffe6a8,j*.013);
@@ -275,6 +275,18 @@ export function cupboard(m,s){
    const a=j*2.4,q=r()*.29+.85;
    leaf(m,[q*cos(a),.078+r()*.039,q*sin(a)],unit([r()-.5,.1+r()*.65,r()-.5]),U,.034,.05+r()*.18,
      j%3?moss[j%5]:0xbb7226)
+ }
+ // Short hooked strands of cushion moss follow the raised outer rim.
+ const fibre=random(17721);
+ for(let i=0;i<206;i++){
+   const a=2.39996*i,r=.43+.223*fibre(),n=[cos(a),0,sin(a)];
+   const o=[r*n[0],.073+.057*fibre(),.067+r*n[2]*.81];
+   const tip=add(add(o,U,.029+fibre()*.06),n,-.018);
+   const side=times(cross(n,U),.009+.011*fibre());
+   const root=m.vertex(add(o,side,-1),n,moss[i%5],0,0,M.velour);
+   m.vertex(add(o,side),n,moss[i%5],1,0,M.velour);
+   m.vertex(tip,U,i%3?0xa9bb56:0xd9bf61,.5,1,M.velour);
+   m.tri(root,root+1,root+2)
  }
  // Shelves rise along both edges of the hollow, with a twig lip.
  for(const side of [-1,1]){

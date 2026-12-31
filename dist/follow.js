@@ -161,8 +161,8 @@ function doorstep(s,aspect){
     angle:arc*(.49-.74*t),pivot:0,scale:.91,arcTime:s.entering?t:-1,twig};
  const hero=add(origin,U,.35);
  const advance=smooth(time/1.53);
- const radius=6.236-1.347*advance;
- const eye=at((.356-.246*advance)+radius*sin(turn),1.641+.22*back+.118*cos(turn),1.16+radius*cos(turn));
+ const radius=6.236-1.347*advance-.23*smooth((time-.81)/.7);
+ const eye=at((.356-.246*advance)+radius*sin(turn),1.641+.22*back+.118*cos(turn)+.065*advance,1.16+radius*cos(turn));
  const focus=at(-.044,1.786-.482*advance,1.42+.156*advance);
  const fov=360/PI*Math.atan(.513*clamp(.467/aspect,.87,1.45));
  const {rain,fog,dusk,wind}=s.sky;
@@ -176,7 +176,9 @@ function nestCamera(s,aspect){
  const body={origin,x:cross(z,U),y:U,z,tree:0,air:0,load:0,angle:0,pivot:0,scale:1.04,arcTime:-1,twig};
  const hero=add(origin,U,.4-.19*sleep);
  const eye=[.11+.045*sin(s.time*.48),1.23+.173*sleep,3.8*clamp(.467/aspect,.87,1.31)-.39*sleep];
- const focus=[0,.663-.227*sleep,0];
+ const interest=!s.portrait&&!s.exhibit&&!s.gentle?T.attention(s):0;
+ const focus=[0,.663-.227*sleep+.018*interest,0];
+ eye[2]-=.28*interest;
  let fov=56;
  if(s.portrait){
    // Give the brush room in profile without shrinking a front view.
@@ -212,7 +214,10 @@ export function camera(s,aspect,previous=null,dt=0){
  const overlook=smooth(s.overlook||0);
  const under=s.mode!=='roof'?(1-overlook)*smooth((s.z-den.z+1.6)/1.77)*smooth((den.end+1.62-s.z)/1.8):0;
  const factor=clamp(.46/aspect,.87,1.35);
- let range=lerp(3.84+.52*lead,2.93,under)*factor*d;
+ // A small speed-dependent pullback keeps the next stretch of path visible.
+ // Use the damped speed, independent of the vertical phase of a bound.
+ const pace=s.gentle?0:smooth(lead)*(1-under)*(1-s.openingPose);
+ let range=lerp(3.84+.52*lead+.19*pace,2.93,under)*factor*d;
  const behind=add(p,look,-range);
  let eye=add(behind,side,lerp(.47,.19,under)+s.sway*.22);
  const slopeHere=slope(s.z)*cos(PI*reverse);
@@ -278,7 +283,7 @@ export function camera(s,aspect,previous=null,dt=0){
    const centre=add(add(p,U,.316+.084*work.present),right,s.dx*.178);
    focus=mix(focus,centre,work.view)
  }
- let fov=60,tether=0;
+ let fov=60+2.25*pace*(1-reaction),tether=0;
  if(s.tree){
    const t=s.tree,b=T.partner(t),a=base(t),g=base(b);
    const axis=flat(a,g),normal=cross(axis,U);
@@ -330,28 +335,34 @@ export function camera(s,aspect,previous=null,dt=0){
    const landing=smooth((flight-.51)/.49);
    const tier=swing?lerp(s.band,s.toBand,landing):s.band;
    const arc=sin(PI*flight)**2;
-   const range=(3.92+.094*tier-.126*move*(1-landing)+.19*arc)*clamp(.46/aspect,.96,1.22)*lerp(1,d,.56);
+   // The long arc opens just off the shoulder, then recentres before
+   // first contact. The horizontal bearing always follows the landing.
+   const sweep=swing&&!s.gentle?smooth((s.duration-.68)/.25)*arc:0;
+   // Pull back during the crouch and ease in over the second half.
+   // Avoid coupling the camera to the very fast wrist extension.
+   const room=swing?smooth((elapsed+.23)/(.23+.15*s.duration))*smooth((1-flight)/.39):0;
+   const range=(4.02+.094*tier-.126*move*(1-landing)+.24*arc+.21*sweep+.78*room+.39*vista*(1-move))*clamp(.46/aspect,.96,1.22)*lerp(1,d,.56);
    const lensUp=rotate(U,radial,-pitch);
    // Shift just enough to separate the lowest perch from Sammy's
    // silhouette. Centre the lens again before his paws leave the wood.
    const peek=min(1,s.depression||0)*(1-move);
-   const shoulder=min(.97,range*cos(pitch)*.29)*(1-.48*body.pivot)+.83*peek;
+   const shoulder=min(.97+.21*sweep,range*cos(pitch)*(.29+.056*sweep))*(1-.48*body.pivot)+.83*peek;
    const chase=add(add(hero,rotate(radial,U,pitch),range),lateral,shoulder);
    // Ease the line of sight toward the selected landing before launch.
    const aim=swing?lerp(s.sight,1,move)*(1-landing):s.sight;
-   const stare=add(add(add(hero,lensUp,.49+.055*aim),lateral,.073-.021*peek),follow,.22*aim);
+   const stare=add(add(add(hero,lensUp,.49+.055*aim-.139*room),lateral,.04-.021*peek-.057*sweep-.048*vista-.07*room),follow,.22*aim+.092*sweep);
    stare[1]-=.082*(swing?lerp(s.depression,s.band-s.toBand,move)*(1-landing):s.depression);
    // Lead by a handhold, then hold the horizon still as the feet catch
    // up. The shoulder stays on the same side of the tree throughout.
    const advance=clamp(s.rise,-1,1);
    // A three-quarter view separates the near wrist and ankle from the
    // torso. Track part of the stem's bow without copying the gait.
-   const climb=add(mix(a,[hero[0],a[1],hero[2]],.69),U,max(1.04,s.alt+.49+.377*advance));
+   const climb=add(mix(a,[hero[0],a[1],hero[2]],.69),U,max(1.04,s.alt+.43+.24*advance));
    // Look past the gripping paw when moving around a trunk. The shoulder
    // remains on the same side as the next branch, including on reversal.
-   const scan=.134*s.traverse*(1-perched);
+   const scan=.196*s.traverse*(1-perched);
    climb[0]+=crosswise[0]*scan;climb[2]+=crosswise[2]*scan;
-   const wide=(4.43+.64*smooth(s.alt/3)+.13*advance*advance)*lerp(1,d,.57);
+   const wide=(4.49+.72*smooth(s.alt/3)+.24*advance*advance)*lerp(1,d,.57);
    const stepIn=smooth(s.perch/.82);
    const tetherPoint=mix(climb,add(hero,U,.48),stepIn);
    // Ease back to the true jump axis before the launch. The turn
@@ -375,7 +386,7 @@ export function camera(s,aspect,previous=null,dt=0){
      eye=add(add(p,rotate(radial,lateral,yaw),radius),U,lerp(v[1],1.42,reaction));
      focus=mix(focus,add(add(p,U,.694),follow,-.139),reaction)
    }
-   fov=59+1.65*arc;
+   fov=59+1.65*arc+1.26*sweep+(s.gentle?0:1.55*vista*(1-move)*(1-reaction));
    tether=perched
  }
  // Ease the lens to a stop on the landing surface, independently of

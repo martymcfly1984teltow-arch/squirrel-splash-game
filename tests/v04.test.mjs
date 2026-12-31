@@ -40,7 +40,7 @@ test('Peekaboo uncovers one eye first, rubbing alternates both wrists and Canvas
  }
  assert.equal(clip.start+Object.keys(T.reactions).length*clip.steps,frames.length);
  assert.equal(clip.steps,32);
- assert.equal(new Set(frames.slice(clip.start).map(r=>r[0])).size,4)
+ assert.equal(new Set(frames.slice(clip.start).map(r=>r[0])).size,Math.ceil(Object.keys(T.reactions).length*clip.steps/(clip.cols*clip.rows)))
 });
 
 test('The paw stays fixed against the bark while pulling, then opens before gripping again',()=>{

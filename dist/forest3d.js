@@ -1,3 +1,4 @@
+import {renderingBudget} from './quality.js';
 import {Mesh,U,add} from './mesh.js';
 import {textures} from './light.js';
 import {moving} from './moving.js';
@@ -20,10 +21,8 @@ function createScene(){
  const compact=(navigator.deviceMemory||8)<=4;
  const reduce=matchMedia('(prefers-reduced-motion: reduce)').matches;
  const actors=new Mesh(compact?34000:56000);
- const ceiling=compact?460000:890000;
- let render,frame=null,points=[],effects=[],lastPick,previous=0,budget=ceiling;
- let fine=!compact;
- let estimate=1/60,samples=0,images,current;
+ const quality=renderingBudget(compact),{ceiling}=quality;
+ let render,frame=null,points=[],effects=[],lastPick,previous=0,images,current;
  surface.id='glForest';surface.setAttribute('aria-hidden','true');
  canvas.before(surface);
  const ready=Promise.all(textures.map(path=>new Promise((resolve,reject)=>{
@@ -47,19 +46,7 @@ function createScene(){
  });
  function frameTime(dt){
    if(fallback)return fallback.frameTime(dt);
-   if(dt<=0||dt>.11)return;
-   estimate+=(dt-estimate)*.066;
-   // Drop secondary hairs and distant particles first. Allow plenty
-   // of headroom before bringing them back to avoid oscillation.
-   if(++samples<(estimate>.035?28:96))return;
-   samples=0;
-   if(estimate>.03){
-     if(fine){fine=false;return}
-     budget=Math.max(246000,Math.floor(budget*.76))
-   }else if(estimate<.0183){
-     if(budget===ceiling)fine=true;
-     else budget=Math.min(ceiling,Math.ceil(budget*1.18))
-   }
+   quality.sample(dt)
  }
  function draw(s,time){
    if(fallback)return fallback.draw(s,time);
@@ -67,7 +54,7 @@ function createScene(){
    current=s;
    const view=globalThis.portraitView;
    const w=view?.width||innerWidth,h=view?.height||innerHeight;
-   const scale=Math.min(devicePixelRatio||1,Math.sqrt(budget/(w*h)),2);
+   const scale=Math.min(devicePixelRatio||1,Math.sqrt(quality.budget/(w*h)),2);
    const W=Math.round(w*scale),H=Math.round(h*scale);
    if(surface.width!==W||surface.height!==H){surface.width=W;surface.height=H}
    // Keep the text, targeting dots and pickup marks sharp. Reallocating
@@ -82,7 +69,7 @@ function createScene(){
      frame=camera(s,w/h,frame,dt);frame.aspect=w/h
    }
    while(effects.length&&s.time-effects[0].time>=.82)effects.shift();
-   const nearby=moving(actors.clear(),s,frame,fine,effects);
+   const nearby=moving(actors.clear(),s,frame,quality.fine,effects);
    render(frame,actors,s);
    if(frame.porch){points=[];ctx.clearRect(0,0,w,h);return}
    if(frame.room){

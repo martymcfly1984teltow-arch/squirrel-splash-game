@@ -23,9 +23,9 @@ function trial(save){
  return {s,run,act,events};
 }
 const at=(z,x=0,side=0)=>({v:1,realm:'wild',length:Trail.LENGTH,x,z,side,found:[]});
-test('All 384 locomotion poses and twelve sequences of 32 frames fit in their texture pages',async()=>{
+test('All 384 locomotion poses and 22 sequences of 32 frames fit in their texture pages',async()=>{
  const {sheets,frames}=await import('../dist/atlas.js');
- assert.equal(frames.length,384+12*32);
+ assert.equal(frames.length,384+22*32);
  for(const [name] of sheets)assert.ok((await stat(new URL(name,root))).size>0);
  for(const [id,x,y,w,h,dx,dy] of frames){
    const [,W,H]=sheets[id];
@@ -37,7 +37,7 @@ test('All 384 locomotion poses and twelve sequences of 32 frames fit in their te
 
 test('Only Level 0 remains. Existing saves are isolated',async()=>{
  const html=await file('index.html');
- assert.match(html,/<title>Sammy Waldlauf V04<\/title>/);
+ assert.match(html,/<title>Sammy Waldlauf V05<\/title>/);
  assert.doesNotMatch(html,/level[123]|id="(?:pace|duck|skills|groom|toMap)"|\.\.\//);
  for(const id of ['drop','leap','branch','power','model'])assert.match(html,new RegExp('id="'+id+'"'));
  for(const name of ['cover.webp','props.webp','woodland.webp','dens.webp','sammy.js','water.wav','canopy.webp','brook.webp','bark.webp','cascade.webp']){
@@ -497,11 +497,14 @@ test('Crown and lower branch touch targets track all portrait sizes, new poses u
  const code=(await file('scene.js')).replace(/^import .*$/gm,'').replace('export const Scene','globalThis.Scene');
  const size=new Map([...base,...extra,...closeSheets].map(([name,w,h])=>[name,[w,h]]));
  let rendered=0,poses=0;
+ const loaded=[],reactionPages=new Set(more.slice(clip.start).map(([id])=>extra[id][0]));
  class Picture{
    set src(v){
      this.name=v;
      [this.width,this.height]=size.get(v)||[1254,1254];
-     this.onload()
+     this.complete=true;this.naturalWidth=this.width;
+     if(reactionPages.has(v))loaded.push(v);
+     this.onload?.()
    }
  }
  function canvas(){
@@ -526,6 +529,13 @@ test('Crown and lower branch touch targets track all portrait sizes, new poses u
    document:{getElementById:id=>id==='game'?screen:map,createElement:canvas},
    innerWidth:960,innerHeight:540,devicePixelRatio:1,addEventListener:(k,cb)=>{if(k==='resize')resize=cb}};
  runInNewContext(code,env);const scene=env.Scene;await scene.ready;
+ assert.deepEqual(loaded,[]);
+ const awake=Trail.visitor(Trail.create());
+ for(const id of Object.keys(Trail.reactions)){
+   awake.groom=Trail.GROOM-.75;awake.gesture={id,side:1};
+   poses=0;scene.draw(awake,0);assert.ok(poses>0,id)
+ }
+ assert.deepEqual(loaded,[...reactionPages]);
  for(const [w,h,dpr] of [[320,568,2],[360,740,2],[390,844,3],[430,932,3],[540,900,1],[768,1024,2]]){
    Object.assign(env,{innerWidth:w,innerHeight:h,devicePixelRatio:dpr});resize();
    const visitor=Trail.visitor(Trail.create());

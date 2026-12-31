@@ -72,7 +72,7 @@ const sheet=createCanvas(w*cols,h*rows),out=sheet.getContext('2d');
 out.imageSmoothingQuality='high';
 const ids=Object.keys(reactions);
 function frame(id,t){
- const angle=({listen:2.43,reach:2.67,wash:2.33,wink:2.96,peek:2.93,warm:2.71,yawn:2.48,sneeze:2.41})[id]||2.1;
+ const angle=({listen:2.43,reach:2.67,wash:2.33,wink:2.96,peek:2.93,warm:2.71,yawn:2.48,sneeze:2.41,wave:3.26,brush:2.88,stretch:2.24,pack:2.02,bow:2.53,startle:2.8,no:3.01,watch:2.95,cuddle:2.56,joy:2.87})[id]||2.1;
  const pose={origin:[0,0,0],x:[cos(angle),0,sin(angle)],y:[0,1,0],z:[sin(angle),0,-cos(angle)],
    tree:0,air:0,angle:0,load:0,scale:1,arcTime:-1,pivot:0};
  s.gesture={id,side:1};s.groom=GROOM-t;s.time=t+1.6;
@@ -80,10 +80,11 @@ function frame(id,t){
  return draw(mesh)
 }
 if(process.argv[2]==='--inspect'){
- const strip=createCanvas(5*w,ids.length*h),sk=strip.getContext('2d');
+ const inspect=ids.slice(Number(process.argv[3]||0));
+ const strip=createCanvas(5*w,inspect.length*h),sk=strip.getContext('2d');
  sk.fillStyle='#213831';sk.fillRect(0,0,strip.width,strip.height);
  sk.imageSmoothingQuality='high';
- for(const [row,id] of ids.entries())for(const [col,t] of [.36,.67,.91,1.35,1.72].entries()){
+ for(const [row,id] of inspect.entries())for(const [col,t] of [.36,.67,.91,1.35,1.72].entries()){
    sk.drawImage(frame(id,t),col*w,row*h,w,h)
  }
  writeFileSync('design/reaktionen.png',strip.toBuffer('image/png'))
@@ -101,5 +102,9 @@ if(process.argv[2]==='--inspect'){
      index=0;out.clearRect(0,0,sheet.width,sheet.height)
    }
  }
- if(index)throw Error('Incomplete reaction page')
+ if(index){
+   const last=createCanvas(w*cols,ceil(index/cols)*h);
+   last.getContext('2d').drawImage(sheet,0,0);
+   writeFileSync('dist/wild-'+(4+page)+'.webp',last.toBuffer('image/webp',86))
+ }
 }

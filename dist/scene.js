@@ -122,7 +122,29 @@ export const Scene=(()=>{
  const light=typeof navigator!=='undefined'&&(navigator.connection?.saveData||
    navigator.deviceMemory&&navigator.deviceMemory<=4||
    matchMedia('(pointer:coarse)').matches&&min(innerWidth,innerHeight)<510);
- const sources=['forest','trail','trees','items','props','brook','canopy','bark','dens','woodland','cascade','treasures',...sheets.map(v=>v[0])];
+ // The fallback has hundreds of reaction frames. Fetch only the current
+ // sheet and retain at most one neighbour for repeated taps. A slow or
+ // missing sheet leaves Sammy looking at the player, never invisible.
+ const reactionSheets=new Set(more.slice(clip.start).map(([i])=>extra[i][0]));
+ const recent=new Map();
+ function gesturePage(s){
+   const index=clip.start+clip.steps*max(0,gestures.indexOf(s.gesture?.id));
+   const key=extra[more[index][0]][0];
+   let a=recent.get(key);
+   if(a)recent.delete(key);
+   else{
+     if(recent.size===2){
+       const oldest=recent.keys().next().value;
+       const prior=recent.get(oldest);
+       if(!prior.complete)prior.removeAttribute('src');
+       recent.delete(oldest);delete img[oldest]
+     }
+     a=img[key]=new Image();a.decoding='async';a.src=key
+   }
+   recent.set(key,a);
+   return a.complete&&a.naturalWidth>0
+ }
+ const sources=['forest','trail','trees','items','props','brook','canopy','bark','dens','woodland','cascade','treasures',...sheets.map(v=>v[0]).filter(key=>!reactionSheets.has(key))];
  let arrived=0;
  const ready=Promise.all(sources.map(key=>new Promise((resolve,reject)=>{
    const i=img[key]=new Image();
@@ -601,7 +623,8 @@ export const Scene=(()=>{
  // Additional model projections share the exact same paw contact point.
  function wildPose(s,x,y,k,a){
    if(s.groom&&GROOM-s.groom>.16){
-     // Canvas uses the same twelve clips, sampled offline from the rig.
+     // Load in the initial turn. Keep a seated pose if the page is late.
+     if(!gesturePage(s)){listen(s,x,y,k,s.look*1.12,1);return 1}
      const n=(clip.steps-1)*clamp((GROOM-s.groom-.16)/(GROOM-.28),0,1),t=smooth(n%1);
      const first=EXTRA+clip.start+clip.steps*max(0,gestures.indexOf(s.gesture?.id));
      ctx.save();ctx.translate(x,y);ctx.scale(s.look,1);
@@ -1762,6 +1785,7 @@ export const Scene=(()=>{
    if(!s){ctx.clearRect(0,0,W,H);if(glow)pollen(time);return}
    if(s.mode==='roof')s={...s,mode:'walk',den:null,h:Math.max(0,s.vault?.roof?s.h:2.44+s.h)};
    world=s;hit.length=0;
+   if(s.groom&&GROOM-s.groom<=.16)gesturePage(s);
    if(s.mode==='nest'){nest(s);return}
    for(let j=wakes.length-1;j>=0;j--)if(s.time-wakes[j].time>2.6)wakes.splice(j,1);
    const zone=s.mode==='drop'?'descent':high(s)?'crowns':inDen(s)?'den':s.mode==='water'?'brook':'land';
