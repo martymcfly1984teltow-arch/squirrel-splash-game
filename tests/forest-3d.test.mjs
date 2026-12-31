@@ -207,7 +207,9 @@ test('The actual level entry mounts the WebGL canvas behind the touch surface an
  Scene.draw(inside,0);
  assert.equal(glCalls.length-before,2,'Only the nest and its resident are drawn');
  const anchor=targets(s,camera(s,.46),390,844,[]).find(o=>o.label==='Hinein');
- assert.equal(Scene.pick(anchor.x,anchor.y),undefined);
+ assert.equal(Scene.pick(anchor.x,anchor.y)?.kind,'sammy','The resident replaces the outdoor doorway target');
+ inside.nap=.01;Scene.draw(inside,0);
+ assert.equal(Scene.pick(anchor.x,anchor.y),undefined,'A nap blocks taps on the resident');
  inside.time=.7;inside.sleep=.61;Scene.draw(inside,.7);
  Scene.draw(s,0);
  assert.ok(glCalls.length-before>6,'The forest returns without a reload')

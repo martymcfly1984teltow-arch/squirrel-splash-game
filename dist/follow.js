@@ -260,13 +260,13 @@ export function camera(s,aspect,previous=null,dt=0){
      eye=mix(eye,safe,through*.94*(1-overlook))
    }
  }
- // When the player taps Sammy for a scratch, briefly frame the face and
- // forepaws. Release with the same damping on movement or cancellation.
- const scratch=s.mode==='walk'&&s.groom?smooth((T.GROOM-s.groom)/.51)*smooth(s.groom/.49):0;
- if(scratch>0){
-   const portrait=add(add(add(p,look,-2.16),side,.63*s.look),U,1.015);
-   eye=mix(eye,portrait,scratch);
-   focus=mix(focus,add(add(p,U,.608),side,.036*s.look),scratch)
+ // Keep the frame still across consecutive taps. The hero can turn
+ // independently of the camera while the player inspects an expression.
+ const reaction=T.attention(s)*(s.gentle?.27:1);
+ if(s.mode==='walk'&&reaction){
+   const portrait=add(add(add(p,look,-2.13*max(1,factor)),side,.68*s.look),U,1.015);
+   eye=mix(eye,portrait,reaction);
+   focus=mix(focus,add(add(p,U,.608),side,.036*s.look),reaction)
  }
  // The hole and the nose share the frame. Remain inside the hollow
  // and keep both forepaws clear of the line of sight from either end.
@@ -357,6 +357,18 @@ export function camera(s,aspect,previous=null,dt=0){
    focus=mix(tetherPoint,stare,perched);
    const coast=dolly(s);
    eye=add(eye,coast,.97);focus=add(focus,coast,.73);
+   // View the paws from the open side of the bough. Keep the real
+   // branch axis for all jump targets and for the next take-off.
+   if(reaction&&s.mode==='top'){
+     // Travel around the perch on an arc. A straight chord would
+     // clip the tail halfway through the turn on a narrow phone.
+     const v=sub(eye,p),across=dot(v,lateral),behind=dot(v,radial);
+     const offset=3.62*max(1,factor);
+     const yaw=lerp(Math.atan2(across,behind),Math.atan2(offset,-1.67),reaction);
+     const radius=lerp(Math.hypot(across,behind),Math.hypot(offset,1.67),reaction);
+     eye=add(add(p,rotate(radial,lateral,yaw),radius),U,lerp(v[1],1.42,reaction));
+     focus=mix(focus,add(add(p,U,.694),follow,-.139),reaction)
+   }
    fov=59+1.65*arc;
    tether=perched
  }
@@ -385,7 +397,7 @@ export function camera(s,aspect,previous=null,dt=0){
    const carriage=s.tree?lerp(.38,.69,tether):s.transit?.kind==='cross'?.93:.49;
    const delta=times(sub(p,previous.body.origin),previous.onTree!==!!s.tree?0:carriage);
    const start=add(previous.eye,delta),from=add(previous.focus,delta);
-   if(s.transfer||previous.support>0||(s.tree&&previous.onTree&&(tether<1||body.pivot>0))||abs(pan)>.02||abs(previous.pan||0)>.02||previous.realign){
+   if(s.transfer||previous.support>0||(s.tree&&previous.onTree&&(tether<1||body.pivot>0||reaction||previous.reaction))||abs(pan)>.02||abs(previous.pan||0)>.02||previous.realign){
      // Orbit the focus when the two eye directions oppose one another.
      // A straight interpolation would pass through Sammy on dismount.
      // Aim at the shoulders until the orbit has caught up with a player
@@ -399,7 +411,7 @@ export function camera(s,aspect,previous=null,dt=0){
      const yaw=Math.atan2(a[2],a[0]);
      const diff=T.delta(Math.atan2(b[2],b[0]),yaw);
      const turn=yaw+clamp(diff*blend,-6.5*dt,6.5*dt);
-     realign=abs(diff)>.19&&(abs(pan)>.001||!!previous.realign||abs(previous.pan||0)>.001);
+     realign=abs(diff)>.19&&(abs(pan)>.001||previous.reaction||!!previous.realign||abs(previous.pan||0)>.001);
      const r=lerp(Math.hypot(a[0],a[2]),Math.hypot(b[0],b[2]),blend);
      focus=mix(from,focus,blend);
      eye=add(focus,[r*cos(turn),lerp(a[1],b[1],blend),r*sin(turn)])
@@ -418,7 +430,7 @@ export function camera(s,aspect,previous=null,dt=0){
    shadow[3]=1/(1+abs(shadow[1]-p[1])*1.9)
  }
  const {rain,fog,dusk,wind}=s.sky;
- return {vp:matrix(eye,focus,fov,aspect),pan,realign,sky:[rain,fog,dusk,wind],support:s.transfer ? .51 : max(0,(previous?.support||0)-dt),onTree:!!s.tree,twig:body.twig,body,eye,hero,shadow,gate,focus,fov,time:s.time}
+ return {vp:matrix(eye,focus,fov,aspect),pan,realign,reaction,sky:[rain,fog,dusk,wind],support:s.transfer ? .51 : max(0,(previous?.support||0)-dt),onTree:!!s.tree,twig:body.twig,body,eye,hero,shadow,gate,focus,fov,time:s.time}
 }
 export function project(frame,p,w,h){
  const a=frame.vp,[x,y,z]=p;

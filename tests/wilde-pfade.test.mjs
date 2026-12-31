@@ -23,9 +23,9 @@ function trial(save){
  return {s,run,act,events};
 }
 const at=(z,x=0,side=0)=>({v:1,realm:'wild',length:Trail.LENGTH,x,z,side,found:[]});
-test('All 416 additional projected motion frames fit in their texture pages',async()=>{
+test('All 384 locomotion poses and seven sequences of 32 frames fit in their texture pages',async()=>{
  const {sheets,frames}=await import('../dist/atlas.js');
- assert.equal(frames.length,416);
+ assert.equal(frames.length,384+7*32);
  for(const [name] of sheets)assert.ok((await stat(new URL(name,root))).size>0);
  for(const [id,x,y,w,h,dx,dy] of frames){
    const [,W,H]=sheets[id];
@@ -37,7 +37,7 @@ test('All 416 additional projected motion frames fit in their texture pages',asy
 
 test('Only Level 0 remains. Existing saves are isolated',async()=>{
  const html=await file('index.html');
- assert.match(html,/<title>Sammy Waldlauf V02<\/title>/);
+ assert.match(html,/<title>Sammy Waldlauf V03<\/title>/);
  assert.doesNotMatch(html,/level[123]|id="(?:pace|duck|skills|groom|toMap)"|\.\.\//);
  for(const id of ['drop','leap','branch','power','model'])assert.match(html,new RegExp('id="'+id+'"'));
  for(const name of ['cover.webp','props.webp','woodland.webp','dens.webp','sammy.js','water.wav','canopy.webp','brook.webp','bark.webp','cascade.webp']){
@@ -250,7 +250,9 @@ test('Controller responds to the new gestures and keys, cancels held jumps and c
  el('pause').onclick();el('distance').onclick();el('resume').onclick();frames(50);
  assert.ok(Math.abs(s.camera)<.01);
  key('KeyR');assert.equal(s.paceId,2);key('KeyR');assert.equal(s.paceId,0);
- key('KeyK');frames(38);assert.ok(s.groom);touch('game',66,51);lift('game');assert.ok(!s.groom);
+ key('KeyK');frames(38);assert.ok(s.groom);
+ const first=s.gesture.id;
+ touch('game',66,51);lift('game');assert.ok(s.groom);assert.notEqual(s.gesture.id,first);
  touch('game',66,51);lift('game');frames(36);assert.ok(s.groom);key('KeyK');
  const stickTap=()=>{touch('stick',50,50);lift('stick')};
  stickTap();frames(6);assert.ok(!s.duck);stickTap();assert.ok(s.duck);assert.equal(el('stick').dataset.low,'true');
@@ -413,7 +415,11 @@ test('Controller responds to the new gestures and keys, cancels held jumps and c
  b.el('model').onclick();b.frames(3);assert.ok(b.s.portrait);
  b.press('ArrowRight');assert.ok(b.s.turntable>0);
  b.touch('game',12,40,2);b.el('game').onpointermove({clientX:49,clientY:40,pointerId:2});b.lift('game',2);
- assert.ok(b.s.turntable>1);b.el('sleep').onclick();b.frames(3);assert.ok(b.s.groom>0);
+ assert.ok(b.s.turntable>1);assert.equal(b.s.groom,0);
+ b.touch('game',66,51,2);b.el('game').onpointermove({clientX:69,clientY:54,pointerId:2});b.lift('game',2);
+ b.frames(3);assert.ok(b.s.groom>0);
+ const poseId=b.s.gesture.id;
+ b.el('sleep').onclick();b.frames(3);assert.ok(b.s.groom>0);assert.notEqual(b.s.gesture.id,poseId);
  b.el('leaveNest').onclick();assert.equal(b.el('stage').dataset.state,'title');
  assert.equal(mem.getItem(Trail.SAVE),before);assert.deepEqual(routes,[]);
  // Direct title entry with reduced motion, then a swipe and tap at the door.
@@ -486,7 +492,7 @@ test('Reverse entrance, turning round on the log and edge steering do not trap S
 
 test('Crown and lower branch touch targets track all portrait sizes, new poses use the correct atlas',async()=>{
  const {sheets:base,frames:ordinary}=await import('../dist/sammy.js');
- const {sheets:extra,frames:more}=await import('../dist/atlas.js');
+ const {sheets:extra,frames:more,clip}=await import('../dist/atlas.js');
  const {sheets:closeSheets,frames:closeFrames}=await import('../dist/jump-poses.js');
  const code=(await file('scene.js')).replace(/^import .*$/gm,'').replace('export const Scene','globalThis.Scene');
  const size=new Map([...base,...extra,...closeSheets].map(([name,w,h])=>[name,[w,h]]));
@@ -516,7 +522,7 @@ test('Crown and lower branch touch targets track all portrait sizes, new poses u
  }
  const screen=canvas(),map=canvas();
  let resize;
- const env={...Trail,...Lens,...Glade,mapView,ordinary,more,base,extra,closeSheets,closeFrames,Image:Picture,matchMedia:()=>({matches:false}),
+ const env={...Trail,...Lens,...Glade,mapView,ordinary,more,base,extra,clip,closeSheets,closeFrames,Image:Picture,matchMedia:()=>({matches:false}),
    document:{getElementById:id=>id==='game'?screen:map,createElement:canvas},
    innerWidth:960,innerHeight:540,devicePixelRatio:1,addEventListener:(k,cb)=>{if(k==='resize')resize=cb}};
  runInNewContext(code,env);const scene=env.Scene;await scene.ready;

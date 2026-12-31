@@ -95,7 +95,8 @@ test('Ten shelf positions, sleeping and rotating specimens use separate interact
  const old=T.snapshot(s);
  for(const [w,h] of sizes){
    const f=camera(pet,w/h),points=targets(pet,f,w,h,[]);
-   assert.equal(points.length,10);
+   assert.equal(points.filter(p=>p.item.kind==='curio').length,10);
+   assert.ok(points.some(p=>p.item.kind==='sammy'));
    for(const o of T.curios){
      const q=project(f,add(seatOf(o),U,.097),w,h);
      assert.ok(q.x>=0&&q.x<w&&q.y>h*.27&&q.y<h*.72);

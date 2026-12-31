@@ -1,6 +1,7 @@
 import {Mesh,X,U,Z,MAT as M,add,sub,times,mix,unit,cross,axes,random,TAU,rgb,distance} from './mesh.js';
 import {base,trunkAt,trunkWidth} from './forest.js';
-import {smooth,clamp,GROOM,SETTLE,digging as digStage} from './trail.js';
+import {expression} from './reactions.js';
+import {smooth,clamp,SETTLE,digging as digStage} from './trail.js';
 const {sin,cos,abs,min,max,PI}=Math;
 const coat=0xa8542a,cream=0xffebce;
 const lerp=(a,b,t)=>a+(b-a)*t;
@@ -52,14 +53,15 @@ function brushBands(detail){
  coats.set(detail,bands);
  return bands
 }
-function brush(m,p,x,s,pose,seat,drive,phase,low,detail){
+function brush(m,p,x,s,pose,seat,drive,phase,low,detail,gesture){
  const {air,scale,arcTime,tree,pivot}=pose;
  const bands=brushBands(detail),t=s.time,rows=bands.length,width=detail?22:14;
  const sleep=s.sleep||0,wind=s.mode==='nest'?0:s.sky.wind;
  const recovery=s.impact>0?1-smooth((SETTLE-s.impact)/.5):0;
  const stream=smooth(air*.9);
  const balance=s.plume*(1-sleep)+.096*(s.sight||0);
- const lift=clamp(.235+.74*seat+.093*(1-drive)-.13*stream-.065*low+.14*tree,0,1);
+ const lift=clamp(.235+.74*seat+.093*(1-drive)-.17*stream-.065*low-.16*tree,0,1);
+ const trail=tree*(1-.55*smooth(-s.rise));
  const curve=[],flourish=(1-tree)*(1-s.openingPose);
  const upright=seat*(1-sleep)*(1-air)*(1-tree);
  // A squirrel draws its tail into an S at rest. The last third flexes a
@@ -76,16 +78,25 @@ function brush(m,p,x,s,pose,seat,drive,phase,low,detail){
    // behind that rotation and sweep it clear of the landing line.
    const counter=pose.angle*.46*a-.057*recovery*(1-recovery)*4*a*a;
    const slopeBack=arcTime>0?smooth((arcTime-.38)/.44):0;
-   const sweep=sin(1.91*a)*(.264+.254*flourish*seat+.142*air+.053*flourish+.106*delayed);
+   const sweep=sin(1.91*a)*(.264+.154*flourish*seat+.142*air+.053*flourish+.106*delayed);
    const brake=sin(PI*smooth((arcTime-.58-.09*a)/.43))*air;
-   const waveBack=pose.load*.116+.13*brake-.096*pulse+.078*recovery;
-   const side=-sweep+a*a*(.074*sin(t*1.92+a*3.1)+.037*sin(t*3.1)+.24*pivot-.136*seat)
+   const waveBack=pose.load*.116+.18*brake-.126*pulse+.078*recovery;
+   // The base turns with the pelvis. The last third continues the last
+   // stroke independently, then folds over in the seated silhouette.
+   const end=smooth((a-.49)/.51);
+   const answer=gesture.sweep*sin(2.4*a)+gesture.tip*end;
+   const side=answer-sweep*(1-.64*trail)+a*a*(.074*sin(t*1.92+a*3.1)+.037*sin(t*3.1)+.24*pivot-.136*seat)
      +tree*.079*sin(phase-a*4.25)*a*s.drive+.082*s.traverse*tree*a
      -s.sway*.34*a+balance*a*(.24+.76*a)-.076*flourish*a*air+.08*slopeBack*air*a;
-   const curl=smooth((a-.6)/.4)*upright;
-   const rear=-.241-1.088*a+(.215+.056*flick)*curl+.043*settle*a*a+.247*lift*a*a-.049*lift*sin(a*TAU)-.141*stream*a+.045*delayed;
-   const high=.247+.142*upright*smooth(a/.7)-.072*curl+.047*flick*a*a+
-     .067*settle*a*a*sin(13.4*(s.touchTime||0)-1.9*a)-(s.heave||0)*.148*a*a+.127*sin(PI*a)+.039*a+lift*(.663*a-.142*sin(TAU*a)-.146*smooth((a-.72)/.28))+counter+a*a*waveBack+
+   // Rise beside the rump, arch away from the back and let the tip
+   // fall clear of the crest. It should read as a hook even in profile.
+   const arch=-.241-.27*(1-(1-a)**5)-.659*smooth((a-.34)/.75);
+   const rear=lerp(-.241-1.088*a+.247*lift*a*a-.049*lift*sin(a*TAU),arch,upright)
+     +.053*flick*end-.047*trail*a+.043*settle*a*a-.141*stream*a+.045*delayed;
+   const rise=.127*sin(PI*a)+.039*a+lift*(.663*a-.142*sin(TAU*a)-.146*smooth((a-.72)/.28));
+   const high=.247+lerp(rise,.731*smooth(a/.71)-.254*smooth((a-.656)/.43),upright)
+     +gesture.lift*sin(a*2.15)+.067*flick*end+.067*settle*a*a*sin(13.4*(s.touchTime||0)-1.9*a)
+     -(s.heave||0)*.148*a*a+counter+a*a*waveBack+
      .078*delayed*a+.093*abs(balance)*a+.065*tree*a*sin(phase-3*a)*s.drive+
      a*(.11*wave+.046*sin(t*2.24-a*4.53)+.093*pulse-.046*stream-.056*wave*a)-.112*low+.042*pivot;
    // Curl the plume around the flank for sleep. The end responds to
@@ -270,7 +281,8 @@ export function sammy(m,s,pose,detail=true){
  const {origin,x,y,z,tree,air,angle,load,arcTime,pivot}=pose;
  const size=pose.scale||1;
  const {time:t,drive,gait}=s;
- const cleaning=s.idleGroom||0,sleep=s.sleep||0;
+ const g=expression(s),engaged=g.weight;
+ const cleaning=(s.idleGroom||0)*(1-engaged),sleep=s.sleep||0;
  const alertness=s.sniffing*(1-cleaning)*(1-s.openingPose);
  const dit=1-smooth(abs(s.listen-.435)/.18);
  const flinch=sin((.68-s.listen)*16)*dit;
@@ -279,13 +291,15 @@ export function sammy(m,s,pose,detail=true){
  const snag=s.mode==='swing'&&s.band-s.toBand===2?smooth((arcTime-.851)/.149):
    s.impact&&s.arrivalDrop===2?1-smooth((SETTLE-s.impact-.032)/.288):0;
  const phase=TAU*gait,step=sin(phase),double=cos(phase);
- const scratch=s.groom?smooth((GROOM-s.groom)*4)*smooth(s.groom*3.4):0;
  const work=digStage(s),digging=work?.scoop||0,slow=max(s.creep,tree,s.crouch);
  const sniff=work?.sniff||0,show=work?.present||0;
  const rake=sin((work?.cycle||0)*TAU)*digging;
  const climb=tree*drive,brace=sin(phase-.58)*climb;
+ // Alternate loading the shoulder and the hip against the bark. The
+ // paws are projected onto the actual stem separately below.
+ const haul=climb*sin(phase+.89),scapula=climb*cos(phase-.23);
  const descent=tree*smooth(-s.rise);
- const twist=climb*(.021*sin(phase-.94)+s.traverse*.042);
+ const twist=climb*(.035*sin(phase-.94)+s.traverse*.042);
  const bark=tree>.001&&s.tree?base(s.tree):null;
  const thrust=air*(1-smooth((arcTime-.12)/.57));
  const gather=air*smooth((arcTime-.46)/.37);
@@ -303,16 +317,20 @@ export function sammy(m,s,pose,detail=true){
  const landing=s.impact>0?settle*.85:.53*wrist+.45*haunch;
  const squat=lerp(s.crouch*smooth(touch/.106),s.crouch,s.duck||s.den?1:0);
  const compression=max(load,squat,landing,s.compression||0);
- const reachForward=smooth((arcTime-.39)/.41);
+ const reachForward=smooth((arcTime-.46)/.34);
+ const fold=air*sin(PI*smooth((arcTime-.22)/.53))**2;
  const push=air*(1-reachForward),catching=air*reachForward;
  const extension=air*(.55+.45*sin(PI*arcTime))+.22*thrust-.19*gather;
  const low=clamp(compression+.27*digging+.45*sniff,0,1);
- const seat=max(max(s.poise,s.openingPose)*(1-low)*(1-tree)*(1-air),scratch,show*.92)*(1-sleep);
+ const seat=max(max(s.poise,s.openingPose)*(1-low)*(1-tree)*(1-air),g.seat,show*.92)*(1-sleep);
  const running=drive*(1-air)*(1-tree);
- const bob=running*((.041+.029*s.rapid)*cos(phase-.45)*(1-slow)+.015*cos(phase*2)*slow);
+ // The rear pair lands under the abdomen before driving into the
+ // longest suspended phase. Both rhythms follow distance, not time.
+ const bound=running*(1-slow),flex=cos(phase+1.17)*bound;
+ const bob=(.036+.021*s.rapid)*(-step-.36*cos(2*phase))*bound+.014*cos(phase*2)*slow*running;
  const watch=s.sight||0;
  const breath=lerp(.009*sin(t*3.8)+.004*sin(t*6.6),.012*sin(t*2.35),sleep);
- const stride=.061*double*running*(1-slow)+.098*extension+.036*brace+.024*digging;
+ const stride=.079*flex+.11*extension+.045*brace+.024*digging;
  const lean=(s.heave||0)*(1-air)*(1-seat);
  const bank=(s.bank||0)*(1-air)*(1-tree)*(1-seat);
  const lift=bob+.53*breath-.099*low-.039*seat+.015*pivot-.018*brace-.113*sleep-.018*watch;
@@ -321,14 +339,14 @@ export function sammy(m,s,pose,detail=true){
  const p=(a,b,c)=>add(origin,axes(x,up,forward,a,b,c),size);
  const E=(center,w,h,d,c,mat=M.fur,k=12)=>m.ell(center,[w*size,h*size,d*size],c,mat,k,x,up,forward);
  const limb=(a,b,w,tip,c)=>m.tube([a,mix(a,b,.38),b],[w*.85,w,tip].map(q=>q*size),c,M.fur,9);
- const pelvis=p(.028*step*running+twist-.027*bank,.295+lift+.019*lean-.026*haunch+.043*digging+.045*catchLag-.132*bracePull-.043*hipCatch+.014*thrust,
-   -.164-.52*stride+.045*load-.126*bracePull+.034*sleep+.018*climb*double);
- const shoulder=p(-.028*step*running-.72*twist+.067*bank+.019*digging*sin(PI*(work?.cycle||0)),
-   .336+lift-.026*lean-.037*wrist+.263*seat+.038*step*running+breath+.028*push-.013*catching-.033*catchLag-.054*snag-.039*chestCatch-.052*sleep-.036*cleaning
+ const pelvis=p(.028*step*running+twist-.027*bank-.18*g.side,.295+lift+.026*flex+.026*haul+.019*lean-.026*haunch+.043*digging+.045*catchLag-.132*bracePull-.043*hipCatch+.014*thrust,
+   -.164-.52*stride+.045*load-.126*bracePull+.034*sleep+.028*climb*double);
+ const shoulder=p(g.side-.028*step*running-.83*twist+.067*bank+.019*digging*sin(PI*(work?.cycle||0)),
+   .336+lift+g.up-.026*lean-.037*wrist+.263*seat-.033*double*bound-.023*haul+breath+.028*push-.013*catching-.033*catchLag-.054*snag-.039*chestCatch-.052*sleep-.036*cleaning
    -.042*sniff-.046*digging+.018*rake-.026*climb+.012*descent,
-   .148+stride+.038*lean-.172*seat-.061*load+.024*rake+.031*catchLag-.131*bracePull-.046*sleep+.057*watch);
+   .148+g.lean+stride+.038*lean-.172*seat-.061*load+.024*rake+.031*catchLag-.131*bracePull-.046*sleep+.057*watch);
  const neck=add(add(shoulder,up,(.074+.028*seat)*size),forward,.096*size);
- brush(m,p,x,s,pose,seat,running,phase,low,detail);
+ brush(m,p,x,s,pose,seat,running,phase,low,detail,g);
 
  // Haunches, scapulae and the softer ventral line deform around the spine.
  const spine=unit(sub(shoulder,pelvis)),back=unit(cross(x,spine));
@@ -341,26 +359,29 @@ export function sammy(m,s,pose,detail=true){
  // Lead a turn with the eyes. Two small glances and an ear flick can
  // continue independently when the rest of the body is at rest.
  const inspect=s.mode==='nest'&&!s.entering&&!s.portrait&&!s.nap;
- const attention=inspect?smooth((sin(.895*t)-.357)/.53)*(1-scratch):0;
- const glance=(.102*sin(t*2.15)+(.074+.18*seat)*sin(t*.71))*(1-watch);
+ const attention=inspect?smooth((sin(.895*t)-.357)/.53)*(1-engaged):0;
+ const glance=(.102*sin(t*2.15)+(.074+.18*seat)*sin(t*.71))*(1-watch)*(1-.89*engaged);
 
  const turn=.263*attention+.155*(s.bank||0)+.87*alertness*s.scentSide+.24*flinch-.48*sleep+
    (.84-.48*alertness)*glance*(1-air)*(1-tree)*(1-digging)-.22*s.sway+.53*s.openingPose+.023*s.spin*(1-air)*(1-tree)+
    .34*pivot+.32*s.traverse*tree+.054*sin(phase-.82)*climb+.73*show*s.dx*(s.reverse>.5?1:-1)+
-   (s.tree ? .32 : s.look*.42)*scratch;
- const hf=unit(add(forward,x,turn)),hx=unit(cross(hf,up));
- const nod=.052*sin(t*2.62)+.054*attention+.069*seat-.164*low-.302*digging+.066*rake-.435*sniff-.206*show-.082*tree+.149*descent-.112*load-.19*scratch-.37*angle-.12*catching+.055*s.openingPose-
+   (s.tree ? .49 : s.mode==='nest'?0:s.look*.43)*engaged;
+ const swivel=clamp(Math.atan(turn)+g.yaw,-1.34,1.34);
+ const hf=add(times(forward,cos(swivel)),x,sin(swivel)),right=unit(cross(hf,up));
+ const nod=.052*sin(t*2.62)+.054*attention+.069*seat-.164*low-.302*digging+.066*rake-.435*sniff-.206*show-.082*tree+.149*descent-.112*load+g.pitch-.37*angle-.12*catching+.055*s.openingPose-
    .24*alertness*(.81+.17*sin(17*t))-.264*cleaning-.17*sleep+.117*snag+.106*load-.08*(s.toBand<s.band&&s.mode==='swing'?load:0)-.216*(s.depression||0)-.037*watch+.101*(s.vista||0)
-   -.125*gather+.095*chestCatch+.034*brace+.078*lean+.067*wrist-.041*haunch;
- const hz=add(times(hf,cos(nod)),up,sin(nod)),hy=cross(hx,hz);
- const head=add(add(neck,up,size*(.069+.028*seat+.009*sin(t*3)-.024*digging-.017*sniff-.063*sleep-.025*cleaning)),hf,size*.026);
- const noseTwitch=.0037*(.4+2.2*alertness+sniff+digging+.3*seat)*sin(t*22.6)*sin(t*3.9);
+   -.125*gather+.095*chestCatch+.034*brace+.078*lean+.067*wrist-.041*haunch+.036*double*bound;
+ const hz=add(times(hf,cos(nod)),up,sin(nod));
+ const roll=g.roll+.056*scapula-.078*bank+.021*step*running;
+ const hx=add(times(right,cos(roll)),cross(right,hz),sin(roll)),hy=cross(hx,hz);
+ const head=add(add(neck,up,size*(.069+.028*seat+.009*sin(t*3)-.43*bob+.017*haul-.024*digging-.017*sniff-.063*sleep-.025*cleaning)),hf,size*.026);
+ const noseTwitch=g.nose+.0037*(.4+2.2*alertness+sniff+digging+.3*seat)*sin(t*22.6)*sin(t*3.9);
  const H=(a,b,c)=>add(head,axes(hx,hy,hz,a,b,c),size);
  const face=(a,b,c,w,h,d,col,mat=M.fur,k=12)=>m.ell(H(a,b,c),[w*size,h*size,d*size],col,mat,k,hx,hy,hz);
  m.place(skull(detail),head,hx,hy,hz,size);
  const r=random(837);
  // The lower lip peeks out just below the paired whisker pads.
- face(0,-.101,.193,.071,.042,.058,0xf9e4c2,M.fur,16);
+ face(0,-.101-g.jaw,.193-.38*g.jaw,.071,.042,.058,0xf9e4c2,M.fur,16);
  face(0,-.075,.26,.0026,.019,.004,0x633f31,M.fur,8);
  // A flattened triangular rhinarium with a single soft reflection.
  const nose=-.05+noseTwitch;
@@ -372,8 +393,8 @@ export function sammy(m,s,pose,detail=true){
  });
  face(-.005,nose+.011,.274,.006,.0014,.0015,0xc89777,M.light,6);
  const slowBlink=smooth((.13-abs((t+.41)%6.87-.22))/.094);
- const blink=max(.025,1-.968*max(slowBlink,smooth((.089-abs((t+.76)%3.73-.11))/.067))-sleep-.41*cleaning-.19*wrist-.17*chestCatch);
- const focus=clamp(.17*s.spin+.36*sin(1.57*t)+flinch+.44*attention,-1,1)*(1-sleep)*(1-air);
+ const blink=max(.025,1-.968*max(slowBlink,smooth((.089-abs((t+.76)%3.73-.11))/.067))-sleep-.41*cleaning-.19*wrist-.17*chestCatch-g.lids);
+ const focus=clamp(.17*s.spin+.36*sin(1.57*t)*(1-engaged)+g.eye+flinch+.44*attention,-1,1)*(1-sleep)*(1-air);
  // Groom the coat in the local frame of each moving part. The comb turns
  // away from the face and follows the flank down to the hock.
  const nap=(center,rx,ry,rz,right,upward,axial,base,count,length,cut)=>{
@@ -447,8 +468,8 @@ export function sammy(m,s,pose,detail=true){
    }
    // The front rim folds round the darker ear cup, topped by a swept plume.
    const alert=sin((t+j*.454)*2.97);
-   const listening=smooth((sin(t*2.37+.53*j)-.79)*4.76)*seat;
-   const flick=.052*listening*(1-sleep)-.064*flinch*(j>0?1:.5)-.067*sleep+.034*alertness+.012*sin(t*5.36+j)-.045*smooth((alert-.85)/.15)-.038*digging+.024*scratch*(j===(s.tree?1:s.look)?cos(t*28):0)-.085*air-.029*climb+.019*watch-.029*lean-.052*wrist+.027*haunch+.017*running*sin(phase-.7*j);
+   const listening=smooth((sin(t*2.37+.53*j)-.79)*4.76)*seat*(1-engaged);
+   const flick=.052*listening*(1-sleep)-.064*flinch*(j>0?1:.5)-.067*sleep+.034*alertness+.012*sin(t*5.36+j)-.045*smooth((alert-.85)/.15)-.038*digging+g.ears+j*g.tilt-.085*air-.029*climb+.019*watch-.029*lean-.052*wrist+.027*haunch+.017*running*sin(phase-.7*j);
    const ear=H(j*.098,.078,-.051),middle=H(j*(.126+.012*listening),.178,-.059+flick*.53),tip=H(j*(.148+.028*listening),.266,-.073+flick);
    const pole=unit(sub(tip,ear)),frontEar=unit(cross(pole,hx));
    const earShape=(off,w,h,d,c)=>m.ell(add(middle,frontEar,off*size),
@@ -475,7 +496,7 @@ export function sammy(m,s,pose,detail=true){
    for(let k=0;k<(detail?6:3);k++){
      const a=H(j*(.061+.003*k),-.054-.006*k,.236-.004*k);
      if(detail)E(a,.0027,.0027,.0027,0x694529,0,5);
-     const b=H(j*(.196+.017*sin(k*7.9)+.012*k),-.029-.028*k+.004*sin(t*3+k),.251-.017*k);
+     const b=H(j*(.196+.017*sin(k*7.9)+.012*k),-.029-.028*k+.004*sin(t*3+k)+.47*g.nose,.251-.017*k+g.bristle);
      const bend=add(mix(a,b,.42),hy,(.012+.006*sin(3*k)+noseTwitch*.85)*size);
      m.tube([a,bend,add(mix(a,b,.73),hy,.013*size),b],[.00141,.00096,.00059,.00018].map(a=>a*size),
        k%3?0x876349:0xd9b991,0,4)
@@ -490,12 +511,19 @@ export function sammy(m,s,pose,detail=true){
      const toeOff=air*pushOff;
      const lead=(front?.228:-.213)+pace.travel*running;
      const spread=(front?.026:.034)*catching;
-     const stride=front?.304*push+.243*catching+.056*catchLag+j*.027*air:
+     // Wrists fold at the top of the leap and extend again before
+     // landing. The two sides reach a few frames apart.
+     const reach=air*smooth((arcTime-.53+j*.025)/.23);
+     const stride=front?.307*push+.263*catching+.056*catchLag+j*.027*air-.149*fold:
        .106*catching-.346*toeOff-.118*catchLag+j*.034*air;
-     const toes=front?.164*push+.064*catching+.018*j*air:.132*toeOff+.195*catching+.107*catchLag;
+     const toes=front?.162*push+.057*catching+.018*j*air+.048*fold-.028*reach:.143*toeOff+.201*catching+.107*catchLag;
      const turnStep=pivot*max(0,sin(pivot*TAU+j+(front?0:PI)));
-     const zz=lead+stride+(front?-.051:.076)*low+.046*j*turnStep;
-     const floor=.036+(.105+.054*s.rapid+.024*j*bank)*cycle+toes+.066*turnStep;
+     // Only offset pads in swing. Leave the ground speed of a planted
+     // paw unchanged during compression, extension and braking.
+     const recover=cycle*(1-slow);
+     const zz=lead+stride+(front?-.051:.076)*low+.046*j*turnStep+
+       recover*(front?-.064:.109)*(.73+.27*s.rapid);
+     const floor=.036+(.088+.042*s.rapid+.024*j*bank)*cycle+toes+.066*turnStep+recover*(front?.056:.048);
      let foot=p(j*((front?.108:.134)+spread)+.029*bank*cycle,floor,zz-.025*bank*j*cycle);
      const grip=gripCycle(gait,j,front,size);
      if(tree){
@@ -522,13 +550,14 @@ export function sammy(m,s,pose,detail=true){
        foot=mix(foot,p(j*.118,-.104,-.46),bracePull)
      }
      if(front){
-       foot=mix(foot,p(j*(.048+.017*watch),.329+breath+.012*sin(t*3+j)-.049*watch,.204+.053*watch),seat);
+       foot=mix(foot,p(j*(.048+.017*watch),.329+breath+.012*sin(t*3+j)-.049*watch+.8*g.up,.204+.053*watch+.86*g.lean),seat);
        // Short, alternating strokes from chin to cheek at rest.
        const wash=.5+.5*sin(t*12.7+j*.57);
        foot=mix(foot,H(j*(.069+.048*wash),-.128+.169*wash,.194-.124*wash),cleaning);
        foot=mix(foot,p(j*.084,.038,.193),sleep);
        foot=mix(foot,p(j*.086,.028,.021),snag);
-       if(j===(s.tree?1:s.look))foot=mix(foot,H(j*.16,.129+.048*sin(t*28),-.042),scratch);
+       if(g.left&&j<0)foot=mix(foot,H(g.lx,g.ly,g.lz),g.left);
+       if(g.right&&j>0)foot=mix(foot,H(g.rx,g.ry,g.rz),g.right);
        if(work){
          const u=(work.cycle*.5+(j<0?.5:0))%1;
          const pull=smooth((u-.085)/.336)-smooth((u-.49)/.478);
@@ -541,10 +570,11 @@ export function sammy(m,s,pose,detail=true){
          paws.push(foot)
        }
      }
-     const bend=front?-.092+.071*air-.042*digging-.036*climb-.034*cycle-.038*chestCatch:
+     const contact=front?(j<0?g.left:g.right):0;
+     const bend=front?-.092+.071*air-.042*digging-.036*climb-.042*cycle-.038*chestCatch+.066*contact:
        .132-.103*toeOff+.033*climb+.031*cycle+.045*hipCatch;
      const knee=add(add(add(mix(joint,foot,.47),x,j*size*(front?.068:.089)),forward,bend*size),
-       up,(front?-.021:.059)*size);
+       up,(front?-.021-.066*contact-.017*scapula*j:.059+.018*haul)*size);
      if(!front){
        const hip=add(add(mix(joint,knee,.48),x,j*.044*size),up,(.023-.035*seat)*size);
        const depth=.151+.036*seat+.017*toeOff;
@@ -559,9 +589,10 @@ export function sammy(m,s,pose,detail=true){
      }
      limb(root,knee,front?.067:.093,front?.05:.061,coat);
      limb(knee,foot,front?.047:.054,.032,0xad5729);
-     const curl=front?1.06*seat+.52*catching+.48*digging-.54*show+.37*grip.lift*climb+.45*snag:
+     const curl=front?lerp(1.06*seat+.52*catching+.48*digging-.54*show+.49*grip.lift*climb+
+       .45*snag+.79*fold+.72*recover-.29*reach,j<0?g.lc:g.rc,contact):
        .84*toeOff-.32*tree+.29*gather;
-     const hindTurn=front?.188*bank*cycle:tree*smooth(-s.rise)*(1-.55*grip.lift)*j*1.94+j*.217*seat;
+     const hindTurn=front?.188*bank*cycle+contact*(swivel-.18*j):tree*smooth(-s.rise)*(1-.55*grip.lift)*j*1.94+j*.217*seat;
      const span=add(times(forward,cos(hindTurn)),x,sin(hindTurn));
      const pawForward=add(times(span,cos(curl)),up,-sin(curl)),sideAxis=unit(cross(span,up)),pawUp=cross(sideAxis,pawForward);
      const pad=(at,w,h,d,c,mat,k)=>m.ell(at,[w*size,h*size,d*size],c,mat,k,sideAxis,pawUp,pawForward);
@@ -594,7 +625,7 @@ export function sammy(m,s,pose,detail=true){
  m.tube(corners,corners.map(()=>.0058*size),0xc79757,M.gloss,6);
  const fastening=add(belt,back,.202*size);
  E(fastening,.029,.009,.033,0xba803a,M.gold,8);
- const lag=.011*(s.bank||0)-.018*wrist+.016*running*sin(phase-.76)+.016*air+.019*climb*sin(phase-.71)-.012*rake;
+ const lag=.011*(s.bank||0)-.018*wrist+.016*running*sin(phase-.76)+.016*air+.019*climb*sin(phase-.71)-.012*rake-.23*g.up+.018*flex;
  const bag=add(add(mid,x,.181*size),back,(.052+lag)*size);
  m.ell(bag,[.065*size,.113*size,.135*size],0x542c1c,M.leather,14,x,back,spine);
  const flap=add(add(bag,x,.043*size),back,.042*size);

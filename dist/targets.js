@@ -19,10 +19,21 @@ export function targets(s,frame,w,h,nearby){
    if(x<-r||y<-r||x>w+r||y>h+r)return;
    list.push({x,y,px:q.x,py:q.y,rx:width,ry:label?22:r,p,label,item,priority})
  }
+ function offerSammy(priority){
+   const {origin,y,z,scale}=frame.body;
+   const d=distance(frame.hero,frame.eye);
+   const r=T.clamp(h*.31*scale/d,29,w*.237),item={kind:'sammy'};
+   offer(frame.hero,item,'',r,priority);
+   offer(add(frame.hero,z,.28*scale),item,'',r*.83,priority);
+   if(s.poise>.3||s.groom||s.openingPose||frame.room){
+     offer(add(add(origin,y,.79*scale),z,.134*scale),item,'',r*.94,priority)
+   }
+ }
  if(frame.room){
    if(!s.nap&&!s.exhibit&&!s.portrait){
      for(const item of T.collection(s))offer(add(seatOf(item),U,.097),item,'',25,1)
    }
+   if(!s.nap&&!s.exhibit)offerSammy(0);
    return list
  }
  if(s.mode==='digging'||s.mode==='swing'||s.transit||s.vault||s.bound)return list;
@@ -113,12 +124,7 @@ export function targets(s,frame,w,h,nearby){
      }
    }
  }
- if(!s.charging){
-   const d=distance(frame.hero,frame.eye);
-   const r=T.clamp(h*.31/d,29,w*.237);
-   offer(frame.hero,{kind:'sammy'},'',r,7);
-   offer(add(frame.hero,frame.body.z,.28),{kind:'sammy'},'',r*.83,7)
- }
+ if(!s.charging)offerSammy(7);
  // Keep separate buttons while the lens pulls away from a perch.
  const labels=list.filter(o=>o.item.kind==='landing'&&o.label).sort((a,b)=>a.item.band-b.item.band);
  for(let i=1;i<labels.length;i++)labels[i].y=min(labels[i].y,labels[i-1].y-45);

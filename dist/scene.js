@@ -6,8 +6,8 @@ import {sheets as closeSheets,frames as closeFrames} from './jump-poses.js';
 import {UNDER,OVER,STEPS,LINKS,routePoint,elevation,passageAt} from './trail.js';
 import {curios,owns,stock,LOAD,SETTLE,crownPosition,treasure,digging,hammerReach} from './trail.js';
 import {sheets as base,frames as ordinary} from './sammy.js';
-import {sheets as extra,frames as more} from './atlas.js';
-import {GROOM,plan,dens,hurdles,inDen,branchHeight,reachFor,rung} from './trail.js';
+import {sheets as extra,frames as more,clip} from './atlas.js';
+import {GROOM,reactions,attention,plan,dens,hurdles,inDen,branchHeight,reachFor,rung} from './trail.js';
 const sheets=[...base,...extra,...closeSheets],EXTRA=ordinary.length,LEAPS=EXTRA+more.length;
 const frames=[...ordinary,...more.map(([sheet,...row])=>[sheet+base.length,...row]),...closeFrames.map(([sheet,...row])=>[sheet+base.length+extra.length,...row])];
 import {choice,wantsLog,spanX,offset,WATER,BANK,MERGE,bridgeY} from './trail.js';
@@ -16,6 +16,7 @@ export const Scene=(()=>{
  const canvas=document.getElementById('game');
  let ctx=canvas.getContext('2d',{alpha:true}),landingLayer=null;
  const img={},spr={},deco=[],dust=[],bursts=[];
+ const gestures=Object.keys(reactions);
  const {sin,cos,pow,PI,min,max,floor}=Math,lerp=(a,b,t)=>a+(b-a)*t;
  let seed=35297;
  function random(){seed=(Math.imul(seed,1664525)+1013904223)>>>0;return seed/4294967296}
@@ -338,12 +339,12 @@ export const Scene=(()=>{
    const rest=reduce?0:smooth(s.poise),follow=reduce?0:s.sway;
    const look=reduce?0:smooth(s.rest)*s.poise;
    const under=s.bound?.opening?smooth(s.bound.t*1.22):0;
-   const attention=reduce?0:smooth(min(GROOM-s.groom,s.groom)/.38);
-   unit=min(H*.174,W*.246)*(1-.32*portrait*junction)* (1-(.11+.17*portrait)*pond)*(1-.089*back)*(1+.057*low-.114*fast+.27*attention+.127*rest+.095*under);
+   const closeUp=reduce?0:attention(s);
+   unit=min(H*.174,W*.246)*(1-.32*portrait*junction)* (1-(.11+.17*portrait)*pond)*(1-.089*back)*(1+.057*low-.114*fast+.27*closeUp+.127*rest+.095*under);
    const focusJump=reduce||!s.bound?0:sin(PI*s.bound.t);
    const grade=(elevation(z+3.6)-elevation(z-.76))/4.36;
    const lookAhead=reduce?0:clamp(grade,-.6,.6);
-   const foot=floorLine+.032*lookAhead-.128*back-.025*pond-.02*fast-.036*attention-.012*look+.026*focusJump;
+   const foot=floorLine+.032*lookAhead-.128*back-.025*pond-.02*fast-.036*closeUp-.012*look+.026*focusJump;
    horizon=H*(floorLine*.502+.105*lookAhead-.042*back-.046*pond+.026*low-.019*fast+.014*look+.015*under);
    span=H*foot-horizon;
    unit*=(1-.058*focusJump)*(1+(s.camera||0)*(1-.64*pond)*(1-.38*junction));
@@ -599,16 +600,18 @@ export const Scene=(()=>{
  }
  // Additional model projections share the exact same paw contact point.
  function wildPose(s,x,y,k,a){
-   if(s.groom&&GROOM-s.groom>.34){
-     const n=31*clamp((GROOM-s.groom-.34)/(GROOM-.34),0,1),t=smooth(n%1);
+   if(s.groom&&GROOM-s.groom>.16){
+     // Canvas uses the same seven clips, sampled offline from the rig.
+     const n=(clip.steps-1)*clamp((GROOM-s.groom-.16)/(GROOM-.28),0,1),t=smooth(n%1);
+     const first=EXTRA+clip.start+clip.steps*max(0,gestures.indexOf(s.gesture?.id));
      ctx.save();ctx.translate(x,y);ctx.scale(s.look,1);
-     pose(EXTRA+floor(n),0,0,k*1.04,1-t*t);
-     if(t)pose(EXTRA+min(31,1+floor(n)),0,0,k*1.04,t);
+     pose(first+floor(n),0,0,k*1.06,1-t*t);
+     if(t)pose(first+min(clip.steps-1,1+floor(n)),0,0,k*1.06,t);
      ctx.restore();return 1
    }
    const low=s.crouch>.001,weight=smooth(low?s.crouch:s.rapid);
    if(weight<.005)return 0;
-   const n=s.gait*12,yaw=Math.round(a*.4)%16,base=EXTRA+(low?32:224)+yaw;
+   const n=s.gait*12,yaw=Math.round(a*.4)%16,base=EXTRA+(low?0:192)+yaw;
    const r=smooth((n%1-.15)/.7);
    pose(base+floor(n)%12*16,x,y,k,weight*(1-r*r));
    if(r)pose(base+(floor(n)+1)%12*16,x,y,k,weight*r);
@@ -1646,8 +1649,8 @@ export const Scene=(()=>{
      shadow(px,py+rig.height*u,1.34*u,.194*u,.99*strength);
      // The same tap is safe once all four paws have settled on a branch.
      if(!fly&&!rest)offer({kind:'sammy'},px,py-.47*size,.66*size,.64*size,.34);
-     if(s.groom&&GROOM-s.groom>.34)wildPose(s,px,py,size/96,0);
-     else if(s.groom)listen(s,px,py,size/96,side*1.12,max(s.poise,smooth((GROOM-s.groom)/.34)));
+     if(s.groom&&GROOM-s.groom>.16)wildPose(s,px,py,size/96,0);
+     else if(s.groom)listen(s,px,py,size/96,side*1.12,max(s.poise,smooth((GROOM-s.groom)/.16)));
      else if(s.poise>.002&&(!fly||dt<-LOAD))listen(s,px,py,size/96,side*1.12,s.poise);
      else if(rig.chase){
        // The walking atlas also has ten rear-facing airborne poses.
@@ -1742,7 +1745,9 @@ export const Scene=(()=>{
      const a=j*TAU/20;
      stamp(spr.moss,cx+.263*W*cos(a),.67*H+.072*W*sin(a),.18*W,.096*W,.93)
    }
-   listen(s,cx,.647*H,W/198,2.52,1);
+   if(!s.nap)offer({kind:'sammy'},cx,.647*H-.24*W,.237*W,.31*W,.75);
+   if(s.groom&&GROOM-s.groom>.16)wildPose(s,cx,.647*H,W/198,0);
+   else listen(s,cx,.647*H,W/198,2.52,1);
    ctx.fillStyle='#331e0b';ctx.beginPath();ctx.ellipse(W*.285,H*.69,.113*W,.033*W,0,0,TAU);ctx.fill();
    for(let j=0;j<min(16,stock(s));j++)
      nut(W*(.22+.043*(j%4)),H*.69-.025*W*floor(j/4),W*.045,false,1,j);

@@ -1,5 +1,7 @@
 import {field,archive,sky,trailLife,owns,curios,splash,tracking} from './seasons.js';
+import {react,repertoire,lowerPaws,RELEASE} from './reactions.js';
 export * from './seasons.js';
+export {react,repertoire,GROOM,attention,reactionText,reactions} from './reactions.js';
 // Distance follows the figure-eight trail. x is local to the current path, so the
 // player can keep walking straight through bends or explore either verge.
 export const stemWidth=h=>.403-.0063*h+.25*smooth((1.37-h)/1.31);
@@ -9,7 +11,7 @@ export const treasure={kind:'hammer',den:1,z:79.14,x:.86,side:1};
 // Timing is shared by the hands, loose soil, sound, lens and reward.
 export const SCOOP=.245, STROKES=5, RAKE=.51, REVEAL=RAKE+SCOOP*STROKES, DIG_TIME=REVEAL+.86;
 export const SAVE='sammy-waldlauf.trail.1';
-export const GROOM=2.24,CHARGE=.7,LOAD=.34,SETTLE=1.08;
+export const CHARGE=.7,LOAD=.34,SETTLE=1.08;
 export const speeds=[1.24,2.78,5.25],paces=['Gehen','Laufen','Rennen'];
 // The two hollow trunks span the full width of the trail. The render mesh
 // and the collision surfaces share these radii and the same centre line.
@@ -344,7 +346,7 @@ function createBase(){
  return {...field(),x:0,z:0,h:0,vy:0,dx:0,dz:1,speed:0,walk:0,time:0,side:0,visited:0,
    status:'play',mode:'walk',round:false,found:[],hammer:false,tree:null,alt:0,branch:0,toBand:0,
    azimuth:0,grip:0,gripTarget:0,traverse:0,rise:0,vista:0,perch:0,perched:false,launch:0,landed:false,impact:0,
-   realm:'wild',creep:0,plant:0,groom:0,look:1,duck:false,crouch:0,align:null,
+   realm:'wild',creep:0,plant:0,groom:0,gesture:null,repertoire:repertoire(),look:1,duck:false,crouch:0,align:null,
    paceId:1,rapid:0,den:null,denDir:1,crossed:0,band:2,arc:0,duration:0,
    transit:null,bound:null,vault:null,crawl:false,regrip:0,still:0,poise:0,sway:0,lead:0,plume:0,plumeSpeed:0,bank:0,bankRate:0,compression:0,openingPose:1,charging:false,charge:0,takeoff:0,
    intent:null,holdStill:false,buffer:0,ladder:-1,
@@ -491,8 +493,14 @@ function stream(s,dt,i,emit){
 function startGroom(s,emit){
  const sitting=s.mode==='top'&&s.perch===1&&!s.impact;
  if(!sitting&&s.mode!=='walk'||s.h||s.bound||s.charging||s.duck||s.wait)return;
- s.align=null;s.groom=s.groom>0?0:GROOM;s.speed=s.vx=s.vz=0;
- if(s.groom){s.look=sitting?crossingSide(s):Math.sin(s.yaw)<0?-1:1;s.rest=Math.max(s.rest,.12);emit('groom')}
+ s.align=null;s.speed=s.vx=s.vz=0;
+ if(!s.groom)s.look=sitting?crossingSide(s):Math.sin(s.yaw)<0?-1:1;
+ // Transfer the starting turn into the real heading before the first
+ // reaction. Otherwise the two rotations add up during the transition.
+ if(s.openingPose){
+   s.yaw+=s.openingPose*2.22;s.poise=Math.max(s.poise,s.openingPose);s.openingPose=0
+ }
+ react(s);s.rest=Math.max(s.rest,.12);emit('groom')
 }
 export function cancelCharge(s){s.charging=false;s.charge=0;s.takeoff=0}
 export function prepare(s){
@@ -903,7 +911,9 @@ function canopy(s,dt,i,emit){
  if(Math.abs(x)<Math.max(.115,Math.abs(z)*.17))x=0;
  if(Math.abs(z)<Math.max(.115,Math.abs(x)*.25))z=0;
  if(s.wait>0)return;
- if(s.groom)s.groom=x||z?0:Math.max(0,s.groom-dt);
+ if(s.groom){
+   if(x||z)lowerPaws(s);else s.groom=Math.max(0,s.groom-dt)
+ }
  if(x||z){s.turn=0;s.ladder=-1}
  z=z||s.turn;
  if(s.mode==='top'&&(z<0||z>0&&s.alt<HEIGHT)){s.mode='climb';s.perched=false}
@@ -1084,6 +1094,7 @@ function lerpPace(speed,forward){
 function move(s,dt,i,emit){
  if(s.status!=='play')return;
  s.regrip=Math.max(0,s.regrip-dt);s.time+=dt;
+ if(s.releasePose&&s.time-s.releasePose.at>=RELEASE)s.releasePose=null;
  if(s.transfer&&s.time-s.transfer.start>=s.transfer.duration)s.transfer=null;
  s.overlook=s.mode==='roof'?1:Math.max(0,(s.overlook||0)-dt*.62);
  s.impact=Math.max(0,s.impact-dt);s.plant=Math.max(0,s.plant-dt);s.wait=Math.max(0,s.wait-dt);s.blend=Math.max(0,s.blend-dt);
@@ -1104,7 +1115,7 @@ function move(s,dt,i,emit){
  }
  const len=Math.hypot(i.x,i.z),oldX=s.x,prev=s.z,here=choice(s);
  if(s.groom){
-   s.groom=len>.13?0:Math.max(0,s.groom-dt);
+   if(len>.13)lowerPaws(s);else s.groom=Math.max(0,s.groom-dt);
    if(s.groom){s.speed=0;return}
  }
  if(s.charging){
@@ -1238,7 +1249,7 @@ export function step(s,dt,i,emit){
  if(s.mode!=='walk')s.vx=s.vz=0;
  s.shift*=Math.exp(-dt*9);
  let target=Math.atan2(s.dx,s.dz);
- if(s.groom)target=s.look*2.16;
+ if(s.groom)target=Math.PI*smooth(s.reverse)+s.look*2.16;
  if(s.mode==='walk'&&s.side){
    target+=s.side*.21*(split(s.z+.82)-split(s.z-.82))*Math.abs(s.dz)
  }

@@ -144,7 +144,7 @@ export function moving(m,s,frame,detail=true,effects=[]){
    // keeping the face and the find in view in the close-up.
    const stir=T.smooth((3.45-distance(p,q))/2.12);
    const shoo=s.dig?T.smooth(s.elapsed/.43)*T.smooth((T.DIG_TIME-s.elapsed)/.5):
-     s.groom?T.smooth((T.GROOM-s.groom)/.52)*T.smooth(s.groom/.48):0;
+     T.attention(s);
    const startle=s.flushed?.id===j?T.smooth((time-s.flushed.at)/.37)*T.smooth((2.88-time+s.flushed.at)/1.46):0;
    const lift=stir*(.35+shoo)+startle;
    q=add(add(q,U,lift*1.28),across(z),lift*(j%2?1:-1)*1.3);

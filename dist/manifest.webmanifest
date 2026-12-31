@@ -1,7 +1,7 @@
 {
   "id": "./",
-  "name": "Sammy Waldlauf V02",
-  "short_name": "Sammy V02",
+  "name": "Sammy Waldlauf V03",
+  "short_name": "Sammy V03",
   "description": "Mit Sammy im Wald klettern, springen und zehn kleine Waldschätze finden.",
   "lang": "de",
   "start_url": "./",
@@ -18,24 +18,24 @@
       "name": "Sammys Zuhause",
       "short_name": "Zuhause",
       "url": "./#zuhause",
-      "icons": [{ "src": "./icons/sammy-v02-192.png", "sizes": "192x192", "type": "image/png" }]
+      "icons": [{ "src": "./icons/sammy-v03-192.png", "sizes": "192x192", "type": "image/png" }]
     }
   ],
   "icons": [
     {
-      "src": "./icons/sammy-v02-192.png",
+      "src": "./icons/sammy-v03-192.png",
       "sizes": "192x192",
       "type": "image/png",
       "purpose": "any"
     },
     {
-      "src": "./icons/sammy-v02-512.png",
+      "src": "./icons/sammy-v03-512.png",
       "sizes": "512x512",
       "type": "image/png",
       "purpose": "any"
     },
     {
-      "src": "./icons/sammy-v02-maskable.png",
+      "src": "./icons/sammy-v03-maskable.png",
       "sizes": "512x512",
       "type": "image/png",
       "purpose": "maskable"

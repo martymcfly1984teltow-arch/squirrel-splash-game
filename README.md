@@ -1,10 +1,10 @@
-# Sammy Waldlauf V02
+# Sammy Waldlauf V03
 
 Eigenständiges Waldabenteuer im Hochformat, Stand 31. Dezember 2026. **Level 0 · Wilde Pfade** ist das einzige Spiel in dieser Version. Alle künftigen Waldlauf-Fassungen gehören in den Zweig `sammy-waldlauf`.
 
 ## Spielen
 
-Öffne die Startadresse des Waldlaufs und wähle **In den Wald**. Auf dem Handy kannst du die Seite über das Teilen- oder das Browsermenü zum Home-Bildschirm hinzufügen. Das neue Symbol zeigt Sammy und die rote Aufschrift **V02**. Ein bereits gespeichertes Symbol für das frühere Gesamtspiel behält seine eigene Adresse.
+Öffne die Startadresse des Waldlaufs und wähle **In den Wald**. Auf dem Handy kannst du die Seite über das Teilen- oder das Browsermenü zum Home-Bildschirm hinzufügen. Das neue Symbol zeigt Sammy und die rote Aufschrift **V03**. Ein bereits gespeichertes Symbol für das frühere Gesamtspiel behält seine eigene Adresse.
 
 Finde die zehn verschiedenen Waldschätze und kehre zur alten Eiche zurück. Das geht über mehrere Runden. Eicheln füllen Sammys Wintervorrat. Der kleine Hammer bleibt ein besonderer Fund im Rucksack.
 
@@ -16,7 +16,7 @@ Finde die zehn verschiedenen Waldschätze und kehre zur alten Eiche zurück. Das
 | Springen | Tippen oder für mehr Weite halten | Leertaste |
 | Zielast wählen | Goldene Höhe halten, verschieben und loslassen | 1, 2 oder 3 |
 | Nächste Asthöhe, hinunter | Angezeigte Aktion wählen | J oder F |
-| Kratzen, ducken | Sammy antippen, Stickmitte doppelt antippen | K oder C |
+| Zufällige Reaktion, ducken | Sammy antippen, Stickmitte doppelt antippen | K oder C |
 | Nach Hause | **Zuhause** oben links oder die Tür der alten Eiche antippen | H |
 | Karte oder Pause | Karte oder Pause antippen | M oder P |
 
@@ -25,11 +25,15 @@ Finde die zehn verschiedenen Waldschätze und kehre zur alten Eiche zurück. Das
 [Direkt zum Kobel](https://sammy-waldlauf.enthusiastichelix.chatgpt.site/#zuhause) oder oben links **Zuhause** wählen. Das funktioniert schon auf dem Startbildschirm. Im 3D-Wald hüpft Sammy die Stufen hoch. **Direkt hinein** überspringt die Bewegung. Unterwegs öffnet die Taste den Kobel sofort. Am Gamepad drückst du den rechten Stick.
 
 - **Vor die Tür** zeigt die alte Eiche in 3D. Wische seitwärts, um dich umzusehen. Ein Tipp auf das Bild oder auf **Hinein** genügt zum Eintreten.
-- Im Kobel kannst du Schätze im Regal antippen und drehen. Tippe auf Sammy, damit er sich am Ohr kratzt. **Schlafen** beginnt einen neuen Waldtag.
+- Im Kobel kannst du Schätze im Regal antippen und drehen. Wenn du Sammy antippst, reagiert er auch zu Hause. **Schlafen** beginnt einen neuen Waldtag.
 - Mit **Zum Wald** geht es an derselben Stelle weiter. Du kannst einen Astsprung für einen Besuch unterbrechen und anschließend fortsetzen. Der Besuch zählt nicht als Rundenziel.
 - Bei reduzierter Bewegung öffnet der Innenraum direkt. Geräte ohne WebGL 2 zeigen den Kobel in der vereinfachten Ansicht ohne den Außenrundblick.
 
-Auf der Startseite öffnet **Sammy drehen** im 3D-Modus ein frei drehbares Modell. Die Ansicht ändert weder Standort noch Fortschritt.
+Auf der Startseite öffnet **Sammy drehen** im 3D-Modus ein frei drehbares Modell. Wische zum Drehen. Ein Tipp auf Sammy oder auf **Überraschung** spielt eine kurze Bewegung ab. Die Ansicht ändert weder Standort noch Fortschritt.
+
+### Sammy antippen
+
+Auf dem Waldweg, auf einem Ast und im Kobel kannst du Sammy antippen. Am Computer funktionieren auch ein Klick oder die Taste **K**, am Controller die Taste **Y**. Sammy kratzt sich am Ohr, putzt die Wangen, schnuppert, lauscht, knabbert an der Pfote, schüttelt sein Fell oder reicht dir eine Pfote. Jede Bewegung kommt einmal vor, bevor neu gemischt wird. Auch danach wiederholt sich die letzte Bewegung nicht direkt. Ein weiterer Tipp wechselt die Bewegung. Lenken und Springen haben Vorrang.
 
 ## Spielstand mitnehmen
 
@@ -38,6 +42,13 @@ Der Browser speichert den Weg, die Sammlung und den Abschluss auf diesem Gerät.
 - Wähle **Pause → Spielstand → Sicherung speichern**, um den aktuellen Waldlauf als kleine JSON-Datei zu sichern. Die Sicherung enthält nur Spielwerte.
 - Öffne auf dem Zielgerät **Pause → Spielstand → Datei auswählen**. Vergleiche Tag und Anzahl der Schätze. Erst **Spielstand ersetzen** übernimmt die Daten. Eine laufende Sprung- oder Grabbewegung startet beim letzten sicheren Stand.
 - Sichere bei Bedarf zuerst den Stand des Zielgeräts. Die Daten bleiben lokal. Ton- und Anzeigeeinstellungen gehören zum jeweiligen Gerät.
+
+## Änderungen in V03
+
+- Die Bewegungen orientieren sich an den Aufnahmen vom Waldlauf, dem Astsprung und dem Aufstieg am Stamm. Beim Rennen zieht Sammy die Hinterläufe unter den Bauch. Im Flug winkelt er die Handgelenke an und greift vor dem Aufsetzen wieder nach vorne. Beim Klettern arbeiten Schulter und Hüfte versetzt.
+- Beim Antippen folgen die Pfoten dem gedrehten Kopf. Augenlider, Ohrbüschel, Schnurrhaare und Schwanz reagieren zeitversetzt. Die Astkamera fährt für die kurze Seitenansicht im Bogen um den Sitzplatz. Auf dem Weg kann Sammy auch beim Zurücklaufen zum Spieler schauen.
+- Die Reihenfolge der sieben Reaktionen bleibt innerhalb derselben Spielsitzung über Besuche im Kobel und in der Modellansicht erhalten. Spielstände aus V01 und V02 bleiben kompatibel.
+- Geräte ohne WebGL 2 laden die vereinfachten Ansichten der sieben Bewegungen mit je 32 Bildern. Die beiden neuen Bildserien werden aus dem 3D-Modell berechnet und nur für diesen Modus geladen. Die 3D-Ausgabe mit Audio und Symbolen umfasst weiterhin rund 7,6 MB.
 
 ## Änderungen in V02
 
@@ -69,12 +80,14 @@ npm test
 | --- | --- |
 | Start, Installation und Eingabe | `dist/index.html`, `dist/manifest.webmanifest`, `dist/icons/`, `dist/game.js`, `dist/controls.js` |
 | Simulation, Funde und Spielstand | `dist/trail.js`, `dist/seasons.js`, `dist/progress.js`, `dist/backup.js` |
-| Bewegung und Kamera | `dist/animal.js`, `dist/follow.js`, `dist/camera-math.js` |
+| Bewegung und Kamera | `dist/animal.js`, `dist/reactions.js`, `dist/follow.js`, `dist/camera-math.js` |
 | Wald, Licht und Geometrie | `dist/forest.js`, `dist/forest3d.js`, `dist/light.js`, `dist/renderer.js`, `dist/static-mesh.js` |
 | Alte Eiche, Kobel und Schätze | `dist/homestead.js`, `dist/cabinet.js`, `dist/targets.js` |
 | Darstellung ohne WebGL 2 | `dist/scene.js` und die gemeinsam genutzten Animationsseiten |
 | Auslieferungsprüfung und Spieltests | `tests/` |
 
-Für eine neue Kachelnummer gibt es das Originalmotiv in `design/sammy.webp` und den Generator `design/kachel.cjs`. Der Generator benutzt `@napi-rs/canvas` 0.1.100 nur für die Erstellung der Symbole. Mit `node design/kachel.cjs 02` entstehen die V02-Dateien. Bei einer neuen Version Dateinamen, Anzeigen, Manifest, Sicherungsnamen und Prüfungen gemeinsam anpassen. Die Kennung der installierten App sowie die Spielstandschlüssel bleiben versionsübergreifend gleich.
+Für eine neue Kachelnummer gibt es das Originalmotiv in `design/sammy.webp` und den Generator `design/kachel.cjs`. Der Generator benutzt `@napi-rs/canvas` 0.1.100 nur für die Erstellung der Symbole. Mit `node design/kachel.cjs 03` entstehen die V03-Dateien. Bei einer neuen Version Dateinamen, Anzeigen, Manifest, Sicherungsnamen und Prüfungen gemeinsam anpassen. Die Kennung der installierten App sowie die Spielstandschlüssel bleiben versionsübergreifend gleich.
+
+Mit `node design/reaktionen.mjs` werden die Canvas-Ansichten in `dist/wild-4.webp` und `dist/wild-5.webp` aus dem Bewegungsmodell erzeugt. Die Reihenfolge folgt `reactions` in `dist/reactions.js`. Die Bildmaße stehen in `dist/atlas.js`. Der Generator verwendet dasselbe Zeichenpaket wie die Kachel.
 
 Die Herkunft des Quellstands und Hinweise zur späteren Integration stehen in [TRENNUNG.md](TRENNUNG.md).
