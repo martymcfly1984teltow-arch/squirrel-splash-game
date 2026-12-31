@@ -1,8 +1,8 @@
 {
   "id": "./",
-  "name": "Sammy Waldlauf V09",
-  "short_name": "Sammy V09",
-  "description": "Mit Sammy im Wald klettern, springen und zehn kleine Waldschätze finden.",
+  "name": "Sammy Waldlauf V10",
+  "short_name": "Sammy V10",
+  "description": "Sammys Eiche umrunden, im Wald klettern und zehn Schätze für den Kobel finden.",
   "lang": "de",
   "start_url": "./",
   "scope": "./",
@@ -18,24 +18,24 @@
       "name": "Sammys Zuhause",
       "short_name": "Zuhause",
       "url": "./#zuhause",
-      "icons": [{ "src": "./icons/sammy-v09-192.png", "sizes": "192x192", "type": "image/png" }]
+      "icons": [{ "src": "./icons/sammy-v10-192.png", "sizes": "192x192", "type": "image/png" }]
     }
   ],
   "icons": [
     {
-      "src": "./icons/sammy-v09-192.png",
+      "src": "./icons/sammy-v10-192.png",
       "sizes": "192x192",
       "type": "image/png",
       "purpose": "any"
     },
     {
-      "src": "./icons/sammy-v09-512.png",
+      "src": "./icons/sammy-v10-512.png",
       "sizes": "512x512",
       "type": "image/png",
       "purpose": "any"
     },
     {
-      "src": "./icons/sammy-v09-maskable.png",
+      "src": "./icons/sammy-v10-maskable.png",
       "sizes": "512x512",
       "type": "image/png",
       "purpose": "maskable"

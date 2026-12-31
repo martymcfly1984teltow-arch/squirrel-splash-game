@@ -2,7 +2,7 @@ import {vertex,fragment,samplers} from './light.js';
 import {STRIDE,packStatic} from './static-mesh.js';
 import {forest} from './forest.js';
 import {Mesh} from './mesh.js';
-import {cupboard} from './cabinet.js';
+import {cupboard,hearth} from './cabinet.js';
 import {visible} from './follow.js';
 
 export function renderer(gl,images){
@@ -83,9 +83,11 @@ export function renderer(gl,images){
    gl.uniform3fv(uniforms.portrait,[0,0,0]);
    upload(actors,m,gl.STREAM_DRAW);draw(actors);
    if(frame.room){
-     const id=[pet.album.items,pet.album.gold,pet.album.pantry,pet.found.length,pet.status].join('/');
+     const id=[frame.hearth,pet.album.items,pet.album.gold,pet.album.pantry,pet.found.length,pet.status].join('/');
      if(key!==id){
-       cabin??=buffer();upload(cabin,cupboard(new Mesh(24000),pet),gl.STATIC_DRAW);key=id
+       cabin??=buffer();
+       const room=frame.hearth?hearth(new Mesh(4000),pet,frame.hearth):cupboard(new Mesh(24000),pet);
+       upload(cabin,room,gl.STATIC_DRAW);key=id
      }
      if(pet.portrait&&pet.zoom>.01)
        gl.uniform3fv(uniforms.portrait,[1/gl.drawingBufferWidth,1/gl.drawingBufferHeight,pet.zoom]);

@@ -53,6 +53,30 @@ export function house(m,oak){
  const {at,right:x,front:f}=oak,r=random(82227);
  const egg=(a,d,c,mat=M.solid,k=10)=>m.ell(at(...a),d,c,mat,k,x,U,f);
  const twig=(a,w,c,mat=M.bark,k=7)=>m.tube(a.map(v=>at(...v)),w,c,mat,k);
+ // A little feeder on the far side is a landmark on the way round.
+ twig([[-.7,3.54,-.74],[-1.28,3.31,-1.13],[-1.74,3.47,-1.66]],[.17,.102,.049],0xc2976b,M.oak);
+ twig([[-1.63,3.42,-1.55],[-1.63,2.77,-1.55]],[.017,.017],0xd4a263,M.wood);
+ egg([-1.63,2.15,-1.55],[.441,.062,.395],0xcc8b4b,M.wood,14);
+ for(const sign of [-1,1]){
+   for(const a of [-1,1]){
+     const px=-1.63+sign*.214,pz=-1.55+a*.18;
+     twig([[px,2.15,pz],[px,2.62,pz]],[.037,.03],0xe8a958,M.wood)
+   }
+   for(let j=0;j<7;j++){
+     const pz=-1.55+.103*(j-3);
+     twig([[-1.63,2.82,pz],[-1.63+sign*.412,2.54,pz]],[.064,.071],j%2?0xa35e2e:0xc07b41,M.wood)
+   }
+ }
+ for(let i=0;i<6;i++)egg([-1.63+.151*cos(i),2.21,-1.55+.134*sin(i)],[.046,.044,.064],0xf5c576,M.wood,6);
+ for(let j=0;j<7;j++){
+   const a=3.38+.416*j;
+   for(let i=0;i<3;i++){
+     const t=a+i*.1,d=1.61-.064*i+.089*sin(j);
+     const y=.44+.82*(.5+.5*cos(j*2.7))+.179*i;
+     egg([cos(t)*d,y,sin(t)*d],[.211,.056,.206],0xffd69a,M.wood,8);
+     egg([cos(t)*d,y+.044,sin(t)*d],[.22,.065,.222],i%2?0xb4551d:0xc16e26,M.wood,8)
+   }
+ }
  const ring=(cx,cy,z,w,h,thick,c,mat,seed=0)=>{
    const q=[],v=[];
    for(let j=0;j<=48;j++){

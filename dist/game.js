@@ -167,7 +167,7 @@ import {createForestProgress,forestStorage} from './progress.js';
  function write(){
    if(!state||pet?.portrait)return;
    keepBook();
-   save=state.status==='won'?null:Trail.snapshot(state);
+   save=(state.homeRun||state).status==='won'?null:Trail.snapshot(state);
    const serialized=save?JSON.stringify(save):null;
    if(previousSave===serialized)return;
    try{
@@ -180,7 +180,8 @@ import {createForestProgress,forestStorage} from './progress.js';
    <p><strong>Ziehen oder tippen</strong> · Ziehe auf der linken Bildhälfte oder am Stick. Mit kurzen Bewegungen schleicht Sammy. Ziehe weiter zum Laufen und bis zum Rand zum Rennen. Tippe auf markierte Bäume, Eicheln, Erdhügel oder einen Eingang. Lenke selbst, um den Weg abzubrechen.</p>
    <p><strong>Umschauen</strong> · Wische im 3D-Wald auf der rechten Bildhälfte, auch während du links läufst. Lass los, damit die Kamera von selbst zurückkehrt. Ein kurzer Tipp wählt weiterhin ein Ziel.</p>
    <p><strong>Am Teich</strong> · Im 3D-Wald sitzt ein blau-oranger Eisvogel auf einem Zweig über dem Wasser. Tippe ihn an und beobachte seinen Sturzflug.</p>
-   <p><strong>Zu Hause</strong> · Tippe oben links auf „Zuhause“. Das geht schon auf dem Startbildschirm und auch unterwegs. Du kannst auch den Eingang der alten Eiche antippen. Im Kobel zeigt „Vor die Tür“ das Baumhaus in 3D. Wische für einen anderen Blickwinkel, tippe zum Eintreten. „Zum Wald“ bringt dich genau an deine letzte Stelle.</p>
+   <p><strong>Zu Hause</strong> · Öffne „Zuhause“ oben links. Im Kobel kannst du schlafen und deine Funde im Regal antippen. Wähle „Vor die Tür“ und dann „Rundweg“, um die alte Eiche zu umrunden.</p>
+   <p><strong>Eichenrunde</strong> · Du erreichst den breiten Rundweg auch am Start über „Rundweg“ (F) oder auf der Karte. Halte vorwärts oder rückwärts, um ganz um den Baum zu laufen. Drei Holzzäune markieren die Wege zu späteren Karten. Über „Zum Wald“ kehrst du an deine letzte Stelle im Wald zurück.</p>
    <p><strong>Waldschätze</strong> · Achte auf Sammys Nase und das Funkeln am Weg. Tippe auf Fundstücke oder laufe zu ihnen. „Suchen“ zeigt dir die Spur zu einem fehlenden Schatz. Wähle im Kobel unter „Schätze“ einen leeren Platz. Die Karte markiert dein Ziel. Im 3D-Wald zeigen dir kleine Lichter den Weg. Tippe auf einen deiner Funde und wische, um ihn von allen Seiten anzusehen. Erst mit allen zehn verschiedenen Schätzen kannst du die Runde an der alten Eiche abschließen.</p>
    <p><strong>Sammy</strong> · Tippe Sammy auf dem Waldweg, auf einem Ast oder im Kobel an. Jeder Tipp zeigt eine andere Bewegung. Sobald du losläufst, hört er auf. Unter „Sammy drehen“ kannst du ihn aus der Nähe sehen.</p>
    <p><strong>Springen</strong> · Kurz antippen für einen Satz, für weite Sprünge halten und loslassen. Lenke währenddessen zum Zielen. Mit Anlauf geht es weiter.</p>
@@ -283,7 +284,9 @@ import {createForestProgress,forestStorage} from './progress.js';
    const outside=!!pet.outside;
    $('nest').dataset.outside=String(outside);
    $('nest').setAttribute('aria-labelledby',outside||item||pet.portrait?'exhibitName':'nestTitle');
-   $('porch').hidden=!!(outside||item||pet.portrait||pet.nap||stage.dataset.spatial!=='true');
+   $('porch').hidden=!!(outside||item||pet.portrait||pet.nap);
+   $('circuit').hidden=!outside||pet.entering;
+   $('nest').dataset.hearth=String(!outside&&!item&&!pet.portrait);
    $('album').hidden=!!pet.portrait||outside;
    $('zoomSammy').hidden=!pet.portrait;
    $('zoomSammy').setAttribute('aria-pressed',String(!!pet.closeUp));
@@ -293,14 +296,14 @@ import {createForestProgress,forestStorage} from './progress.js';
      $('nestTitle').hidden=true;$('exhibitName').hidden=false;
      $('nest').dataset.inspect='false';$('sleep').hidden=$('sleep').disabled=false;
      setText('daylight','Sammys Zuhause');setText('exhibitName','Die alte Eiche');
-     setText('harvest',pet.entering?'':'Wischen zum Umschauen');
+     setText('harvest',pet.entering?'':stage.dataset.spatial==='true'?'Wischen zum Umschauen':'Einmal um den Baum laufen');
      setText('night',pet.entering?'Direkt hinein':'Hinein');setText('leaveNest',state.status==='won'?'Zum Ziel':'Zum Wald');
      setText('nestStatus','');return
    }
    if(pet.portrait){
      $('nestTitle').hidden=true;$('exhibitName').hidden=false;
      $('nest').dataset.inspect='false';$('sleep').hidden=$('sleep').disabled=false;
-     setText('daylight','Waldlauf · V09');setText('exhibitName','Sammy');
+     setText('daylight','Waldlauf · V10');setText('exhibitName','Sammy');
      setText('harvest','Zum Drehen wischen · Sammy antippen');
      setText('night','Überraschung');setText('leaveNest','Zurück');
      setText('nestStatus','');
@@ -321,7 +324,7 @@ import {createForestProgress,forestStorage} from './progress.js';
      return
    }
    $('sleep').hidden=false;
-   setText('daylight',pet.nap?'Gute Nacht':state.sky.phase+' · Tag '+book.day);
+   setText('daylight',pet.nap?'Gute Nacht':'Tag '+book.day);
    setText('harvest',stash(Trail.stock(state))+' im Wintervorrat');
    setText('album','Schätze · '+Trail.collection(state).length+' / '+Trail.curios.length);
    setText('night',pet.nap?'Schläft …':'Schlafen');
@@ -332,7 +335,7 @@ import {createForestProgress,forestStorage} from './progress.js';
  function welcome(){
    const stocked=Trail.collection(state).length;
    if(stocked===total)return 'Alle zehn Schätze sind zu Hause.';
-   if(stocked)return stage.dataset.spatial==='true'?'Tippe auf einen Schatz im Regal.':'In der Sammlung findest du deine Waldschätze.';
+   if(stocked)return 'Tippe auf einen Schatz im Regal.';
    return 'Unter „Schätze“ kannst du eine Spur auswählen.'
  }
  function outside(entering){
@@ -341,7 +344,7 @@ import {createForestProgress,forestStorage} from './progress.js';
    $('sleep').focus({preventScroll:true})
  }
  function inside(){
-   if(!pet.entering&&!stillView.matches){
+   if(!pet.entering&&!stillView.matches&&stage.dataset.spatial==='true'){
      pet.turnIn=pet.entering=true;pet.doorTime=pet.groom=0;turnFinger=null;nestInfo();return
    }
    pet.outside=pet.entering=false;pet.poise=1;turnFinger=null;
@@ -365,8 +368,25 @@ import {createForestProgress,forestStorage} from './progress.js';
    nestInfo(welcome());$('sleep').focus({preventScroll:true})
  }
  $('porch').onclick=()=>{
-   if(mode==='nest'&&!pet.nap&&!pet.exhibit&&!pet.portrait&&stage.dataset.spatial==='true')outside(false)
+   if(mode==='nest'&&!pet.nap&&!pet.exhibit&&!pet.portrait)outside(false)
  };
+ // Keep the entire paused forest state, including in-flight jumps.
+ // A portable save stores its normal landing point and the outing separately.
+ function takeCircuit(fromDoor){
+   if(blocked()||!state)return;
+   const next=Trail.aroundHome(state,fromDoor);
+   pet=null;state=next;progress=-1;expiry=0;
+   nextSave=state.time+1;nextWater=0;stepClock=0;
+   Scene.reset();set('play');write();hud();unlock()
+ }
+ function returnToForest(){
+   state=Trail.backToRun(state);pet=null;progress=-1;
+   nextSave=state.time+1;nextWater=0;stepClock=0;expiry=0;
+   Scene.reset();write();
+   if(state.status==='won'){finish();return}
+   set('play');unlock();hud()
+ }
+ $('circuit').onclick=()=>{if(mode==='nest'&&pet.outside&&!pet.entering)takeCircuit(true)};
  function leaveNest(){
    if(mode!=='nest'||blocked())return;
    if(pet.portrait){home();$('model').focus({preventScroll:true});return}
@@ -374,9 +394,7 @@ import {createForestProgress,forestStorage} from './progress.js';
      pet.exhibit=null;turnFinger=null;Scene.reset();nestInfo('Wähle einen Fund oder ruhe dich aus.');
      $('album').focus({preventScroll:true});return
    }
-   pet=null;Scene.reset();write();
-   if(state.status==='won'){finish();return}
-   set('play');unlock();hud()
+   returnToForest()
  }
  $('menuNest').onclick=()=>visit(true);
  $('supply').onclick=$('visit').onclick=()=>visit();
@@ -424,6 +442,10 @@ import {createForestProgress,forestStorage} from './progress.js';
    dialog('album',count+' von '+Trail.curios.length+' im Kobel','Waldschätze','<p>'+help+'</p><div class="stored">'+rows+'</div><p>'+gold+' von 8 goldenen Eicheln aus den Baumkronen</p>'+hammerNote(),'Zum Kobel')
  };
  $('copy').onclick=e=>{
+   if(mode==='map'&&e.target.closest?.('[data-circuit]')?.dataset.circuit==='yes'){
+     if(state.homeRun)returnToForest();else takeCircuit(true);
+     return
+   }
    const hit=e.target.closest?.('[data-find]');
    if(!hit||!['album','map'].includes(mode)||blocked())return;
    const item=Trail.curios[Number(hit.dataset.find)];
@@ -452,8 +474,13 @@ import {createForestProgress,forestStorage} from './progress.js';
    write();
    const active=Trail.tracking(state);
    const stop=active?'<button class="viewChoice endTrail" data-find="'+active.id+'">'+magnifier+landmark(active)+' · Spur beenden</button>':'';
-   dialog('map','Wintervorrat · '+stash(state.found.length),'Die Waldacht',
-     stop+profile(state)+hammerNote()+'<div class="legend"><span><i></i>Sammy</span><span><i class="tree"></i>Kletterbaum</span><span><i class="nut"></i>Eichel</span><span><i class="dig"></i>Erdhügel</span><span><i class="curio"></i>Waldschatz</span><span><i class="den"></i>Baumhöhle</span><span><i class="linkway"></i>Steg</span></div><p>Gold markiert Höhenwege, Mint die Senken und Blau den Teichpfad. Bleib an der Kreuzung oben, um über die fünf Moosstufen zur alten Eiche am orangefarbenen Punkt zurückzukehren.</p>','Weiter');
+   const walk=!!state.homeRun;
+   const route='<button class="viewChoice ringRoute" data-circuit="yes">'+(walk?'Zum Wald':'Zum Rundweg')+'</button>';
+   const metres=(n)=>n.toLocaleString('de-DE',{maximumFractionDigits:1})+' m';
+   const line=walk?metres(Math.abs(state.homeDistance))+' von '+metres(Trail.HOME_LENGTH):metres(Trail.HOME_LENGTH)+' um die alte Eiche';
+   dialog('map','Wintervorrat · '+stash(state.found.length),walk?'Die Eichenrunde':'Die Waldacht',
+     '<div class="toRing">'+route+'<span>'+line+'</span></div>'+stop+profile(state.homeRun||state)+hammerNote()+
+     '<div class="legend"><span><i></i>Sammy</span><span><i class="oakRing"></i>Kobel</span><span><i class="tree"></i>Kletterbaum</span><span><i class="nut"></i>Eichel</span><span><i class="dig"></i>Erdhügel</span><span><i class="curio"></i>Waldschatz</span><span><i class="den"></i>Baumhöhle</span><span><i class="linkway"></i>Steg</span></div><p>Der goldene Kreis links führt um Sammys Zuhause. Die drei kurzen Wege enden vorerst am Zaun. Sie verbinden später weitere Karten.</p><p>Gold markiert Höhenwege, Mint die Senken und Blau den Teichpfad.</p>','Weiter');
    const map=$('overview'),c=map.getContext('2d');
    c.clearRect(0,0,map.width,map.height);
    c.drawImage($('radar'),0,0,map.width,map.height);
@@ -462,7 +489,7 @@ import {createForestProgress,forestStorage} from './progress.js';
  function backupInfo(message=''){
    candidate=null;
    const note=message?'<p role="alert">'+message+'</p>':'';
-   dialog('backup','Sammy Waldlauf · V09','Spielstand',
+   dialog('backup','Sammy Waldlauf · V10','Spielstand',
      note+'<p>Tag '+book.day+' · '+Trail.collection(state).length+' von '+total+' Waldschätzen</p>'+
      '<p>Eine Sicherung enthält deinen Weg, den Kobel, den Wintervorrat und deine Funde. Sie bleibt auf deinem Gerät.</p>','Zur Pause')
  }
@@ -530,6 +557,7 @@ import {createForestProgress,forestStorage} from './progress.js';
  function say(txt,seconds){notice=txt;expiry=state.time+seconds}
  function event(k,target){
    switch(k){
+    case 'homeLap':say('Einmal um die alte Eiche!',2.45);tone(659,784,.2,.018);tone(784,986,.32,.022,.16);write();break;
     case 'birdsong':tone(1740,2430,.125,.02);tone(2100,1800,.13,.016,.15);break;
     case 'scent':rustle(.018,0,.079,1705);rustle(.018,.138,.079,1980);break;
     case 'curio':
@@ -587,7 +615,7 @@ import {createForestProgress,forestStorage} from './progress.js';
      supply.setAttribute('aria-label','Zuhause öffnen. '+count+' von '+total+' Waldschätzen gefunden')
    }
    setText('zone',Trail.place(s));
-   const part=Math.round(s.z*100/Trail.LENGTH);
+   const part=Math.round(s.homeRun?Math.abs(s.homeDistance)*100/Trail.HOME_LENGTH:s.z*100/Trail.LENGTH);
    if(part!==progress){
      progress=part;
      const bar=$('trailProgress');
@@ -597,8 +625,11 @@ import {createForestProgress,forestStorage} from './progress.js';
    const ground=s.mode==='walk',rung=Trail.rung(s),door=Trail.mouth(s,1.86);
    const path=Trail.passageAt(s);
    const rooftop=door&&!s.intent&&!s.charging&&stage.dataset.spatial!=='true';
-   $('drop').hidden=!path&&!rooftop;
-   if(rooftop){setText('dropText','Aufs Dach');$('drop').dataset.link='up'}
+   const junction=Trail.homeJunction(s);
+   const entrance=s.homeRun&&!s.bound&&!s.charging&&Math.abs(Trail.homeGap(s.z,Trail.HOME_GATE))<2.1;
+   $('drop').hidden=!path&&!rooftop&&!junction&&!entrance;
+   if(junction||entrance){setText('dropText',junction?'Rundweg':'Hinein');$('drop').dataset.link='right'}
+   else if(rooftop){setText('dropText','Aufs Dach');$('drop').dataset.link='up'}
    if(path){
      setText('dropText',path.label);
      $('drop').dataset.link=path.kind==='link'?(path.side>0?'right':'left'):''
@@ -609,7 +640,7 @@ import {createForestProgress,forestStorage} from './progress.js';
    const crest=String(Trail.readyBranch(s)>=0);
    if(stage.dataset.crest!==crest)stage.dataset.crest=crest;
    if(stick.dataset.low!==String(s.duck))stick.dataset.low=String(s.duck);
-   const hideAct=(Trail.inDen(s)&&!Trail.hammerReach(s))||s.mode==='roof'||(stage.dataset.spatial==='true'&&door&&!s.intent&&!o);
+   const hideAct=(Trail.inDen(s)&&!Trail.hammerReach(s))||s.mode==='roof'||(!junction&&stage.dataset.spatial==='true'&&door&&!s.intent&&!o);
    if(act.hidden!==!!hideAct)act.hidden=!!hideAct;
    const busy=s.charging||!!s.bound,air=!!s.transit||s.mode==='swing'||!!s.vault||s.mode==='digging';
    disable(act,busy||air);disable($('leap'),air);
@@ -673,6 +704,15 @@ import {createForestProgress,forestStorage} from './progress.js';
        else if(stage.dataset.spatial==='true'&&s.perch>.8&&!s.groom&&!s.impact)txt=s.vista>.97&&s.still>2.65?'':'Gold halten zum Zielen · Tippen zum Springen';
        break;
      case 'walk':
+       if(s.homeRun){
+         left='Zum Wald';arrow='back';
+         if(s.charging){right=Trail.plan(s).range.toFixed(1).replace('.',',')+' m';txt='Zum Springen loslassen'}
+         else if(s.groom)txt=Trail.reactionText(s);
+         else if(!txt)txt=Trail.homeBranch(s)?'Hier führt später ein Weg in ein neues Gebiet.':
+           s.walk<1.46?'Vorwärts oder rückwärts um die Eiche laufen':
+           entrance?'An der Tür geht’s in den Kobel':Math.abs(Trail.homeGap(s.z,0))<1.6?'Hier beginnt der Waldlauf':'';
+         break
+       }
        if(s.intent){
          const name={curio:'Zum Waldschatz',roof:'Auf den Stamm',door:'Zum Eingang',nut:'Zur Eichel',oak:'Zum Baum',dig:'Zum Erdhügel'}[s.intent.obj.kind];
          txt=name+' · Lenken zum Abbrechen';left='Stopp';arrow='still'
@@ -710,7 +750,7 @@ import {createForestProgress,forestStorage} from './progress.js';
    }
    if(s.scent&&s.sniffing>.44&&!txt&&!s.speed&&!s.groom)
      txt='Sammy wittert etwas '+(s.scentSide<0?'links':'rechts')+' von sich';
-   if(!txt&&ground&&s.still>9&&s.still<13&&!s.intent&&!s.charging)txt='Über „Zuhause“ kommst du in Sammys Kobel';
+   if(!s.homeRun&&!txt&&ground&&s.still>9&&s.still<13&&!s.intent&&!s.charging)txt='Über „Zuhause“ kommst du in Sammys Kobel';
    if(!txt&&path&&ground){
      const key=tap?'':'F · ';
      txt=key+(path.kind==='link'?(s.side<0?'Über den Steg zum Pilzpfad':'Über den Steg zum Farnweg'):
@@ -750,6 +790,7 @@ import {createForestProgress,forestStorage} from './progress.js';
        if(mode==='nest')leaveNest();else visit();continue
      }
      if(name==='groom'&&mode==='nest'&&!pet.outside&&!pet.exhibit&&!pet.nap){petSammy();continue}
+     if(mode==='nest'&&pet.outside&&!pet.entering&&name==='act'){takeCircuit(true);continue}
      if(mode==='play'){
        if(name==='jump')pressJump('pad');
        else if(name==='pause')pause();
@@ -769,6 +810,13 @@ import {createForestProgress,forestStorage} from './progress.js';
  }
  function trigger(k){
    if(mode!=='play'||state.transit)return;
+   if(k==='drop'&&Trail.homeJunction(state)){takeCircuit(false);return}
+   if(state.homeRun&&(k==='act'||k==='drop')){
+     if(state.bound||state.charging)return;
+     if(k==='act')returnToForest();
+     else if(Math.abs(Trail.homeGap(state.z,Trail.HOME_GATE))<2.1)visit(true);
+     return
+   }
    if(k==='act'&&state.intent&&(state.mode==='walk'||state.intent.obj===Trail.treasure)){
      state.intent=state.align=null;state.duck=false;state.vx=state.vz=0;expiry=0;hud();return
    }
@@ -1018,8 +1066,9 @@ import {createForestProgress,forestStorage} from './progress.js';
    const k=e.code;
    if(k==='KeyH'&&!e.repeat&&['play','pause','title','won'].includes(mode)){visit();return}
    if(mode==='nest'){
+     if(pet.outside&&!pet.entering&&!e.repeat&&k==='KeyF'){e.preventDefault();takeCircuit(true);return}
      if(k==='Tab'){
-       const first=pet.nap?$('leaveNest'):pet.portrait||pet.outside?$('sleep'):$('album');
+       const first=pet.nap?$('leaveNest'):pet.outside&&!pet.entering?$('circuit'):pet.portrait||pet.outside?$('sleep'):$('album');
        if((e.shiftKey&&document.activeElement===first)||(!e.shiftKey&&document.activeElement===$('leaveNest'))){
          e.preventDefault();(e.shiftKey?$('leaveNest'):first).focus()
        }
@@ -1115,8 +1164,13 @@ import {createForestProgress,forestStorage} from './progress.js';
      const i=input();
      if(sighting)preview();
      if(orbitFinger?.dragged)state.orbit.hold=1.28;
-     const before=state.time;
+     const before=state.time,oldX=state.x;
      while(acc>=1/120&&mode==='play'){acc-=1/120;Trail.step(state,1/120,i,event)}
+     // Stay on the main path when travelling straight. A deliberate
+     // sideways step across the open shoulder enters the same circle as F.
+     if(mode==='play'&&Trail.homeJunction(state)&&i.x>.6&&oldX<2.17&&state.x>=2.17){
+       takeCircuit(false);Scene.draw(state,wall);return
+     }
      const splash=state.diveAt+Trail.DIVE_LENGTH*Trail.DIVE_CONTACT;
      if(before<splash&&state.time>=splash){
        rustle(.054,0,.148,2430);tone(670,1420,.116,.017,.05)
@@ -1156,7 +1210,7 @@ import {createForestProgress,forestStorage} from './progress.js';
    if(requested==='nest')visit(true);else start()
  }
  Scene.ready.then(()=>{loaded=true;$('model').hidden=false;if(requested&&!blocked())openRequest()}).catch(()=>{
-   requested=false;error=true;dialog('error','Sammy Waldlauf · V09','Wald nicht geladen','<p>Ein Bild fehlt. Prüfe deine Verbindung und lade das Spiel erneut.</p>','Neu laden')
+   requested=false;error=true;dialog('error','Sammy Waldlauf · V10','Wald nicht geladen','<p>Ein Bild fehlt. Prüfe deine Verbindung und lade das Spiel erneut.</p>','Neu laden')
  });
  home();
  if(location.hash==='#spielen'||location.hash==='#zuhause'){

@@ -1,5 +1,7 @@
-import {curios,owns,tracking,high,crownPosition,spanX,station,HALF_DECK,routePoint,TAU,FORK,JOIN,LENGTH,LEGACY_LENGTH,WATER,MERGE,OVER,STEPS,LINKS,trees,partner,dens,finds} from './trail.js';
+import {curios,owns,tracking,high,crownPosition,spanX,station,HALF_DECK,routePoint,TAU,FORK,JOIN,LENGTH,WATER,MERGE,OVER,STEPS,LINKS,trees,partner,dens,finds} from './trail.js';
+import {homePoint,homeCentre,HOME_LENGTH,HOME_GATE,exits} from './trail.js';
 const {min,max,PI}=Math,lerp=(a,b,t)=>a+(b-a)*t;
+const mapXY=q=>[411+7.61*q.x,171+7.72*q.y];
 export function mapView(map){
  let lastMap='',terrainKey='';
  const paint=map.getContext('2d');
@@ -11,21 +13,21 @@ export function mapView(map){
  let px=0,py=0;
  const point=(z,side=0,local=0)=>{
    const q=routePoint(z,side*.65,local*.65);
-   const scale=LEGACY_LENGTH/LENGTH;
-   return [360+9.84*scale*q.x,171+9.24*scale*q.y]
+   return mapXY(q)
  };
  function radar(s){
    const marker=high(s)?crownPosition(s):s;
    const lane=s.bridge?spanX(s.z)*.53:marker.x;
-   const terrain=[Math.floor(s.z),s.side,s.visited,s.found.length,s.album?.items,s.album?.tracked].join('|');
-   const key=[terrain,Math.round(marker.z*4),s.bridge,Math.round(lane*4),s.reverse>.5].join('|');
+   const run=s.homeRun||s;
+   const terrain=[!!s.homeRun,Math.floor(run.z),run.side,s.visited,s.found.length,s.album?.items,s.album?.tracked].join('|');
+   const key=[terrain,Math.round(marker.z*4),s.bridge,Math.round(lane*4),s.homeRun?Math.round(s.yaw*21):s.reverse>.5].join('|');
    if(lastMap===key)return;lastMap=key;
-   if(terrainKey!==terrain||mc===paint){drawTerrain(paint,s);terrainKey=terrain}
+   if(terrainKey!==terrain||mc===paint){drawTerrain(paint,run);terrainKey=terrain}
    if(mc!==paint)mc.clearRect(px-34,py-34,68,68);
-   const dir=routePoint(marker.z);
-   [px,py]=point(marker.z,s.side,lane);
+   const dir=s.homeRun?homePoint(marker.z,lane):routePoint(marker.z);
+   [px,py]=s.homeRun?mapXY(dir):point(marker.z,s.side,lane);
    mc.save();mc.translate(px,py);
-   mc.rotate(Math.atan2(dir.ty,dir.tx)+(s.reverse>.5?PI:0));
+   mc.rotate(Math.atan2(dir.ty,dir.tx)+(s.homeRun?s.yaw:s.reverse>.5?PI:0));
    mc.strokeStyle='#122e20';mc.lineWidth=6;mc.fillStyle='#fffef0';mc.beginPath();
    mc.moveTo(24,0);mc.lineTo(-14,-15);mc.lineTo(-8,0);mc.lineTo(-14,15);mc.closePath();mc.fill();mc.stroke();mc.restore()
  }
@@ -102,7 +104,27 @@ export function mapView(map){
    if(s.album)for(const o of curios)if(!owns(s,o)){
      dot(o.z,o.side,7.6,'#153734',o.x);dot(o.z,o.side,5.5,'#90e8f9',o.x)
    }
-   dot(0,0,16,'#3d2813');dot(0,0,12,'#ffa769');
+   // The three unconnected paths end in wooden crossbars. The main
+   // junction stays open and the dot at the sill marks the way inside.
+   const ring=(z,x=0)=>mapXY(homePoint(z,x));
+   const stroke=(pts,ink,width)=>{
+     mc.strokeStyle=ink;mc.lineWidth=width;mc.lineCap='round';mc.beginPath();
+     for(const p of pts)mc.lineTo(...p);
+     mc.stroke()
+   };
+   for(const {z} of exits){
+     stroke([ring(z),ring(z,-3.18)],'#d6c6a1',9);
+     stroke([ring(z-.55,-3.18),ring(z+.55,-3.18)],'#f6bd65',5)
+   }
+   const loop=Array.from({length:81},(_,i)=>ring(i*HOME_LENGTH/80));
+   stroke(loop,'#132315',24);stroke(loop,'#ffde97',19);stroke(loop,'#8e5b29',12);
+   stroke([point(0),ring(0)],'#ffde97',13);
+   const [hx,hy]=mapXY(homeCentre);
+   mc.fillStyle='#ffcb6e';mc.beginPath();mc.arc(hx,hy,20,0,TAU);mc.fill();
+   mc.fillStyle='#563213';mc.fillRect(hx-9,hy-2,18,13);
+   stroke([[hx-12,hy],[hx,hy-11],[hx+12,hy]],'#563213',5);
+   mc.fillStyle='#ffe9aa';mc.fillRect(hx-3,hy+3,6,8);
+   mc.beginPath();mc.arc(...ring(HOME_GATE,1.52),5,0,TAU);mc.fill()
    const find=tracking(s);
    if(find){
      const [x,y]=point(find.z,find.side,find.x);

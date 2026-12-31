@@ -56,7 +56,7 @@ export function readNest(storage){
 }
 export const owns=(s,o)=>!!(s.album.items&(1<<o.id));
 export const collection=s=>curios.filter(o=>owns(s,o));
-export const stock=s=>s.album.pantry+(s.status==='won'?0:s.found.length);
+export const stock=s=>s.album.pantry+((s.homeRun||s).status==='won'?0:s.found.length);
 export function remember(s){
  if(s.status==='won'&&!s.stored){
    s.album.pantry+=s.found.length;

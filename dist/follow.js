@@ -1,6 +1,6 @@
 import {matrix,interpolateAxes} from './camera-math.js';
 import * as T from './trail.js';
-import {homeTree,track,base,across,along,limb,airPoint,trunkAt,trunkWidth} from './forest.js';
+import {homeTree,homeTrack,track,base,across,along,limb,airPoint,trunkAt,trunkWidth} from './forest.js';
 import {U,add,sub,times,unit,cross,mix,distance,dot} from './mesh.js';
 
 const {max,min,abs,sin,cos,PI}=Math,{smooth,clamp}=T;
@@ -53,10 +53,11 @@ function handOver(body,transfer,t){
 export function pose(s){
  let twig=[0,-50,0,0];
  const tr=s.transit,b=s.vault||s.bound||s.flight;
- const f=along(s.z),side=across(s.z);
- let origin=track(s.z,s.x+T.offset(s)+s.shift,s.side,s.h+T.deck(s));
+ const q=s.homeRun?T.homePoint(s.z):null;
+ const f=q?[q.tx,0,q.ty]:along(s.z),side=cross(f,U);
+ let origin=q?homeTrack(s.z,s.x,.022+s.h):track(s.z,s.x+T.offset(s)+s.shift,s.side,s.h+T.deck(s));
  let y=U,z=rotate(f,side,s.yaw+s.openingPose*2.22);
- let angle=slope(s.z)*cos(s.yaw),tree=0,air=0,load=0,arcTime=-1,pivot=0;
+ let angle=q?0:slope(s.z)*cos(s.yaw),tree=0,air=0,load=0,arcTime=-1,pivot=0;
  if(b){
    const t=arcTime=b.t;
    air=smooth(t*5)*smooth((1-t)*5);
@@ -173,6 +174,15 @@ function doorstep(s,aspect){
 }
 function nestCamera(s,aspect){
  if(s.outside)return doorstep(s,aspect);
+ if(!s.portrait&&!s.exhibit){
+   const {eye,span}=T.hearthView(aspect),focus=[eye[0],eye[1],0],twig=[0,-50,0,0];
+   const angle=.53+.043*sin(s.time*1.22)+.35*s.sleep,z=[sin(angle),0,cos(angle)];
+   const origin=[0,.112,0],hero=add(origin,U,.415-.19*s.sleep);
+   const body={origin,x:cross(z,U),y:U,z,tree:0,air:0,load:0,angle:0,pivot:0,scale:1,arcTime:-1,twig};
+   const fov=360/PI*Math.atan(span/(2*eye[2]));
+   return {vp:matrix(eye,focus,fov,aspect),room:true,hearth:aspect,body,hero,eye,focus,fov,twig,time:s.time,
+     sky:[0,0,0,-1-s.veil],gate:[30,30,30,0],shadow:[...origin,.84]}
+ }
  const sleep=s.sleep,angle=.29+(s.portrait?s.turntable:0)+.42*sleep+.018*sin(s.time*1.41);
  const origin=[.036,.112,s.portrait?.43:.053],z=[sin(angle),0,cos(angle)],twig=[0,-50,0,0];
  const body={origin,x:cross(z,U),y:U,z,tree:0,air:0,load:0,angle:0,pivot:0,scale:1.04,arcTime:-1,twig};
@@ -202,8 +212,31 @@ function nestCamera(s,aspect){
  return {vp:matrix(eye,focus,fov,aspect),room:true,body,hero,eye,focus,fov,twig,time:s.time,
    sky:[0,0,s.exhibit?1:s.portrait?.3:0,-1-s.veil],gate:[30,30,30,0],shadow:[...origin,.84]}
 }
+// Stay on the outside of the bend. Looking into the turn reveals the
+// circular path ahead and keeps the trunk out of the way on reversals.
+function courtyardCamera(s,aspect,previous,dt){
+ const body=pose(s),p=body.origin,hero=add(p,U,.39);
+ const {tx,ty}=T.homePoint(s.z),along=[tx,0,ty],inward=cross(along,U);
+ const door=1-smooth((abs(T.homeGap(s.z,T.HOME_GATE))-.58)/2.86);
+ const show=door*(1-.82*s.drive);
+ const pan=clamp(s.orbit.pan,-1,1);
+ const bend=1.124+.31*show+.04*s.lead;
+ const yaw=clamp(lerp(bend,PI-bend,smooth(s.reverse))+pan,-.04,PI+.04);
+ const direction=rotate(along,inward,yaw);
+ const radius=(4.64+.36*s.lead+.55*show)*(1-(s.camera||0))*clamp(.467/aspect,.89,1.28);
+ let focus=add(add(p,U,.55+.36*show-.36*s.h),direction,.86+.48*show);
+ let eye=add(add(p,direction,-radius),U,2.42+.32*s.lead+.13*show-.42*s.h+1.91*s.orbit.tilt);
+ if(previous?.circuit&&dt>0){
+   const k=1-Math.exp(-dt*12.6);
+   eye=mix(previous.eye,eye,k);focus=mix(previous.focus,focus,k)
+ }
+ const {rain,fog,dusk,wind}=s.sky,fov=57;
+ return {vp:matrix(eye,focus,fov,aspect),circuit:true,body,hero,eye,focus,fov,twig:body.twig,time:s.time,
+   sky:[rain,fog,dusk,wind],gate:[...homeTree.door,-1],shadow:[p[0],.022,p[2],1/(1+1.95*s.h)]}
+}
 export function camera(s,aspect,previous=null,dt=0){
  if(s.mode==='nest')return nestCamera(s,aspect);
+ if(s.homeRun)return courtyardCamera(s,aspect,previous,dt);
  if(previous?.room)previous=null;
  const body=pose(s),p=body.origin,lead=s.lead;
  const f=along(s.z),right=across(s.z),d=1-(s.camera||0);
@@ -243,6 +276,13 @@ export function camera(s,aspect,previous=null,dt=0){
    focus=mix(focus,ahead,.28*(1-sin(PI*reverse)))
  }
  focus[1]-=.13*s.h;
+ // On the last descent pan towards the relocated porch. Rotate around
+ // Sammy so he stays centred when the opening first comes into view.
+ if(s.mode==='walk'&&s.z>T.LENGTH-12&&!s.bound){
+   const turn=.54*smooth((s.z-T.LENGTH+11)/8)*smooth((T.LENGTH+.2-s.z)/4)*(1-reverse);
+   const swing=v=>add(p,rotate(sub(v,p),cross(sub(v,p),U),turn));
+   const y=eye[1],fy=focus[1];eye=swing(eye);focus=swing(focus);eye[1]=y;focus[1]=fy
+ }
  if(s.mode==='water'){
    const ahead=T.clamp(s.z+2.6*s.waterDir,T.WATER,T.BANK);
    const target=track(ahead,T.spanX(ahead),0,.68+T.bridgeY(ahead-T.WATER));

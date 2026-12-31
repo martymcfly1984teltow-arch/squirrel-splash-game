@@ -2,6 +2,7 @@ import {field,archive,sky,trailLife,owns,curios,splash,tracking} from './seasons
 import {react,repertoire,lowerPaws,RELEASE} from './reactions.js';
 import {LENGTH,LEGACY_LENGTH,OVER,UNDER,HALF_DECK,WATER,BANK,MERGE,LOG_START,LOG_END,spans,dens,station} from './course.js';
 export * from './course.js';
+export * from './hearth.js';
 export * from './seasons.js';
 export {react,repertoire,GROOM,attention,reactionText,reactions} from './reactions.js';
 // Distance follows the figure-eight trail. x is local to the current path, so the
@@ -46,7 +47,7 @@ export function rung(s){
  return levels.findIndex((a,k)=>k!==2&&Math.abs(a[s.branch]-s.alt)<1.17)
 }
 export function mouth(s){
- if(s.mode!=='walk'||s.h||s.bound||s.bridge)return null;
+ if(s.homeRun||s.mode!=='walk'||s.h||s.bound||s.bridge)return null;
  for(const d of dens)for(const dir of [1,-1]){
    const z=dir>0?d.z:d.end,gap=(z-s.z)*dir;
    if(gap>=-.001&&gap<=3.35&&(dir*s.dz>=-.1||gap<.24))return {d,dir,z,gap}
@@ -83,6 +84,39 @@ export function routePoint(z,side=0,lane=0){
  const offset=side*split(z)+lane;
  return {x:x*mirror-ty*offset,y:y+tx*mirror*offset,tx:tx*mirror,ty}
 }
+// The home circuit is tangent to the right verge at station zero. Positive
+// lateral input is towards the tree. Arc length lives in its own coordinate
+// system, never advancing the main quest or crossing the finish line.
+export const HOME_RADIUS=5,HOME_LENGTH=2*Math.PI*HOME_RADIUS,HOME_WIDTH=4.4,HOME_LIMIT=1.87;
+export const HOME_GATE=HOME_LENGTH-3.65;
+export const exits=[.205,.471,.708].map((turn,id)=>({id,z:turn*HOME_LENGTH,destination:null}));
+export const wrapHome=z=>((z%HOME_LENGTH)+HOME_LENGTH)%HOME_LENGTH;
+export const homeGap=(z,target)=>wrapHome(z-target+HOME_LENGTH/2)-HOME_LENGTH/2;
+export const homeBranch=s=>exits.find(b=>Math.abs(homeGap(s.z,b.z))<1.6);
+export const homeJunction=s=>!s.homeRun&&s.mode==='walk'&&!s.bound&&!s.h&&!s.charging&&!s.intent&&
+ (s.z<.5||s.z>LENGTH-3.3);
+export const homeCentre=routePoint(0,0,HOME_RADIUS+2.18);
+export function homePoint(z,lane=0){
+ const t=z/HOME_RADIUS,c=Math.cos(t),v=Math.sin(t),a=homeCentre;
+ const tx=a.tx*c-a.ty*v,ty=a.ty*c+a.tx*v;
+ const radius=HOME_RADIUS-lane;
+ return {x:a.x+ty*radius,y:a.y-tx*radius,tx,ty}
+}
+export function aroundHome(run,atDoor=true){
+ if(run.homeRun)return run;
+ const s=createBase();
+ const z=run.z>LENGTH-3.3?run.z-LENGTH:run.z;
+ const facing=!atDoor&&run.reverse>.5?-1:1;
+ return Object.assign(s,{homeRun:run,z:atDoor?HOME_GATE:wrapHome(z),openingPose:0,
+   album:run.album,sky:run.sky,hammer:run.hammer,found:run.found,visited:run.visited,round:run.round,
+   paceId:run.paceId,camera:run.camera,gentle:run.gentle,repertoire:run.repertoire,
+   yaw:facing<0?Math.PI:0,reverse:+(facing<0),dz:facing,homeDistance:0})
+}
+export function backToRun(s){
+ const run=s.homeRun;
+ if(!run)return s;
+ return Object.assign(run,{album:s.album,sky:s.sky,repertoire:s.repertoire,gentle:s.gentle,camera:s.camera,paceId:s.paceId})
+}
 // Plateaus keep the two ends of a crossing level. Slopes and the five
 // walkable two-metre ledges share one height curve with the camera.
 const hills=[
@@ -99,6 +133,7 @@ export function elevation(z){
  return y
 }
 export function passageAt(s){
+ if(s.homeRun)return null;
  if(s.status!=='play'||s.transit||s.bound||s.charging||s.bridge||s.h)return null;
  if(readyBranch(s)>=0){
    const t=s.tree;
@@ -230,7 +265,7 @@ export const finds=[
     .map(([x,z])=>({x,z,side:0,kind:'nut'})),
  {x:-1.45,z:126.89,side:0,kind:'dig'}
 ].map((o,id)=>({...o,id,z:o.kind==='nut'||o.kind==='dig'?station(o.z):o.z}));
-export const onPath=(s,o)=>(!o.side||s.side===o.side)&&!(s.bridge&&o.kind!=='nut'&&o.z>BANK&&o.z<MERGE);
+export const onPath=(s,o)=>!s.homeRun&&(!o.side||s.side===o.side)&&!(s.bridge&&o.kind!=='nut'&&o.z>BANK&&o.z<MERGE);
 const valid=ids=>Array.isArray(ids)&&ids.every(id=>Number.isInteger(id)&&id>=0&&id<finds.length)&&new Set(ids).size===ids.length;
 // The ten unique cabinet slots are shared across laps. Food, gold and
 // the hammer are separate rewards and can never fill a missing slot.
@@ -260,6 +295,7 @@ export function near(s){
    trees.find(o=>onPath(s,o)&&dist(o,s)<1.46)||null
 }
 export function place(s){
+ if(s.homeRun)return Math.abs(homeGap(s.z,HOME_GATE))<1.68?'Vor dem Kobel':'Eichenrunde';
  if(s.mode==='drop')return s.transit.t<1?'Im Sprung':'Gelandet';
  if(s.mode==='link')return 'Waldsteg';
  if(s.mode==='roof')return 'Auf dem Stamm';
@@ -299,6 +335,7 @@ export function nearestTreasure(s){
  return best
 }
 export function guide(s){
+ if(s.homeRun)return null;
  const item=tracking(s);
  if(!item||s.status!=='play')return null;
  let {x,z,side}=item;
@@ -343,7 +380,7 @@ export function spanX(z){
 }
 export const spanSlope=z=>(spanX(z+.01)-spanX(z-.01))*50;
 export const bridgeY=d=>d<.8?0:d<LOG_END+.65?.29+.049*(d-LOG_START):d<11?.09:d<13?.19:d<15?.105:0;
-export const choice=s=>s.mode!=='walk'||s.bridge?0:s.z>=WATER-5.4&&s.z<=WATER+2.35&&(s.dz>=-.1||s.reverse<.55)?1:
+export const choice=s=>s.homeRun||s.mode!=='walk'||s.bridge?0:s.z>=WATER-5.4&&s.z<=WATER+2.35&&(s.dz>=-.1||s.reverse<.55)?1:
  s.z>=MERGE-2.05&&s.z<=MERGE+3.9&&(s.dz<-.1||s.reverse>.34)?-1:0;
 export const wantsLog=s=>s.pref===1||(s.pref===0&&s.x>.56);
 export const offset=s=>!s.bridge?0:s.flight?.side?
@@ -378,7 +415,7 @@ export function footing(s){
  if(inDen(s))return s.den.id===1?'cave':'wood';
  if(high(s))return 'bark';
  if(s.mode==='roof'||s.mode==='link'||Math.abs(s.z-OVER)<HALF_DECK)return 'wood';
- if(s.sky.rain>.18||s.z>=WATER-2&&s.z<BANK+2)return 'mud';
+ if(s.sky.rain>.18||!s.homeRun&&s.z>=WATER-2&&s.z<BANK+2)return 'mud';
  return Math.abs(s.x)>.87?'leaves':'earth'
 }
 function contacts(s,advance){
@@ -403,6 +440,13 @@ function createBase(){
    vx:0,vz:0,yaw:0,spin:0,reverse:0,drive:0,rest:1,gait:.5,steer:0}
 }
 export function create(save=null){
+ if(save?.homeWalk){
+   const {homeWalk:p,...main}=save,run=create(main);
+   if(!Number.isFinite(p.z)||p.z<0||p.z>=HOME_LENGTH||!Number.isFinite(p.x)||Math.abs(p.x)>HOME_LIMIT)return run;
+   const yaw=Number.isFinite(p.yaw)?p.yaw:0;
+   return Object.assign(aroundHome(run),{x:p.x,z:p.z,yaw,dx:Math.sin(yaw),dz:Math.cos(yaw),
+     reverse:+(Math.cos(yaw)<-.2),homeDistance:Number.isFinite(p.distance)?p.distance%HOME_LENGTH:0})
+ }
  const s=createBase();
  if(save?.length===LEGACY_LENGTH){
    if(!Number.isFinite(save.z)||save.z<0||save.z>LEGACY_LENGTH)return s;
@@ -460,6 +504,8 @@ export function create(save=null){
  return s
 }
 export function snapshot(s){
+ if(s.homeRun)return {...snapshot(s.homeRun),album:{...s.album},paceId:s.paceId,
+   homeWalk:{z:s.z,x:s.x,yaw:s.yaw,distance:s.homeDistance}};
  const album={...s.album};
  if(s.vault?.saved)return {...s.vault.saved,found:s.found.slice()};
  if(s.transit)return {...s.transit.saved,found:s.found.slice()};
@@ -613,6 +659,12 @@ export function plan(s){
  const length=Math.hypot(s.dx,s.dz)||1,ux=s.dx/length,uz=s.dz/length;
  let range=.85+1.58*run+(2.49-.55*run)*pressure;
  let lift=.32+.32*run+.68*pressure;
+ if(s.homeRun){
+   if(ux)range=Math.min(range,Math.max(0,(Math.sign(ux)*HOME_LIMIT-s.x)/ux));
+   const toX=clamp(s.x+ux*range,-HOME_LIMIT,HOME_LIMIT);
+   const toZ=s.z+range*uz*HOME_RADIUS/(HOME_RADIUS-(s.x+toX)/2);
+   return {x:s.x,z:s.z,toX,toZ,range,lift,duration:Math.sqrt(8*lift/14.2),t:0}
+ }
  const direct=directed(s,ux,uz,range,run,pressure);
  if(direct)return direct;
  const step=obstacle(s);
@@ -799,6 +851,7 @@ function coverGates(s,ox,oz,emit){
 // A tap on an object plans a short approach in trail coordinates. Manual
 // steering always takes priority. Targets cannot teleport across split paths.
 export function pointTo(s,obj,emit){
+ if(s.homeRun)return false;
  if(!obj||s.mode!=='walk'||s.bound||s.charging||s.status!=='play'||s.bridge||!onPath(s,obj))return false;
  if(Math.abs(obj.z-s.z)>10.25||(obj.z-s.z)*(s.reverse>.5?-1:1)<-1.6||
     (!s.side&&((s.z<FORK&&obj.z>=FORK)||(s.z>JOIN&&obj.z<=JOIN))))return false;
@@ -1131,6 +1184,7 @@ function fork(s,dir,emit){
 }
 // The automatic low pose never toggles the player's sneak speed or save flag.
 function posture(s){
+ if(s.homeRun)return s.duck||s.charging?1:.78*smooth(s.plant/.16);
  if(s.duck||s.charging)return 1;
  if(s.bound||s.vault)return 0;
  if(inDen(s)){
@@ -1198,7 +1252,7 @@ function move(s,dt,i,emit){
      ax=clamp((x-s.x)*1.55,-.84,.84)
    }
    if(s.bridge&&s.z>=BANK&&Math.abs(ax)<.32)ax=clamp(-s.x*1.8,-1,1);
-   if(s.z>WATER+2.35&&s.z<BANK&&!s.bridge&&Math.abs(ax)<.11&&s.x>.8)ax=-.26;
+   if(!s.homeRun&&s.z>WATER+2.35&&s.z<BANK&&!s.bridge&&Math.abs(ax)<.11&&s.x>.8)ax=-.26;
    if(s.align){
      const m=s.align;
      if(!s.intent&&(m.dir*az<-.1||Math.abs(ax)>.35))s.align=null;
@@ -1235,13 +1289,26 @@ function move(s,dt,i,emit){
      enter(s,b.opening,emit,b);return
    }
    if(b.oak&&b.t===1){grabBark(s,b.oak,b.rise,emit);return}
+ }else if(s.homeRun){
+   s.x=clamp(s.x+s.vx*dt,-HOME_LIMIT,HOME_LIMIT);
+   s.z+=s.vz*dt*HOME_RADIUS/(HOME_RADIUS-(oldX+s.x)/2)
  }else{
    s.x=clamp(s.x+s.vx*dt,-2.35,s.z>=WATER&&!s.bridge&&s.z<BANK?1.4:2.35);
    s.z=clamp(s.z+s.vz*dt,0,LENGTH)
  }
- if(!s.bound?.opening&&!s.bound?.oak&&coverGates(s,oldX,prev,emit))return;
+ if(!s.homeRun&&!s.bound?.opening&&!s.bound?.oak&&coverGates(s,oldX,prev,emit))return;
  if(s.bound?.t===1){
    s.h=s.vy=0;s.plant=.16;s.gait=.32;s.crouch=Math.max(s.crouch,.78);s.bound=null;emit('land')
+ }
+ if(s.homeRun){
+   const dz=homeGap(s.z,prev);
+   s.z=wrapHome(s.z);
+   const d=Math.hypot(s.x-oldX,dz*(1-(oldX+s.x)/(2*HOME_RADIUS)));
+   s.walk+=d;s.speed=d/dt;s.homeDistance+=dz;
+   if(Math.abs(s.homeDistance)>=HOME_LENGTH){
+     s.homeDistance%=HOME_LENGTH;emit('homeLap')
+   }
+   return
  }
  for(const t of trees){
    if(!onPath(s,t)||s.bound?.oak===t)continue;
@@ -1329,7 +1396,7 @@ export function step(s,dt,i,emit){
  // Lean the upper body into the turn while the pads stay planted. A
  // critically damped response suppresses the kick of a rapid reversal.
  const aimLean=s.mode==='walk'&&!s.bound&&!s.charging?
-   clamp(s.spin*s.speed*.06,-1,1):0;
+   clamp((s.spin+(s.homeRun?s.vz/(HOME_RADIUS-s.x):0))*s.speed*.06,-1,1):0;
  s.bankRate+=((aimLean-s.bank)*277-32*s.bankRate)*dt;
  s.bank=clamp(s.bank+s.bankRate*dt,-1,1);
  const coil=s.charging?.51+.42*smooth(s.charge/CHARGE):0;

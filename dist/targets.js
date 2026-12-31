@@ -1,7 +1,7 @@
 import * as T from './trail.js';
 import {seatOf} from './cabinet.js';
 import {project} from './follow.js';
-import {track,base,limb,threshold,airPoint} from './forest.js';
+import {track,homeTrack,base,limb,threshold,airPoint} from './forest.js';
 import {add,U,distance} from './mesh.js';
 
 const {max,min,abs}=Math;
@@ -12,7 +12,7 @@ export function targets(s,frame,w,h,nearby){
  const point=p=>project(frame,p,w,h);
  function offer(p,item,label='',r=25,priority=1,pin=false){
    const q=point(p);
-   if(!q||q.depth>16)return;
+   if(!q||q.depth>(item.kind==='nest'?22:16))return;
    const width=label?max(23,label.length*3.8+14):r;
    const x=pin?T.clamp(q.x,width+9,w-width-9):q.x;
    const y=pin?T.clamp(q.y,.223*h,.718*h):q.y;
@@ -31,12 +31,19 @@ export function targets(s,frame,w,h,nearby){
  }
  if(frame.room){
    if(!s.nap&&!s.exhibit&&!s.portrait){
-     for(const item of T.collection(s))offer(add(seatOf(item),U,.097),item,'',25,1)
+     for(const item of T.collection(s))offer(add(seatOf(item,frame.hearth),U,.097),item,'',25,1)
    }
    if(!s.nap&&!s.exhibit)offerSammy(0);
    return list
  }
  if(s.mode==='digging'||s.mode==='swing'||s.transit||s.vault||s.bound)return list;
+ if(s.homeRun){
+   if(!s.charging){
+     if(abs(T.homeGap(s.z,T.HOME_GATE))<5.4)offer(threshold,{kind:'nest'},'Kobel',32,6);
+     offerSammy(7)
+   }
+   return list
+ }
  if(T.high(s)){
    const k=T.readyBranch(s),other=T.partner(s.tree);
    const onBranch=k>=0&&s.perch>.75;
@@ -195,7 +202,8 @@ export function marks(ctx,frame,w,h,items,s){
    ctx.fillStyle=tint;ctx.strokeStyle=tint;ctx.lineWidth=2;
    for(let j=1;j<=16;j++){
      const t=j/16;
-     const p=track(b.z+(b.toZ-b.z)*t,b.x+(b.toX-b.x)*t,s.side,(b.rise||0)*t+4*b.lift*t*(1-t));
+     const z=b.z+(b.toZ-b.z)*t,x=b.x+(b.toX-b.x)*t,height=(b.rise||0)*t+4*b.lift*t*(1-t);
+     const p=s.homeRun?homeTrack(z,x,height+.043):track(z,x,s.side,height);
      const q=project(frame,p,w,h);
      if(!q)continue;
      ctx.beginPath();

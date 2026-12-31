@@ -37,7 +37,7 @@ test('All 384 locomotion poses and 22 sequences of 32 frames fit in their textur
 
 test('Only Level 0 remains. Existing saves are isolated',async()=>{
  const html=await file('index.html');
- assert.match(html,/<title>Sammy Waldlauf V09<\/title>/);
+ assert.match(html,/<title>Sammy Waldlauf V10<\/title>/);
  assert.doesNotMatch(html,/level[123]|id="(?:pace|duck|skills|groom|toMap)"|\.\.\//);
  for(const id of ['drop','leap','branch','power','model'])assert.match(html,new RegExp('id="'+id+'"'));
  for(const name of ['cover.webp','props.webp','woodland.webp','dens.webp','sammy.js','water.wav','canopy.webp','brook.webp','bark.webp','cascade.webp']){
@@ -239,7 +239,7 @@ test('Controller responds to the new gestures and keys, cancels held jumps and c
  const a=await boot(),{s,el,frames,press,touch,lift,handlers}=a;
  const tap=(id,pid=1)=>{touch(id,2,2,pid);lift(id,pid)};
  const key=k=>{press(k);press(k,false)};
- assert.ok(el('drop').hidden);
+ assert.equal(el('drop').hidden,false);assert.equal(el('dropText').textContent,'Rundweg');
  el('pause').onclick();assert.equal(el('viewOptions').hidden,false);
  el('distance').onclick();el('overlay').onclick();
  assert.equal(el('stage').dataset.quiet,'true');
@@ -465,7 +465,27 @@ test('Controller responds to the new gestures and keys, cancels held jumps and c
  const delayed=await boot({menu:true,ready:new Promise(ok=>release=ok)});
  delayed.el('menuNest').onclick();delayed.frames(2);
  assert.match(delayed.el('start').textContent,/Zuhause lädt/);
- release();await Promise.resolve();delayed.frames(2);assert.equal(delayed.s.mode,'nest')
+ release();await Promise.resolve();delayed.frames(2);assert.equal(delayed.s.mode,'nest');
+ // On a device without WebGL, every entrance must also lead to the
+ // loop and the forest action must restore the suspended play session.
+ mem.removeItem(Trail.SAVE);mem.removeItem(Trail.NEST);
+ const visit=await boot(),original=visit.s;
+ visit.el('supply').onclick();visit.frames(3);assert.equal(visit.el('porch').hidden,false);
+ visit.el('porch').onclick();visit.frames(3);
+ assert.ok(visit.s.outside&&!visit.el('circuit').hidden);
+ visit.el('circuit').onclick();visit.frames(3);
+ assert.equal(visit.s.homeRun,original);assert.equal(visit.el('what').textContent,'Zum Wald');
+ assert.equal(visit.el('dropText').textContent,'Hinein');
+ visit.press('KeyW');visit.frames(218);visit.press('KeyW',false);visit.frames(16);
+ assert.ok(visit.s.walk>8);assert.ok(Trail.load(mem).homeWalk);
+ visit.press('KeyE');visit.press('KeyE',false);visit.frames(4);
+ assert.equal(visit.s,original);assert.ok(!Trail.load(mem).homeWalk);
+ visit.touch('drop',15,30);visit.lift('drop');visit.frames(2);
+ assert.equal(visit.s.homeRun,original);
+ visit.touch('act',20,10);visit.lift('act');visit.frames(2);
+ assert.equal(visit.s,original);
+ visit.press('KeyD');visit.frames(90);visit.press('KeyD',false);visit.frames(3);
+ assert.equal(visit.s.homeRun,original)
 });
 
 test('The shoreline and log are both continuous walking routes, including the opposite bank',()=>{
@@ -512,7 +532,7 @@ test('Crown and lower branch touch targets track all portrait sizes, new poses u
  const {sheets:base,frames:ordinary}=await import('../dist/sammy.js');
  const {sheets:extra,frames:more,clip}=await import('../dist/atlas.js');
  const {sheets:closeSheets,frames:closeFrames}=await import('../dist/jump-poses.js');
- const {sheets:turnSheets,frames:turnFrames,near:nearFrames}=await import('../dist/turn.js');
+ const {sheets:turnSheets,frames:turnFrames,near:nearFrames,hearth:hearthFrames}=await import('../dist/turn.js');
  const code=(await file('scene.js')).replace(/^import .*$/gm,'').replace('export const Scene','globalThis.Scene');
  const size=new Map([...base,...extra,...closeSheets,...turnSheets].map(([name,w,h])=>[name,[w,h]]));
  let rendered=0,poses=0;
@@ -544,7 +564,7 @@ test('Crown and lower branch touch targets track all portrait sizes, new poses u
  }
  const screen=canvas(),map=canvas();
  let resize;
- const env={...Trail,...Lens,...Glade,mapView,ordinary,more,base,extra,clip,closeSheets,closeFrames,turnSheets,turnFrames,nearFrames,Image:Picture,matchMedia:()=>({matches:false}),
+ const env={...Trail,...Lens,...Glade,mapView,ordinary,more,base,extra,clip,closeSheets,closeFrames,turnSheets,turnFrames,nearFrames,hearthFrames,Image:Picture,matchMedia:()=>({matches:false}),
    document:{getElementById:id=>id==='game'?screen:map,createElement:canvas},
    innerWidth:960,innerHeight:540,devicePixelRatio:1,addEventListener:(k,cb)=>{if(k==='resize')resize=cb}};
  runInNewContext(code,env);const scene=env.Scene;await scene.ready;
@@ -556,6 +576,18 @@ test('Crown and lower branch touch targets track all portrait sizes, new poses u
    scene.reset();scene.draw(f.s,0)
  }
  const awake=Trail.visitor(Trail.create());
+ const homeRoute=Trail.aroundHome(Trail.create());
+ for(let i=0;i<16;i++){
+   homeRoute.z=Trail.HOME_LENGTH*i/16;
+   scene.draw(homeRoute,homeRoute.time)
+ }
+ awake.outside=true;scene.draw(awake,0);awake.outside=false;
+ awake.album.items=1023;scene.draw(awake,0);
+ for(const item of Trail.curios){
+   const slot=Trail.shelf(item,960/540);
+   assert.equal(scene.pick(slot.x*960,slot.y*540-18),item)
+ }
+ awake.album.items=0;
  for(const id of Object.keys(Trail.reactions)){
    awake.groom=Trail.GROOM-.75;awake.gesture={id,side:1};
    poses=0;scene.draw(awake,0);assert.ok(poses>0,id)

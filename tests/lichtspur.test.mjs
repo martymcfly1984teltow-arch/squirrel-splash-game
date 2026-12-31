@@ -98,8 +98,8 @@ test('Ten shelf positions, sleeping and rotating specimens use separate interact
    assert.equal(points.filter(p=>p.item.kind==='curio').length,10);
    assert.ok(points.some(p=>p.item.kind==='sammy'));
    for(const o of T.curios){
-     const q=project(f,add(seatOf(o),U,.097),w,h);
-     assert.ok(q.x>=0&&q.x<w&&q.y>h*.27&&q.y<h*.72);
+     const q=project(f,add(seatOf(o,w/h),U,.097),w,h);
+     assert.ok(q.x>=0&&q.x<w&&q.y>h*.19&&q.y<h*.55);
      assert.equal(hit(points,q.x,q.y)?.item,o)
    }
    pet.nap=.01;assert.deepEqual(targets(pet,f,w,h,[]),[]);pet.nap=0

@@ -94,7 +94,7 @@ function patch(m,s,frame,o,done,detail,hands){
 export function moving(m,s,frame,detail=true,effects=[]){
  const pick=[],p=frame.body.origin,time=s.time;
  const shade=frame.joints=s.exhibit?null:new Float32Array(27);
- const animal=()=>sammy(m,s,frame.body,detail,shade);
+ const animal=()=>sammy(m,frame.hearth?{...s,atHearth:true}:s,frame.body,detail,shade);
  if(frame.porch){
    doorPanel(m,homeTree,s.entering?s.doorTime:0);
    animal();
@@ -108,6 +108,7 @@ export function moving(m,s,frame,detail=true,effects=[]){
  }
  if(distance(p,homeTree.door)<18)doorPanel(m,homeTree,0);
  const hands=animal();
+ if(s.homeRun)return pick;
  discoveries(m,s,frame,pick);
  outdoors(m,s,frame,detail,pick);
  for(const o of T.finds){

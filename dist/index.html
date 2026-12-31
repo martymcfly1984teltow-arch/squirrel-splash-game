@@ -4,17 +4,17 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,user-scalable=no">
 <meta name="theme-color" content="#13261b">
-<title>Sammy Waldlauf V09</title>
+<title>Sammy Waldlauf V10</title>
 <meta name="description" content="Entdecke mit Sammy die wilden Pfade, spring von Ast zu Ast und finde alle zehn Waldschätze.">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
-<meta name="apple-mobile-web-app-title" content="Sammy V09">
-<meta property="og:title" content="Sammy Waldlauf V09">
-<meta property="og:image" content="https://sammy-waldlauf.enthusiastichelix.chatgpt.site/icons/sammy-v09-512.png">
+<meta name="apple-mobile-web-app-title" content="Sammy V10">
+<meta property="og:title" content="Sammy Waldlauf V10">
+<meta property="og:image" content="https://sammy-waldlauf.enthusiastichelix.chatgpt.site/icons/sammy-v10-512.png">
 <link rel="manifest" href="./manifest.webmanifest">
-<link rel="apple-touch-icon" sizes="180x180" href="./icons/sammy-v09-180.png">
-<link rel="icon" type="image/png" sizes="32x32" href="./icons/sammy-v09-32.png">
+<link rel="apple-touch-icon" sizes="180x180" href="./icons/sammy-v10-180.png">
+<link rel="icon" type="image/png" sizes="32x32" href="./icons/sammy-v10-32.png">
 <link rel="preload" href="cover.webp" as="image">
 <link rel="stylesheet" href="trail.css">
 <link rel="stylesheet" href="./portrait-mode.css">
@@ -40,7 +40,7 @@
 </defs></svg>
 <main id="stage" data-state="title">
   <div id="cover"></div>
-  <canvas id="game" aria-label="Wilde Pfade mit zwei Waldschleifen, Kletterbäumen, einem Teich, zwei Baumhöhlen mit begehbaren Dächern und fünf Moosstufen. Mit der Taste Zuhause gelangst du zu Sammys Kobel. Tippe Sammy auf dem Weg, im Kobel oder auf einem Ast an, um ihn zu überraschen."></canvas>
+  <canvas id="game" aria-label="Wilde Pfade mit einem Rundweg um Sammys Zuhause, zwei Waldschleifen, Kletterbäumen, einem Teich, zwei Baumhöhlen mit begehbaren Dächern und fünf Moosstufen. Mit der Taste Zuhause gelangst du zu Sammys Kobel. Tippe Sammy auf dem Weg, im Kobel oder auf einem Ast an, um ihn zu überraschen."></canvas>
   <div id="title">
     <h1>Sammy <em><svg aria-hidden="true"><use href="#frond"/></svg>Waldlauf<svg aria-hidden="true"><use href="#frond"/></svg></em></h1>
     <div class="actions">
@@ -53,7 +53,7 @@
       </div>
     </div>
   </div>
-  <span id="version" aria-label="Version 09">V09</span>
+  <span id="version" aria-label="Version 10">V10</span>
   <button id="menuNest" type="button" title="Sammys Zuhause öffnen (H)"><svg aria-hidden="true"><use href="#oakHome"/></svg>Zuhause</button>
   <div id="tools">
     <button id="sound" class="circle" aria-label="Ton einschalten" title="Ton einschalten"><svg><use href="#mute"/></svg></button>
@@ -93,6 +93,10 @@
       <div id="nestNav">
         <button id="album" class="viewChoice">Sammlung</button>
         <button id="porch" class="viewChoice" hidden>Vor die Tür</button>
+        <button id="circuit" class="viewChoice" hidden>
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20 9a8.6 8.6 0 1 0 .4 5M20 4v5h-5"/></svg>
+          Rundweg
+        </button>
         <button id="zoomSammy" class="viewChoice" aria-pressed="false" hidden>Nahansicht</button>
       </div>
       <div id="nightButtons">

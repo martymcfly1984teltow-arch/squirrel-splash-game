@@ -51,6 +51,11 @@ function frame(index,family){
  let yaw=index%40*TAU/40,pitch=0;
  if(family==='leap'){
    ({yaw,pitch}=leap(s,pose,index))
+ }else if(family==='hearth'){
+   Object.assign(s,visitor(base),{atHearth:true,time:1.55+index*.17});
+   pose.blink=index===6?1:0;
+   if(index>6)s.sleep=(index-6)/5;
+   yaw=PI-.53-.043*sin(index*.88)-.35*s.sleep
  }else if(family==='portrait'||family==='detail'){
    Object.assign(s,visitor(base),{portrait:true,time:1.65});
    if(family==='detail'){
@@ -102,11 +107,11 @@ function frame(index,family){
  return mesh
 }
 function pack(family,count,unit=96){
- const near=family==='detail',portrait=family==='portrait'||near;
+ const near=family==='detail',portrait=family==='portrait'||family==='hearth'||near;
  const cx=near?Math.ceil(1.59*unit):2*unit,cy=near?Math.ceil(1.38*unit):2*unit;
  const w=2*cx,h=near?Math.ceil(unit*1.6):2*cy;
  const {draw,pixels}=raster({width:w,height:h,cx,cy,size:unit,portrait},2);
- const frames=[],sheets=[],prefix=family==='fast'?'wild-run':near?'focus':portrait?'turn':family==='leap'?'leap':'motion';
+ const frames=[],sheets=[],prefix=family==='hearth'?'hearth':family==='fast'?'wild-run':near?'focus':portrait?'turn':family==='leap'?'leap':'motion';
  const width=portrait?1950:1370,limit=portrait?1920:1440;
  const data=new Uint8ClampedArray(width*limit*4);
  let x=2,y=2,line=0;
@@ -120,7 +125,7 @@ function pack(family,count,unit=96){
    if(encoded.length>=800000)throw Error('Oversized page '+prefix+' '+sheets.length);
    // A change in one pose can repack an entire page. Never let a browser
    // use the previous pixels at the new frame coordinates.
-   const tag=portrait?'':'-'+createHash('sha256').update(encoded).digest('hex').slice(0,12);
+   const tag='-'+createHash('sha256').update(encoded).digest('hex').slice(0,12);
    const key=prefix+'-'+sheets.length+tag+'.webp';
    writeFileSync('dist/'+key,encoded);sheets.push([key,width,height]);
    console.log(key,frames.length,encoded.length);
@@ -154,9 +159,10 @@ function pack(family,count,unit=96){
  return 'export const sheets='+JSON.stringify(sheets)+';\nexport const frames=[\n'+frames.map(row=>JSON.stringify(row)).join(',\n')+'\n];\n'
 }
 if(!process.argv[2]||process.argv[2]==='portrait'){
- const turn=pack('portrait',64,376),focus=pack('detail',3,680);
+ const turn=pack('portrait',64,376),focus=pack('detail',3,680),home=pack('hearth',12,400);
  const near=focus.frames.map(([page,...rest])=>[page+turn.sheets.length,...rest]);
- const data={sheets:[...turn.sheets,...focus.sheets],frames:turn.frames,near};
+ const hearth=home.frames.map(([page,...rest])=>[page+turn.sheets.length+focus.sheets.length,...rest]);
+ const data={sheets:[...turn.sheets,...focus.sheets,...home.sheets],frames:turn.frames,near,hearth};
  writeFileSync('dist/turn.js',Object.entries(data).map(([k,value])=>'export const '+k+'=[\n'+
    value.map(r=>JSON.stringify(r)).join(',\n')+'\n];\n').join(''))
 }

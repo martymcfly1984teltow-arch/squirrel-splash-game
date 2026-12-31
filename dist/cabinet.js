@@ -1,12 +1,29 @@
 import {MAT as M,X,U,Z,TAU,random,unit,cross,sub,add,times,mix,rgb} from './mesh.js';
 import {curios,owns,stock} from './seasons.js';
+import {hearthView,shelf} from './hearth.js';
 
 const {cos,sin}=Math;
-// Each object uses the same model on the trail and on the two natural
-// shelves. Coordinates are in metres, with Y pointing up from the base.
-export function seatOf(o){
+// The rotating display retains its wraparound cabinet. In the main
+// room the three shelves and their items meet in projection at z=-.6.
+export function seatOf(o,aspect){
+ if(aspect){
+   const {eye,span}=hearthView(aspect),{x,y}=shelf(o,aspect);
+   const h=span*(eye[2]+.6)/eye[2];
+   return [eye[0]+(x-.5)*h*aspect,eye[1]+(.5-y)*h,-.6]
+ }
  const slot=o.id%5;
  return [(o.id<5?-.84:.84)+(slot%2-.5)*.244,.368+Math.floor(slot/2)*.413,-.457]
+}
+export function hearth(m,s,aspect){
+ const {left,top,width,height,span,eye}=hearthView(aspect);
+ m.grid(1,1,(u,v)=>m.vertex([u*2-1,1-v*2,0],Z,0xffffff,(u-left)/width,(v-top)/height,M.room));
+ for(const o of curios)if(owns(s,o)){
+   const seat=seatOf(o,aspect);
+   const k=shelf(o,aspect).size*aspect*span*(eye[2]+.6)/eye[2];
+   m.ell(seat,[.15*k,.011*k,.091*k],0x64320c,M.wood,10);
+   miniature(m,o,seat,k,X,Z,true)
+ }
+ return m
 }
 export function miniature(m,o,base,scale=1,x=X,f=Z,inspect=false){
  const p=(a,b,c)=>add(add(add(base,x,a*scale),U,b*scale),f,c*scale);

@@ -150,7 +150,7 @@ test('The complete 3D course, articulated animal and live camera use finite inde
  }
 });
 
-test('The WebGL adapter binds all nine textures and draws indexed 3D geometry with a depth buffer',()=>{
+test('The WebGL adapter binds the forest and hearth textures and draws indexed 3D geometry with a depth buffer',()=>{
  let depth=false,draws=0,images=0;
  const gl=new Proxy({
    DEPTH_TEST:2929,enable:k=>{depth=k===2929},texImage2D(){images++},
@@ -158,7 +158,7 @@ test('The WebGL adapter binds all nine textures and draws indexed 3D geometry wi
  },{get:(o,k)=>o[k]??(()=>true)});
  const render=renderer(gl,textures),s=T.create(),f=camera(s,.5),m=new Mesh();
  moving(m,s,f);render(f,m);
- assert.ok(depth);assert.equal(images,9);assert.ok(draws>4)
+ assert.ok(depth);assert.equal(images,10);assert.ok(draws>4)
 });
 
 test('The actual level entry mounts the WebGL canvas behind the touch surface and loads only local 3D textures',async t=>{

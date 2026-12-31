@@ -141,7 +141,7 @@ function borders(m,z0){
    if(abs(z-T.OVER)<T.HALF_DECK+.2||side>0&&z>T.WATER-.55&&z<T.MERGE||T.dens.some(o=>z>o.z&&z<o.end))continue;
    const lane=side*(1.46+.47*r());
    const p=track(z,lane,side,-.027);
-   if(clearings.some(o=>distance(p,o)<.78))continue;
+   if(clearings.some(o=>distance(p,o)<.78)||byHome(p))continue;
    blossom(m,p,.28+r()*.27,r)
  }
 }
@@ -153,7 +153,7 @@ function verge(m,z0){
    const z=z0+.9375*(i+.22+.55*r());
    if(z>T.LENGTH-5.5||abs(z-T.OVER)<T.HALF_DECK+.2||side>0&&z>T.WATER-.55&&z<T.MERGE||T.dens.some(o=>z>o.z-.4&&z<o.end+.4))continue;
    const p=track(z,side*(1.19+.57*r()),side,-.028);
-   if(clearings.some(o=>distance(p,o)<.73))continue;
+   if(clearings.some(o=>distance(p,o)<.73)||byHome(p))continue;
    if(i===2||i===6&&r()<.32){
      const phase=r()*TAU,size=.37+.21*r();
      for(let j=0;j<5;j++){
@@ -267,6 +267,12 @@ function roads(m,z0,z1,r){
    if(z>=T.BANK&&z<T.MERGE&&x>1.69)lift=min(lift,-.13);
    if(i===0||i===36)lift=bridge?-.39:-4.3;
    const p=track(z,x,0,lift),f=along(z);
+   if(x>1.3&&byHome(p,1.35)){
+     // Sink the old verge into the clearing. Preserve both the last
+     // moss ledge and the playable shoulder of the approach.
+     const blend=T.smooth((x-1.3)/1.44)*T.smooth((8.52-homeDistance(p))/1.32);
+     p[1]=min(p[1],p[1]*(1-blend)-.063*blend)
+   }
    const slope=(T.elevation(z+.17)-T.elevation(z-.17))/.34;
    const n=unit(add(U,f,-slope));
    const uv=.5+Math.sign(x)*T.clamp(lane/4.2,-.475,.475);
@@ -279,19 +285,21 @@ function roads(m,z0,z1,r){
      if(z>T.WATER-.5&&z<T.MERGE&&x>1.26||abs(z-T.OVER)<T.HALF_DECK+.2)continue;
      let p=track(z,x,0,-.021+.16*T.smooth((lane-1.77)/1.53));
      if(clearings.some(o=>distance(p,o)<1.14))p=track(z,x+side*1.21,0,.085);
-     tuft(m,p,.12+r()*.34,r);
-     if(j%8===0)fern(m,p,.19+r()*.78,r);
-     if(j%11===2)rock(m,p,r()*.31+.09,r);
-     if(j%29===3)mushroom(m,p,.14+r()*.27,0xd86024)
+     const mesh=byHome(p)?spare.clear():m;
+     tuft(mesh,p,.12+r()*.34,r);
+     if(j%8===0)fern(mesh,p,.19+r()*.78,r);
+     if(j%11===2)rock(mesh,p,r()*.31+.09,r);
+     if(j%29===3)mushroom(mesh,p,.14+r()*.27,0xd86024)
    }
    for(let j=0;j<(z1-z0)*1.4;j++){
      const z=z0+(j+r())/1.4;
      if(abs(z-T.OVER)<T.HALF_DECK+.2||side===1&&z>T.WATER-2&&z<T.MERGE)continue;
      const p=track(z,side*(3+r()*2.38+T.split(z)),0,.04);
-     if(j%3===0)rock(m,p,.39+r()*.66,r);
-     if(j%2)m.card(p,2,1.43,r()*PI,[626,685,625,454],M.leaves,0x879a65);
-     if(j%4===0)wildTree(m,p,.22+r()*.55,8.35+r()*5.13,r);
-     if(j%4===1)fern(m,p,1+r(),r)
+     const mesh=byHome(p,1.48)?spare.clear():m;
+     if(j%3===0)rock(mesh,p,.39+r()*.66,r);
+     if(j%2)mesh.card(p,2,1.43,r()*PI,[626,685,625,454],M.leaves,0x879a65);
+     if(j%4===0)wildTree(mesh,p,.22+r()*.55,8.35+r()*5.13,r);
+     if(j%4===1)fern(mesh,p,1+r(),r)
    }
  }
  for(let j=0;j<(z1-z0)*12;j++){
@@ -813,13 +821,74 @@ function crossings(m,r){
    m.tube([add(p,across(h.z),-.94),p,add(p,across(h.z),.94)],[h.h*.51,h.h*.53,h.h*.46],0xffcc98,M.bark,10)
  }
 }
-// The old oak stands beyond the verge on the last bend. Its opening is
-// not a third obstacle on the path through the two fallen trunks.
-const oldOakZ=T.LENGTH-.2;
-const front=unit(add(times(along(oldOakZ),-.88),across(oldOakZ),-.53));
-const oldOakRoot=track(oldOakZ,3.54);
+// The home tree is the centre of its own level clearing. A scratch mesh
+// consumes the original verge seeds without publishing plants in the road.
+const spare=new Mesh(),oldOakZ=T.LENGTH;
+export function homeTrack(z,x=0,height=0){
+ const pt=T.homePoint(z,x);
+ return [pt.x,height,pt.y]
+}
+const oldOakRoot=homeTrack(0,T.HOME_RADIUS);
+const front=unit(sub(homeTrack(T.HOME_GATE),oldOakRoot));
+const homeDistance=p=>Math.hypot(p[0]-oldOakRoot[0],p[2]-oldOakRoot[2]);
+const byHome=(p,pad=0)=>homeDistance(p)<T.HOME_RADIUS+T.HOME_WIDTH/2+pad;
 export const homeTree=makeOakFrame(oldOakRoot,front);
 export const threshold=homeTree.door;
+function courtyard(m){
+ const r=random(12742),R=T.HOME_RADIUS,edge=T.HOME_WIDTH/2;
+ // A continuous band of path, dappled moss at both edges and skirts
+ // under the outer woodland. UVs meet at the forest junction.
+ m.grid(88,16,(u,v)=>{
+   const z=T.HOME_LENGTH*u,x=3.2-v*6.4,p=homeTrack(z,x);
+   const fringe=T.smooth((abs(x)-edge+.48)/.93);
+   const join=T.smooth((abs(T.homeGap(z,0))-1.3)/2.18);
+   const height=fringe*(.14+.078*sin(2*z+x)+.093*sin(4*z-x));
+   p[1]=.021+height*(x<0?join:1)-T.smooth((abs(x)-2.96)/.24)*.22;
+   m.vertex(p,U,mix([1.13,1.1,1.02],[.64,.79,.43],fringe*(x<0?join:1)),
+     T.clamp(.5-x/(edge*2.35),.02,.98),u*7,M.trail)
+ });
+ m.grid(48,6,(u,v)=>{
+   const z=T.HOME_LENGTH*u,d=.1+v*13.8,gap=Math.abs(T.homeGap(z,0));
+   const h=-.062+.32*sin(4*u*TAU+2*v)*T.smooth((d-7.5)/2)-2*T.smooth((d-11)/2.88);
+   const p=homeTrack(z,R-d,h-(1-T.smooth((gap-2)/2))*T.smooth((d-7)/3)*2);
+   m.vertex(p,U,0x90a562,p[0]*.37,p[2]*.37,M.moss)
+ });
+ for(let j=0;j<90;j++){
+   const z=j*T.HOME_LENGTH/90,inside=j%3===0;
+   if(inside?abs(T.homeGap(z,T.HOME_GATE))<2.6:
+     abs(T.homeGap(z,0))<3.96||T.homeBranch({z}))continue;
+   const p=homeTrack(z,(inside?1:-1)*(2.33+r()*.37),.038);
+   fern(m,p,.39+r()*.49,r);
+   if(j%2)rock(m,p,.19+r()*.23,r);
+   if(j%7===0)mushroom(m,add(p,U,.11),.26,0xcc6c32);
+   if(j%4===2)tuft(m,p,.47,r)
+ }
+ for(let j=0;j<18;j++){
+   const z=(j+.21)*T.HOME_LENGTH/18;
+   if(abs(T.homeGap(z,0))<4.96)continue;
+   const p=homeTrack(z,-5.7-r()*1.84,-.63);
+   const q=add(p,[r()-.5,8+r()*4,r()-.5]);
+   m.tube([p,add(p,U,1.91),mix(p,q,.64),q],[.78,.44,.33,.2],0x9a967b,M.bark,8);
+   leaves(m,q,5.48,r);leaves(m,mix(p,q,.69),3.64,r);
+   m.card(p,4.35,2.52,r()*PI,[626,685,625,454],M.leaves,0x89ab65)
+ }
+ // Closed spurs are short tracks ending at split rails. Keep the posts
+ // outside even the widest playable line of the main circuit.
+ for(const {z} of T.exits){
+   const outward=unit(sub(homeTrack(z),oldOakRoot)),side=cross(outward,U);
+   const at=(x,d,y)=>add(homeTrack(z,-d,y),side,x);
+   m.grid(8,8,(u,v)=>{
+     const p=at(2.94*(u-.5),1.85+v*3.1,.035+.28*sin(v*PI));
+     m.vertex(p,U,0xd6ceab,u,v,M.trail)
+   });
+   for(const sign of [-1,1]){
+     m.tube([at(sign,3.6,.02),at(sign*1.07,3.6,1.44)],[.124,.092],0xd89655,M.wood,8);
+     m.ell(at(sign*1.07,3.6,1.46),[.113,.119,.113],0xffcc66,M.amber,8);
+     fern(m,at(sign*1.37,3.34,.08),.86,r)
+   }
+   for(const y of [.65,1.09])m.tube([at(-1.25,3.52,y),at(1.25,3.52,y+.064)],[.107,.11],0xf1ba79,M.wood,8)
+ }
+}
 function oldOak(m){
  const r=random(1731),p=oldOakRoot;
  house(m,homeTree);
@@ -871,5 +940,6 @@ export function forest(upload){
  }
  for(const d of T.dens)section((d.z+d.end)/2,(d.end-d.z)*.5+5,m=>hollow(m,d,r),true);
  section(T.BANK,100,m=>crossings(m,r));
+ section(oldOakZ,21,courtyard);
  section(oldOakZ,14,oldOak)
 }

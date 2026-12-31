@@ -1,6 +1,7 @@
+import {interior} from './hearth.js';
 // WebGL 2, all textures are local. UV origin is at the top of the file.
 export const textures=['./assets/trail.webp','bark.webp','props.webp','./assets/trees.webp',
- 'treasures.webp','canopy.webp','./assets/forest.webp','brook.webp','./assets/sammy.jpeg'];
+ 'treasures.webp','canopy.webp','./assets/forest.webp','brook.webp','./assets/sammy.jpeg',interior];
 export const vertex=`#version 300 es
 precision highp float;
 layout(location=0) in vec3 position;
@@ -16,6 +17,7 @@ out vec2 uv;
 flat out int kind;
 void main(){
  P=position;N=normal;C=color;uv=uvType.xy;kind=int(uvType.z+.5);
+ if(kind==37){gl_Position=vec4(position.xy,.9999,1.);return;}
  if(kind==9)P+=eye;
  // The leaves outside the round window pivot at their stems. Parallax
  // comes from the actual branches between the sill and the panorama.
@@ -66,7 +68,7 @@ precision highp int;
 in vec3 P,N,C;
 in vec2 uv;
 flat in int kind;
-uniform sampler2D dirt,bark,leaves,plants,litter,horizon,forest,brook,sammyMap;
+uniform sampler2D dirt,bark,leaves,plants,litter,horizon,forest,brook,sammyMap,hearth;
 uniform vec3 eye,hero;
 uniform vec4 shadow,gate,twig,skyState;
 uniform vec3 joints[9];
@@ -150,6 +152,16 @@ vec3 portraitRoom(vec3 base){
  return mix(base,bg,smoothstep(.12,.98,portrait.z));
 }
 void main(){
+ if(kind==37){
+   vec3 room=texture(hearth,uv).rgb;
+   vec2 glow=(uv-vec2(.676,.213))*vec2(1.,1.78);
+   float night=clamp(-1.-skyState.w,0.,1.);
+   room*=mix(vec3(1.),vec3(.17,.21,.33),night);
+   room+=vec3(1.,.51,.12)*(.045+.03*sin(time*2.7)+.21*night)*exp(-45.*dot(glow,glow));
+   vec2 shade=(vec2(P.x*.5+.5,1.-uv.y)-vec2(.425,.329))*vec2(4.5,35.);
+   room*=1.-.56*exp(-dot(shade,shade));
+   outColor=vec4(room,1.);return;
+ }
  vec3 n=normalize(N),v=eye-P;
  float dist=length(v);
  v/=max(dist,.0001);
@@ -659,4 +671,4 @@ void main(){
  if(kind==14)result=albedo;
  outColor=vec4(result,1.);
 }`;
-export const samplers=['dirt','bark','leaves','plants','litter','horizon','forest','brook','sammyMap'];
+export const samplers=['dirt','bark','leaves','plants','litter','horizon','forest','brook','sammyMap','hearth'];
