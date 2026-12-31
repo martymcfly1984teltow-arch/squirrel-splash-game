@@ -1,0 +1,111 @@
+<!doctype html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,user-scalable=no">
+<meta name="theme-color" content="#172317">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<title>Sammy – Das Geheimnis des Waldes · Level 0 · Wilde Pfade · Squirrel Splash V68</title>
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Squirrel Splash">
+<link rel="manifest" href="../../../app/v68/manifest.webmanifest">
+<link rel="apple-touch-icon" sizes="180x180" href="../../../app/v68/sammy-180.png">
+<link rel="icon" href="../acorn.svg"><link rel="preload" href="cover.webp" as="image">
+<link rel="stylesheet" href="trail.css">
+<link rel="stylesheet" href="../../portrait-mode.css">
+<script src="../../portrait-mode.js"></script>
+</head>
+<body>
+<svg style="position:absolute;width:0;height:0;overflow:hidden" aria-hidden="true" xmlns="http://www.w3.org/2000/svg"><defs>
+<symbol id="speaker" viewBox="0 0 24 24"><path d="M3 9h4l5-4v14l-5-4H3zM16 8.5a5 5 0 0 1 0 7M19 5a10 10 0 0 1 0 14"/></symbol>
+<symbol id="mute" viewBox="0 0 24 24"><path d="M3 9h4l5-4v14l-5-4H3zM16 10l5 5m0-5-5 5"/></symbol>
+<symbol id="expand" viewBox="0 0 24 24"><path d="M4 9V4h5m6 0h5v5m0 6v5h-5m-6 0H4v-5"/></symbol>
+<symbol id="shrink" viewBox="0 0 24 24"><path d="M4 9h5V4m6 0v5h5m0 6h-5v5m-6 0v-5H4"/></symbol>
+<symbol id="book" viewBox="0 0 24 24"><path d="M12 6C9 4 5 4 2 5v14c3-1 7-1 10 1 3-2 7-2 10-1V5c-3-1-7-1-10 1Zm0 0v14"/></symbol>
+<symbol id="acorn" viewBox="0 0 40 40"><g transform="rotate(25 20 20)"><path d="M10 19q-1 10 10 16 11-6 10-16M8 19q-1-10 12-10t12 10ZM20 9q0-5 4-6m-9 19q0 4 3 6M12 12l5 5m1-6 6 6m2-5 3 3m-7-4-7 6m13-5-6 5"/></g></symbol>
+<symbol id="pausesym" viewBox="0 0 24 24"><path d="M8 5v14m8-14v14" stroke-width="4"/></symbol>
+<symbol id="go" viewBox="0 0 24 24"><path d="M6 4Q6 2 8 3L21 11Q22.5 12 21 13L8 21Q6 22 6 20Z" fill="currentColor" stroke="none"/></symbol>
+<symbol id="chev" viewBox="0 0 24 24"><path d="m15 5-7 7 7 7" stroke-width="3"/></symbol>
+<symbol id="jump" viewBox="0 0 24 24"><path d="m5 11 7-7 7 7M12 5v12M6 21h12" stroke-width="2.6"/></symbol>
+<symbol id="tracks" viewBox="0 0 24 24"><path d="M2 6l5.5 6L2 18M9 6l5.5 6L9 18M16 6l5.5 6L16 18" stroke-width="2.3"/></symbol>
+<symbol id="paw" viewBox="0 0 24 24"><g fill="currentColor" stroke="none"><ellipse cx="4" cy="10" rx="2.1" ry="3.1" transform="rotate(-25 4 10)"/><ellipse cx="9.3" cy="6" rx="2.2" ry="3.6"/><ellipse cx="15" cy="6" rx="2.2" ry="3.6"/><ellipse cx="20" cy="10" rx="2.1" ry="3.1" transform="rotate(25 20 10)"/><path d="M4.6 18q0-2 4.5-6.1 3-2.8 6 0 4.4 4.1 4.4 6.1c0 3-2.4 4-4.9 3a7 7 0 0 0-5.2 0c-2.4 1-4.8 0-4.8-3"/></g></symbol>
+<symbol id="bound" viewBox="0 0 24 24"><path d="M2 20h5m10 0h5M4 16c1-13 13-14 16-2m-5-3 5.3 4 1.4-6.5"/></symbol>
+</defs></svg>
+<main id="stage" data-state="title">
+  <div id="cover"></div>
+  <canvas id="game" aria-label="Wilde Pfade mit zwei Waldschleifen, Kletterbäumen, einem Teich, zwei Baumhöhlen mit begehbaren Dächern und fünf Moosstufen. Tippe Sammy auf dem Weg oder auf einem Ast an, damit er sich kratzt."></canvas>
+  <div id="title">
+    <div class="brand">Waldlauf <span></span> Level 0</div>
+    <h1>Wilde <em>Pfade</em></h1>
+    <div class="actions">
+      <p id="mission">Finde alle zehn Waldschätze und kehre zur alten Eiche zurück.</p>
+      <p id="record" hidden></p>
+      <button id="start" class="primary"><svg><use href="#go"/></svg><span>Level 0 starten</span></button>
+      <div class="subnav">
+        <button id="help" class="link"><svg><use href="#book"/></svg>Spielhilfe</button>
+        <a id="toMap" class="link" href="../../zombie.html"><svg><use href="#paw"/></svg>Sammy drehen</a>
+      </div>
+    </div>
+  </div>
+  <a id="return" href="../../" aria-label="Zum Hauptmenü"><svg viewBox="0 0 24 24"><path d="M2 11 12 3 22 11 M5 10v10h5v-6h4v6h5V10"/></svg>Hauptmenü</a>
+  <div id="tools">
+    <button id="sound" class="circle" aria-label="Ton einschalten" title="Ton einschalten"><svg><use href="#mute"/></svg></button>
+    <button id="full" class="circle" aria-label="Vollbild" title="Vollbild"><svg><use href="#expand"/></svg></button>
+    <button id="pause" class="circle" aria-label="Pause" title="Pause"><svg><use href="#pausesym"/></svg></button>
+  </div>
+  <div id="hud">
+    <button id="supply" type="button" class="chip nuts" title="Waldschätze im Kobel"><svg viewBox="0 0 32 32" width="23" height="23" aria-hidden="true"><path fill="#64d8d6" stroke="#dcfff2" stroke-width="1.5" d="M5 12 11 4H21L27 12 16 28Z"/><path fill="#c1fff4" d="M5 12H27L16 4Z"/><path fill="#219698" d="M5 12H12L16 28ZM27 12H20L16 28Z"/><path fill="#fff3ac" d="M26 0 27.1 3.9 31 5 27.1 6.1 26 10 24.9 6.1 21 5 24.9 3.9Z"/></svg><span id="score">0/10</span></button>
+    <button id="compass" aria-label="Übersichtskarte und Legende öffnen" title="Übersichtskarte"><canvas id="radar" width="720" height="342"></canvas></button>
+  </div>
+  <div id="location"><span id="treeDial" hidden aria-hidden="true"></span><span id="zone"></span></div>
+  <div id="hint" role="status" aria-live="polite"></div>
+  <div id="trailProgress" role="progressbar" aria-label="Rundweg" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0"><i></i></div>
+  <div id="touch">
+    <div id="stick" role="group" aria-label="Ziehen zum Schleichen und Klettern. Weiter ziehen zum Laufen, bis zum Rand zum Rennen. Zweimal in die Mitte tippen zum Schleichen oder Aufstehen.">
+      <svg viewBox="0 0 100 100"><path d="M43 14 50 7 57 14 M43 86 50 93 57 86 M14 43 7 50 14 57 M86 43 93 50 86 57"/></svg>
+      <span id="knob"></span>
+    </div>
+    <div id="options">
+     <button id="drop" hidden title="Hinunterspringen oder den Weg wechseln (F)"><svg viewBox="0 0 24 24"><path d="M5 5q10-2 10 11m-5-5 5 5 5-5M4 20h16"/></svg><span id="dropText">Hinunter</span><kbd>F</kbd></button>
+     <button id="branch" hidden title="Zur nächsten Asthöhe klettern (J)"><svg><use href="#tracks"/></svg><span id="branchText">Höher klettern</span><kbd>J</kbd></button>
+    </div>
+    <div id="buttons">
+     <button id="act"><svg><use id="actIcon" href="#acorn"/></svg><span id="what">Suchen</span><kbd>E</kbd></button>
+     <button id="leap" title="Springen oder zum Zielen halten (Leertaste)"><i id="power"></i><svg><use href="#jump"/></svg><span id="leapText">Springen</span><kbd>Leertaste</kbd></button>
+    </div>
+  </div>
+  <aside id="nest" hidden aria-labelledby="nestTitle">
+    <header>
+      <span class="brand" id="daylight"></span>
+      <h2 id="nestTitle">Sammys <em>Kobel</em></h2>
+      <h2 id="exhibitName" hidden></h2>
+      <p id="harvest"></p>
+    </header>
+    <footer>
+      <button id="album" class="viewChoice">Sammlung</button>
+      <div id="nightButtons">
+        <button id="sleep" class="primary">
+          <svg viewBox="0 0 24 24"><path d="M21 15A9.4 9.4 0 0 1 9 3a9.3 9.3 0 1 0 12 12Z"/><path d="M18 3v6m-3-3h6"/></svg>
+          <span id="night">Schlafen</span>
+        </button>
+        <button id="leaveNest" class="viewChoice">Zum Wald</button>
+      </div>
+      <p role="status" id="nestStatus" aria-live="polite"></p>
+    </footer>
+  </aside>
+  <div id="sheet" hidden>
+    <section role="dialog" aria-modal="true" aria-labelledby="heading">
+      <div id="overline"></div><h2 id="heading"></h2>
+      <canvas id="overview" width="720" height="342" hidden></canvas><div id="copy"></div>
+      <div id="viewOptions" hidden><button id="distance" type="button" class="viewChoice">Kamera · Folgen</button>
+      <button id="weather" class="viewChoice" type="button">Wetter</button>
+      <button id="overlay" type="button" class="viewChoice" aria-pressed="false">Anzeige · Normal</button></div>
+      <button id="visit" type="button" class="viewChoice" hidden>Sammys Kobel</button>
+      <button id="resume" class="primary">Weiter</button>
+      <button id="again" class="link">Neu starten</button>
+      <button id="home" class="link">Hauptmenü</button>
+    </section>
+  </div>
+</main>
+<script type="module" src="game.js"></script>
+</body></html>

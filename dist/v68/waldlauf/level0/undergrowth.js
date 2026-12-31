@@ -1,0 +1,222 @@
+import * as T from './trail.js';
+import {MAT as M,U,X,Z,add,sub,unit,times,cross,distance,TAU,mix,random} from './mesh.js';
+import {track,along,across} from './forest.js';
+import {miniature} from './cabinet.js';
+
+const {sin,cos,abs}=Math;
+export function discoveries(m,s,frame,pick){
+ for(const o of T.curios){
+   if(T.owns(s,o)||Math.abs(o.z-s.z)>12||T.high(s))continue;
+   const q=track(o.z,o.x,o.side,.028),f=along(o.z),x=across(o.z);
+   if(distance(q,frame.eye)>13)continue;
+   const wobble=s.time*2.7+o.id;
+   m.ell(q,[.186,.018,.129],0x3e2914,M.stone,8,x,U,f);
+   miniature(m,o,q,1.12,x,f);
+   for(let j=0;j<4;j++){
+     const a=j*TAU/4+wobble*.46;
+     const glint=add(q,[.163*cos(a),.28+.122*sin(2.4*a+s.time),.163*sin(a)]);
+     m.ell(glint,[.012,.025,.013],0xb8fffb,M.light,5)
+   }
+   pick.push([add(q,U,.172),o])
+ }
+}
+// A small group of pale guide lights moves along the path itself. It
+// never travels through a fork, the middle of the pond or a hollow wall.
+function guideLights(m,s,frame){
+ const path=T.guide(s);
+ if(!path||s.bound||s.groom||s.intent||s.charging||s.transit||s.vault||!['walk','den','water','roof','fork'].includes(s.mode))return;
+ const {dz,dx,meters,kind,item}=path;
+ const length=Math.min(5.4,meters);
+ const time=s.time;
+ for(let j=0;j<7;j++){
+   const a=(time*.36+j/7)%1;
+   const lane=a*length/Math.max(.001,meters);
+   const z=s.z+lane*dz;
+   const water=s.bridge&&z>=T.WATER&&z<T.MERGE;
+   const span=s.bridge&&z>=T.WATER&&z<=T.BANK;
+   const dk=kind==='find'&&Math.abs(item.z-z)<3;
+   const edge=dk?T.smooth(1-Math.abs(item.z-z)/3):0;
+   const x=water?T.spanX(z):s.x*(1-a)+edge*a*(s.x+dx);
+   const roof=s.mode==='roof'&&s.den&&z>=s.den.z&&z<s.den.end;
+   const lift=roof?T.roofHeight(x):span?T.bridgeY(z-T.WATER):0;
+   const p=track(z,x+.079*sin(time*2.7+j*2.4),s.side,lift+.31+.061*sin(2*time+18*a));
+   if(distance(p,frame.hero)<.44||distance(p,frame.eye)<1.17)continue;
+   const r=.024*(.17+.83*sin(Math.PI*a));
+   m.ell(p,[r,r*1.25,r],0x8fffe9,M.light,6);
+   m.ell(add(p,U,.046),[.007,.011,.007],0xffffda,M.light,4)
+ }
+}
+function pawprints(m,s){
+ for(const {at,x,z,side,paw,yaw} of s.traces){
+   const fade=1-T.smooth((s.time-at-4.2)/2.8);
+   const acrossPath=across(z),fwd=along(z);
+   const sideway=add(times(acrossPath,cos(yaw)),fwd,-sin(yaw));
+   const slope=(T.elevation(z+.17)-T.elevation(z-.17))/.34;
+   const f=unit(add(add(times(fwd,cos(yaw)),acrossPath,sin(yaw)),U,slope*cos(yaw)));
+   const up=unit(cross(sideway,f));
+   const q=add(track(z,x,side,.013-slope*sin(yaw)*paw*.119),sideway,paw*.119);
+   const dot=(p,w,d)=>m.ell(p,[w*fade,.008,d*fade],0x492f20,M.stone,6,sideway,up,f);
+   dot(q,.049,.043);
+   for(let i=0;i<4;i++){
+     const v=i-1.5;dot(add(add(q,sideway,v*.027),f,.072-.007*v*v),.012,.021)
+   }
+ }
+}
+function ripples(m,q,t,scale){
+ const last=m.n;
+ for(let j=0;j<=22;j++){
+   const a=j*TAU/22,dir=[cos(a),0,sin(a)];
+   const r=(.09+.59*t)*scale;
+   const i=m.vertex(add(q,dir,r),U,0x93d3cf,0,0,M.wing);
+   m.vertex(add(q,dir,r+.02*(1-t)*scale),U,0xbde2da,0,0,M.wing);
+   if(i!==last)m.quad(i-2,i-1,i+1,i)
+ }
+}
+function spray(m,s){
+ for(const e of s.splashes){
+   const t=(s.time-e.at)/.8,bank=T.spanX(e.z);
+   if(e.z<T.WATER+5||e.z>=T.BANK)continue;
+   // Water is 17 cm below the path at the stone edges.
+   const q=track(e.z,bank,0,-.153);
+   ripples(m,q,t,1.54);
+   for(let j=0;j<19;j++){
+     const v=t*(1.15+.39*sin(j*8)**2);
+     if(v>=1)continue;
+     const a=j*2.4,z=.31+.72*v;
+     const p=add(q,[cos(a)*z,4*v*(1-v)*(.39+.38*cos(j)**2),sin(a)*z]);
+     m.ell(p,[.012,.031,.013],j%2?0xd4f2e9:0x9ecbd6,M.gloss,5)
+   }
+ }
+}
+// Ground animals live at fixed places. A flight or hop starts before
+// contact with the player. A nearby tap can also startle them.
+const colonies=[
+ ['beetle',1.8,.61],['bird',10.34,.33],['frog',17.2,1.08],['frog',23.16,4.92],
+ ['bird',27.8,-1.47],['beetle',36.5,-.57],['bird',42,1,-1],['beetle',55,.76,-1],
+ ['bird',61,-.58,1],['frog',66.35,.96,1],['bird',83.7,-.54],['beetle',97.8,.94],
+ ['bird',106.2,-1.5],['frog',113.2,1.08],['beetle',122.6,-.64],['bird',139.4,.48],
+ ['beetle',153.47,.65],['dragonfly',18.8,2.14],['dragonfly',21.6,5.04],['dragonfly',24.3,2.16],['dragonfly',25.8,7.36]
+].map(([species,z,x,side=0],id)=>({kind:'wildlife',species,z,x,side,id}));
+function wildlife(m,s,frame,pick){
+ for(const o of colonies){
+   if(abs(o.z-s.z)>10||o.side&&o.side!==s.side)continue;
+   const {x,z,side,species}=o,t=s.time+o.id;
+   const lane=across(z),fwd=along(z);
+   const dest=track(z,x,side,.034);
+   const dir=x>0?1:-1;
+   const dist=distance(dest,frame.body.origin);
+   const disturbed=s.startled?.id===o.id?T.smooth((s.time-s.startled.at)/.36)*T.smooth((2.3-s.time+s.startled.at)/.65):0;
+   const shy=Math.max(disturbed,T.smooth((2.21-dist)/1.77));
+   let pos=dest;
+   const f=unit(add(times(lane,dir),fwd,.26)),a=cross(f,U);
+   const q=(u,v,w)=>add(add(add(pos,a,u),U,v),f,w);
+   const dot=(u,v,w,h,l,d,c,k=7,mat=0)=>m.ell(q(u,v,w),[h,l,d],c,mat,k,a,U,f);
+   if(species==='dragonfly'){
+     const dart=T.smooth((sin(t*1.65)+.62)/1.21);
+     const wing=.52*sin(t*39),lift=.64+sin(2.4*t)*.107+.71*shy;
+     pos=add(add(add(dest,lane,.46*dart),fwd,.51*sin(t*1.1)),U,lift);
+     dot(0,0,0,.026,.026,.087,0x18a5ab,8,M.gloss);
+     for(let i=0;i<6;i++)dot(0,.01,-.076-.032*i,.013,.013,.022,i%2?0x085d7f:0x50c4e5);
+     for(const side of [-1,1]){
+       dot(side*.018,0,.076,.022,.023,.021,0x115e61,7,M.gloss);
+       for(const j of [-1,1]){
+         const dir=unit(add(add(times(a,side),U,wing*j+.26),f,.21*j)),n=unit(cross(dir,f));
+         const center=add(q(0,.013,j*.031),dir,.096);
+         m.ell(center,[.099,.003,.025],0x95dce1,M.wing,7,dir,n,unit(cross(n,dir)));
+         m.ell(add(center,dir,.081),[.012,.003,.015],0x484639,M.wing,5,dir,n,f)
+       }
+     }
+   }else if(species==='bird'){
+     const hop=sin(t*3)**16,flap=sin(t*29);
+     pos=add(add(dest,f,1.46*shy+.18*sin(t*2)),U,1.93*shy+.132*hop+.063*shy*flap);
+     dot(0,.141,0,.101,.1,.196,0x4f4133,10);
+     dot(0,.125,.082,.099,.098,.127,0xea7936,10);
+     dot(0,.224,.098,.104,.11,.103,0x65492d,10);
+     dot(0,.214,.15,.082,.074,.071,0xf09948);
+     m.tube([q(0,.231,.182),q(0,.214,.284)],[.032,.002],0x291e17,0,6);
+     m.tube([q(0,.161,-.107),q(0,.195,-.352)],[.066,.021],0x47372c,0,6);
+     for(const j of [-1,1]){
+       dot(j*.079,.248,.148,.019,.018,.017,0x111016,7,M.eye);
+       const line=[q(j*.04,.108,0),q(j*.052,.024,-.014),q(j*.051,.019,.049)];
+       m.tube(line,[.01,.007,.003],0x77412c,0,5);
+       const w=add(times(a,cos(.92*flap)*j),U,sin(.92*flap)*shy);
+       const n=unit(cross(w,f));
+       const root=q(j*.088,.16,-.037);
+       m.ell(add(root,w,.148*shy),[.036+.174*shy,.055,.155],0x645546,0,8,w,n,f);
+       for(let i=0;i<4;i++){
+         const pt=add(add(root,f,-.044*i),w,(.16+.013*i)*shy);
+         m.ell(pt,[.031+.171*shy,.029,.045],i%2?0x554334:0x886f4a,0,6,w,n,f)
+       }
+     }
+   }else if(species==='frog'){
+     const jump=(t*.34)%1,air=sin(Math.PI*T.smooth((jump-.26)*2))**2;
+     pos=add(add(dest,f,.23*sin(t*.71)+shy*.46),U,.009+.23*air+.41*sin(Math.PI*shy));
+     dot(0,.066,0,.095,.07,.131,0x739336,9);
+     dot(0,.071,.074,.102,.069,.083,0x91ae43,9);
+     dot(0,.038,.079,.077,.034,.073,0xe1db8c);
+     for(const j of [-1,1]){
+       dot(j*.055,.133,.088,.035,.038,.032,0x75943a);
+       dot(j*.061,.144,.105,.024,.021,.022,0xdac440);
+       dot(j*.063,.145,.116,.017,.007,.016,0x100f09,6,M.eye);
+       dot(j*.093,.051,-.06,.051,.041,.09+.041*air,0x536927);
+       m.tube([q(j*.069,.053,.041),q(j*.12,.008,.102),q(j*.104,.004,.161)],[.024,.012,.008],0x829c38,0,5)
+     }
+   }else{
+     pos=add(add(dest,f,.33*sin(.88*t)+.18*shy),a,.116*cos(.93*t));
+     dot(0,.037,0,.072,.054,.096,0x1b201a);
+     dot(0,.045,.089,.056,.046,.048,0x231e14);
+     for(const j of [-1,1]){
+       dot(j*.036,.058,-.008,.04,.05,.083,0xd43312,8,M.gloss);
+       for(let i=0;i<3;i++){
+         dot(j*.05,.101-.009*abs(i-1),.029-i*.041,.012,.01,.012,0x131715,5);
+         const foot=.058-.048*i+.018*sin(19*t+i*3+j);
+         m.tube([q(j*.042,.035,foot),q(j*.09,.03,foot),q(j*.106,.001,foot-.007)],[.007,.006,.003],0x27201c,0,4)
+       }
+     }
+   }
+   if(dist<8.18)pick.push([add(pos,U,.083),o])
+ }
+}
+function fallingLeaves(m,s,frame,detail){
+ const {wind,rain}=s.sky,t=s.time;
+ const c=frame.body.origin;
+ const r=random(2237),tile=8;
+ const gx=tile*Math.floor(c[0]/tile),gz=tile*Math.floor(c[2]/tile);
+ // World-locked tiles keep leaves stationary in space as the camera turns.
+ for(let x=-1;x<=1;x++)for(let z=-1;z<=1;z++){
+   const rand=random((gx+tile*x)*57+(gz+tile*z)*727+5);
+   for(let i=0;i<(detail?8:4);i++){
+     const phase=rand()*TAU;
+     const y=22-((t*(.68+rand()*.83)+22*rand())%22);
+     const angle=t*1.35+phase;
+     const p=[gx+tile*(x+rand())+sin(angle)*.49,y,gz+tile*(z+rand())+cos(angle)*.34];
+     if(distance(p,c)>8||distance(p,frame.eye)<1.17)continue;
+     const a=[cos(angle),0,sin(angle)],v=unit([sin(angle),.65*sin(t*5+phase),-cos(angle)]);
+     const color=phase>4?0xbb7323:phase<2?0xd7b732:0x9ca43e;
+     m.ell(p,[.04,.008,.086],color,M.wing,6,a,cross(v,a),v)
+   }
+ }
+ if(rain>.01){
+   const side=unit(cross(sub(frame.focus,frame.eye),U));
+   for(let j=0;j<(detail?358:181)*rain;j++){
+     const y=((r()*9-t*6.37)%9+9)%9-3;
+     const p=add(c,[r()*9-4.5+.13*y,y,r()*9-4.5]);
+     if(distance(frame.eye,p)<1||distance(p,c)<.86)continue;
+     const a=m.vertex(add(p,side,.004),U,0xc0d5d9,0,0,28);
+     m.vertex(add(p,side,-.004),U,0xabc4cd,0,0,28);
+     m.vertex(add(p,[wind*.03,.125,0]),U,0xdfe9e8,0,0,28);m.tri(a,a+1,a+2)
+   }
+   if(s.z>10&&s.z<33)for(let j=0;j<14;j++){
+     const z=T.WATER+((j*7.7)%10.7),d=(.62*t+.242*j)%1;
+     ripples(m,track(z,1.8+(j*4.18)%7,0,-.155),d,.64*rain)
+   }
+ }
+}
+export function outdoors(m,s,frame,detail,pick){
+ if(T.tracking(s))guideLights(m,s,frame);
+ if(T.inDen(s))return;
+ if(!T.high(s)){
+   pawprints(m,s);spray(m,s);wildlife(m,s,frame,pick)
+ }
+ fallingLeaves(m,s,frame,detail)
+}

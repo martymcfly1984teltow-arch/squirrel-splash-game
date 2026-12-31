@@ -1,0 +1,104 @@
+import {curios,owns,tracking,high,crownPosition,spanX,routePoint,TAU,FORK,JOIN,LENGTH,WATER,MERGE,OVER,STEPS,LINKS,trees,partner,dens,finds} from './trail.js';
+const {min,max,PI}=Math,lerp=(a,b,t)=>a+(b-a)*t;
+export function mapView(map){
+ let lastMap='';
+ const mc=map.getContext('2d');
+ function radar(s){
+   const marker=high(s)?crownPosition(s):s;
+   const lane=s.bridge?spanX(s.z)*.53:marker.x;
+   const key=[Math.round(marker.z*4),s.side,s.bridge,s.found.length,s.album?.items,s.album?.tracked,Math.round(lane*4),s.reverse>.5].join('|');
+   if(lastMap===key)return;lastMap=key;
+   // Same centre line as the view through the forest. Compress the side
+   // paths a little to keep both loops legible on a small touch screen.
+   const point=(z,side=0,local=0)=>{
+     const q=routePoint(z,side*.65,local*.65);
+     return [360+9.84*q.x,171+9.24*q.y]
+   };
+   function path(from,to,side,color,width){
+     if(to<=from)return;
+     mc.strokeStyle=color;mc.lineWidth=width;mc.lineCap='round';mc.beginPath();
+     const steps=Math.ceil((to-from)*4);
+     for(let j=0;j<=steps;j++){
+       const z=lerp(from,to,j/steps);
+       mc.lineTo(...point(z,side===2?0:side,side===2?spanX(z)*.53:0))
+     }
+     mc.stroke()
+   }
+   function dot(z,side,r,color,x=0){
+     mc.fillStyle=color;mc.beginPath();mc.arc(...point(z,side,x),r,0,TAU);mc.fill()
+   }
+   function ribbon(start,end,arm){
+     const track=arm===1?1:-1;
+     path(start,end,track,'#081d18',37);
+     path(start,end,track,'#e7d8ac',28);
+     path(start,end,track,'#735837',21);
+     if(arm===1){
+       if(s.side>0||s.visited&2)path(start,min(end,s.z),1,'#b67b34',19)
+     }else{
+       path(start,min(end,s.z,FORK),-1,'#b67b34',19);
+       if(s.side<0||s.visited&1)path(max(start,FORK),min(end,s.z,JOIN),-1,'#b67b34',19);
+       path(max(start,JOIN),min(end,s.z),-1,'#b67b34',19)
+     }
+     for(let z=start+.6;z<end;z+=2.54)
+       path(z,min(z+1.12,end),track,'#fff0bf',3.3)
+   }
+   mc.clearRect(0,0,720,342);
+   ribbon(0,LENGTH,0);
+   ribbon(FORK,JOIN,1);
+   // Higher ground turns honey coloured. Cool moss-green marks the dips.
+   for(const [a,b,color] of [[48,59,'#e5bf74'],[62,68,'#77c6a5'],[92,96.5,'#e5bf74'],
+      [101,105,'#77c6a5'],[109,125,'#e5bf74'],[125,140.5,'#ffd680']]){
+     path(a,b,-1,color,7);if(b<JOIN)path(a,b,1,color,7)
+   }
+   path(WATER,MERGE,2,'#062622',18);
+   path(WATER,MERGE,2,'#70d6f7',10);
+   for(const z of LINKS){
+     for(const [color,w] of [['#101e17',22],['#e5b989',13]]){
+       mc.lineCap='round';mc.strokeStyle=color;mc.lineWidth=w;mc.beginPath();
+       mc.moveTo(...point(z,-1));mc.lineTo(...point(z,1));mc.stroke()
+     }
+   }
+   // Paint the upper span last so the two traversals can be distinguished.
+   ribbon(OVER-3.6,OVER+3.6,0);
+   for(const z of STEPS){
+     mc.strokeStyle='#acffda';mc.lineWidth=6;mc.beginPath();
+     mc.moveTo(...point(z,0,-1.81));mc.lineTo(...point(z,0,1.81));mc.stroke()
+   }
+   for(const t of trees){
+     if(!t.branch){
+       const target=partner(t);
+       mc.strokeStyle='#bbea8bb8';mc.lineWidth=3.5;mc.beginPath();
+       mc.moveTo(...point(t.z,t.side,t.x));mc.lineTo(...point(target.z,target.side,target.x));mc.stroke()
+     }
+     dot(t.z,t.side,11.8,'#103723',t.x);dot(t.z,t.side,8.5,'#8dc073',t.x)
+   }
+   for(const d of dens)path(d.z,d.end,0,'#83ecce',12);
+   for(const o of finds)if(!s.found.includes(o.id)){
+     if(o.kind==='dig'){
+       mc.save();mc.translate(...point(o.z,o.side));mc.rotate(PI/4);
+       mc.fillStyle='#ffae87';mc.fillRect(-6,-6,12,12);mc.restore()
+     }else{
+       dot(o.z,o.side,6.6,'#543812');dot(o.z,o.side,4.76,'#ffde68')
+     }
+   }
+   if(s.album)for(const o of curios)if(!owns(s,o)){
+     dot(o.z,o.side,7.6,'#153734',o.x);dot(o.z,o.side,5.5,'#90e8f9',o.x)
+   }
+   dot(0,0,16,'#3d2813');dot(0,0,12,'#ffa769');
+   const find=tracking(s);
+   if(find){
+     const [x,y]=point(find.z,find.side,find.x);
+     mc.beginPath();mc.arc(x,y,21,0,TAU);
+     mc.strokeStyle='#073834';mc.lineWidth=11;mc.stroke();
+     mc.strokeStyle='#86fff6';mc.lineWidth=6;mc.stroke();
+     dot(find.z,find.side,10,'#b1fffc',find.x)
+   }
+   const dir=routePoint(marker.z);
+   mc.save();mc.translate(...point(marker.z,s.side,lane));
+   mc.rotate(Math.atan2(dir.ty,dir.tx)+(s.reverse>.5?PI:0));
+   mc.strokeStyle='#122e20';mc.lineWidth=6;mc.fillStyle='#fffef0';mc.beginPath();
+   mc.moveTo(24,0);mc.lineTo(-14,-15);mc.lineTo(-8,0);mc.lineTo(-14,15);mc.closePath();mc.fill();mc.stroke();mc.restore()
+ }
+
+ return {radar,clear(){lastMap=''}}
+}

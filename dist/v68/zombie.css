@@ -1,0 +1,35 @@
+@font-face{font-family:Fraunces;src:url(waldlauf/assets/head.ttf);font-display:swap}
+@font-face{font-family:Fraunces;src:url(waldlauf/assets/italic.ttf);font-style:italic;font-display:swap}
+@font-face{font-family:DM;src:url(waldlauf/assets/ui.ttf);font-display:swap}
+@font-face{font-family:Copy;src:url(waldlauf/assets/regular.ttf);font-display:swap}
+*{box-sizing:border-box}
+:root{color-scheme:dark;--warm:#ffdc91;--light:#fff7e2}
+body{margin:0;background:#101b0f;color:var(--light);font:1rem/1.35 DM,system-ui,sans-serif}
+a{color:inherit;text-decoration:none}
+a:focus-visible,canvas:focus-visible{outline:3px solid white;outline-offset:3px;border-radius:20px}
+main{width:100%;height:100%;display:grid;grid-template-rows:auto 1fr auto;overflow:auto;text-align:center;
+ padding:max(env(safe-area-inset-top),12px) 5% max(env(safe-area-inset-bottom),12px);
+ background:linear-gradient(#071c12d9,transparent 46%,#07190ce8 84%),url(waldlauf/level0/cascade.webp) 52% center/cover}
+header,.brand,#home,#wildPlay,figcaption{display:flex;align-items:center;gap:.55em}
+header{font-size:.875rem;justify-content:space-between}
+.brand img{width:1.75em;height:1.75em}
+#home,footer a{padding:12px 0}
+#home svg{width:20px;height:20px}
+a:hover{color:var(--warm)}
+section{display:grid;align-content:center;justify-items:center;min-width:0}
+#trail{display:contents}
+.eyebrow{font-size:.875rem;letter-spacing:.13em;text-transform:uppercase;color:var(--warm)}
+h1{font:400 min(calc(var(--vw)*12),7.4vh)/1 Fraunces,Georgia,serif;letter-spacing:-.048em;margin:.23em 0 .11em;text-shadow:0 1px 18px #122109}
+h1 em{color:var(--warm)}
+figure{margin:0;order:1;display:grid;justify-items:center;width:100%;min-width:0;grid-template-columns:minmax(0,1fr)}
+figure[hidden]{display:none}
+canvas{display:block;width:min(110%,56vh);aspect-ratio:1000/680;touch-action:none;cursor:grab;height:auto;user-select:none;filter:drop-shadow(0 .38rem .48rem #0a180944)}
+canvas:active{cursor:grabbing}
+figcaption{font-size:.875rem;pointer-events:none;color:#fff4d8;background:#182410c7;border:1px solid #fff3be63;padding:.4em 1em;border-radius:40px}
+figcaption svg{width:27px}
+p{order:2;font:1rem/1.45 Copy,system-ui;max-width:20em;text-wrap:balance;margin:clamp(10px,3vh,28px) 0;text-shadow:0 1px 5px #030e05}
+#wildPlay{order:3;justify-content:center;width:min(320px,98%);border-radius:999px;background:linear-gradient(#ffe49e,#ffca6c);color:#32240e;font-size:1.125rem;padding:.81em 1.48em;box-shadow:0 3px #a76a2a,0 6px 21px #0e180563}
+#wildPlay:active{transform:translateY(2px)}
+#wildPlay svg{width:.9em;height:.9em}
+footer a{display:inline-block;font-size:.94rem}
+@media(max-height:650px){canvas{width:min(104%,46vh)}header{font-size:.81rem}footer a{padding:10px 0}}

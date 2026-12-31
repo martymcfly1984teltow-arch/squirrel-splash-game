@@ -1,0 +1,1266 @@
+import {field,archive,sky,trailLife,owns,curios,splash,tracking} from './seasons.js';
+export * from './seasons.js';
+// Distance follows the figure-eight trail. x is local to the current path, so the
+// player can keep walking straight through bends or explore either verge.
+export const LENGTH=157.5,GOAL=curios.length,FORK=39,JOIN=72,WATER=16,BANK=27,HEIGHT=12;
+export const HAMMER='wald68.schatz.hammer';
+export const treasure={kind:'hammer',den:1,z:79.14,x:.86,side:1};
+// Timing is shared by the hands, loose soil, sound, lens and reward.
+export const SCOOP=.245, STROKES=5, RAKE=.51, REVEAL=RAKE+SCOOP*STROKES, DIG_TIME=REVEAL+.86;
+export const SAVE='wald66.wilde-pfade';
+export const GROOM=2.24,CHARGE=.7,LOAD=.34,SETTLE=1.08;
+export const speeds=[1.24,2.78,5.25],paces=['Gehen','Laufen','Rennen'];
+// The two hollow trunks span the full width of the trail. The render mesh
+// and the collision surfaces share these radii and the same centre line.
+export const PORTAL=1.74, OUTER=2.68, INSIDE=1.08, DECK=1.32;
+export const roofHeight=x=>.47+1.97*Math.sqrt(Math.max(0,1-(x/OUTER)**2));
+export const dens=[
+ {id:0,x:0,z:3.85,end:8.03,name:'Hohle Eiche',art:'hollow'},
+ {id:1,x:0,z:74.95,end:80.8,name:'Moosgrotte',art:'grotto'}
+];
+export const hurdles=[
+ {id:0,x:-1.26,z:45.25,side:-1,h:.38},
+ {id:1,x:1.28,z:60.62,side:1,h:.56},
+ {id:2,x:1.25,z:90.6,side:0,h:.71}
+];
+const barriers=hurdles;
+const previousLevels=[[3.72,3.32],[7.44,8.06],[12,12]];
+export const levels=[[4,4],[8,8],[12,12]];
+export const reaches=[1.55,1.13,.77];
+export const SPAN=4.78;
+// Reach is measured along the diagonal between the two root positions.
+// Grow each landing once. The map, touch targets, lens and jump must agree.
+export const reachFor=(tree,k)=>tree.reach[k];
+export const gapFor=(k,tree,target=k)=>SPAN-reachFor(tree,k)-reachFor(partner(tree),target);
+export const branchHeight=(t,k)=>levels[k][t.branch];
+export function rung(s){
+ if(s.mode!=='climb'||s.perch>.1)return -1;
+ return levels.findIndex((a,k)=>k!==2&&Math.abs(a[s.branch]-s.alt)<1.17)
+}
+export function mouth(s){
+ if(s.mode!=='walk'||s.h||s.bound||s.bridge)return null;
+ for(const d of dens)for(const dir of [1,-1]){
+   const z=dir>0?d.z:d.end,gap=(z-s.z)*dir;
+   if(gap>=-.001&&gap<=3.35&&(dir*s.dz>=-.1||gap<.24))return {d,dir,z,gap}
+ }
+ return null
+}
+export const inDen=s=>s.mode==='den'||(s.mode==='digging'&&!!s.den);
+export function obstacle(s){
+ return hurdles.find(h=>onPath(s,h)&&Math.abs(s.x-h.x)<1.06&&Math.abs(s.z-h.z)<2.78);
+}
+
+export const clamp=(n,a,b)=>Math.max(a,Math.min(b,n));
+export const smooth=t=>(t=clamp(t,0,1),t*t*(3-2*t));
+export const split=z=>4.35*smooth((z-FORK)/10)*smooth((JOIN-z)/10);
+// The loop consists of four straight tangents and two matching circular bends.
+// Use distance along the trail for input and saves, world coordinates for the
+// map and camera. The two visits to the centre have separate elevations.
+export const UNDER=32,OVER=UNDER+LENGTH/2;
+export const LINKS=[47,64];
+export const STEPS=[130.5,135.5,140.5,145.5,150.5];
+const centre=1.65,tangent=Math.sqrt(centre*centre-1),angle=Math.asin(1/centre);
+const radius=LENGTH/(2*(2*tangent+Math.PI+2*angle));
+const straight=radius*tangent,co=Math.cos(angle),si=Math.sin(angle);
+export function routePoint(z,side=0,lane=0){
+ const t=((z-UNDER)%LENGTH+LENGTH)%LENGTH;
+ const mirror=t<LENGTH/2?1:-1,d=t% (LENGTH/2);
+ let x,y,tx,ty;
+ if(d<straight){tx=co;ty=-si;x=d*tx;y=d*ty}
+ else if(d>LENGTH/2-straight){tx=-co;ty=-si;x=(d-LENGTH/2)*tx;y=(d-LENGTH/2)*ty}
+ else{
+   const a=(d-straight)/radius-angle;
+   tx=Math.cos(a);ty=Math.sin(a);
+   x=radius*(centre+ty);y=-radius*tx
+ }
+ const offset=side*split(z)+lane;
+ return {x:x*mirror-ty*offset,y:y+tx*mirror*offset,tx:tx*mirror,ty}
+}
+// Plateaus keep the two ends of a crossing level. Slopes and the five
+// walkable two-metre ledges share one height curve with the camera.
+const hills=[
+ [39,48,1.9],[59,64,-2.8],[65,72,.9],
+ [85,92,3.55],[96.5,103,-3.35],[103,109.5,3.8],
+ [117.35,122.4,2.97],[125.16,130.44,3.03]
+];
+export function elevation(z){
+ z=(z%LENGTH+LENGTH)%LENGTH;
+ let y=0;
+ for(const [lo,hi,rise] of hills)y+=rise*smooth((z-lo)/(hi-lo));
+ for(const edge of STEPS)y-=2*smooth((z-edge)/3.45);
+ return y
+}
+export function passageAt(s){
+ if(s.status!=='play'||s.transit||s.bound||s.charging||s.bridge||s.h)return null;
+ if(readyBranch(s)>=0){
+   const t=s.tree;
+   // The open strip along the path lies clear of hollow trunks and logs.
+   return {kind:'bough',z:t.z+1.57,x:0,side:s.side,height:branchHeight(t,readyBranch(s)),label:'Hinunter'}
+ }
+ if(s.mode!=='walk'||s.intent||s.groom||s.align)return null;
+ if(Math.abs(s.z-OVER)<=1.53)
+   return {kind:'cross',z:UNDER,x:0,side:0,height:elevation(s.z),label:'Zum Bach'};
+ for(const edge of STEPS)if(s.z>=edge-1.85&&s.z<=edge+.48)
+   return {kind:'shelf',edge,z:edge+3.46,x:clamp(s.x,-1,1),side:0,height:elevation(s.z)-elevation(edge+3.46),label:'Hinunter'};
+ if(s.side)for(const edge of LINKS)if(Math.abs(s.z-edge)<=1.46)
+   return {kind:'link',edge,z:edge,x:0,side:-s.side,height:0,label:'Zum Steg'};
+ return null
+}
+function startTransit(s,emit){
+ const p=passageAt(s);
+ if(!p)return;
+ const link=p.kind==='link';
+ const distance=link?Math.abs(s.x+s.side*(split(s.z)+split(p.z))):0;
+ // Air time scales with the fall, with a little extra time to tuck the paws.
+ const lift=p.kind==='bough'?.48:.45;
+ const duration=link?distance/4.55:Math.sqrt(2*lift/12.6)+Math.sqrt(2*(lift+p.height)/12.6);
+ const saved=snapshot(s);
+ s.transit={...p,saved,duration,lift,perch:s.perch,impact:s.impact,
+   prep:link?0:p.kind==='bough'?LOAD+.4*(1-s.perch)+Math.min(s.impact,.31)+.157*s.poise:.16,
+   elapsed:0,t:0,land:0,distance,origin:s.side*split(s.z)+s.x};
+ if(!link&&p.kind!=='bough')s.blend=.39;
+ s.h=p.height;s.mode=link?'link':'drop';s.turn=0;s.ladder=-1;s.wait=0;s.holdStill=false;
+ s.groom=s.crouch=s.still=s.vx=s.vz=s.speed=s.plant=s.buffer=0;
+ if(!s.tree)s.poise=0;
+ s.duck=false;s.dig=null;s.depth=0;s.intent=s.align=null;
+ s.dx=link?-s.side:p.kind==='bough'?-Math.sign(s.tree.x):0;s.dz=link?0:1;
+ if(s.tree){s.band=saved.mode==='top'?saved.band:levels.findIndex(level=>level[s.branch]===p.height);s.perched=true}
+ emit(link?'stepping':'hop')
+}
+function transit(s,dt,emit){
+ const p=s.transit;
+ p.elapsed+=dt;
+ const before=p.t;
+ p.t=clamp((p.elapsed-p.prep)/p.duration,0,1);
+ const t=p.t,source=p.saved;
+ if(p.kind==='link'){
+   const f=smooth(t);
+   s.speed=(f-smooth(before))*p.distance/dt;s.walk+=s.speed*dt;
+   s.z=mix(source.z,p.z,smooth(t*3));
+   s.x=mix(p.origin,p.side*split(p.z),f)-s.side*split(s.z);
+   s.dx=-s.side*(1-smooth((t-.8)/.2));s.dz=1-Math.abs(s.dx);
+   if(t<1)return
+ }else{
+   if(s.tree){
+     const reach=clamp(p.elapsed/Math.max(.001,p.prep-LOAD),0,1);
+     s.impact=p.impact*(1-smooth(p.elapsed/.31));
+     s.perch=mix(p.perch,1,reach);s.alt=mix(source.alt,p.height,smooth(reach))
+   }
+   // Continuous parabolic flight, measured above the destination. The last
+   // part is absorbed by the front paws and haunches, with no second jump.
+   const v=Math.sqrt(2*12.6*p.lift),seconds=t*p.duration;
+   const height=Math.max(0,p.height+seconds*(v-6.3*seconds));
+   const soft=clamp(height/(s.tree?1.67:1.26),0,1);
+   s.h=height*soft*(2-soft);s.vy=t?(v-12.6*seconds)*soft*(4-3*soft):0;
+   if(p.kind!=='cross'){
+     const f=s.tree?t*(1+.68*t*(1-t)):t;
+     s.z=mix(source.z,p.z,f);s.x=mix(source.x,p.x,f)
+   }
+   if(s.tree){s.dx=-Math.sign(s.tree.x)*(1-smooth(t));s.dz=.58+.42*smooth(t)}
+   if(t<1)return;
+   s.h=s.vy=0;s.z=p.z;s.x=p.x;
+   if(before<1){s.plant=.25;emit('land')}
+   p.land=clamp((p.elapsed-p.prep-p.duration)/(s.tree?.4:.28),0,1);
+   if(p.land<1)return;
+   s.blend=s.tree?0:.43
+ }
+ s.x=p.x;s.z=p.z;s.side=p.side;s.mode='walk';s.transit=null;s.tree=null;
+ s.speed=s.spin=s.reverse=s.shift=s.vx=s.vz=s.yaw=s.dx=0;s.dz=1;
+ s.perched=s.landed=false;s.perch=s.alt=s.branch=0;s.gait=.32;s.regrip=.56;
+ s.rest=.14;s.wait=.053;s.pref=0;s.bridge=false;s.h=s.vy=0;
+ if(p.side)s.visited|=p.side>0?2:1;
+ collect(s,finds.find(o=>o.kind==='nut'&&onPath(s,o)&&dist(s,o)<.72),emit);
+ emit('ground')
+}
+// Append oaks in pairs without renumbering the twelve existing trees
+// or the original gold acorns. The two sides of each gap share one find.
+const oldOffset=3.75;
+const pairs=[
+ [-1.96,9,0],[-2.04,33,0],[-1.95,53,-1],[1.95,56,1],[-1.98,82,0],[2.04,114.75,0],
+ [-1.94,93.1,0],[1.99,122.46,0]
+].map(([x,z,side],pair)=>{
+ const first=pair<6?pair:12+2*(pair-6),second=pair<6?pair+6:first+1;
+ const a={x,z,side,id:first,pair,branch:0,kind:'oak'};
+ return [a,{...a,x:-x,z:z+Math.sqrt(SPAN*SPAN-4*x*x),id:second,branch:1}]
+});
+export const trees=pairs.flat().sort((a,b)=>a.id-b.id);
+for(const t of trees){
+ t.reach=reaches.map((length,k)=>{
+   const age=.5+.5*Math.sin(1.78*t.id+3.46*k+.62*Math.cos(4.5*t.id-k));
+   return length*(.84+.32*age)+.052*Math.cos((t.id+3)*1.5+k)
+ })
+}
+export const partner=t=>pairs[t.pair][1-t.branch];
+export const TAU=2*Math.PI,FLIGHT=.86;
+// Jump from the nearer side of the crown. Looking in from the back swaps
+// screen-left and screen-right, but the pair and the landing stay the same.
+export const farSide=s=>Math.cos(s.azimuth)<0;
+export const crossingSide=s=>Math.sign(partner(s.tree).x-s.tree.x)*(farSide(s)?-1:1);
+// Keep the save point at the launch tree until the paws are planted. Only
+// the moving map marker interpolates across the verge during a crossing.
+export function crownPosition(s){
+ const a=s.tree,b=partner(a),swing=s.mode==='swing';
+ const t=swing?clamp((s.elapsed-s.launch)/s.duration,0,1):0;
+ const r=reachFor(a,s.band)/SPAN;
+ const dest=reachFor(b,swing?s.toBand:s.band)/SPAN;
+ const f=smooth(s.perch)*mix(r,1-dest,t);
+ return {x:mix(a.x,b.x,f),z:mix(a.z,b.z,f)}
+}
+const wrapAngle=a=>Number.isFinite(a)?(a%TAU+TAU)%TAU:0;
+export const finds=[
+ ...[[.22,2.38],[-.44,12.9],[.16,30],[.48,36.4],[-.28,47,-1],[.5,62,-1],
+     [.23,45.6,1],[-.41,63,1],[.1,73.46],[-.24,88],[.17,117.75]].map(([x,z,side=0])=>({x,z,side,kind:'nut'})),
+ ...[[-1.35,1.08],[-1.33,34.4],[1.16,58,-1],[-1.36,51,1],[1.24,108.35]].map(([x,z,side=0])=>({x,z,side,kind:'dig'})),
+ ...pairs.slice(0,6).map(([t])=>({...t,tree:t.pair,kind:'gold'})),
+ ...dens.map(d=>({kind:'secret',den:d.id,x:d.x,z:(d.z+d.end)/2})),
+ ...hurdles.map(h=>({kind:'high',hurdle:h.id,x:h.x,z:h.z,side:h.side})),
+ ...[[-1.21,139.3],[.08,143.96],[1.08,148.96],[-.21,153.96]].map(([x,z])=>({x,z,side:0,kind:'nut'})),
+ {x:1.55,z:136.9,side:0,kind:'dig'},
+ ...pairs.slice(6).map(([t])=>({...t,tree:t.pair,kind:'gold'})),
+ ...[[.54,97.68],[-1.34,102.8],[-.28,112.7],[1.3,120.4],[.42,128.95],[.14,133.96],[.96,138.96]]
+    .map(([x,z])=>({x,z,side:0,kind:'nut'})),
+ {x:-1.45,z:126.89,side:0,kind:'dig'}
+].map((o,id)=>({...o,id}));
+export const onPath=(s,o)=>(!o.side||s.side===o.side)&&!(s.bridge&&o.kind!=='nut'&&o.z>27&&o.z<MERGE);
+const valid=ids=>Array.isArray(ids)&&ids.every(id=>Number.isInteger(id)&&id>=0&&id<finds.length)&&new Set(ids).size===ids.length;
+// The ten unique cabinet slots are shared across laps. Food, gold and
+// the hammer are separate rewards and can never fill a missing slot.
+export const completeSet=s=>s?.album?.items===(1<<GOAL)-1;
+export const won=s=>s?.realm==='wild'&&s.status==='won'&&s.round===true&&s.z===LENGTH&&valid(s.found)&&completeSet(s);
+const dist=(a,b)=>Math.hypot(a.x-b.x,a.z-b.z);
+const mix=(a,b,p)=>a+(b-a)*p;
+export const river=(s)=>s.mode==='water';
+export const high=(s)=>s.mode==='climb'||s.mode==='top'||s.mode==='swing';
+export const canDig=(s)=>s.mode==='walk'&&!s.h&&!s.bound&&!s.charging;
+// One pass per search. When Sammy turns around, look back down the trail
+// as well, so previously missed finds remain discoverable on the way home.
+export function closestFind(s){
+ const dir=s.reverse>.55?-1:1;
+ let best=null,dist2=Infinity;
+ for(const o of finds){
+   const dz=o.z-s.z;
+   if(dz*dir<-.9||!onPath(s,o)||s.found.includes(o.id))continue;
+   const d=(o.x-s.x)**2+dz**2;
+   if(d<dist2){dist2=d;best=o}
+ }
+ return best
+}
+export function near(s){
+ if(!canDig(s))return null;
+ return finds.find(o=>o.kind==='dig'&&onPath(s,o)&&!s.found.includes(o.id)&&dist(o,s)<1.17)||
+   trees.find(o=>onPath(s,o)&&dist(o,s)<1.46)||null
+}
+export function place(s){
+ if(s.mode==='drop')return s.transit.t<1?'Im Sprung':'Gelandet';
+ if(s.mode==='link')return 'Waldsteg';
+ if(s.mode==='roof')return 'Auf dem Stamm';
+ if(inDen(s))return s.den.name;
+ if(s.mode==='swing')return 'Ziel · '+branchHeight(partner(s.tree),s.toBand)+' m';
+ if(s.mode==='top')return (s.band===2?'Krone':'Ast')+' · '+Math.round(s.alt)+' m';
+ if(s.mode==='climb')return s.alt.toFixed(1).replace('.',',')+' m';
+ if(s.mode==='water')return s.z<21.5?'Über den Ast':'Moossteine';
+ if(s.bridge)return 'Teichpfad';
+ if(s.z>=16&&s.z<=27)return 'Uferweg';
+ if(s.z<2.6||s.z>LENGTH-3)return 'Alte Eiche';
+ if(Math.abs(s.z-UNDER)<2.35)return 'Unterführung';
+ if(Math.abs(s.z-OVER)<2.9)return 'Wipfelsteg';
+ if(s.z>=129.75)return 'Moosstufen';
+ if(s.z>=118)return 'Hochwald';
+ if(s.z>=105)return 'Höhenweg';
+ if(s.z>=98)return 'Farnsenke';
+ if(s.z>=85)return 'Sonnenhang';
+ if(s.z<28)return 'Bachweg';
+ if(s.z<39)return 'Lichtung';
+ if(s.z<JOIN)return s.side<0?'Farnweg':s.side>0?'Pilzpfad':'Weggabelung';
+ return 'Heimweg'
+}
+// The tracker uses WALKABLE route coordinates. Nearest in space can
+// point to the wrong deck of the figure eight or across the pond.
+export function guide(s){
+ const item=tracking(s);
+ if(!item||s.status!=='play')return null;
+ let {x,z,side}=item;
+ const fork=side<0?'Farnweg':'Pilzpfad';
+ let label='',kind='find';
+ if(s.mode==='water'||s.bridge){
+   // The amber is on the shore. If already on the alternate path,
+   // rejoin at the closer end, then take the dry route to the find.
+   const bank=z<WATER||z<MERGE&&s.z<(WATER+MERGE)*.5;
+   z=bank?WATER-.29:MERGE+.29;x=0;side=0;
+   kind='bank';label=bank?'Zum ersten Ufer':'Zum Ende des Teichpfads'
+ }else if(side&&s.side&&s.side!==side){
+   const cost=edge=>Math.abs(s.z-edge)+Math.abs(edge-item.z);
+   z=LINKS.reduce((a,b)=>cost(a)<cost(b)||(cost(a)===cost(b)&&Math.abs(s.z-a)<Math.abs(s.z-b))?a:b);
+   x=0;side=s.side;kind='link';label='Steg zum '+fork
+ }else if(side&&!s.side){
+   z=s.z>=JOIN?JOIN:FORK;
+   x=0;side=0;kind='fork';label='Zum '+fork
+ }else if(item.z>=WATER&&item.z<MERGE&&choice(s)){
+   label='Am Ufer bleiben'
+ }
+ const dz=z-s.z,dx=x-s.x,meters=Math.hypot(dz,dx),direction=dz<0?-1:1;
+ if(kind==='link'&&Math.abs(dz)<=1.46)label='Jetzt über den Steg';
+ else if(kind==='fork'&&s.mode==='fork')label=fork+' wählen';
+ else if(kind==='find'&&meters<2.8){
+   label=Math.abs(dx)<.43?'Ganz nah':dx<0?'Links am Weg':'Rechts am Weg'
+ }
+ const atJunction=Math.abs(dz)<.5||(kind==='link'&&Math.abs(dz)<=1.46);
+ const dir=atJunction?'':direction<0?'↓ ':'↑ ';
+ const text=dir+(label||'Waldschatz')+(!atJunction&&meters>1.45&&s.mode!=='fork'?' · '+Math.ceil(meters)+' m':'');
+ return {item,kind,x,z,side,dz,dx,meters,direction,text}
+}
+// The shore is always passable. The log starts to the right of the main trail.
+// The other bank rejoins the trail behind the pond. Both openings work in reverse.
+export const MERGE=34.9;
+export const spanX=z=>z<=BANK?1.27+.565*(z-WATER):7.485*(1-smooth((z-BANK)/(MERGE-BANK)));
+export const bridgeY=d=>d<.8?0:d<6?.29+.077*(d-1.35):d<8?.09:d<10?.19:0;
+export const choice=s=>s.mode!=='walk'||s.bridge?0:s.z>=10.6&&s.z<=18.35&&(s.dz>=-.1||s.reverse<.55)?1:
+ s.z>=32.85&&s.z<=38.8&&(s.dz<-.1||s.reverse>.34)?-1:0;
+export const wantsLog=s=>s.pref===1||(s.pref===0&&s.x>.56);
+export const offset=s=>!s.bridge?0:s.flight?.side?
+ mix(s.flight.edge,spanX(s.flight.to),s.flight.t):spanX(s.z);
+export function select(s,log,emit){
+ if(!choice(s))return;
+ s.pref=log?1:-1;emit('route')
+}
+// Safe footing along the log, on each mossy stone and on both banks.
+export const spans=[[0,1.35],[5.3,7.18],[7.18,8.98],[8.98,11]];
+export const stops=[0,1.35,5.3,7.18,8.98,11];
+function createBase(){
+ return {...field(),x:0,z:0,h:0,vy:0,dx:0,dz:1,speed:0,walk:0,time:0,side:0,visited:0,
+   status:'play',mode:'walk',round:false,found:[],hammer:false,tree:null,alt:0,branch:0,toBand:0,
+   azimuth:0,grip:0,gripTarget:0,traverse:0,rise:0,vista:0,perch:0,perched:false,launch:0,landed:false,impact:0,
+   realm:'wild',creep:0,plant:0,groom:0,look:1,duck:false,crouch:0,align:null,
+   paceId:1,rapid:0,den:null,denDir:1,crossed:0,band:2,arc:0,duration:0,
+   transit:null,bound:null,vault:null,crawl:false,regrip:0,still:0,poise:0,sway:0,lead:0,plume:0,plumeSpeed:0,openingPose:1,charging:false,charge:0,takeoff:0,
+   intent:null,holdStill:false,buffer:0,ladder:-1,
+   flight:null,turn:0,entry:0,wait:0,dig:null,depth:0,elapsed:0,
+   waterDir:1,pace:0,blend:0,bridge:false,pref:0,passed:false,shift:0,
+   vx:0,vz:0,yaw:0,spin:0,reverse:0,drive:0,rest:1,gait:.5,steer:0}
+}
+export function create(save=null){
+ const s=createBase();
+ if(save?.v!==1||!valid(save.found)||!Number.isFinite(save.x)||!Number.isFinite(save.z)||
+   Math.abs(save.x)>2.35||save.z<0||save.z>LENGTH)return s;
+ if(save.realm!=='wild')return s;
+ s.album=archive(save.album);s.sky=sky(s.album);
+ s.paceId=[0,1,2].includes(save.paceId)?save.paceId:1;
+ s.duck=save.duck===true;s.crouch=+s.duck;s.crossed=(save.crossed|0)&3;
+ s.x=save.x;s.z=save.z;s.hammer=save.hammer===true;s.found=save.found.slice();s.round=save.round===true;
+ if(s.z>.01||s.round||s.x||s.found.length||s.duck)s.openingPose=0;
+ s.side=[1,-1].includes(save.side)&&s.z>=FORK&&s.z<=JOIN?save.side:0;
+ s.visited=(save.visited|0)&3;
+ s.yaw=Number.isFinite(save.yaw)?save.yaw:0;
+ s.dx=Math.sin(s.yaw);s.dz=Math.cos(s.yaw);s.reverse=s.dz<-.2?1:0;
+ s.pref=[1,-1].includes(save.pref)?save.pref:0;s.passed=!!save.passed;
+ s.bridge=!!save.bridge&&s.z>=WATER&&s.z<=MERGE;
+ if(s.z>FORK&&s.z<JOIN&&!s.side){s.z=FORK;s.mode='fork';s.entry=1}
+ if(save.mode==='fork'&&(s.z===FORK||s.z===JOIN)){s.mode='fork';s.entry=s.z===FORK?1:-1}
+ if(s.z>=WATER&&s.z<=BANK&&(save.mode==='water'||s.bridge)){
+   s.bridge=true;
+   s.x=0;s.mode='water';s.waterDir=save.waterDir===-1?-1:1;
+   let d=s.z-WATER;
+   for(const [a,b] of spans)if(d>a&&d<b)d= Math.abs(a-d)<Math.abs(b-d)?a:b;
+   s.z=WATER+d
+ }
+ // Map the former side entrances onto the new centre without resetting
+ // collected items, including old walk saves now enclosed by the shell.
+ const den=dens.find(d=>s.z>d.z&&s.z<d.end||
+   (save.mode==='den'||save.mode==='roof')&&d.id===save.den&&s.z>=d.z&&s.z<=d.end);
+ if(den){
+   s.den=den;s.denDir=save.denDir===-1?-1:1;s.mode=save.mode==='roof'?'roof':'den';
+   const width=s.mode==='roof'?DECK:INSIDE;
+   s.x=clamp(save.portals?s.x:save.mode==='den'&&s.x>1.28?s.x-1.62:0,-width,width);
+   s.crawl=s.duck;s.crouch=posture(s);return s
+ }
+ const t=Number.isInteger(save.tree)?trees[save.tree]:null;
+ const formerPartner=t?.branch===1&&Math.abs(s.z-pairs[t.pair][0].z-oldOffset)<.05;
+ if(t&&onPath(s,t)&&(Math.abs(s.z-t.z)<.05||formerPartner)&&Number.isFinite(save.alt)){
+   s.alt=clamp(save.alt,.001,HEIGHT);
+   mount(s,t);s.band=[0,1,2].includes(save.band)?save.band:2;
+   if((save.mode==='top'||save.mode==='swing')&&Math.abs(s.alt-previousLevels[s.band][t.branch])<.001)
+     s.alt=branchHeight(t,s.band);
+   s.mode=s.alt===HEIGHT||((save.mode==='top'||save.mode==='swing')&&
+     Math.abs(s.alt-branchHeight(t,s.band))<.001)?'top':'climb';
+   s.azimuth=wrapAngle(save.azimuth);
+   s.grip=s.gripTarget=wrapAngle(save.grip);
+   s.perched=s.mode==='top'&&save.perched!==false;
+   s.perch=s.perched?1:0;
+   s.landed=save.landed===true;
+ }
+ return s
+}
+export function snapshot(s){
+ const album={...s.album};
+ if(s.vault?.saved)return {...s.vault.saved,found:s.found.slice()};
+ if(s.transit)return {...s.transit.saved,found:s.found.slice()};
+ const sideHop=!!s.flight?.side;
+ return {v:1,album,realm:'wild',portals:1,length:LENGTH,hammer:s.hammer,paceId:s.paceId,duck:s.duck,den:s.den?.id??null,denDir:s.denDir,crossed:s.crossed,band:s.band,
+   x:sideHop?s.flight.edge:s.bound?.x??s.x,z:s.flight?.from??s.bound?.origin??s.bound?.z??s.z,side:s.side,mode:sideHop?'walk':s.mode==='digging'?(s.den?'den':'walk'):s.mode,tree:s.tree?.id??null,
+   alt:s.alt,branch:s.branch,azimuth:s.azimuth,grip:s.grip,perched:s.perched,landed:s.landed,round:s.round,found:s.found.slice(),waterDir:s.waterDir,visited:s.visited,
+   yaw:s.yaw,pref:s.pref,bridge:s.bridge&&!sideHop,passed:s.passed}
+}
+export function load(storage){
+ try{
+   const save=JSON.parse(storage?.getItem(SAVE));
+   if(save?.realm!=='wild'||save.v!==1)return null;
+   // The old first 85 m are unchanged. Keep both visits to the crossing
+   // and the original home stretch aligned with their new positions.
+   if(save.length==null&&Number.isFinite(save.z)&&save.z>85&&save.z<=126){
+     const z=save.z;
+     save.z+=15.75*clamp((z-85)/10,0,1)+15.75*clamp((z-102.75)/2.65,0,1)
+   }
+   return snapshot(create(save))
+ }catch{return null}
+}
+// The buried keepsake is independent of the winter supply. A tap selects
+// its patch. Reaching it by walking never transfers the reward.
+export function hammerReach(s){
+ if(s.status!=='play'||s.mode!=='den'||s.den?.id!==treasure.den||s.hammer||s.vault||s.h)return false;
+ const ahead=(treasure.z-s.z)*(s.reverse>.5?-1:1);
+ return (ahead>=-.53&&ahead<=3.64)||Math.abs(treasure.z-s.z)<1.17
+}
+export function takeHammer(s,emit){
+ if(!hammerReach(s)||s.intent?.obj===treasure)return false;
+ s.duck=s.crawl=false;
+ s.intent={obj:treasure};
+ s.groom=0;
+ return true
+}
+function collect(s,o,emit){
+ if(o&&!s.found.includes(o.id)){
+   s.found.push(o.id);if(o.kind==='gold')s.album.gold|=1<<o.tree;
+   emit(o.kind,o)
+ }
+}
+export function choose(s,side,emit){
+ if(s.mode!=='fork'||![-1,1].includes(side))return;
+ s.side=side;s.visited|=side===1?2:1;s.mode='walk';
+ s.z+=s.entry*.02;s.dx=0;s.dz=s.entry;s.wait=.04;emit('choice')
+}
+function stepOff(s,dir,emit){
+ s.z=dir===1?BANK+.03:WATER-.03;s.mode='walk';s.bridge=dir>0;s.pref=0;s.x=dir>0?0:1.27;s.passed=dir>0||s.passed;
+ s.dz=dir;s.dx=0;s.speed=0;s.pace=0;s.h=0;s.wait=0;s.vz=0;s.vx=0;s.blend=.4;emit('shore')
+}
+function startHop(s,dir,emit){
+ const d=s.z-WATER;
+ for(const [a,b] of spans){
+   const from=dir>0?a:b,to=dir>0?b:a;
+   if(Math.abs(d-from)<1e-8){
+     s.flight={from:WATER+from,to:WATER+to,t:0,duration:.38+Math.abs(b-a)*.101,lift:.36+Math.abs(b-a)*.16};
+     s.waterDir=dir;s.speed=0;s.pace=0;emit('hop');return true
+   }
+ }
+ return false
+}
+function stream(s,dt,i,emit){
+ const f=s.flight;
+ if(f){
+   f.t=Math.min(1,f.t+dt/f.duration);s.z=mix(f.from,f.to,f.t);s.h=4*f.t*(1-f.t)*(f.lift??.59);
+   if(f.t>=1){s.z=f.to;s.h=0;s.flight=null;s.wait=.085;s.plant=.16;s.gait=.32;splash(s);emit('stone')}
+   return
+ }
+ const axis=Math.abs(i.z)>.26?i.z:i.x;
+ if(Math.abs(axis)>.1)s.pace=0;
+ const n=s.pace||axis;
+ s.speed=0;
+ if(Math.abs(n)<.11||s.wait>0)return;
+ const dir=Math.sign(n);
+ if(s.waterDir!==dir){s.waterDir=dir;s.wait=.135;return}
+ if((dir>0&&s.z>=BANK-.001)||(dir<0&&s.z<=WATER+.001)){stepOff(s,dir,emit);return}
+ if(startHop(s,dir,emit))return;
+ s.speed=Math.min(1,Math.abs(n))*[1.16,2.36,3.54][i.sprint?2:s.paceId];
+ const prev=s.z;
+ s.z=clamp(s.z+dir*s.speed*dt,WATER+1.35,WATER+5.3);s.walk+=Math.abs(s.z-prev);
+ if(s.pace&&(s.z===WATER+1.35||s.z===WATER+5.3))s.pace=0
+}
+function startGroom(s,emit){
+ const sitting=s.mode==='top'&&s.perch===1&&!s.impact;
+ if(!sitting&&s.mode!=='walk'||s.h||s.bound||s.charging||s.duck||s.wait)return;
+ s.align=null;s.groom=s.groom>0?0:GROOM;s.speed=s.vx=s.vz=0;
+ if(s.groom){s.look=sitting?crossingSide(s):Math.sin(s.yaw)<0?-1:1;s.rest=Math.max(s.rest,.12);emit('groom')}
+}
+export function cancelCharge(s){s.charging=false;s.charge=0;s.takeoff=0}
+export function prepare(s){
+ if(s.mode!=='walk'||s.h||s.bound||s.wait||s.charging||s.status!=='play')return false;
+ s.intent=null;s.takeoff=s.speed;s.groom=0;s.duck=false;s.align=null;
+ s.charging=true;s.charge=0;s.vz=s.vx=s.speed=0;
+ return true
+}
+// One trajectory calculation for both takeoff and the landing preview. A
+// moving launch brings momentum, the thumb or arrow keys choose the bearing.
+// A directed launch can pass through an opening or end on bark. The aim
+// indicator and the simulation use the same gap, cone and contact point.
+function directed(s,ux,uz,range,run,pressure){
+ if(s.bridge)return;
+ // Boarding by jumping uses the same supporting surface as walking on the
+ // log. Preserve the normalized flight clock when the camera moves across.
+ if(uz>.64&&s.z>=WATER-3.55&&s.z<WATER&&wantsLog(s)&&s.z+uz*range>=WATER-.062){
+   const z=clamp(s.z+uz*range,WATER+1.35,WATER+5.1),x=spanX(z);
+   const length=Math.hypot(z-s.z,x-s.x),lift=.51+.172*run+.33*pressure;
+   return {x:s.x,z:s.z,toX:x,toZ:z,range:length,lift,rise:bridgeY(z-WATER),board:true,
+     duration:.39+.086*length,t:0}
+ }
+ if(Math.abs(uz)>.54){
+   const dir=Math.sign(uz);
+   for(const d of dens){
+     const door=dir===1?d.z:d.end,gap=(door-s.z)*dir,along=gap/Math.abs(uz);
+     if(gap<0||along>range+.71)continue;
+     if(pressure>=.54&&gap<=4.09)return roofPlan(s,{d,dir,z:door});
+     const reach=clamp(.81+.46*run+.5*pressure,.75,1.77),toZ=door+dir*reach;
+     const toX=clamp(s.x+ux*(along+reach),-.74,.74),len=Math.hypot(toX-s.x,toZ-s.z);
+     return {x:s.x,z:s.z,toX,toZ,range:len,opening:{d,dir,z:door},
+       lift:.29+.093*run+.085*pressure,duration:clamp(.32+len*.091,.42,.8),t:0}
+   }
+ }
+ let best=null,depth=range+1;
+ for(const t of trees){
+   if(!onPath(s,t)||s.regrip>0)continue;
+   const x=t.x-s.x,z=t.z-s.z,along=x*ux+z*uz,across=Math.abs(x*uz-z*ux);
+   if(along<.18||along>depth||across>.73||along<across*.83)continue;
+   if(s.side===0&&(t.z>FORK&&s.z<FORK||t.z<JOIN&&s.z>JOIN))continue;
+   if(hurdles.some(h=>onPath(s,h)&&(h.z-t.z)*(h.z-s.z)<0&&
+     Math.abs(s.x+x*((h.z-s.z)/z)-h.x)<1.07))continue;
+   if(dens.some(d=>s.z<=d.z&&t.z>d.z||s.z>=d.end&&t.z<d.end))continue;
+   best=t;depth=along
+ }
+ if(!best)return;
+ const length=dist(s,best),f=1-.39/length;
+ return {x:s.x,z:s.z,toX:mix(s.x,best.x,f),toZ:mix(s.z,best.z,f),oak:best,
+   range:length-.39,rise:.87+.36*run+.62*pressure,lift:.325+.11*run,
+   duration:clamp(.272+.092*length,.33,.72),t:0}
+}
+export function plan(s){
+ const pressure=smooth((s.charge-.09)/(CHARGE-.09)),run=clamp(s.takeoff/5.25,0,1);
+ const length=Math.hypot(s.dx,s.dz)||1,ux=s.dx/length,uz=s.dz/length;
+ let range=.85+1.58*run+(2.49-.55*run)*pressure;
+ let lift=.32+.32*run+.68*pressure;
+ const direct=directed(s,ux,uz,range,run,pressure);
+ if(direct)return direct;
+ const step=obstacle(s);
+ if(step&&uz*(step.z-s.z)>.1&&Math.abs(uz)>.54){
+   const lead=(step.z-s.z)/uz;
+   if(lead<1.55&&Math.abs(s.x+lead*ux-step.x)<1.06){
+     // When right against the log, push more vertically to clear its near edge.
+     range=clamp(range,lead+.91,Math.max(lead+1,4.6*(lead-.19)));
+     lift=Math.max(lift,step.h+.43)
+   }
+ }
+ // Trace the intended path in small increments. Trim impossible landings at
+ // solid tree trunks, low ceilings and forks. Always leave room to turn.
+ let safe=0;
+ const steps=Math.ceil(range/.045);
+ for(let j=1;j<=steps;j++){
+   const m=range*j/steps,x=s.x+m*ux,z=s.z+m*uz;
+   if(z<0||z>LENGTH||Math.abs(x)>2.35||(!s.bridge&&z>=16&&z<27&&x>1.4))break;
+   if((!s.side&&((s.z<FORK&&z>=FORK)||(s.z>JOIN&&z<=JOIN)))||
+      (s.side&&(z<FORK||z>JOIN))||s.bridge&&(z<BANK||z>MERGE)||
+      (!s.bridge&&wantsLog(s)&&s.z<WATER&&z>=WATER))break;
+   if(trees.some(t=>onPath(s,t)&&Math.hypot(t.x-x,t.z-z)<.55))break;
+   if(dens.some(d=>z>d.z&&z<d.end))break;
+   safe=m
+ }
+ for(const h of hurdles){
+   if(!onPath(s,h))continue;
+   for(let m=.02;m<=safe+.01;m+=.02){
+     if(Math.abs(s.x+ux*m-h.x)>1.02||Math.abs(s.z+uz*m-h.z)>.19)continue;
+     const t=m/safe;
+     if(4*lift*t*(1-t)<h.h-.02){safe=Math.max(0,m-.46);break}
+   }
+   // A diagonal can remain inside the log's footprint after a fixed trim.
+   // Retreat along the bearing to the last patch of solid ground.
+   while(safe>0&&Math.abs(s.x+safe*ux-h.x)<1.02&&Math.abs(s.z+safe*uz-h.z)<.59){
+     safe=Math.max(0,safe-.02)
+   }
+ }
+ return {x:s.x,z:s.z,toX:s.x+safe*ux,toZ:s.z+safe*uz,range:safe,
+   lift,duration:Math.sqrt(8*lift/14.2),t:0}
+}
+export function release(s,emit){
+ if(!s.charging||s.mode!=='walk'||s.status!=='play')return;
+ const jump=plan(s);cancelCharge(s);
+ if(jump.roof){startRoof(s,jump,emit);return}
+ s.bound=jump;s.gait=.93;s.wait=0;s.plant=0;
+ s.rest=0;s.vy=4*s.bound.lift/s.bound.duration;emit('jump')
+}
+// The last safe stance is also the checkpoint during a roof jump. The
+// horizontal and vertical clocks are separate so a close take-off clears
+// the rim before the paws pass the entrance plane.
+function roofPlan(s,m){
+ const toX=clamp(s.x*.54,-.84,.84),toZ=m.z+m.dir*.89;
+ return {roof:true,dir:m.dir,d:m.d,x:s.x,z:s.z,toX,toZ,t:0,
+   range:Math.hypot(s.x-toX,s.z-toZ),duration:.91,rise:roofHeight(toX),lift:1.55}
+}
+function startRoof(s,b,emit){
+ b.saved=snapshot(s);s.vault=b;s.mode='roof';s.den=b.d;s.denDir=b.dir;
+ s.duck=s.crawl=false;s.intent=s.align=null;s.groom=s.buffer=s.plant=s.speed=0;
+ s.dz=b.dir;s.dx=0;s.gait=.93;emit('jump')
+}
+function roofLeap(s,emit,off){
+ const dir=Math.sign(s.dz||s.denDir),edge=dir>0?s.den.end:s.den.z;
+ const distance=Math.abs(edge-s.z);
+ const length=off?1.65:1.37+.22*s.speed;
+ const leave=distance<length+.28;
+ const toZ=leave?edge+dir*1.13:s.z+dir*length;
+ s.vault={saved:snapshot(s),exit:leave,x:s.x,z:s.z,toX:leave?s.x*.42:s.x,toZ,
+    dir,t:0,duration:leave?.86:.55,lift:leave?1.36:.52};
+ s.dx=0;s.dz=dir;s.plant=0;emit('jump')
+}
+export function deck(s){
+ if(s.mode!=='roof'||s.vault?.roof)return 0;
+ return s.vault?.exit?roofHeight(s.vault.x):roofHeight(s.x)
+}
+function onRoof(s,dt,i,emit){
+ const b=s.vault,ox=s.x,oz=s.z;
+ if(b){
+   const t=b.t=Math.min(1,b.t+dt/b.duration);
+   let f=t;
+   if(b.roof){
+     const edge=b.dir>0?s.den.z:s.den.end;
+     const rim=Math.abs(edge-b.z)/Math.abs(b.toZ-b.z);
+     f=t<.44?Math.min(.44,rim)*t/.44:mix(Math.min(.44,rim),1,(t-.44)/.56)
+   }
+   if(b.exit)f=1-(1-t)**1.68;
+   s.x=mix(b.x,b.toX,f);s.z=mix(b.z,b.toZ,f);
+   const rise=b.exit?-deck(s):b.rise||0;
+   s.h=rise*t+4*b.lift*t*(1-t);s.vy=(rise+4*b.lift*(1-2*t))/b.duration;
+   if(t>=1){
+     s.vault=null;s.plant=.23;s.h=s.vy=0;s.speed=0;
+     if(b.exit){
+       s.den=null;s.mode='walk';s.vz=b.dir*.92;s.regrip=.22;emit('exit')
+     }
+     emit('land')
+   }
+   return
+ }
+ const len=Math.max(1,Math.hypot(i.x,i.z)),v=speeds[i.sprint?2:s.paceId]*dt;
+ const x=i.x/len,z=i.z/len;
+ s.x=clamp(ox+x*v,-DECK,DECK);
+ s.z=clamp(oz+z*v,s.den.z,s.den.end);
+ if(x||z){s.dx=x;s.dz=z}
+ const step=Math.hypot(s.x-ox,s.z-oz);
+ s.walk+=step;s.speed=step/dt;
+ if(s.z===s.den.z&&z<0||s.z===s.den.end&&z>0)roofLeap(s,emit,true)
+}
+function enter(s,m,emit,vault=null){
+ s.den=m.d;s.denDir=m.dir;s.mode='den';s.align=null;s.crawl=s.duck&&!vault;
+ s.duck=s.crawl;s.vault=vault;s.bound=null;s.buffer=0;
+ s.z=vault?s.z:m.z+m.dir*.008;s.x=clamp(s.x,-INSIDE,INSIDE);
+ s.vz=s.vx=0;s.dz=m.dir;s.dx=0;s.blend=.26;s.groom=0;
+ if(!vault)s.speed=0;
+ emit('enter')
+}
+function vaultDen(s,emit){
+ if(s.vault)return;
+ const dir=Math.sign(s.dz||s.denDir),r=clamp(s.speed/4,0,1);
+ const length=1.48+1.11*r;
+ s.vault={x:s.x,z:s.z,toX:s.den.x,toZ:s.z+dir*length,range:length,
+   lift:.295+.069*r,duration:.441+.081*r,t:0};
+ s.gait=.93;s.plant=0;s.rest=0;s.dz=dir;s.dx=0;emit('jump')
+}
+function passage(s,dt,i,emit){
+ const d=s.den,ox=s.x,oz=s.z,b=s.vault;
+ const forward=Math.abs(i.z)>.11?clamp(i.z,-1,1):0;
+ const x=Math.abs(i.x)>.16?clamp(i.x,-1,1):0;
+ if(b){
+   b.t=Math.min(1,b.t+dt/b.duration);
+   s.x=clamp(mix(b.x,b.toX,b.t),-INSIDE,INSIDE);s.z=mix(b.z,b.toZ,b.t);
+   s.h=4*b.lift*b.t*(1-b.t);s.vy=4*b.lift*(1-2*b.t)/b.duration;
+   if(b.t===1){s.h=s.vy=0;s.plant=.16;s.gait=.32;s.crouch=Math.max(s.crouch,.78);s.vault=null;emit('land')}
+ }else{
+   const pace=s.crawl?1.22:speeds[i.sprint?2:s.paceId]*.92;
+   s.x=clamp(s.x+x*dt*1.72,-INSIDE,INSIDE);
+   s.z+=forward*dt*pace;
+   if(x||forward){s.dx=x*.58;s.dz=forward||s.denDir*.23}
+ }
+ const distance=Math.hypot(s.x-ox,s.z-oz);
+ s.walk+=distance;s.speed=distance/dt;
+ if(Math.abs(s.z-(d.z+d.end)/2)<.43)collect(s,finds.find(o=>o.den===d.id),emit);
+ if(s.z<d.z||s.z>d.end){
+   const dir=s.z<d.z?-1:1;
+   if(dir===s.denDir)s.crossed|=1<<d.id;
+   const edge=dir>0?d.end:d.z;
+   s.z=edge+dir*.008;
+   s.dx=0;s.dz=dir;s.mode='walk';s.den=null;s.intent=null;s.crawl=s.duck=false;
+   s.blend=.31;s.wait=0;s.vz=forward*s.speed;
+   if(s.vault){
+     // Continue the very same arc in daylight. Rebase the horizontal
+     // origin to account for the thickness of the cave's rim.
+     const length=b.range;
+     const remain=length*(1-b.t);
+     s.bound={...b,x:b.x,toX:b.toX,z:s.z-dir*length*b.t,toZ:s.z+dir*remain,
+       opening:null,origin:s.z,range:length};s.vault=null
+   }
+   emit('exit')
+ }
+}
+function coverGates(s,ox,oz,emit){
+ for(const d of dens){
+   const dir=oz<=d.z?1:oz>=d.end?-1:0;
+   const door=dir===1?d.z:d.end;
+   // Narrow the outer verge gradually so neither a sprint nor diagonal
+   // motion can slip through the wall. Retreating opens the verge again.
+   const gap=(door-s.z)*dir;
+   if(dir&&gap<1.46&&!s.bound){
+     const width=mix(INSIDE,2.35,smooth(gap/1.46));
+     s.x=clamp(s.x,-width,width);
+     if(gap<=0&&(s.z-oz)*dir>0){
+       enter(s,{d,dir,z:door},emit);return true
+     }
+   }
+ }
+ for(const h of hurdles){
+   if(!onPath(s,h)||Math.abs(s.x-h.x)>=1.02||Math.abs(s.z-h.z)>=.59)continue;
+   if(s.h>h.h-.06)collect(s,finds.find(o=>o.hurdle===h.id),emit);
+   if(s.bound)continue;
+   if(Math.abs(oz-h.z)>=.5899)s.z=h.z+.59*Math.sign(oz-h.z);
+   else s.x=h.x+1.02*Math.sign(ox-h.x||-1)
+ }
+ return false
+}
+// A tap on an object plans a short approach in trail coordinates. Manual
+// steering always takes priority. Targets cannot teleport across split paths.
+export function pointTo(s,obj,emit){
+ if(!obj||s.mode!=='walk'||s.bound||s.charging||s.status!=='play'||s.bridge||!onPath(s,obj))return false;
+ if(Math.abs(obj.z-s.z)>10.25||(obj.z-s.z)*(s.reverse>.5?-1:1)<-1.6||
+    (!s.side&&((s.z<FORK&&obj.z>=FORK)||(s.z>JOIN&&obj.z<=JOIN))))return false;
+ if(obj.kind==='door'||obj.kind==='roof'){
+   const d=dens[obj.den];
+   if(!d||obj.z!==d.z&&obj.z!==d.end)return false;
+   const dir=obj.z===d.z?1:-1;
+   if((obj.z-s.z)*dir<-.04)return false;
+   s.intent={obj,dir,stalled:0};s.groom=0;s.align={d,dir,z:obj.z};
+   if(obj.kind==='roof'){
+     s.duck=false;
+     if(Math.abs(obj.z-s.z)<=3.35)startRoof(s,roofPlan(s,s.align),emit);
+     return true
+   }
+   s.duck=!obj.leap;if(s.duck)emit('duck');return true
+ }
+ if(!['oak','dig','nut','curio'].includes(obj.kind))return false;
+ if(obj.kind==='curio'&&(!curios.includes(obj)||owns(s,obj)))return false;
+ if(dens.some(d=>s.z<=d.z&&obj.z>d.z||s.z>=d.end&&obj.z<d.end))return false;
+ if(obj.kind!=='oak'&&obj.kind!=='curio'&&s.found.includes(obj.id))return false;
+ s.intent={obj,stalled:0};s.align=null;s.groom=0;s.duck=false;return true
+}
+function approach(s,i,dt,emit){
+ const task=s.intent;
+ if(!task)return i;
+ if(Math.hypot(i.x,i.z)>.15||s.mode!=='walk'&&!inDen(s)){
+   s.intent=null;return i
+ }
+ const o=task.obj;
+ if(inDen(s)){
+   if(o!==treasure)return {...i,z:s.denDir};
+   const dx=o.x-.47-s.x,dz=o.z-s.z;
+   if(Math.hypot(dx,dz)<.57){
+     startDig(s,o,emit);
+     return {x:0,z:0}
+   }
+   return {x:clamp(dx*2,-1,1),z:clamp(dz*1.52,-1,1)}
+ }
+ const door=o.kind==='door'||o.kind==='roof';
+ if(o.kind==='door'&&o.leap&&Math.abs(s.z-o.z)<2.06){
+   if(!s.bound&&Math.abs(s.x)<.9){
+     s.bound=directed(s,0,task.dir,2.09,0,0);
+     s.gait=.93;s.plant=s.rest=0;s.align=null;
+     s.dx=0;s.dz=task.dir;emit('jump')
+   }
+   if(s.bound)return {x:0,z:0}
+ }
+ if(o.kind==='roof'&&Math.abs(o.z-s.z)<=2.24){
+   startRoof(s,roofPlan(s,{d:dens[o.den],dir:task.dir,z:o.z}),emit);return {x:0,z:0}
+ }
+ if(!door&&(o.kind==='nut'?s.found.includes(o.id):o.kind==='curio'?owns(s,o):near(s)===o)){
+   s.intent=null;
+   if(o.kind!=='nut'&&o.kind!=='curio')action(s,'act',emit,true);
+   return i
+ }
+ // Leave room to skirt a low log. Hollow trunks use their own approach.
+ const dz=o.z-s.z,dx=o.x-s.x;
+ let lane=o.x;
+ if(!door){
+   for(const a of barriers)if(onPath(s,a)&&Math.abs(a.x-lane)<1.07&&s.z<(a.end??a.z)+.94&&o.z>a.z-.5&&a.z<s.z+3.1)
+     lane=a.x-Math.sign(a.x)*1.24
+ }
+ if(s.speed<.055)task.stalled+=dt;else task.stalled=0;
+ if(task.stalled>.62){s.intent=null;s.align=null;emit('blocked');return i}
+ const across=lane-s.x,along=door?task.dir*clamp(1.48-Math.abs(dx),0,1):dz;
+ const z=door?along:clamp(along,-1,1);
+ return {...i,x:clamp(across*1.94,-1,1),z}
+}
+export function readyBranch(s){
+ return s.mode==='top'?s.band:rung(s)
+}
+// The gold mark is a choice of landing, never an intermediate stop.
+export function jumpTo(s,target,emit){
+ const k=readyBranch(s);
+ if(s.status!=='play'||s.transit||!Number.isInteger(target)||target<0||target>k)return false;
+ jumpBranch(s,k,emit,target);return true
+}
+// The landing preview and flight have one source of truth for time and lift.
+export function flightPlan(tree,k,target){
+ const drop=branchHeight(tree,k)-branchHeight(partner(tree),target);
+ const gap=gapFor(k,tree,target),launchSpeed=2.19+.23*gap;
+ const gravity=drop?12.6:10.16;
+ const duration=drop?(launchSpeed+Math.sqrt(launchSpeed**2+2*gravity*drop))/gravity:.50+.12*gap;
+ return {duration,arc:gravity*duration*duration/8}
+}
+// A stationary finger previews a landing. The gold height buttons stay
+// fixed in screen space while the camera looks down through the branches.
+export const bandSpacing=h=>clamp(.104*h,49,88);
+export const bandRow=(h,j)=>.665*h-j*bandSpacing(h);
+export function aimAt(s,k){
+ if(s.mode!=='top'||s.impact>.18||s.perch<.75||!Number.isInteger(k)||k<0||k>s.band)return false;
+ s.aimBand=k;s.groom=0;return true
+}
+function jumpBranch(s,k,emit,target=k){
+ s.groom=0;s.band=k;s.toBand=target;s.mode='swing';s.elapsed=s.speed=s.turn=0;
+ // Give a chained return enough time to plant the paws and face back.
+ s.reframe=Math.max(.5*s.impact,s.impact-.32);s.returnFrom=s.impact;s.launchPerch=s.perch;
+ const recenter=Math.max(0,Math.abs(s.orbit.pan)/5.8-.16);
+ s.launch=LOAD+(1-s.perch)*.48+s.reframe+.157*s.poise+recenter;s.perched=true;
+ Object.assign(s,flightPlan(s.tree,k,target));
+ s.aimBand=null;s.impact=0;s.ladder=-1;s.holdStill=true;s.plant=0;emit('hop')
+}
+// Preserve continuous angles while stepping around a limb. atan2 alone
+// changes sign at the back of a trunk, causing a sudden half-turn.
+function unwind(s,turn,travel){
+ if(s.perch<=0||s.perch>=1){s.coil=null;return}
+ if(!s.coil){
+   const axis=Math.sign(partner(s.tree).x-s.tree.x)*Math.PI/2;
+   const a=s.azimuth;
+   s.coil={around:delta(axis,a),orbit:delta(axis+a,0),
+     grip:s.gripTarget-delta(s.gripTarget,s.grip),
+     heading:s.gripTarget+delta(axis+a,s.gripTarget)}
+ }
+ const c=s.coil;
+ c.grip+=turn;c.heading+=travel;c.orbit+=travel;c.around-=travel
+}
+function changeSupport(s,tree,duration){
+ return {from:{...s,transfer:null},start:s.time,tree,duration}
+}
+function mount(s,t){
+ s.coil=null;s.transfer=null;
+ s.groom=0;s.crouch=0;s.duck=false;s.align=null;s.rapid=0;s.ladder=-1;s.intent=null;
+ s.tree=t;s.branch=t.branch;s.x=t.x;s.z=t.z;s.speed=0;s.vx=s.vz=0;s.turn=0;
+ s.rise=s.traverse=s.creep=s.plant=0;s.perch=0;s.perched=false;s.landed=false;s.grip=s.gripTarget=s.azimuth=0
+}
+function grabBark(s,t,y,emit){
+ const transfer=changeSupport(s,t,.235);
+ s.h=s.vy=s.buffer=0;s.bound=null;s.gait=.15;
+ mount(s,t);s.transfer=transfer;s.alt=y;s.dz=1;s.dx=0;s.blend=.26;s.wait=.124;
+ ascend(s);emit('bark')
+}
+function down(s,emit){
+ // Return beside the trunk we actually climbed down, offset along the trail
+ // according to which side of the tree our paws last touched.
+ const t=s.tree,dir=-Math.sign(t.x);
+ s.transfer=changeSupport(s,t,.345);
+ s.mode='walk';s.alt=0;s.speed=s.turn=0;s.regrip=.52;
+ s.x=t.x+dir*(.70+.12*Math.cos(s.azimuth));
+ s.z=t.z+dir*.59*Math.sin(s.azimuth);
+ s.dx=dir;s.dz=0;s.yaw=dir*Math.PI/2;s.spin=0;
+ s.tree=null;s.branch=0;s.wait=s.transfer.duration;s.holdStill=false;s.impact=0;s.blend=.36;s.perched=false;s.perch=0;emit('ground')
+}
+function canopy(s,dt,i,emit){
+ if(s.mode==='swing'){
+   s.elapsed+=dt;s.perch=clamp(s.perch+dt*2.12,0,1);
+   if(s.elapsed>=s.launch+s.duration){
+     const landing=farSide(s)?Math.PI:0;
+     s.arrivalDrop=s.band-s.toBand;
+     mount(s,partner(s.tree));s.band=s.toBand;s.azimuth=landing;s.alt=branchHeight(s.tree,s.band);
+     s.mode='top';s.elapsed=s.launch=0;s.perch=1;s.perched=true;s.landed=true;s.plant=.18;s.impact=SETTLE;s.holdStill=Math.hypot(i.x,i.z)>.18;
+     s.wait=0;emit('twig');
+     if(s.band===2)collect(s,finds.find(o=>o.kind==='gold'&&o.tree===s.tree.pair),emit)
+   }
+   return
+ }
+ // Drag at any height. Filter the small vertical component of a horizontal
+ // thumb gesture so a full turn always comes back to exactly the same height.
+ // Let go before continuing in the same direction after a transfer.
+ // A deliberate change of direction or a new button press works immediately.
+ if(s.holdStill){
+   if(i.z>.26&&Math.abs(i.x)<.43)i={...i,z:0,x:0};
+   else s.holdStill=false
+ }
+ const len=Math.max(1,Math.hypot(i.x,i.z));
+ let x=i.x/len,z=i.z/len;
+ if(Math.abs(x)<Math.max(.115,Math.abs(z)*.17))x=0;
+ if(Math.abs(z)<Math.max(.115,Math.abs(x)*.25))z=0;
+ if(s.wait>0)return;
+ if(s.groom)s.groom=x||z?0:Math.max(0,s.groom-dt);
+ if(x||z){s.turn=0;s.ladder=-1}
+ z=z||s.turn;
+ if(s.mode==='top'&&(z<0||z>0&&s.alt<HEIGHT)){s.mode='climb';s.perched=false}
+ if(s.mode==='top')z=0;
+ s.rise=mix(s.rise,z,1-Math.exp(-dt*6.6));
+ if(x||z<0)s.perched=false;
+ else if(s.mode==='top'&&!z&&Math.abs(s.traverse)<.1)s.perched=true;
+ s.perch=clamp(s.perch+dt*(s.perched?1.85:-2.38),0,1);
+ const prev=s.alt;
+ if(x||z)s.gripTarget=Math.atan2(x,z);
+ const angle=delta(s.gripTarget,s.grip);
+ // Pivot smoothly on planted feet, including 180-degree reversals.
+ const rotation=clamp(angle*(1-Math.exp(-dt*20)),-dt*12.2,dt*12.2);
+ const travel=x*dt*(TAU/3.6);
+ unwind(s,rotation,travel);
+ s.grip=wrapAngle(s.grip+rotation);
+ if(x)s.azimuth=wrapAngle(s.azimuth+travel);
+ s.traverse=mix(s.traverse,x,1-Math.exp(-dt*11));
+ if(z)s.alt=clamp(s.alt+z*2.65*dt,0,HEIGHT);
+ if(s.ladder>=0&&s.turn&&(s.alt-branchHeight(s.tree,s.ladder))*s.turn>=-.00001){
+   s.alt=branchHeight(s.tree,s.ladder);
+   s.band=s.ladder;s.ladder=-1;s.turn=0;s.mode='top';s.perched=true;
+   s.speed=0;s.landed=false;s.impact=0;emit(s.band===2?'crown':'perch')
+ }
+ const distance=Math.hypot(travel*.89,s.alt-prev);
+ s.walk+=distance;s.speed=distance/dt;
+ if(s.mode==='climb'&&s.alt>=HEIGHT){
+   s.mode='top';s.band=2;s.turn=0;s.perched=!x&&Math.abs(Math.cos(s.azimuth))>.95;
+   if(!x)s.speed=0;
+   emit('crown')
+ }else if(!s.alt)down(s,emit)
+}
+// A tap on a height follows the bark to that limb. Either stick axis
+// interrupts the climb. Only a separate jump input changes trees.
+export function seekLimb(s,k){
+ if(!Number.isInteger(k)||k<0||k>=levels.length||s.transit)return;
+ if(s.mode==='top'&&s.band!==k){
+   s.groom=0;s.mode='climb'
+ }
+ if(s.mode!=='climb')return;
+ s.ladder=k;s.turn=s.alt>branchHeight(s.tree,k)?-1:1;
+ s.holdStill=s.perched=s.landed=false;s.wait=0
+}
+function ascend(s){
+ s.groom=0;
+ const k=levels.findIndex(a=>a[s.branch]>s.alt+.035);
+ s.holdStill=false;s.ladder=k<0?2:k;s.perched=false;s.turn=1;s.mode='climb';s.landed=false
+}
+export function action(s,key,emit,automatic=false){
+ if(s.status!=='play'||s.transit||s.mode==='digging')return;
+ if(s.mode==='roof'){
+   if(key==='pace'){s.paceId=(s.paceId+1)%3;emit('tempo');return}
+   if(!s.vault&&(key==='jump'||key==='act'||key==='drop'))roofLeap(s,emit,key!=='jump');
+   return
+ }
+ if(key==='roof'){
+   const gate=mouth(s);if(gate&&!s.charging)startRoof(s,roofPlan(s,gate),emit);
+   return
+ }
+ if(key==='drop'){startTransit(s,emit);return}
+ if(key==='act'&&hammerReach(s)){takeHammer(s,emit);return}
+ if(!automatic&&key!=='pace'){s.intent=null;s.holdStill=false}
+ if(key==='next'){if((s.mode==='top'||s.mode==='climb')&&s.alt<HEIGHT)ascend(s);return}
+ if(key==='pace'){s.paceId=(s.paceId+1)%3;emit('tempo');return}
+ if(key==='groom'){startGroom(s,emit);return}
+ if(key==='duck'){
+   if(inDen(s)){if(!s.vault){s.duck=s.crawl=!s.crawl;emit('duck')}return}
+   if(s.mode!=='walk'||s.h||s.bound||s.charging)return;
+   s.duck=!s.duck;s.groom=0;s.align=s.duck?mouth(s,1.86):null;
+   emit('duck');return
+ }
+ if(key==='branch'){
+   const k=rung(s);
+   if(k>=0)jumpBranch(s,k,emit);
+   else if(s.mode==='top'&&s.alt<HEIGHT)ascend(s)
+   return
+ }
+ if(inDen(s)){if(key==='jump')vaultDen(s,emit);else if(key==='act'&&!s.vault){s.duck=s.crawl=!s.crawl;emit('duck')}return}
+ if(s.mode==='swing')return;
+ if(s.charging){if(key==='jump')release(s,emit);return}
+ s.groom=0;
+ if(s.mode==='water'){
+   if(s.flight)return;
+   s.waterDir=key==='back'?-1:1;
+   if(s.z>=BANK-.001&&s.waterDir>0||s.z<=WATER+.001&&s.waterDir<0){stepOff(s,s.waterDir,emit);return}
+   if(!startHop(s,s.waterDir,emit))s.pace=s.pace===s.waterDir?0:s.waterDir;
+   return
+ }
+ if(s.mode==='fork'){choose(s,key==='jump'?1:-1,emit);return}
+ if(s.mode==='top'){
+   if(key==='jump')jumpBranch(s,s.band,emit);
+   else{s.mode='climb';s.perched=false;s.turn=-1;s.ladder=-1;s.wait=0}
+   return
+ }
+ if(s.mode==='climb'){
+   if(key==='jump'&&rung(s)>=0){jumpBranch(s,rung(s),emit);return}
+   if(key==='jump'&&s.turn!==1){ascend(s);return}
+   s.ladder=-1;s.turn=key==='jump'||s.turn===-1?0:-1;return
+ }
+ if(key==='act'&&mouth(s,1.86)&&!near(s)){s.duck=true;s.align=mouth(s,1.86);emit('duck');return}
+ if(key==='act'&&choice(s)&&!near(s)){select(s,!wantsLog(s),emit);return}
+ if(!canDig(s)||s.vy)return;
+ if(key==='jump'){if(prepare(s))release(s,emit);return}
+ const target=near(s);
+ if(!target){emit('search');return}
+ s.speed=0;
+ if(target.kind==='dig'){
+   startDig(s,target,emit)
+ }else{
+   const transfer=changeSupport(s,target,.32);
+   mount(s,target);s.transfer=transfer;s.mode='climb';s.alt=.1;s.dz=1;s.dx=0;
+   s.blend=.36;s.wait=.18;ascend(s);emit('bark')
+ }
+}
+function startDig(s,target,emit){
+ s.intent=s.align=null;s.speed=s.vx=s.vz=s.groom=s.buffer=0;
+ s.crawl=s.duck=false;s.dig=target;s.mode='digging';s.depth=0;
+ s.dx=Math.sign(target.x);s.dz=0;s.elapsed=0;
+ s.sx=s.x;s.sz=s.z;s.digReleased=false;emit('sniff')
+}
+// The paws alternate, and the hole gets deeper at each pull. This is
+// independent of frame rate. Saved games only keep completed finds.
+export function digging(s){
+ if(s.mode!=='digging')return null;
+ const t=s.elapsed,cycle=clamp((t-RAKE)/SCOOP,0,STROKES);
+ const scoop=smooth((t-.30)/.26)*smooth((REVEAL+.07-t)/.21);
+ const lift=smooth((t-REVEAL+.15)/.48),stow=smooth((t-REVEAL-.45)/.33);
+ const view=smooth(t/.63)*smooth((DIG_TIME-t)/.42);
+ return {cycle,scoop,lift,stow,view,depth:(Math.floor(cycle)+smooth((cycle%1-.18)/.57))/STROKES,
+   sniff:smooth(t/.36)*smooth((.68-t)/.29),present:lift*(1-stow)}
+}
+function dig(s,dt,i,emit){
+ const o=s.dig;
+ s.elapsed+=dt;
+ if(Math.hypot(i.x,i.z)<.16)s.digReleased=true;
+ const cancel=s.digReleased&&Math.hypot(i.x,i.z)>.33&&s.elapsed<REVEAL;
+ if(!cancel){
+   const t=smooth(s.elapsed/.43);
+   s.x=mix(s.sx,o.x-s.dx*.47,t);s.z=mix(s.sz,o.z,t);
+   const count=clamp(Math.floor((s.elapsed-RAKE)/SCOOP+.55),0,STROKES);
+   while(s.depth<count){s.depth++;emit('scratch')}
+   if(s.elapsed<DIG_TIME)return
+ }
+ s.dig=null;s.depth=0;s.mode=s.den?'den':'walk';
+ if(s.den){s.dx=0;s.dz=s.reverse>.5?-1:1}
+ if(cancel){emit('stopDig');return}
+ if(o===treasure){
+   if(!s.hammer){s.hammer=true;s.hammerTime=s.time;emit('hammer')}
+ }else collect(s,o,emit)
+}
+function fork(s,dir,emit){
+ s.z=dir>0?FORK:JOIN;s.mode='fork';s.entry=dir;s.wait=.16;s.side=0;
+ s.vx=s.vz=s.speed=0;s.vy=s.h=0;s.bound=null;s.duck=false;s.align=null;emit('fork')
+}
+// The automatic low pose never toggles the player's sneak speed or save flag.
+function posture(s){
+ if(s.duck||s.charging)return 1;
+ if(s.bound||s.vault)return 0;
+ if(inDen(s)){
+   const d=s.den,inside=Math.min(s.z-d.z,d.end-s.z);
+   return .1+.9*smooth((.94-inside)/.65)
+ }
+ if(s.mode!=='walk')return 0;
+ let low=.78*smooth(s.plant/.16);
+ for(const d of dens){
+   const lateral=Math.abs(s.x-d.x);
+   if(lateral>=1.12)continue;
+   const gap=Math.max(d.z-s.z,s.z-d.end,0);
+   if(gap<1.38&&((s.z<d.z&&s.dz>=0)||(s.z>d.end&&s.dz<=0)))low=Math.max(low,smooth((1.38-gap)/.93)*smooth((1.12-lateral)/.28))
+ }
+ return low
+}
+function move(s,dt,i,emit){
+ if(s.status!=='play')return;
+ s.regrip=Math.max(0,s.regrip-dt);s.time+=dt;
+ if(s.transfer&&s.time-s.transfer.start>=s.transfer.duration)s.transfer=null;
+ s.overlook=s.mode==='roof'?1:Math.max(0,(s.overlook||0)-dt*.62);
+ s.impact=Math.max(0,s.impact-dt);s.plant=Math.max(0,s.plant-dt);s.wait=Math.max(0,s.wait-dt);s.blend=Math.max(0,s.blend-dt);
+ if(s.transit){transit(s,dt,emit);return}
+ i=approach(s,i,dt,emit);
+ const stalk=i.analog&&s.mode==='walk'&&!s.intent&&!s.charging&&!s.h&&!s.bound&&Math.hypot(i.x,i.z)>.105?
+   .64*smooth((.51-Math.hypot(i.x,i.z))/.21):0;
+ s.crouch+=clamp(Math.max(stalk,posture(s))-s.crouch,-dt*6.2,dt*6.2);
+ if(s.mode==='digging'){dig(s,dt,i,emit);return}
+ if(s.mode==='roof'){onRoof(s,dt,i,emit);return}
+ if(inDen(s)){passage(s,dt,i,emit);return}
+ if(river(s)){stream(s,dt,i,emit);return}
+ if(high(s)){canopy(s,dt,i,emit);return}
+ if(s.mode==='fork'){
+   if(!s.wait&&Math.abs(i.x)>.48)choose(s,Math.sign(i.x),emit);
+   else if(!s.wait&&i.z*s.entry<-.5){s.mode='walk';s.z-=s.entry*.05}
+   return
+ }
+ const len=Math.hypot(i.x,i.z),oldX=s.x,prev=s.z,here=choice(s);
+ if(s.groom){
+   s.groom=len>.13?0:Math.max(0,s.groom-dt);
+   if(s.groom){s.speed=0;return}
+ }
+ if(s.charging){
+   s.charge=Math.min(CHARGE,s.charge+dt);
+   if(len>.16){s.dx=i.x/len;s.dz=i.z/len}
+   return
+ }
+ let ax=0,az=0;
+ if(len>.105&&!s.wait){
+   ax=i.x/len;az=i.z/len;
+   // Ignore thumb wobble on straight stretches, but keep the full range of diagonals.
+   if(Math.abs(ax)<.115){ax=0;az=Math.sign(az)}
+   if(Math.abs(az)<.105){az=0;ax=Math.sign(ax)}
+   // A reach sideways for the bank oak takes precedence over steering
+   // onto the water crossing. Walking straight past its edge stays on foot.
+   const bark=here&&ax>.62&&trees.some(t=>t.x>s.x&&Math.abs(t.z-s.z)<.81);
+   if(here&&!bark&&Math.abs(ax)>.34)s.pref=Math.sign(ax);
+   if(here&&!bark&&ax>.62&&Math.abs(az)<.4&&s.x>1.02){ax=.12;az=here}
+   if(here&&s.pref&&az*here>0&&Math.abs(ax)<.4){
+     const x=s.pref===1?(here>0?1.27:.66):0;
+     ax=clamp((x-s.x)*1.55,-.84,.84)
+   }
+   if(s.bridge&&s.z>=BANK&&Math.abs(ax)<.32)ax=clamp(-s.x*1.8,-1,1);
+   if(s.z>18.35&&s.z<BANK&&!s.bridge&&Math.abs(ax)<.11&&s.x>.8)ax=-.26;
+   if(s.align){
+     const m=s.align;
+     if(!s.intent&&(m.dir*az<-.1||Math.abs(ax)>.35))s.align=null;
+     else if(m.dir*az>.1){
+       ax=clamp((m.d.x-s.x)*2.45,-1,1);
+       az=m.dir*clamp(1.11-Math.abs(m.d.x-s.x),0,1)
+     }
+   }
+   if(!s.bound){s.dx=ax;s.dz=az}
+ }
+ const bend=s.bridge&&s.z>BANK?1.42*Math.sin(Math.PI*clamp((s.z-BANK)/(MERGE-BANK),0,1)):0;
+ // Plant the hind paws for a U-turn before accelerating in the new direction.
+ const forward=Math.sin(s.yaw)*ax+Math.cos(s.yaw)*az;
+ const swivel=.14+.86*smooth((forward+.71)/1.04);
+ const pace=s.duck?1.19:i.analog&&!s.intent?mix(speeds[1],speeds[2],i.sprint?1:smooth((len-.81)/.19)):speeds[i.sprint?2:s.paceId];
+ const v=Math.min(1,len)*swivel*pace/Math.max(1,Math.hypot(ax,az,az*bend));
+ const ease=1-Math.exp(-dt*(ax||az?16:37));
+ s.vx=mix(s.vx,ax*v,ease);s.vz=mix(s.vz,az*v,ease);
+ if(Math.abs(s.vx)<.02)s.vx=0;if(Math.abs(s.vz)<.02)s.vz=0;
+ if(s.bound){
+   const b=s.bound;b.t=Math.min(1,b.t+dt/b.duration);
+   s.x=mix(b.x,b.toX,b.t);s.z=mix(b.z,b.toZ,b.t);
+   s.h=(b.rise||0)*b.t+4*b.lift*b.t*(1-b.t);s.vy=((b.rise||0)+4*b.lift*(1-2*b.t))/b.duration;
+   if(b.board&&s.z>=WATER){
+     s.flight={side:true,edge:b.x,from:b.z,to:b.toZ,t:b.t,duration:b.duration,lift:b.lift};
+     s.mode='water';s.waterDir=1;s.duck=false;s.align=null;s.bridge=true;s.pref=0;s.x=0;
+     s.h-=b.rise*b.t;s.vx=s.vz=s.speed=s.vy=0;s.blend=.33;s.bound=null;s.buffer=0;
+     emit('river');return
+   }
+   if(b.opening&&(s.z-b.opening.z)*b.opening.dir>=0){
+     enter(s,b.opening,emit,b);return
+   }
+   if(b.oak&&b.t===1){grabBark(s,b.oak,b.rise,emit);return}
+ }else{
+   s.x=clamp(s.x+s.vx*dt,-2.35,s.z>=16&&!s.bridge&&s.z<27?1.4:2.35);
+   s.z=clamp(s.z+s.vz*dt,0,LENGTH)
+ }
+ if(!s.bound?.opening&&!s.bound?.oak&&coverGates(s,oldX,prev,emit))return;
+ if(s.bound?.t===1){
+   s.h=s.vy=0;s.plant=.16;s.gait=.32;s.crouch=Math.max(s.crouch,.78);s.bound=null;emit('land')
+ }
+ for(const t of trees){
+   if(!onPath(s,t)||s.bound?.oak===t)continue;
+   const gap=dist(t,s);
+   if(!s.duck&&!s.bound&&!s.regrip&&!s.intent&&gap<.74&&
+     (ax||Math.abs(s.x-t.x)<.24)&&(t.x-s.x)*ax+(t.z-s.z)*az>gap*.65){
+     grabBark(s,t,.15,emit);return
+   }
+   if(gap<.54)s.x=t.x-.54*Math.sign(t.x)
+ }
+ const d=Math.hypot(s.x-oldX,s.z-prev,bend*(s.z-prev));s.speed=d/dt;s.walk+=d;
+ if(s.z<10.5||s.z>38.85)s.pref=0;
+ if(s.bridge&&s.z>MERGE){s.bridge=false;s.pref=0;emit('merge')}
+ if(!s.bridge&&s.z<MERGE&&wantsLog(s)&&(prev>=MERGE||here===-1&&s.pref===1)){
+   s.shift=s.x-spanX(s.z);s.x=0;s.bridge=true;s.pref=0;emit('bank')
+ }
+ if((prev<WATER&&s.z>=WATER&&wantsLog(s))||(prev>BANK&&s.z<=BANK&&s.bridge)){
+   s.waterDir=prev<WATER?1:-1;
+   s.mode='water';s.duck=false;s.align=null;s.bound=null;s.z=s.waterDir>0?WATER:BANK;
+   s.shift=s.x-(s.waterDir>0?spanX(WATER):0);s.bridge=true;s.pref=0;
+   s.speed=s.h=s.vy=s.vx=s.vz=0;s.x=0;s.wait=.074;s.blend=.39;emit('river');return
+ }
+ // Allow late boarding from the adjacent bank without snapping back to the start.
+ if(!s.bridge&&here===1&&s.z>WATER&&s.pref===1&&!s.h){
+   const to=clamp(s.z+.4,17.35,18.75);
+   s.flight={side:true,edge:s.x,from:s.z,to,t:0,duration:.64};
+   s.mode='water';s.duck=false;s.align=null;s.bound=null;s.waterDir=1;s.bridge=true;s.pref=0;s.x=0;
+   s.vx=s.vz=s.speed=0;s.blend=.39;emit('river');emit('hop');return
+ }
+ if(!s.bridge&&s.z>18.35&&s.z<BANK)s.pref=0;
+ if(prev<FORK&&s.z>=FORK){fork(s,1,emit);return}
+ if(prev>JOIN&&s.z<=JOIN){fork(s,-1,emit);return}
+ if(s.side&&(s.z<FORK||s.z>JOIN)){s.side=0;emit('join')}
+ collect(s,finds.find(o=>o.kind==='nut'&&onPath(s,o)&&dist(s,o)<.72),emit);
+ if(s.z===LENGTH&&prev<LENGTH){
+   s.bound=null;s.h=s.vy=0;s.round=true;
+   if(completeSet(s)){s.status='won';emit('won')}
+   else{s.z=0;s.wait=.4;s.vx=s.vz=s.speed=0;emit('more')}
+ }else if(s.round&&completeSet(s)&&s.z<=.01){
+   s.z=LENGTH;s.status='won';emit('won')
+ }
+}
+
+// Rotate through the shortest arc. An exact reversal keeps the previous turn
+// direction instead of oscillating when the stick crosses the negative Z axis.
+export const delta=(to,from)=>Math.atan2(Math.sin(to-from),Math.cos(to-from));
+export function step(s,dt,i,emit){
+ if(s.status!=='play')return;
+ const old=s.walk,automatic=s.transit;
+ if(s.mode!=='top'||s.perch<.75||s.turn||Math.hypot(i.x,i.z)>.17)s.aimBand=null;
+ const aiming=s.aimBand!=null;
+ const blend=s.mode==='swing'&&s.elapsed<s.launch?0:1-Math.exp(-dt*9.4);
+ s.sight+=((aiming?1:0)-s.sight)*blend;
+ if(aiming)s.depression+=(s.band-s.aimBand-s.depression)*blend;
+ else s.depression*=1-blend;
+ // After settling at 12 m lift the gaze into the crown. Do not lose the
+ // previous angle on the frame a jump, aim or dismount is requested.
+ const skyline=s.mode==='top'&&s.band===2&&s.perch>.78&&!s.impact&&!aiming&&!s.turn&&Math.abs(s.traverse)<.04;
+ const view=skyline?1:0;
+ s.vista+=(view-s.vista)*(1-Math.exp(-dt*(view?2.45:5.7)));
+ s.buffer=Math.max(0,s.buffer-dt);
+ move(s,dt,i,emit);
+ if(s.buffer>0&&!s.bound&&s.mode==='walk'&&prepare(s)){s.buffer=0;release(s,emit)}
+ if(s.mode!=='walk')s.vx=s.vz=0;
+ s.shift*=Math.exp(-dt*9);
+ let target=Math.atan2(s.dx,s.dz);
+ if(s.groom)target=s.look*2.16;
+ if(s.mode==='walk'&&s.side){
+   target+=s.side*.21*(split(s.z+.82)-split(s.z-.82))*Math.abs(s.dz)
+ }
+ if(s.mode==='walk'&&s.bridge)target+=-.93*Math.sin(Math.PI*clamp((s.z-BANK)/(MERGE-BANK),0,1))*Math.abs(s.dz);
+ if(s.mode==='water')target=(s.flight?.side?1.31:.36)+(s.waterDir<0?Math.PI:0);
+ if(s.mode==='swing'||s.mode==='top')target=crossingSide(s)*Math.PI/2;
+ if(s.mode==='climb')target=0;
+ if(s.mode==='digging')target=s.dx*Math.PI/2;
+ const error=delta(target,s.yaw),abs=Math.abs(error);
+ const sign=abs>3.105?Math.sign(s.spin||s.steer||1):Math.sign(error);
+ const speed=Math.min(11.6,abs*17);
+ s.spin=mix(s.spin,sign*speed,1-Math.exp(-dt*36));
+ // The tip of the tail trails a quick reversal and settles after the
+ // feet stop. Integrate once per physics step on both fast and slow phones.
+ const counter=clamp(-s.spin*.041-s.traverse*.21,-.47,.47);
+ s.plumeSpeed+=((counter-s.plume)*106-s.plumeSpeed*13.4)*dt;
+ s.plume=clamp(s.plume+s.plumeSpeed*dt,-.59,.59);
+ const turn=clamp(s.spin*dt,-abs,abs);
+ s.yaw+=turn;
+ if(abs<.002){s.yaw+=error;s.spin=0}
+ if(Math.abs(s.spin)>.6)s.steer=Math.sign(s.spin);
+ // Settle into a sit only after the feet have come to rest.
+ const dist=s.walk-old,moving=dist>.0001||s.mode==='water'&&s.flight;
+ // Follow the intended line of travel with a damped look-ahead. The
+ // second idle stage only engages after Sammy has planted all four feet.
+ if(s.openingPose<1||moving||s.bound||s.groom||s.duck||s.charging||abs>.15||s.mode!=='walk')
+   s.openingPose=Math.max(0,s.openingPose-dt*3.48);
+ s.sway=mix(s.sway,clamp(s.vx*.12+s.spin*.018,-.43,.43),1-Math.exp(-dt*5.7));
+ s.lead=mix(s.lead,clamp((s.vz-1.6)/3.65,0,1),1-Math.exp(-dt*4.8));
+ if(moving||s.groom||s.duck||s.bound||s.charging||abs>.15||s.mode!=='walk'&&s.mode!=='water'&&!(s.mode==='top'&&s.perch===1&&!s.impact))s.still=0;
+ else s.still+=dt;
+ s.poise=clamp(s.poise+(s.still>.84?dt*2.7:-dt*7.7),0,1);
+ const active=!s.groom&&(moving||abs>.15||s.h>.01||s.mode==='swing'||s.mode==='digging'||s.charging);
+ s.drive=mix(s.drive,moving?1:0,1-Math.exp(-dt*19));
+ s.rest=clamp(s.rest+(active?-dt*7.9:dt*3.35),0,1);
+ // At half stick use a short alternating gait. Hysteresis avoids frequent
+ // changes when the thumb hovers on the boundary between walk and bound.
+ const slow=s.mode==='walk'&&!s.duck&&!s.h&&s.speed>.04&&s.speed<(s.creep>.5?1.73:1.39)&&Math.abs(s.spin)<2;
+ s.creep=clamp(s.creep+(slow?1:-1)*dt*9.5,0,1);
+ const sprint=s.mode==='walk'&&s.speed>3.32&&!s.bound&&!s.duck;
+ s.rapid=clamp(s.rapid+(sprint?1:-1)*dt*8,0,1);
+ s.gait=(s.gait+dist/(high(s)?.76:s.duck?.69:mix(mix(1.43,.88,s.creep),1.94,s.rapid)))%1;
+ const back=s.mode==='digging'?s.reverse>.5:high(s)?false:s.mode==='water'?s.waterDir<0:s.dz<-.23?true:s.dz>.23?false:s.reverse>.5;
+ s.reverse=mix(s.reverse,back?1:0,1-Math.exp(-dt*4.85));
+ // Finish a guided move before emitting nearby animal and scent events.
+ if(s.status==='play'&&(!automatic||s.transit))trailLife(s,dt,emit,finds,treasure,onPath)
+}

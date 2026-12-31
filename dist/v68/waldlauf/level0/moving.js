@@ -1,0 +1,183 @@
+import * as T from './trail.js';
+import {MAT as M,add,sub,times,mix,U,unit,cross,random,TAU,distance} from './mesh.js';
+import {track,along,across,cachePoint,hammer,capPoint} from './forest.js';
+import {collectionView,dust} from './cabinet.js';
+import {sammy} from './animal.js';
+import {discoveries,outdoors} from './undergrowth.js';
+const {cos,sin,abs}=Math;
+const prizes=T.finds.map(cachePoint);
+function acorn(m,at,gold,time,scale=1){
+ const cap=add(at,U,.083*scale);
+ m.ell(at,[.103,.144,.103].map(v=>v*scale),gold?0xffbe24:0xdd781d,M.gold,12);
+ m.ell(cap,[.123,.067,.123].map(v=>v*scale),gold?0xfa9321:0x9d541d,M.leather,12);
+ m.tube([cap,add(cap,[.035,.13,.01],scale)],[.019*scale,.012*scale],0xefad5e,M.wood,6);
+ for(let i=0;i<3;i++){
+   const a=time+i*2.1,h=cos(time*2.5+i*2.4);
+   m.ell(add(at,[.153*cos(a),.16+.111*h,.153*sin(a)],scale),[.012,.025,.012].map(v=>v*scale),0xffed94,M.light,5)
+ }
+}
+function keepsake(m,q,x,f,r){
+ const handle=add(add(q,x,-.16*r),U,-.19*r),end=add(add(q,x,.075*r),U,.09*r);
+ const head=unit(add(x,U,-.71));
+ m.tube([handle,q,end],[.039*r,.028*r,.034*r],0xc16e34,M.wood,9);
+ m.tube([handle,mix(handle,q,.31)],[.04*r,.034*r],0x764023,M.leather,9);
+ m.ell(end,[.175*r,.075*r,.09*r],0x819098,M.gloss,12,head,unit(cross(head,f)),f);
+ for(const a of [-1,1]){
+   m.tube([add(end,head,.091*r*a),add(end,head,.142*r*a)],[.081*r,.077*r],0xf3b754,M.gold,9);
+   m.ell(add(end,f,.091*r*a),[.029*r,.029*r,.018*r],0xffdf8d,M.gold,7,x,U,f)
+ }
+}
+// Build the crown, rim, clods and a shallow, dark hollow on the local slope.
+// The same five pulls drive contact, dirt trajectories and the uncovered prize.
+function patch(m,s,frame,o,done,detail,hands){
+ const active=o===s.dig?T.digging(s):null;
+ const depth=done?1:active?.depth||0,rare=o===T.treasure;
+ const x=across(o.z),f=along(o.z),p=track(o.z,o.x,rare?0:o.side,.019);
+ const slope=(T.elevation(o.z+.18)-T.elevation(o.z-.18))/.36;
+ const tangent=add(f,U,slope),normal=unit(add(U,f,-slope));
+ const soil=(a,b,c)=>add(add(add(p,x,a),U,b),tangent,c);
+ const r=random(641+(o.id||0));
+ const h=v=>.011+(1-depth)*.149*(1-v*v)+depth*.076*Math.exp(-((v-.67)**2)*39);
+ const tones=[0x643a20,0x985e31,0xb67542,0x764924,0x885631];
+ const steps=detail?29:19;
+ m.grid(steps,7,(u,v)=>{
+   const a=u*TAU,c=cos(a),b=sin(a),radius=v*(1+.084*sin(a*5)+.059*cos(a*7)+.094*sin(11*a));
+   const n=unit(add(normal,add(times(x,c),f,b),(h(v-.05)-h(v+.05))*31));
+   const shade=depth*(1-T.smooth((v-.31)*3.7));
+   const ink=mix([.57,.34,.18],[.133,.075,.05],shade);
+   m.vertex(soil(.405*c*radius,h(v)+.023*r()-.061*T.smooth((v-.69)*3.2),.327*b*radius),n,
+     times(ink,.78+.4*r()),c*radius*1.72,b*radius*1.82,M.stone)
+ });
+ for(let i=0;i<(detail?58:32);i++){
+   const a=TAU*(i+r())/21;
+   const rad=.12+r()*.999,v=rad+depth*Math.max(0,.61-rad),w=.015+.046*r();
+   const q=soil(cos(a)*v*.39,h(v)*.86,sin(a)*v*.332);
+   m.ell(q,[w,w*.78,w*1.14],tones[i%5],M.stone,5);
+   if(i%6===1){
+     const dir=unit(add(times(x,cos(a)),f,sin(a)));
+     const l=add(q,U,w*.65);
+     m.ell(l,[.031,.009,.071],i%2?0xc28736:0x939141,M.wood,6,cross(dir,U),U,dir);
+     m.tube([l,add(l,dir,-.091)],[.006,.002],0xffbc65,M.wood,4)
+   }
+ }
+ if(!active)return;
+ const {cycle,lift,stow}=active;
+ for(let j=0;j<T.STROKES;j++){
+   const t=s.elapsed-T.RAKE-(j+.42)*T.SCOOP;
+   if(t<0||t>.46)continue;
+   const rand=random(377+j);
+   for(let i=0;i<(detail?12:6);i++){
+     const v=t/(.23+.206*rand());
+     const a=-s.dx*(.043+v*(.26+rand()*.32));
+     const c=s.dx*(j%2?1:-1)*(.083+v*(.13+.34*rand()));
+     const b=(.11+.42*v*(1+rand()*.84))*(1-v);
+     const w=(.012+rand()*.022)*(1-v*.57);
+     if(v<1)m.ell(soil(a,b,c),[w,w*.86,w],tones[i%5],M.stone,5)
+   }
+ }
+ if(cycle<3.86||stow>=.997)return;
+ const grow=T.smooth((cycle-3.86)/1.14);
+ const base=soil(0,-.013+.127*grow,0);
+ const q=mix(mix(base,hands,lift),add(frame.hero,frame.body.x,.19),stow);
+ const scale=(1-stow)*(.18+.82*grow);
+ if(rare)keepsake(m,q,x,f,scale*.98);
+ else acorn(m,q,false,s.time,.9*scale);
+ for(let i=0;i<7;i++){
+   const a=i*TAU/7+s.time*1.8,b=.24+.05*sin(3*a);
+   const v=add(add(add(q,x,b*cos(a)),f,b*sin(a)),U,.13+.14*sin(i*7+s.time*6));
+   m.ell(v,[.008,.022,.008].map(e=>e*scale),0xffedaa,M.light,4)
+ }
+}
+export function moving(m,s,frame,detail=true,effects=[]){
+ const pick=[],p=frame.body.origin,time=s.time;
+ if(frame.room){
+   if(detail)dust(m,s);
+   if(s.exhibit)collectionView(m,s);
+   else sammy(m,s,frame.body,detail);
+   return pick
+ }
+ const hands=sammy(m,s,frame.body,detail);
+ discoveries(m,s,frame,pick);
+ outdoors(m,s,frame,detail,pick);
+ for(const o of T.finds){
+   const q=prizes[o.id];
+   if(distance(q,p)>12)continue;
+   const done=s.found.includes(o.id);
+   if(o.kind==='dig'){
+     patch(m,s,frame,o,done,detail,hands);
+     if(!done)pick.push([add(q,U,.14),o])
+   }else if(!done){
+     const gold=o.kind==='gold';
+     // A resting acorn sits directly on its patch of ground. Follow
+     // the grade onto steeper sections instead of hovering over the dirt.
+     const resting=o.kind==='nut'||o.kind==='secret';
+     if(resting){
+       const grade=(T.elevation(o.z+.09)-T.elevation(o.z-.09))/.18;
+       const x=across(o.z),f=unit(add(along(o.z),U,grade));
+       m.ell(add(q,U,-.193),[.112,.012,.09],0x512d15,M.stone,7,x,cross(x,f),f)
+     }
+     acorn(m,gold?add(q,U,sin(time*3)*.07):resting?add(q,U,-.053):q,gold,time);
+     if(o.kind==='nut')pick.push([q,o])
+   }
+ }
+ const d=T.dens[T.treasure.den];
+ if(distance(hammer(),p)<11){
+   patch(m,s,frame,T.treasure,s.hammer,detail,hands);
+   if(T.hammerReach(s))pick.push([hammer(),T.treasure]);
+   for(let j=0;j<10;j++)pick.push([capPoint(d,j),{kind:'cap'}])
+ }
+ // Independent hinged wings and rising pollen in lit patches.
+ const rand=random(305);
+ for(let j=0;j<54;j++){
+   const z=j*2.95+.7,side=z>T.FORK&&z<T.JOIN?(j%2?1:-1):0;
+   const lane=1.19*sin(j*9+time*.94);
+   let q=track(z,lane,side,.68+.31*sin(j+time*1.12));
+   if(distance(p,q)>9||T.dens.some(o=>z>=o.z&&z<=o.end))continue;
+   // The flutter of the forepaws sends butterflies off toward the verge,
+   // keeping the face and the find in view in the close-up.
+   const stir=T.smooth((3.45-distance(p,q))/2.12);
+   const shoo=s.dig?T.smooth(s.elapsed/.43)*T.smooth((T.DIG_TIME-s.elapsed)/.5):
+     s.groom?T.smooth((T.GROOM-s.groom)/.52)*T.smooth(s.groom/.48):0;
+   const startle=s.flushed?.id===j?T.smooth((time-s.flushed.at)/.37)*T.smooth((2.88-time+s.flushed.at)/1.46):0;
+   const lift=stir*(.35+shoo)+startle;
+   q=add(add(q,U,lift*1.28),across(z),lift*(j%2?1:-1)*1.3);
+   const a=along(z);
+   const item={kind:'meadow',id:j};
+   if(distance(q,frame.eye)<.96)continue;
+   const ink=0x3e291b,blue=j%3===0;
+   const flap=sin(time*17+j)*1.06+.42;
+   for(const dir of [-1,1]){
+     const w=add(times(across(z),dir*cos(flap)),U,sin(flap)),n=unit(cross(w,a));
+     const front=add(add(q,w,.058),a,.018),back=add(add(q,w,.04),a,-.046);
+     m.ell(front,[.069,.005,.047],ink,M.wing,8,w,n,a);
+     m.ell(back,[.043,.005,.033],ink,M.wing,7,w,n,a);
+     const pigment=blue?0x57cde4:0xffaf21;
+     m.ell(add(front,w,-.006),[.055,.0068,.039],pigment,M.wing,8,w,n,a);
+     m.ell(back,[.033,.0068,.026],blue?0x3886b6:0xec7224,M.wing,7,w,n,a);
+     if(detail){
+       const spot=add(add(front,w,.046),a,.012);
+       m.ell(spot,[.006,.007,.008],0xfff0a3,M.light,5,w,n,a)
+     }
+   }
+   m.ell(q,[.009,.011,.057],ink,M.wing,6,across(z),U,a);
+   pick.push([q,item])
+ }
+ for(let j=0;j<(detail?94:50);j++){
+   const z=Math.floor(s.z/9)*9+rand()*19-4;
+   const q=track(z,(rand()-.5)*7,s.side,(rand()*5+time*.094)%5);
+   if(distance(p,q)>8)continue;
+   const h=.003+rand()*.009;
+   m.ell(add(q,[.32*sin(time+j),.047*cos(time+j),0]),[h,h,h],0xffecae,M.light,4)
+ }
+ for(const effect of effects){
+   const a=(time-effect.time)/.82;
+   if(a<0||a>=1)continue;
+   for(let j=0;j<14;j++){
+     const rad=.016*(1-a);
+     const v=j*2.4;
+     const q=add(effect.p,[cos(v),1.2+sin(v*3)-a*2,sin(v)],a*.61);
+     m.ell(q,[rad,rad*1.56,rad],effect.color,M.light,4)
+   }
+ }
+ return pick
+}
