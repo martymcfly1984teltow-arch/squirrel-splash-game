@@ -4,17 +4,57 @@ import {createRequire} from 'node:module';
 import {writeFileSync,readFileSync,readdirSync,unlinkSync} from 'node:fs';
 import {sammy} from '../dist/animal.js';
 import {Mesh,TAU,cross} from '../dist/mesh.js';
-import {create,visitor,smooth,RAKE,SCOOP} from '../dist/trail.js';
+import {create,visitor,smooth,RAKE,SCOOP,SETTLE} from '../dist/trail.js';
 import {raster} from './raster.mjs';
 const {createCanvas}=createRequire(import.meta.url)('@napi-rs/canvas');
 const {floor,sin,cos,min,max,PI}=Math;
 const mesh=new Mesh(52000),base=create();
 base.openingPose=0;
+// Match the Canvas branch camera. Offsets are also used by trackedPose,
+// water steps and the two side views of the bark in scene.js.
+function leap(s,pose,i){
+ let yaw=PI*.5,pitch=0;
+ if(i<18){
+   s.mode='swing';pose.arcTime=0;
+   pose.load=sin(PI*smooth(i/17));
+ }else if(i<60||i>=114&&i<178||i>=274){
+   const drop=i>=114&&i<178;
+   const t=drop?(i-114)/63:i>=274?(i-274)/55:(i-18)/41;
+   s.mode='swing';pose.arcTime=t;
+   pose.air=smooth(t*7.9)*smooth((1-t)*7.1);
+   const v=drop?.29-1.42*t:i>=274?.28-1.19*t:.63-1.26*t;
+   pose.angle=pose.air*max(-.88,min(.6,v));
+   if(drop)yaw*=1-.56*smooth(t);
+   s.time+=t*.84
+ }else if(i<82){
+   const t=(i-60)/21,turn=smooth((t-.18)/.81);
+   s.mode='top';s.impact=SETTLE*(1-t);s.time+=t*SETTLE;
+   pose.pivot=sin(turn*PI);yaw+=turn*PI
+ }else if(i<114){
+   s.mode='water';s.drive=1;s.gait=(i-82)%16/16;
+   yaw=i>=98?-PI*.5:PI*.5;s.time+=s.gait*.39
+ }else if(i<202||i>=250){
+   const t=(i<202?i-178:i-250)/23;
+   yaw=PI*.22*(1-smooth(t))*(i<202?1:-1);
+   s.impact=SETTLE*(1-t);s.time+=t*SETTLE
+ }else{
+   const down=i>=226;
+   pitch=PI*.5;yaw=down?PI+.32:.32;
+   s.mode='climb';s.drive=1;s.rise=down?-1:1;
+   s.gait=(i-202)%24/24;s.time+=s.gait*.72;pose.tree=1
+ }
+ return {yaw,pitch}
+}
 function frame(index,family){
  const s={...base,time:1.75,drive:0},pose={origin:[0,0,0],tree:0,air:0,angle:0,load:0,scale:1,arcTime:-1,pivot:0};
  let yaw=index%40*TAU/40,pitch=0;
- if(family==='portrait'){
+ if(family==='leap'){
+   ({yaw,pitch}=leap(s,pose,index))
+ }else if(family==='portrait'||family==='detail'){
    Object.assign(s,visitor(base),{portrait:true,time:1.65});
+   if(family==='detail'){
+     pose.blink=[0,.53,1][index];s.zoom=1;index=6
+   }
    yaw=PI-index*TAU/64
  }else if(family==='fast'){
    s.drive=1;s.rapid=+(index>=192);s.crouch=1-s.rapid;
@@ -61,10 +101,12 @@ function frame(index,family){
  return mesh
 }
 function pack(family,count,unit=96){
- const cx=2*unit,cy=2*unit,w=2*cx,h=2*cy;
- const {draw,pixels}=raster({width:w,height:h,cx,cy,size:unit,portrait:family==='portrait'},2);
- const frames=[],sheets=[],prefix=family==='fast'?'wild-run':family==='portrait'?'turn':'motion';
- const width=family==='portrait'?1950:1370,limit=family==='portrait'?1830:1440;
+ const near=family==='detail',portrait=family==='portrait'||near;
+ const cx=near?Math.ceil(1.59*unit):2*unit,cy=near?Math.ceil(1.38*unit):2*unit;
+ const w=2*cx,h=near?Math.ceil(unit*1.6):2*cy;
+ const {draw,pixels}=raster({width:w,height:h,cx,cy,size:unit,portrait},2);
+ const frames=[],sheets=[],prefix=family==='fast'?'wild-run':near?'focus':portrait?'turn':family==='leap'?'leap':'motion';
+ const width=portrait?1950:1370,limit=portrait?1920:1440;
  const data=new Uint8ClampedArray(width*limit*4);
  let x=2,y=2,line=0;
  function flush(){
@@ -72,7 +114,7 @@ function pack(family,count,unit=96){
    const paper=createCanvas(width,height),ctx=paper.getContext('2d');
    const bitmap=ctx.createImageData(width,height);bitmap.data.set(data.subarray(0,width*height*4));
    ctx.putImageData(bitmap,0,0);
-   let quality=89,encoded;
+   let quality=near?94:89,encoded;
    do{encoded=paper.toBuffer('image/webp',quality);quality-=4}while(encoded.length>=798000&&quality>=69);
    if(encoded.length>=800000)throw Error('Oversized page '+key);
    writeFileSync('dist/'+key,encoded);sheets.push([key,width,height]);
@@ -103,9 +145,17 @@ function pack(family,count,unit=96){
  for(const key of readdirSync('dist')){
    if(new RegExp('^'+prefix+'-[0-9]+\\.webp$').test(key)&&!used.has(key))unlinkSync('dist/'+key)
  }
+ if(portrait)return {sheets,frames};
  return 'export const sheets='+JSON.stringify(sheets)+';\nexport const frames=[\n'+frames.map(row=>JSON.stringify(row)).join(',\n')+'\n];\n'
 }
-if(!process.argv[2]||process.argv[2]==='portrait')writeFileSync('dist/turn.js',pack('portrait',64,284));
+if(!process.argv[2]||process.argv[2]==='portrait'){
+ const turn=pack('portrait',64,376),focus=pack('detail',3,680);
+ const near=focus.frames.map(([page,...rest])=>[page+turn.sheets.length,...rest]);
+ const data={sheets:[...turn.sheets,...focus.sheets],frames:turn.frames,near};
+ writeFileSync('dist/turn.js',Object.entries(data).map(([k,value])=>'export const '+k+'=[\n'+
+   value.map(r=>JSON.stringify(r)).join(',\n')+'\n];\n').join(''))
+}
+if(!process.argv[2]||process.argv[2]==='leap')writeFileSync('dist/jump-poses.js',pack('leap',330));
 if(!process.argv[2]||process.argv[2]==='fast'){
  const original=readFileSync('dist/atlas.js','utf8');
  writeFileSync('dist/atlas.js',original.split('export const sheets')[0]+pack('fast',384)+'\n'+original.slice(original.indexOf('// Additional Canvas poses')));

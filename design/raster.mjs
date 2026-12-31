@@ -1,7 +1,25 @@
 // Software z-buffer for the 3D squirrel's Canvas projections. Offline only.
 import {createRequire} from 'node:module';
 import {MAT} from '../dist/mesh.js';
-const {createCanvas}=createRequire(import.meta.url)('@napi-rs/canvas');
+const {createCanvas,loadImage}=createRequire(import.meta.url)('@napi-rs/canvas');
+// Sample the same reference material as the live WebGL shader. The
+// standalone Canvas game receives only finished views of the moving rig.
+const source=await loadImage('dist/assets/sammy.jpeg');
+const size=source.width,material=createCanvas(size,size).getContext('2d');
+material.drawImage(source,0,0);
+const samples=material.getImageData(0,0,size,size).data;
+function pigment(x,y,kind){
+ if(kind===MAT.cheek){
+   const dx=x-593,dy=y-510;
+   const d=Math.sqrt((dx/77)**2+(dy/60)**2);
+   if(d<1){x=593+dx/Math.max(.005,d);y=510+dy/Math.max(.005,d)}
+ }
+ if(kind===MAT.plume){
+   x=25+188*Math.abs((x*2%1)*2-1);
+   y=389+411*Math.abs((y*.76%1)*2-1)
+ }
+ return 4*(Math.floor(x)+size*Math.floor(y))
+}
 export function raster(clip,scale=3){
 const {width:w,height:h,cx,cy}=clip;
 const W=w*scale,H=h*scale,raw=createCanvas(W,H),ctx=raw.getContext('2d');
@@ -20,24 +38,26 @@ function draw(model){
    vx[j+1]=(cy-(src[k+1]-.08*src[k+2])*clip.size)*scale;
    vx[j+2]=src[k+2]+.08*src[k+1];
    const diff=max(0,-.53*nx+.68*ny+.51*nz);
-   const hair=mat===MAT.hair||mat===MAT.fur;
+   const mapped=mat===MAT.cheek||mat===MAT.coat||mat===MAT.plume;
+   const hair=mat===MAT.hair||mat===MAT.fur||mapped;
    const rim=hair?max(0,.76*nx+.53*ny-.26*nz)**3:0;
    const ao=.69+.31*min(1,max(0,src[k+1]*4.3));
    const tip=mat===MAT.hair?src[k+10]:0;
-   const light=mat===MAT.light?1:ao*(.65+.54*diff+.125*ny+.28*rim+.075*tip);
+   const light=mat===MAT.eye?1.09:mapped?ao*(.846+.247*diff+.074*ny+.24*rim):mat===MAT.light?1:ao*(.65+.54*diff+.125*ny+.28*rim+.075*tip);
    const spec=max(0,-.26*nx+.27*ny+.92*nz);
-   const shine=mat===MAT.gloss||mat===MAT.eye?77*spec**32:
+   const shine=mat===MAT.gloss?77*spec**32:mat===MAT.eye?23*spec**27:
      mat===MAT.gold?146*spec**10:mat===MAT.leather?42*spec**12:hair?13*spec**6:0;
    for(let c=0;c<3;c++){
      const value=src[k+6+c]*light*(c===0?269:c===1?252:240)+shine+
        rim*(1+.48*tip)*(c===0?129:c===1?79:31);
-     vx[j+3+c]=value<218?value:218+37*(value-218)/(value-181)
+     vx[j+3+c]=mapped||mat===MAT.eye||value<218?value:218+37*(value-218)/(value-181)
    }
  }
  // Orthographic z-buffer. Supersample the tufts, eyelids and whiskers
  // before resolving a frame with transparent surroundings.
  for(let i=0;i<model.count;i+=3){
    const a=model.i[i]*6,b=model.i[i+1]*6,c=model.i[i+2]*6;
+   const kind=src[a*2+11],sample=kind===MAT.cheek||kind===MAT.coat||kind===MAT.plume||kind===MAT.eye;
    const x0=vx[a],y0=vx[a+1],x1=vx[b],y1=vx[b+1],x2=vx[c],y2=vx[c+1];
    const dx1=x1-x0,dy1=y1-y0,dx2=x2-x0,dy2=y2-y0;
    const d=dx1*dy2-dx2*dy1;if(Math.abs(d)<.00001)continue;
@@ -49,6 +69,15 @@ function draw(model){
      const t=1-v-u,z=t*vx[a+2]+v*vx[b+2]+u*vx[c+2],p=y*W+x;
      if(depth[p]>=z)continue;
      depth[p]=z;
+     if(sample){
+       const idx=pigment(t*src[a*2+9]+v*src[b*2+9]+u*src[c*2+9],
+         t*src[a*2+10]+v*src[b*2+10]+u*src[c*2+10],kind);
+       for(let k=3;k<6;k++){
+         const value=(t*vx[a+k]+v*vx[b+k]+u*vx[c+k])*samples[idx+k-3]/255;
+         rgb[p*4+k-3]=value<218?value:218+37*(value-218)/(value-181)
+       }
+       rgb[p*4+3]=255;continue
+     }
      let fibre=1;
      if(clip.portrait){
        const mat=src[a*2+11];
@@ -56,7 +85,18 @@ function draw(model){
          const s=t*src[a*2+9]+v*src[b*2+9]+u*src[c*2+9];
          const f=t*src[a*2+10]+v*src[b*2+10]+u*src[c*2+10];
          const grain=s*(mat===MAT.hair?12:934)+4*Math.sin(f*13)+f*17;
-         fibre+=.081*Math.sin(grain)+.066*Math.sin(grain*2.013+f*21);
+         if(mat===MAT.fur){
+           // Vary the grain on the curved legs, throat and front paws.
+           // Normalised temple pigment keeps the original albedo.
+           const px=625+floor(147*Math.abs(((s*2.4)%1)*2-1));
+           const py=350+floor(89*Math.abs(((f*.74)%1)*2-1));
+           const k=(px+size*py)*4;
+           fibre=.78+.44*(samples[k]*.0032+samples[k+1]*.0037+samples[k+2]*.0013)-.188
+         }else if(mat===MAT.leather){
+           const px=151+floor(57*Math.abs(((s*1.7)%1)*2-1));
+           const py=1040+floor(59*Math.abs(((f*12)%1)*2-1));
+           fibre=.66+samples[(px+size*py)*4]*.004
+         }else fibre+=.061*Math.sin(grain)+.04*Math.sin(grain*2.013+f*21);
          if(mat===MAT.leather&&f>2&&Math.abs(Math.min(s,1-s)-.15)<.043&&(f*82)%1<.61)fibre+=.69
        }
      }

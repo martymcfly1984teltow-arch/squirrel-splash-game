@@ -178,6 +178,12 @@ export function visit(s,pet,dt){
  pet.time+=dt;
  if(pet.portrait){
    const aim=pet.closeUp&&!pet.groom?1:0;
+   // Ease through the shorter arc to the three-quarter reference pose.
+   // A manual drag or a key press releases the automatic framing.
+   if(pet.frameFace&&aim){
+     const a=.299-pet.turntable;
+     pet.turntable+=Math.atan2(Math.sin(a),Math.cos(a))*(pet.gentle?1:1-Math.exp(-dt*13))
+   }
    pet.zoom+=(aim-pet.zoom)*(pet.gentle?1:1-Math.exp(-dt*(pet.groom?20:9)))
  }
  if(pet.outside&&pet.entering){
@@ -188,7 +194,7 @@ export function visit(s,pet,dt){
      pet.outside=pet.entering=false;pet.poise=1;pet.fade=1
    }
  }else if(pet.fade>0)pet.fade=Math.max(0,pet.fade-dt*3.65);
- if((pet.exhibit||pet.portrait)&&pet.time>=pet.spinAt)pet.turntable+=dt*(pet.portrait?.33:.48);
+ if((pet.exhibit||pet.portrait&&!pet.closeUp)&&pet.time>=pet.spinAt)pet.turntable+=dt*(pet.portrait?.33:.48);
  pet.groom=Math.max(0,pet.groom-dt);
  if(!pet.nap)return false;
  const a=pet.nap+=dt;

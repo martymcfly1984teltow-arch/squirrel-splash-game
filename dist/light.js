@@ -1,6 +1,6 @@
 // WebGL 2, all textures are local. UV origin is at the top of the file.
 export const textures=['./assets/trail.webp','bark.webp','props.webp','./assets/trees.webp',
- 'treasures.webp','canopy.webp','./assets/forest.webp','brook.webp'];
+ 'treasures.webp','canopy.webp','./assets/forest.webp','brook.webp','./assets/sammy.jpeg'];
 export const vertex=`#version 300 es
 precision highp float;
 layout(location=0) in vec3 position;
@@ -66,10 +66,11 @@ precision highp int;
 in vec3 P,N,C;
 in vec2 uv;
 flat in int kind;
-uniform sampler2D dirt,bark,leaves,plants,litter,horizon,forest,brook;
+uniform sampler2D dirt,bark,leaves,plants,litter,horizon,forest,brook,sammyMap;
 uniform vec3 eye,hero;
 uniform vec4 shadow,gate,twig,skyState;
 uniform vec3 joints[9];
+uniform vec3 portrait;
 uniform float damp,bodyScale;
 uniform float time;
 out vec4 outColor;
@@ -135,6 +136,19 @@ vec3 sky(vec3 d){
  vec3 zenith=mix(vec3(.807,.909,.94),vec3(.243,.568,.844),smoothstep(-.04,.63,d.y));
  return mix(hills,mix(zenith,vec3(1.,.992,.947),.85*smoothstep(.46,.79,cloud)),opening);
 }
+// Only the cabin pass is defocused. The coat, whiskers and eyes stay
+// on the focal plane throughout the change in magnification.
+vec3 portraitRoom(vec3 base){
+ if(portrait.z<.02)return base;
+ vec2 screen=gl_FragCoord.xy*portrait.xy;
+ vec2 at=vec2(.324,.702)+screen*vec2(.241,-.58);
+ vec3 grove=textureLod(forest,at,4.).rgb;
+ vec3 trees=textureLod(forest,at,2.4).rgb;
+ float light=smoothstep(.35,1.3,screen.x*.56+screen.y);
+ vec3 bg=mix(grove,trees,.59)*vec3(.554,.61,.41)*(.55+.55*light);
+ bg+=light*light*vec3(.168,.129,.039);
+ return mix(base,bg,smoothstep(.12,.98,portrait.z));
+}
 void main(){
  vec3 n=normalize(N),v=eye-P;
  float dist=length(v);
@@ -146,12 +160,13 @@ void main(){
  float beam=pow(max(0.,dot(-v,sun)),6.);
  float rain=skyState.x,fog=skyState.y,dusk=skyState.z;
  bool home=skyState.w<0.;
+ if(portrait.z>=.984){outColor=vec4(portraitRoom(vec3(0.)),1.);return;}
  if(kind==29){
    float glow=(.921+.046*sin(2.77*time)+.018*sin(7.13*time))*(home?.921+.079*max(0.,dot(n,v)):1.);
    if(home)glow*=1.-.53*clamp(-skyState.w-1.,0.,1.);
    float pane=smoothstep(.03,.91,dot(n,v));
    float stain=.94+.085*noise(uv*vec2(23.,12.));
-   outColor=vec4(C*glow*stain*(.77+.23*pane)+vec3(.14,.084,.026)*pane,1.);return;
+   outColor=vec4(portraitRoom(C*glow*stain*(.77+.23*pane)+vec3(.14,.084,.026)*pane),1.);return;
  }
  if(kind==9){
    vec3 tint=mix(sky(-v),vec3(.87,.902,.814),.46*fog*(1.-.72*smoothstep(8.,13.,hero.y)))+beam*vec3(.21,.17,.078);
@@ -161,9 +176,10 @@ void main(){
  if(kind==27){
    vec3 windowColor=texture(forest,vec2(uv.x,1.-uv.y)).rgb;
    vec3 windowLight=mix(windowColor*1.35+vec3(.18,.16,.09),vec3(.07,.101,.183),max(0.,-skyState.w-1.));
-   outColor=vec4(windowLight*(1.-.77*dusk),1.);return;
+   outColor=vec4(portraitRoom(windowLight*(1.-.77*dusk)),1.);return;
  }
- bool animal=kind>=12&&kind<=18&&kind!=16;
+ bool hide=kind==34||kind==35||kind==36;
+ bool animal=(kind>=12&&kind<=18&&kind!=16)||hide;
  if(!home&&!animal && kind!=14 && kind!=20&&kind!=28){
    if(gate.w<0.&&dist<2.77&&kind!=1&&kind!=16)discard;
    vec3 line=hero-eye;
@@ -375,6 +391,20 @@ void main(){
    albedo*=mix(deep,bank*vec3(.95,1.17,1.21),.31+.51*fresnel);
    albedo+=vec3(.82,.86,.75)*smoothstep(.72,.93,.6*chop+.4*roll)*(.34+.68*fresnel);
    lambert=.81;
+ }else if(hide||kind==17){
+   // The reference is sampled in bind-space. Cover the eye socket with
+   // nearby brow fur when the moving cornea is hidden by a blink.
+   vec2 st=uv;
+   if(kind==34){
+     vec2 o=(st-vec2(593.,510.))/vec2(77.,60.);
+     float d=length(o);
+     if(d<1.)st=vec2(593.,510.)+vec2(77.,60.)*o/max(.005,d);
+   }
+   if(kind==36){
+     // The side and back of the brush share a strip of guard hairs.
+     st=vec2(25.,389.)+vec2(188.,411.)*abs(fract(st*vec2(2.,.76))*2.-1.);
+   }
+   albedo*=texture(sammyMap,st/1254.).rgb;
  }else if(kind==12||kind==18){
    // Comb in skin space. Filter the finest streaks as the animal recedes
    // so that pixels on the face do not flicker during a climb.
@@ -385,7 +415,11 @@ void main(){
      float grain=(noise(lay*vec2(181.,15.))-.5)*distanceFade;
      float comb=noise(lay*vec2(67.,8.5))-.5;
      float pass=noise(vec2(93.*lay.x+5.*wave,11.*lay.y+2.*comb))-.5;
-     albedo*=1.+grain*.335+.172*comb+.068*wave+.15*pass*distanceFade;
+     // Multiply by the local variation in actual short guard hairs.
+     vec2 q=1.-abs(fract(lay*vec2(2.4,.74))*2.-1.);
+     vec3 thread=texture(sammyMap,(vec2(625.,350.)+vec2(147.,89.)*q)/1254.).rgb;
+     float fiber=clamp(dot(thread,vec3(.82,.94,.33)),.65,1.52);
+     albedo*=(.88+.113*grain+.104*comb+.073*pass*distanceFade)*(.32+.68*fiber);
    }else{
      float fibre=noise(uv*vec2(5.,1.4));
      float glint=smoothstep(.59,.96,uv.y);
@@ -393,13 +427,15 @@ void main(){
      albedo+=vec3(.031,.024,.016)*glint;
    }
  }else if(kind==15){
-   albedo*=.87+.23*noise(uv*vec2(56.,95.));
+   vec2 grainUV=vec2(151.,1040.)+vec2(57.,59.)*abs(fract(uv*vec2(1.7,12.))*2.-1.);
+   float leather=texture(sammyMap,grainUV/1254.).r;
+   albedo*=(.71+.97*leather)*(.87+.22*noise(uv*vec2(56.,95.)));
    if(uv.y>=2.){
      float edge=min(uv.x,1.-uv.x);
      float row=1.-smoothstep(.012,.06,abs(edge-.145));
      float stitch=1.-smoothstep(.254,.43,abs(fract(uv.y*82.)-.5));
      float visible=1.-smoothstep(.037,.24,fwidth(uv.x));
-     albedo=mix(albedo,vec3(.846,.51,.24),.83*row*stitch*visible);
+     albedo=mix(albedo,vec3(.727,.398,.156),.73*row*stitch*visible);
    }
  }
  vec2 projected=P.xz-P.y*sun.xz/sun.y;
@@ -434,6 +470,15 @@ void main(){
  if(animal){
    result=albedo*(vec3(.51,.48,.46)+(.34+.17*key)*(.5+.5*n.y)+lambert*vec3(.46,.395,.26));
    result*=1.-inside*.22;
+   if(hide){
+     // The reference has warm, diffuse light. Keep the fine variation,
+     // then modulate it by the light falling on the animated surface.
+     float fill=.82+.135*n.y+.195*lambert+.061*key;
+     float backlight=pow(max(0.,dot(n,normalize(vec3(-.84,.56,-.48)))),2.);
+     result=albedo*(fill-.21*inside)*(1.-.221*damp);
+     result+=vec3(.71,.381,.111)*rim*(.37+backlight)*(.42+.68*key);
+     result+=vec3(.16,.088,.037)*backlight*(.42+.66*key);
+   }
    float lightEdge=(.38+key)*(.71+.29*n.y);
    if(kind==12||kind==18){
      // Low-contrast highlights across the coat and golden light along
@@ -477,16 +522,9 @@ void main(){
      result+=spec*(kind==15?.16:.49);
      if(kind==17){
        vec3 reflected=reflect(-v,n);
-       float skyWindow=smoothstep(.03,.56,reflected.y);
        vec3 grove=texture(forest,clamp(vec2(.5,.46)+reflected.xy*vec2(.42,-.45),.02,.98)).rgb;
-       vec3 canopyTint=mix(vec3(.084,.056,.024),vec3(.59,.77,.94),skyWindow);
-       canopyTint=mix(canopyTint,grove,home?.24:.57);
-       float shine=smoothstep(.053,.43,reflected.y)*(.59+.41*noise(reflected.xz*7.));
-       shine*=1.-.49*smoothstep(.16,.76,-reflected.x)*smoothstep(.35,.68,reflected.y);
-       float iris=.5+.5*noise(normalize(uv-.5+vec2(.0001))*24.);
-       float clearcoat=1.-.64*smoothstep(.31,.6,albedo.g);
-       result=albedo*(.68+.54*iris)+canopyTint*(.013+.344*shine)*clearcoat+spec*.18+rim*vec3(.112,.074,.032);
-       result*=.66+.34*smoothstep(.0,.28,1.-uv.y);
+       float shine=smoothstep(.03,.41,reflected.y);
+       result=albedo*(1.12-.25*inside)+grove*shine*.113+spec*.13+rim*vec3(.074,.042,.024);
      }
    }
  }else{
@@ -514,7 +552,10 @@ void main(){
    if(animal){
      result*=vec3(.95,.938,.876)+.082*warmth;
      result+=windowRim+glow*.35;
-     if(kind==17)result*=.82;
+     if(hide||kind==17){
+       result+=vec3(.51,.28,.114)*rim*side;
+       result*=kind==17?vec3(.98,1.,1.1):vec3(1.,1.024,1.08);
+     }
    }else{
      float edge=1.-smoothstep(.61,1.99,abs(P.x));
      float floorLight=1.-smoothstep(.65,1.98,P.z);
@@ -559,7 +600,7 @@ void main(){
      vec3 peak=max(result-.805,vec3(0.));result-=peak*peak/(.21+peak);
    }
    vec3 hot=max(result-.805,vec3(0.));result-=hot*hot/(.193+hot);
-   outColor=vec4(result,1.);return;
+   outColor=vec4(portraitRoom(result),1.);return;
  }
  if(gate.w<0.){
    vec3 lamp=gate.xyz+vec3(1.23,.264,-.36);
@@ -600,4 +641,4 @@ void main(){
  if(kind==14)result=albedo;
  outColor=vec4(result,1.);
 }`;
-export const samplers=['dirt','bark','leaves','plants','litter','horizon','forest','brook'];
+export const samplers=['dirt','bark','leaves','plants','litter','horizon','forest','brook','sammyMap'];

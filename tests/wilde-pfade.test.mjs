@@ -37,7 +37,7 @@ test('All 384 locomotion poses and 22 sequences of 32 frames fit in their textur
 
 test('Only Level 0 remains. Existing saves are isolated',async()=>{
  const html=await file('index.html');
- assert.match(html,/<title>Sammy Waldlauf V07<\/title>/);
+ assert.match(html,/<title>Sammy Waldlauf V08<\/title>/);
  assert.doesNotMatch(html,/level[123]|id="(?:pace|duck|skills|groom|toMap)"|\.\.\//);
  for(const id of ['drop','leap','branch','power','model'])assert.match(html,new RegExp('id="'+id+'"'));
  for(const name of ['cover.webp','props.webp','woodland.webp','dens.webp','sammy.js','water.wav','canopy.webp','brook.webp','bark.webp','cascade.webp']){
@@ -512,7 +512,7 @@ test('Crown and lower branch touch targets track all portrait sizes, new poses u
  const {sheets:base,frames:ordinary}=await import('../dist/sammy.js');
  const {sheets:extra,frames:more,clip}=await import('../dist/atlas.js');
  const {sheets:closeSheets,frames:closeFrames}=await import('../dist/jump-poses.js');
- const {sheets:turnSheets,frames:turnFrames}=await import('../dist/turn.js');
+ const {sheets:turnSheets,frames:turnFrames,near:nearFrames}=await import('../dist/turn.js');
  const code=(await file('scene.js')).replace(/^import .*$/gm,'').replace('export const Scene','globalThis.Scene');
  const size=new Map([...base,...extra,...closeSheets,...turnSheets].map(([name,w,h])=>[name,[w,h]]));
  let rendered=0,poses=0;
@@ -532,7 +532,7 @@ test('Crown and lower branch touch targets track all portrait sizes, new poses u
      createLinearGradient:gradient,createRadialGradient:gradient,
      drawImage(img,...args){
        assert.ok(img);assert.ok(args.every(Number.isFinite));
-       if(img.name?.includes('motion-')||img.name?.startsWith('wild-')||img.name?.startsWith('leap-')||img.name?.startsWith('turn-')){
+       if(img.name?.includes('motion-')||img.name?.startsWith('wild-')||img.name?.startsWith('leap-')||img.name?.startsWith('turn-')||img.name?.startsWith('focus-')){
          if(img.name.startsWith('wild-'))poses++;
          rendered++;
          assert.ok(args[2]>0&&args[3]>0&&args[6]>0&&args[7]>0);
@@ -544,7 +544,7 @@ test('Crown and lower branch touch targets track all portrait sizes, new poses u
  }
  const screen=canvas(),map=canvas();
  let resize;
- const env={...Trail,...Lens,...Glade,mapView,ordinary,more,base,extra,clip,closeSheets,closeFrames,turnSheets,turnFrames,Image:Picture,matchMedia:()=>({matches:false}),
+ const env={...Trail,...Lens,...Glade,mapView,ordinary,more,base,extra,clip,closeSheets,closeFrames,turnSheets,turnFrames,nearFrames,Image:Picture,matchMedia:()=>({matches:false}),
    document:{getElementById:id=>id==='game'?screen:map,createElement:canvas},
    innerWidth:960,innerHeight:540,devicePixelRatio:1,addEventListener:(k,cb)=>{if(k==='resize')resize=cb}};
  runInNewContext(code,env);const scene=env.Scene;await scene.ready;

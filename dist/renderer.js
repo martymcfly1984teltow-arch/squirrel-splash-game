@@ -18,7 +18,7 @@ export function renderer(gl,images){
  if(!gl.getProgramParameter(program,gl.LINK_STATUS))throw Error(gl.getProgramInfoLog(program));
  gl.useProgram(program);
  const loc=name=>gl.getUniformLocation(program,name);
- const uniforms=Object.fromEntries(['vp','eye','hero','shadow','gate','time','twig','skyState','damp','bodyScale'].map(name=>[name,loc(name)]));
+ const uniforms=Object.fromEntries(['vp','eye','hero','shadow','gate','time','twig','skyState','damp','bodyScale','portrait'].map(name=>[name,loc(name)]));
  const joints=loc('joints[0]');
  images.forEach((image,i)=>{
    const target=gl.TEXTURE_2D;
@@ -79,12 +79,15 @@ export function renderer(gl,images){
    if(frame.joints)gl.uniform3fv(joints,frame.joints);
    gl.uniform1f(uniforms.bodyScale,frame.joints?frame.body.scale:0);
    gl.uniform1f(uniforms.damp,pet?.damp||0);
+   gl.uniform3fv(uniforms.portrait,[0,0,0]);
    upload(actors,m,gl.STREAM_DRAW);draw(actors);
    if(frame.room){
      const id=[pet.album.items,pet.album.gold,pet.album.pantry,pet.found.length,pet.status].join('/');
      if(key!==id){
        cabin??=buffer();upload(cabin,cupboard(new Mesh(24000),pet),gl.STATIC_DRAW);key=id
      }
+     if(pet.portrait&&pet.zoom>.01)
+       gl.uniform3fv(uniforms.portrait,[1/gl.drawingBufferWidth,1/gl.drawingBufferHeight,pet.zoom]);
      draw(cabin);return
    }
    // Draw the nearest opaque sections first. Early depth rejection avoids

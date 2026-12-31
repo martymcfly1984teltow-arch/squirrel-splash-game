@@ -3,7 +3,7 @@ import {mapView} from './map.js';
 import {meadows,createGlade,flutter,butterfly} from './glade.js';
 import {lens,SPAN,followDrop,chaseLens} from './bough.js';
 import {sheets as closeSheets,frames as closeFrames} from './jump-poses.js';
-import {sheets as turnSheets,frames as turnFrames} from './turn.js';
+import {sheets as turnSheets,frames as turnFrames,near as nearFrames} from './turn.js';
 import {UNDER,OVER,STEPS,LINKS,routePoint,elevation,passageAt} from './trail.js';
 import {curios,owns,stock,LOAD,SETTLE,crownPosition,treasure,digging,hammerReach} from './trail.js';
 import {sheets as base,frames as ordinary} from './sammy.js';
@@ -1811,11 +1811,19 @@ export const Scene=(()=>{
  function turntable(s,cx,feet,span,angle){
    const count=turnFrames.length;
    const i=(Math.round(angle/TAU*count)%count+count)%count;
-   const [page,x,y,w,h,dx,dy]=turnFrames[i];
-   const image=turnPage(page);
-   if(s.portrait&&image.complete)turnPage(turnFrames[(i+3)%count][0]);
+   let frame=turnFrames[i],image=turnPage(frame[0]),resolution=376;
+   if(s.portrait&&i===6&&s.zoom>.2){
+     // The face is sharp at the reference angle, even on a large phone.
+     // Keep the normal rotation frame until the close-up has decoded.
+     const blink=reduce?1:Math.abs(s.time%5.87-3.08);
+     const f=nearFrames[blink<.047?2:blink<.093?1:0];
+     const near=turnPage(f[0]);
+     if(near.complete&&near.naturalWidth){
+       image=near;frame=f;resolution=680
+     }
+   }else if(s.portrait&&image.complete)turnPage(turnFrames[(i+3)%count][0]);
    if(!image.complete||!image.naturalWidth){listen(s,cx,feet,span/96,PI-angle,1);return}
-   const k=span/284;
+   const [,x,y,w,h,dx,dy]=frame,k=span/resolution;
    ctx.drawImage(image,x,y,w,h,cx+dx*k,feet+dy*k,w*k,h*k)
  }
  function portrait(s){
@@ -1827,11 +1835,11 @@ export const Scene=(()=>{
    // toward the eyes. Sample both adjacent bounds during a finger drag.
    const count=turnFrames.length,t=((angle/TAU)%1+1)%1*count;
    const left=turnFrames[floor(t)],right=turnFrames[(floor(t)+1)%count];
-   const bound=i=>lerp(left[i],right[i],t%1)/284;
+   const bound=i=>lerp(left[i],right[i],t%1)/376;
    const full=min(.78*W,.41*H,W*.884/bound(3));
-   const width=lerp(full,min(1.31*W,.66*H),z);
-   const cx=W*.5-width*lerp(bound(5)+bound(3)/2,.086*sin(angle),z);
-   const feet=H*.49+width*lerp(.615,.787,z);
+   const width=lerp(full,min(1.748*W,.862*H),z);
+   const cx=W*.5-width*lerp(bound(5)+bound(3)/2,.119*sin(angle),z);
+   const feet=H*.49+width*lerp(.615,.747,z);
    stamp(spr.moss,W*.53,feet+.558*W,1.56*W,.83*W);
    stamp(spr.fern,.012*W,feet+.24*W,.65*W,.42*W);
    stamp(spr.fern,.97*W,feet+.22*W,.52*W,.31*W);
