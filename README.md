@@ -1,10 +1,10 @@
-# Sammy Waldlauf V08
+# Sammy Waldlauf V09
 
 Eigenständiges Waldabenteuer im Hochformat, Stand 31. Dezember 2026. **Level 0 · Wilde Pfade** ist das einzige Spiel in dieser Version. Alle künftigen Waldlauf-Fassungen gehören in den Zweig `sammy-waldlauf`.
 
 ## Spielen
 
-Öffne [Sammy Waldlauf](https://sammy-waldlauf.enthusiastichelix.chatgpt.site/) und wähle **In den Wald**. Auf dem Handy kannst du die Seite über das Teilen- oder das Browsermenü zum Home-Bildschirm hinzufügen. Das neue Symbol zeigt Sammy und die rote Aufschrift **V08**. Ein bereits gespeichertes Symbol für das frühere Gesamtspiel behält seine eigene Adresse.
+Öffne [Sammy Waldlauf](https://sammy-waldlauf.enthusiastichelix.chatgpt.site/) und wähle **In den Wald**. Auf dem Handy kannst du die Seite über das Teilen- oder das Browsermenü zum Home-Bildschirm hinzufügen. Das neue Symbol zeigt Sammy und die rote Aufschrift **V09**. Ein bereits gespeichertes Symbol für das frühere Gesamtspiel behält seine eigene Adresse.
 
 Finde die zehn verschiedenen Waldschätze und kehre zur alten Eiche zurück. Das geht über mehrere Runden. Eicheln füllen Sammys Wintervorrat. Der kleine Hammer bleibt ein besonderer Fund im Rucksack.
 
@@ -42,6 +42,14 @@ Der Browser speichert den Weg, die Sammlung und den Abschluss auf diesem Gerät.
 - Wähle **Pause → Spielstand → Sicherung speichern**, um den aktuellen Waldlauf als kleine JSON-Datei zu sichern. Die Sicherung enthält nur Spielwerte.
 - Öffne auf dem Zielgerät **Pause → Spielstand → Datei auswählen**. Vergleiche Tag und Anzahl der Schätze. Erst **Spielstand ersetzen** übernimmt die Daten. Eine laufende Sprung- oder Grabbewegung startet beim letzten sicheren Stand.
 - Sichere bei Bedarf zuerst den Stand des Zielgeräts. Die Daten bleiben lokal. Ton- und Anzeigeeinstellungen gehören zum jeweiligen Gerät.
+
+## Änderungen in V09
+
+- **Laufen und Springen** · Sammy fängt das Gewicht zuerst mit den Vorderpfoten ab, zieht die Hinterläufe unter den Bauch und drückt sich wieder ab. Die Schwanzspitze folgt zeitversetzt. Im Sprung streckt er die Hinterläufe, zieht sie an und öffnet die Vorderpfoten vor dem Aufsetzen.
+- **Klettern** · Bei jedem Griff zieht Sammy sich zur Rinde und verlagert sein Gewicht. Bergauf schieben die Hinterpfoten kräftiger, bergab bremsen sie. Die Steuerung funktioniert wie bisher.
+- **Höhlen** · Die hohle Eiche ist 8,36 m, die Moosgrotte 11,70 m lang. Beide Strecken sind in beiden Richtungen und auf dem Dach doppelt so lang wie in V08. Helles Holz und Baumpilze wechseln sich mit feuchten Felsen und blau leuchtenden Pilzen ab.
+- **Wasserweg** · Lenke rechts auf den Ast und dann nach vorn. Die Passage über den Teich misst 16 m und hat einen zusätzlichen Trittstein. Der Teichpfad mündet einen halben Meter vor der Brückenmitte wieder in den Hauptweg. Die Holzbrücke darüber ist 16 m lang.
+- **Karte und Spielstände** · Die gesamte Runde misst jetzt 187,5 m. Alte Spielstände und Sicherungsdateien werden beim Laden anhand ihrer Position auf dem früheren Weg umgerechnet. Gesammelte Gegenstände und freigeschaltete Einträge bleiben erhalten.
 
 ## Änderungen in V08
 
@@ -123,7 +131,7 @@ npm test
 | Bereich | Dateien |
 | --- | --- |
 | Start, Installation und Eingabe | `dist/index.html`, `dist/manifest.webmanifest`, `dist/icons/`, `dist/game.js`, `dist/controls.js` |
-| Simulation, Funde und Spielstand | `dist/trail.js`, `dist/seasons.js`, `dist/progress.js`, `dist/backup.js` |
+| Simulation, Funde und Spielstand | `dist/course.js`, `dist/trail.js`, `dist/seasons.js`, `dist/progress.js`, `dist/backup.js` |
 | Bewegung und Kamera | `dist/animal.js`, `dist/reactions.js`, `dist/follow.js`, `dist/camera-math.js` |
 | Wald, Licht und Geometrie | `dist/forest.js`, `dist/forest3d.js`, `dist/quality.js`, `dist/light.js`, `dist/renderer.js`, `dist/static-mesh.js` |
 | Tiere am Weg und am Teich | `dist/undergrowth.js`, `dist/kingfisher.js` |
@@ -131,7 +139,7 @@ npm test
 | Darstellung ohne WebGL 2 | `dist/scene.js` und die gemeinsam genutzten Animationsseiten |
 | Auslieferungsprüfung und Spieltests | `tests/` |
 
-Für eine neue Kachelnummer gibt es das Originalmotiv in `design/sammy.webp` und den Generator `design/kachel.cjs`. Der Generator benutzt `@napi-rs/canvas` 0.1.100 nur für die Erstellung der Symbole. Mit `node design/kachel.cjs 08` entstehen die V08-Dateien. Bei einer neuen Version Dateinamen, Anzeigen, Manifest, Sicherungsnamen und Prüfungen gemeinsam anpassen. Die Kennung der installierten App sowie die Spielstandschlüssel bleiben versionsübergreifend gleich.
+Für eine neue Kachelnummer gibt es das Originalmotiv in `design/sammy.webp` und den Generator `design/kachel.cjs`. Der Generator benutzt `@napi-rs/canvas` 0.1.100 nur für die Erstellung der Symbole. Mit `node design/kachel.cjs 09` entstehen die V09-Dateien. Bei einer neuen Version Dateinamen, Anzeigen, Manifest, Sicherungsnamen und Prüfungen gemeinsam anpassen. Die Kennung der installierten App sowie die Spielstandschlüssel bleiben versionsübergreifend gleich.
 
 Mit `node design/lauf.mjs` werden die Ansichten für Bewegung, Ruhe und Drehung erzeugt. Für eine einzelne Serie lässt sich `motion`, `fast`, `leap` oder `portrait` als Argument angeben. Mit `node design/reaktionen.mjs` entstehen die Gesten in `dist/wild-4.webp` bis `dist/wild-11.webp`. Die Reihenfolge folgt `reactions` in `dist/reactions.js`. Beide Generatoren verwenden `design/raster.mjs` und dasselbe Zeichenpaket wie die Kachel.
 

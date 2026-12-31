@@ -60,7 +60,8 @@ export function pose(s){
  if(b){
    const t=arcTime=b.t;
    air=smooth(t*5)*smooth((1-t)*5);
-   angle=clamp(s.vy*.085,-.45,.41)*air;
+   const vy=s.flight?4*(1-2*t)*(b.lift??.59)/b.duration:s.vy;
+   angle=clamp(vy*.085,-.45,.41)*air;
    if(s.flight){
      const y0=s.flight.side?0:T.bridgeY(s.flight.from-T.WATER);
      origin[1]+=lerp(y0,T.bridgeY(s.flight.to-T.WATER),t)
@@ -71,6 +72,7 @@ export function pose(s){
    origin=mix(a,b,tr.t);origin[1]=b[1]+s.h;
    z=flat(a,b);
    if(!dot(z,z))z=f;
+   arcTime=tr.t;
    air=smooth(tr.t*5)*smooth((1-tr.t)*6);angle=air*clamp(s.vy*.064,-.55,.28)
  }
  if(s.tree){
@@ -227,7 +229,7 @@ export function camera(s,aspect,previous=null,dt=0){
  // Above the descending moss terraces the old shoulder height crossed
  // the previous lip and exposed the underside of the path. Ease above
  // the grade over the entire flight of steps rather than chasing each lip.
- const terrace=smooth((s.z-127)/4)*smooth((158-s.z)/4)*smooth(.67-reverse);
+ const terrace=smooth((s.z-T.STEPS[0]+3.5)/4)*smooth((T.LENGTH+.5-s.z)/4)*smooth(.67-reverse);
  eye[1]+=terrace*max(0,p[1]+range*1.065-eye[1]);
  let focus=add(add(p,U,.611+.19*Math.sin(slopeHere)),look,1.14);
  if(s.mode==='walk'&&!s.bridge&&!s.bound&&!s.transfer){
@@ -249,6 +251,14 @@ export function camera(s,aspect,previous=null,dt=0){
    const heading=cos(PI*reverse);
    focus=mix(focus,target,.49*smooth(heading*s.waterDir));
    eye=add(eye,side,-.84*heading);eye[1]+=.42
+ }else if(s.bridge){
+   // Follow the bend under the wooden bridge. Aim down the shared path
+   // as soon as the next two metres reach the junction, in either direction.
+   const heading=cos(PI*reverse),ahead=s.z+heading*2.35;
+   const turn=smooth((s.z-T.BANK)/1.54)*smooth((T.MERGE-s.z)/2.05);
+   const target=track(ahead,T.spanX(ahead)+s.x*.38,0,.62);
+   focus=mix(focus,target,.58*turn);
+   eye=add(eye,side,-1.34*turn*heading*T.spanSlope(s.z))
  }
  if(s.mode==='roof'||overlook){
    const preserve=s.mode==='roof'?1:overlook;
@@ -461,7 +471,7 @@ export function camera(s,aspect,previous=null,dt=0){
    shadow[3]=1/(1+abs(shadow[1]-p[1])*1.9)
  }
  const {rain,fog,dusk,wind}=s.sky;
- return {vp:matrix(eye,focus,fov,aspect),pan,realign,reaction,sky:[rain,fog,dusk,wind],support:s.transfer ? .51 : max(0,(previous?.support||0)-dt),onTree:!!s.tree,twig:body.twig,body,eye,hero,shadow,gate,focus,fov,time:s.time}
+ return {vp:matrix(eye,focus,fov,aspect),pan,realign,reaction,sky:[rain,fog,dusk,wind],support:s.transfer ? .51 : max(0,(previous?.support||0)-dt),onTree:!!s.tree,twig:body.twig,body,eye,hero,shadow,gate,grotto:den.id===1,focus,fov,time:s.time}
 }
 export function project(frame,p,w,h){
  const a=frame.vp,[x,y,z]=p;

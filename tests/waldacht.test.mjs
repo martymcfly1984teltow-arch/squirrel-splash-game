@@ -49,7 +49,7 @@ function follow(s){
  return p
 }
 test('Both bends close at a tangent, with separate playable heights at the crossing',()=>{
- assert.equal(T.LENGTH,126*1.25);
+ assert.equal(T.LENGTH,T.LEGACY_LENGTH+30);
  const a=T.routePoint(T.UNDER),b=T.routePoint(T.OVER);
  near(a.x,b.x);near(a.y,b.y);assert.ok(a.tx*b.tx<0);
  near(T.elevation(T.UNDER),0);near(T.elevation(T.OVER),4);
@@ -135,7 +135,7 @@ test('Sammy tucks at both mouths of each tunnel and softens a jump without toggl
    wait(s,72,0,dir);
    assert.equal(s.mode,'den');assert.ok(s.crouch>.85&&!s.duck);
    assert.ok(T.create(T.snapshot(s)).crouch>.85);
-   wait(s,325,0,dir);
+   wait(s,Math.ceil(120*(.2+(d.end-d.z)/(T.speeds[1]*.92))),0,dir);
    assert.equal(s.mode,'walk');assert.equal(s.crouch,0);assert.ok(!s.duck)
  }
  const s=T.create(at(0));T.action(s,'jump',silent);

@@ -111,7 +111,8 @@ export function moving(m,s,frame,detail=true,effects=[]){
  discoveries(m,s,frame,pick);
  outdoors(m,s,frame,detail,pick);
  for(const o of T.finds){
-   const q=prizes[o.id];
+   const q=s.bridge&&o.kind==='nut'&&o.z>T.BANK&&o.z<T.MERGE?
+     add(prizes[o.id],across(o.z),T.spanX(o.z)):prizes[o.id];
    if(distance(q,p)>12)continue;
    if(o!==s.dig&&outside(frame.vp,q,bounds)){
      // Keep the edge-of-screen paw prompt available as the lens turns.
@@ -143,7 +144,7 @@ export function moving(m,s,frame,detail=true,effects=[]){
    for(let j=0;j<10;j++)pick.push([capPoint(d,j),{kind:'cap'}])
  }
  // Independent hinged wings and rising pollen in lit patches.
- for(let j=0;j<54;j++){
+ for(let j=0;j*2.95+.7<T.LENGTH;j++){
    const z=j*2.95+.7,side=z>T.FORK&&z<T.JOIN?(j%2?1:-1):0;
    const lane=1.19*sin(j*9+time*.94);
    let q=track(z,lane,side,.68+.31*sin(j+time*1.12));

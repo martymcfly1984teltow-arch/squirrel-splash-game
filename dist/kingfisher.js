@@ -1,11 +1,11 @@
 // The kingfisher uses the same local coordinates as the pond. Its entire
 // circuit stays between the banks, on the near side of the stepping stones.
-import {smooth,clamp,DIVE_LENGTH as diveLength,DIVE_CONTACT as skim} from './trail.js';
+import {smooth,clamp,WATER,DIVE_LENGTH as diveLength,DIVE_CONTACT as skim} from './trail.js';
 import {track,along,across} from './forest.js';
 import {U,MAT as M,add,sub,cross,unit,times,distance,mix,TAU} from './mesh.js';
 
 const {sin,cos,PI}=Math;
-export const fisher={kind:'wildlife',species:'kingfisher',id:'kingfisher',z:21.65,x:1.72};
+export const fisher={kind:'wildlife',species:'kingfisher',id:'kingfisher',z:WATER+5.65,x:1.72};
 const point=(x,y,z)=>track(fisher.z+z,fisher.x+x,0,y);
 const perch=point(0,.914,0);
 const w=across(fisher.z),f=along(fisher.z);
@@ -15,7 +15,7 @@ function path(t){
  const plunge=Math.exp(-(((t-skim)/.097)**2));
  const crouch=Math.sin(PI*smooth(t/.118));
  const y=1.04+.56*air-1.719*plunge*air-.063*crouch;
- return point(1.12*(1-cos(phase)),y,1.91*sin(phase))
+ return point(1.12*(1-cos(phase)),y,1.84*sin(phase))
 }
 export function kingfisherFlight(age){
  const t=clamp(age/diveLength,0,1);

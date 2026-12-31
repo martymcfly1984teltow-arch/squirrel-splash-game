@@ -18,7 +18,7 @@ export function renderer(gl,images){
  if(!gl.getProgramParameter(program,gl.LINK_STATUS))throw Error(gl.getProgramInfoLog(program));
  gl.useProgram(program);
  const loc=name=>gl.getUniformLocation(program,name);
- const uniforms=Object.fromEntries(['vp','eye','hero','shadow','gate','time','twig','skyState','damp','bodyScale','portrait'].map(name=>[name,loc(name)]));
+ const uniforms=Object.fromEntries(['vp','eye','hero','shadow','gate','grotto','time','twig','skyState','damp','bodyScale','portrait'].map(name=>[name,loc(name)]));
  const joints=loc('joints[0]');
  images.forEach((image,i)=>{
    const target=gl.TEXTURE_2D;
@@ -74,6 +74,7 @@ export function renderer(gl,images){
    gl.uniformMatrix4fv(uniforms.vp,false,frame.vp);
    gl.uniform3fv(uniforms.eye,frame.eye);gl.uniform3fv(uniforms.hero,frame.hero);
    gl.uniform4fv(uniforms.shadow,frame.shadow);gl.uniform4fv(uniforms.gate,frame.gate);
+   gl.uniform1f(uniforms.grotto,frame.grotto?1:0);
    gl.uniform1f(uniforms.time,frame.time);gl.uniform4fv(uniforms.twig,frame.twig);
    gl.uniform4fv(uniforms.skyState,frame.sky);
    if(frame.joints)gl.uniform3fv(joints,frame.joints);

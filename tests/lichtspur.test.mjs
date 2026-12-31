@@ -62,18 +62,18 @@ test('Feet remain planted during stance. Tail inertia decays after a change of d
  step(s,320);assert.ok(Math.abs(s.plume)<.001);assert.ok(Math.abs(s.plumeSpeed)<.001);
 });
 test('The guide directs the player to the right fork, bridge and shore and never awards distant items',()=>{
- const s=at(33);
+ const s=at(T.station(33));
  T.traceItem(s,3);assert.equal(T.guide(s).kind,'fork');assert.equal(T.guide(s).z,T.FORK);
- Object.assign(s,{z:45,side:1});assert.equal(T.guide(s).z,T.LINKS[0]);
+ Object.assign(s,{z:T.LINKS[0]-2,side:1});assert.equal(T.guide(s).z,T.LINKS[0]);
  step(s,2);assert.equal(T.collection(s).length,0);
- s.z=47;assert.match(T.guide(s).text,/Steg/);
+ s.z=T.LINKS[0];assert.match(T.guide(s).text,/Steg/);
  T.action(s,'drop',()=>{});step(s,400);assert.equal(s.side,-1);
  assert.equal(T.guide(s).kind,'find');
- T.traceItem(s,5);s.side=1;s.z=62;assert.equal(T.guide(s).z,T.LINKS[1]);
- T.traceItem(s,2);s.side=0;s.z=29.3;s.bridge=true;
+ T.traceItem(s,5);s.side=1;s.z=T.LINKS[1]-2;assert.equal(T.guide(s).z,T.LINKS[1]);
+ T.traceItem(s,2);s.side=0;s.z=T.curios[2].z;s.bridge=true;
  assert.equal(T.guide(s).kind,'bank');assert.ok(T.guide(s).z>T.MERGE);
- s.z=18;assert.ok(T.guide(s).z<T.WATER);
- s.bridge=false;s.z=14;assert.match(T.guide(s).text,/Ufer/);
+ s.z=T.WATER+2;assert.ok(T.guide(s).z<T.WATER);
+ s.bridge=false;s.z=T.WATER-2;assert.match(T.guide(s).text,/Ufer/);
  T.traceItem(s,2);assert.equal(T.guide(s),null);
  // The two nuts beside this bridge are still picked up normally.
  assert.deepEqual(s.found,[6,4]);assert.deepEqual(T.collection(s),[]);assert.equal(s.hammer,false);

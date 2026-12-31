@@ -36,14 +36,14 @@ test('Neither side can bypass a portal, even at full speed or after loading a fo
  for(const d of T.dens)for(const dir of angles)for(const x of [-2.35,-1.62,0,1.62,2.35]){
    const s=start(d,dir,.68,x);s.paceId=2;s.regrip=.9;
    let inside=0;
-   for(let j=0;j<320;j++){
+   for(let j=0;j<120*(1+(d.end-d.z)*1.5/(T.speeds[2]*.92));j++){
      tick(s,dir,Math.sign(x));
      if(s.z>d.z&&s.z<d.end){
        assert.equal(s.mode,'den');assert.ok(Math.abs(s.x)<=T.INSIDE);inside++
      }
      if(s.crossed)break
    }
-   assert.ok(inside>70);assert.equal(s.crossed,1<<d.id);
+   assert.ok(inside>140);assert.equal(s.crossed,1<<d.id);
    assert.ok(s.found.includes(T.finds.find(o=>o.den===d.id).id));
    const old=at(d.z+.31,x,{found:[3,4],hammer:true});
    assert.equal(old.mode,'den');assert.equal(old.den,d);assert.ok(Math.abs(old.x)<=T.INSIDE);
@@ -80,7 +80,7 @@ test('Roof jumps clear the rim, allow free movement and land softly on either en
    tick(s,0,1,100);assert.equal(s.x,T.DECK);tick(s,0,-1,200);assert.equal(s.x,-T.DECK);
    const from=T.snapshot(s),b=T.create(from);
    assert.equal(b.mode,'roof');assert.equal(b.x,s.x);assert.equal(b.z,s.z);
-   for(let j=0;j<520&&b.mode==='roof';j++){
+   for(let j=0;j<120*(1+(d.end-d.z)/T.speeds[1])&&b.mode==='roof';j++){
      tick(b,turn*dir);
      if(b.vault)assert.equal(T.create(T.snapshot(b)).mode,'roof')
    }

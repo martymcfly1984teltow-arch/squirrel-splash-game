@@ -13,8 +13,8 @@ export function decode(text){
  if(Object.entries(album).some(([k,v])=>raw.album?.[k]!==v))throw Error('album');
  if(raw.completed&&!T.completeSet({album}))throw Error('incomplete');
  const p=raw.checkpoint;
- if(p?.v!==1||p.length!==T.LENGTH||p.realm!=='wild'||!Number.isFinite(p.x)||Math.abs(p.x)>2.35||
-   !Number.isFinite(p.z)||p.z<0||p.z>T.LENGTH||!Array.isArray(p.found))throw Error('position');
+ if(p?.v!==1||![T.LENGTH,T.LEGACY_LENGTH].includes(p.length)||p.realm!=='wild'||!Number.isFinite(p.x)||Math.abs(p.x)>2.35||
+   !Number.isFinite(p.z)||p.z<0||p.z>p.length||!Array.isArray(p.found))throw Error('position');
  const state=T.create({...p,album});
  if(state.found.length!==p.found.length||!Number.isFinite(state.z)||!Number.isFinite(state.x))throw Error('finds');
  // Rebuild the stationary pose from validated fields. Never replay a jump,
@@ -39,7 +39,7 @@ export function commit(storage,record){
 export function download(data){
  const link=document.createElement('a');
  const url=URL.createObjectURL(new Blob([data],{type:'application/json'}));
- link.href=url;link.download='Sammy-Waldlauf-V08-Spielstand.json';
+ link.href=url;link.download='Sammy-Waldlauf-V09-Spielstand.json';
  document.body.append(link);link.click();link.remove();
  setTimeout(()=>URL.revokeObjectURL(url),30000)
 }

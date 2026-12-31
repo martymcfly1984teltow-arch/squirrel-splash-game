@@ -124,7 +124,7 @@ export function targets(s,frame,w,h,nearby){
        }
      }
      if(T.choice(s)){
-       const z=dir>0?T.clamp(s.z+2.3,16.9,19.5):T.clamp(s.z-3.1,29,34.1);
+       const z=dir>0?T.clamp(s.z+2.3,T.WATER+.9,T.WATER+3.5):T.clamp(s.z-3.1,T.BANK+2,T.MERGE-.8);
        offer(track(z,T.spanX(z),0,.41),{kind:'log'},'Zum Ast',29,5,true)
      }
    }

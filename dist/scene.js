@@ -4,14 +4,14 @@ import {meadows,createGlade,flutter,butterfly} from './glade.js';
 import {lens,SPAN,followDrop,chaseLens} from './bough.js';
 import {sheets as closeSheets,frames as closeFrames} from './jump-poses.js';
 import {sheets as turnSheets,frames as turnFrames,near as nearFrames} from './turn.js';
-import {UNDER,OVER,STEPS,LINKS,routePoint,elevation,passageAt} from './trail.js';
+import {UNDER,OVER,HALF_DECK,STEPS,LINKS,routePoint,elevation,passageAt} from './trail.js';
 import {curios,owns,stock,LOAD,SETTLE,crownPosition,treasure,digging,hammerReach} from './trail.js';
 import {sheets as base,frames as ordinary} from './sammy.js';
 import {sheets as extra,frames as more,clip} from './atlas.js';
 import {GROOM,reactions,attention,plan,dens,hurdles,inDen,branchHeight,reachFor,rung} from './trail.js';
 const sheets=[...base,...extra,...closeSheets],EXTRA=ordinary.length,LEAPS=EXTRA+more.length;
 const frames=[...ordinary,...more.map(([sheet,...row])=>[sheet+base.length,...row]),...closeFrames.map(([sheet,...row])=>[sheet+base.length+extra.length,...row])];
-import {choice,wantsLog,spanX,offset,WATER,BANK,MERGE,bridgeY} from './trail.js';
+import {choice,wantsLog,spanX,spanSlope,offset,WATER,BANK,MERGE,CHANNEL,LOG_START,LOG_END,stops,station,bridgeY} from './trail.js';
 import {clamp,smooth,split,trees,partner,finds,near,LENGTH,HEIGHT,FORK,JOIN,high,TAU,FLIGHT,delta,farSide} from './trail.js';
 export const Scene=(()=>{
  const canvas=document.getElementById('game');
@@ -214,8 +214,8 @@ export const Scene=(()=>{
  }
  function bank(z){
    z=wrap(z);
-   if(z>92||z<28)return 1;
-   if(z>=24&&z<39)return -1;
+   if(z>station(92)||z<BANK+1)return 1;
+   if(z>=BANK+1&&z<FORK)return -1;
    return 0
  }
  const tx=96,sz=3072,rows=1728;
@@ -239,16 +239,16 @@ export const Scene=(()=>{
        c.globalAlpha=a*smooth(fork/.6);
        c.drawImage(earth,0,v,560,max(n,.05),x-width/2+fork*u,y,width,dy)
      }
-     if(z>=26.25&&z<MERGE){
-       c.globalAlpha=a*smooth((z-26.25)/.97)*smooth((MERGE-z)/1.35);
+     if(z>=BANK-.75&&z<MERGE){
+       c.globalAlpha=a*smooth((z-BANK+.75)/.97)*smooth((MERGE-z)/1.35);
        c.drawImage(earth,0,v,560,max(n,.05),x+(spanX(z)-2.5)*u,y,5*u,dy)
      }
      const side=bank(z);
      if(side){
        const margin=wrap(z);
-       const f=side>0?smooth((margin>90?margin-92:27.5-margin)/2):smooth((39-margin)/4);
+       const f=side>0?smooth((margin>BANK+1?margin-station(92):BANK+.5-margin)/2):smooth((FORK-margin)/4);
        const off=side*(4+.22*sin(z*1.1)+1.55*(1-f));
-       const wide=smooth((margin-12)/4)*smooth((28-margin)/1.8);
+       const wide=smooth((margin-WATER+4)/4)*smooth((BANK+1-margin)/1.8);
        c.globalAlpha=f*a;
        c.drawImage(river,0,v,280,max(n,.05),x+lerp(off-1.42,1.71+.1*sin(margin*3),wide)*u,y,(2.84+5.73*wide)*u,dy)
      }
@@ -322,10 +322,10 @@ export const Scene=(()=>{
    b.globalCompositeOperation='destination-in';b.fillStyle=fade;b.fillRect(0,0,280,rows);
    b.globalCompositeOperation='source-atop';b.fillStyle='#0c33295e';b.fillRect(0,0,280,rows);
    const add=(kind,x,z,w,ratio,side=0)=>{
-     if(x>0&&z>13&&z<34){
-       const pond=smooth((z-13)/3)*smooth((34-z)/6);
-       if(x<4.2&&z>14.4&&z<17.5)return;
-       if(x<4.2&&z>17.5&&z<27.5){
+     if(x>0&&z>WATER-3&&z<MERGE){
+       const pond=smooth((z-WATER+3)/3)*smooth((MERGE-z)/6);
+       if(x<4.2&&z>WATER-1.6&&z<WATER+1.5)return;
+       if(x<4.2&&z>WATER+1.5&&z<BANK+.5){
          if(kind==='shrooms'||kind==='flowers')return;
          x=2.24+.12*sin(z*2.7);w*=.64
        }else x+=pond*6.92
@@ -336,7 +336,7 @@ export const Scene=(()=>{
      for(const side of [-1,1]){
        let k=['moss','fern','fern','bush','shrooms','flowers'][floor(random()*6)];
        if(bank(z)===side)k=random()<.62?'moss':'fern';
-       if(z>43&&z<68)k=side<0?'fern':random()<.67?'shrooms':'bush';
+       if(z>FORK+4&&z<JOIN-4)k=side<0?'fern':random()<.67?'shrooms':'bush';
        let w=({moss:.86,fern:1.27,bush:1.64,shrooms:.59,flowers:.8})[k]*(.63+random()*.86);
        add(k,side*(2.44+random()*.36+w*.34),z,w,k==='moss'?.54:.81,side);
        const outer=bank(z)===side?5.45:3.71;
@@ -349,20 +349,20 @@ export const Scene=(()=>{
      add('oak'+floor(random()*3),side*(x+random()),z,3.8+random()*1.4,2.52,side);
      add('oak'+floor(random()*3),side*(x+2.7+random()*2),z+1.6,4.7,2.63,side);
    }
-   for(const z of [51,54,59,68])add('oak'+(z%3),0,z,2.82,3);
+   for(const z of [51,54,59,68].map(station))add('oak'+(z%3),0,z,2.82,3);
    add('home',-2.86,.55,3.61,2.65);
-   for(let z=16;z<=27;z+=.7){
+   for(let z=WATER;z<=BANK;z+=.7){
      deco.push({kind:'moss',x:10+.5*cos(z*2.85),z,w:1.75,ratio:.55});
      deco.push({kind:'fern',x:10.47+.4*cos(z*2.1),z,w:1.64,ratio:.83})
    }
-   for(let z=27;z<=30;z+=.62)deco.push({kind:'fern',x:3.72,z,w:1.41,ratio:.8});
+   for(let z=BANK;z<=BANK+3;z+=.62)deco.push({kind:'fern',x:3.72,z,w:1.41,ratio:.8});
    deco.push(...meadows,...trees,...curios,...finds.filter(o=>o.kind==='nut'||o.kind==='dig'));
    for(const d of dens)for(const z of [d.z,d.end]){
      deco.push({kind:'door',den:d.id,x:d.x,z,side:0})
    }
    for(const h of hurdles)deco.push({...h,hurdle:h.id,kind:'vault'});
    for(let k=0;k<34;k++){
-     const z=31+random()*11,x=6.9+random()*6;
+     const z=UNDER-1+random()*11,x=6.9+random()*6;
      deco.push({kind:k%4?'bush':'oak1',x,z,w:k%4?2.45:4.7,ratio:k%4?.81:2.63})
    }
    const ext=deco.slice();
@@ -377,7 +377,7 @@ export const Scene=(()=>{
    tangent=routePoint(z);camDepth=sample(distance,z);
    // Ease back as both trails come into view. Avoid a sudden pan on choosing one.
    const junction=smooth(1-Math.abs(z-FORK)/6);
-   const pond=smooth((z-8)/7)*smooth((36-z)/7);
+   const pond=smooth((z-WATER+8)/7)*smooth((MERGE+1-z)/7);
    const portrait=clamp((.88-W/H)*2.65,.45,1);
    const back=reduce?0:s.reverse;
    const low=reduce?0:s.crouch,fast=reduce?0:s.lead;
@@ -399,12 +399,11 @@ export const Scene=(()=>{
    const bias=crossing?crossing.origin-s.side*split(z):0;
    const shift=crossing?s.x-.203*bias*(1-smooth(crossing.t)):s.x*.797;
    camX=road(z)+s.side*split(z)+shift+offset(s)+s.shift*.78+follow*.41;
-   camX+=pond*.23*(1-smooth((z-16)/2))*(1-smooth((z-15.15)/.85));
+   camX+=pond*.23*(1-smooth((z-WATER)/2))*(1-smooth((z-WATER+.85)/.85));
    slope=follow*.115+(road(z+9)-road(z))/10+lane*smooth((z-FORK)/3)*(split(z+6)-split(z))/8;
    if(s.bridge){
      // Look across the log when there is room, then follow the far bank.
-     const along=smooth((z-16)/1.9)*smooth((23.18-z)/2.35);
-     slope+=.38*along+.32*smooth((z-20)/5)*smooth((28.2-z)/3.3)
+     slope+=spanSlope(z)*smooth((z-WATER)/1.9)*.73
    }
    camZ=z
  }
@@ -418,7 +417,7 @@ export const Scene=(()=>{
  }
  function ground(){
    const look=.46+clamp(slope*.23+world.x*.058+.068*sin(camZ*.131),-.23,.24);
-   const clear=max(smooth((camZ-29)/10)*smooth((76-camZ)/11),smooth((camZ-84)/7)*smooth((110-camZ)/9));
+   const clear=max(smooth((camZ-FORK+10)/10)*smooth((JOIN+4-camZ)/11),smooth((camZ-dens[1].end-3.2)/7)*smooth((OVER-.75-camZ)/9));
    const ridge=smooth((elevation(camZ)-3)/5.5);
    cover(img.cascade,look,.36,1.098+.049*cos(camZ*.25));
    if(clear>0){ctx.globalAlpha=clear;cover(img.forest,look,.87,1.21);ctx.globalAlpha=1}
@@ -441,7 +440,7 @@ export const Scene=(()=>{
      for(let i=0;i<89;i++){
        let z=camZ-1.6+((i*.25+50-world.time*.48)%22+22)%22;
        if(bank(z)===0)continue;
-       const p=at(bank(z)*(4+.84*cos(i*67)+.18*sin(z))+(z>16&&z<27?4.65*(i%13)/13:0),z,0,0);
+       const p=at(bank(z)*(4+.84*cos(i*67)+.18*sin(z))+(z>WATER&&z<BANK?4.65*(i%13)/13:0),z,0,0);
        ctx.globalAlpha=.35+.26*sin(world.time*2+i);
        ctx.fillRect(p.x,p.y,p.u*(.11+.087*sin(i)),max(1,p.u*.009))
      }
@@ -488,7 +487,7 @@ export const Scene=(()=>{
  }
  function meadow(o,x,y,u,a){
    const s=world;
-   if(o.side&&s.side!==o.side||s.bridge&&o.z<35||u<scale*4)return;
+   if(o.side&&s.side!==o.side||s.bridge&&o.z<MERGE||u<scale*4)return;
    const wave=glade.visit(o,s),t=reduce?0:s.time;
    const tilt=reduce?0:.05*sin(t*1.52+o.id)+wave.bend;
    shadow(x,y,u*1.14,u*.31,a*.78);
@@ -524,13 +523,13 @@ export const Scene=(()=>{
  }
  function pondLife(){
    const s=world;
-   if(s.z<9||s.z>28)return;
-   const z=max(16.2,s.z-.77);
+   if(s.z<WATER-7||s.z>BANK+1)return;
+   const z=max(WATER+.2,s.z-.77);
    for(let k=0;k<6;k++){
-     const zz=z+k*.68;if(zz>26.8)break;
+     const zz=z+k*.68;if(zz>BANK-.2)break;
      for(let j=0;j<6;j++){
        const x=2.28+j*1.08,p=at(x,zz,0,0);
-       if(zz<17.45&&x>4.11)continue;
+       if(zz<WATER+1.45&&x>4.11)continue;
        offer({kind:'ripple',x,z:zz},p.x,p.y,.62*p.u,.215*p.u,-.65)
      }
    }
@@ -544,7 +543,7 @@ export const Scene=(()=>{
    if(d< -D*.57||d>30)return;
    const k=o.kind;
    if(!o.side&&Math.abs(o.x)<2.9&&LINKS.some(z=>Math.abs(z-o.z)<2.35))return;
-   const alt=s.bridge&&o.z===30&&k==='nut'?spanX(o.z):0;
+   const alt=s.bridge&&o.z>BANK&&o.z<MERGE&&k==='nut'?spanX(o.z):0;
    const {x,y,u}=at(o.x+alt,o.z,0,o.side);
    let a=smooth((25-d)/16)*smooth((d+D*.57)/(D*.14));
    if(k.startsWith('oak')&&k!=='oak')a*=.97*smooth((15-d)/10);
@@ -655,7 +654,7 @@ export const Scene=(()=>{
      if(t)pose(first+min(clip.steps-1,1+floor(n)),0,0,k*1.06,t);
      ctx.restore();return 1
    }
-   const low=s.crouch>.001,weight=smooth(low?s.crouch:s.rapid);
+   const low=s.crouch>.12||s.rapid<.01&&s.crouch>.001,weight=smooth(low?s.crouch:s.rapid);
    if(weight<.005)return 0;
    const n=s.gait*12,yaw=Math.round(a*.4)%16,base=EXTRA+(low?0:192)+yaw;
    const r=smooth((n%1-.15)/.7);
@@ -713,7 +712,7 @@ export const Scene=(()=>{
        frame=16+floor(r);next=frame+1;blend=r%1
      }
    }else if(moving||s.drive>.1){
-     if(s.mode==='water'&&s.z>=17.35&&s.z<=21.3&&Math.abs(s.spin)<.65){
+     if(s.mode==='water'&&s.z>=WATER+LOG_START&&s.z<=WATER+LOG_END&&Math.abs(s.spin)<.65){
        const n=s.gait*16,base=LEAPS+(s.waterDir>0?82:98),r=smooth((n%1-.22)/.56);
        pose(base+floor(n)%16,x,y,k,1-r*r);
        if(r)pose(base+(floor(n)+1)%16,x,y,k,r);
@@ -739,9 +738,10 @@ export const Scene=(()=>{
    ctx.globalAlpha=1
  }
  function crossing(s){
-   if(camZ<.3||camZ>33)return;
+   if(camZ<WATER-15.7||camZ>BANK+6)return;
    const point=(z,h=bridgeY(z-WATER))=>at(spanX(z),z,h,0);
-   for(const z of [24.98,23.18]){
+   for(let j=stops.length-2;j>=3;j--){
+     const z=WATER+stops[j];
      if(z<camZ-D*.68)continue;
      const p=point(z),q=point(z,-.12);
      if(q.y>H+q.u*1.1)continue;
@@ -753,11 +753,11 @@ export const Scene=(()=>{
        ctx.beginPath();ctx.ellipse(q.x,q.y+q.u*.18,(.72+.35*t)*q.u,(.16+.11*t)*q.u,0,.2*PI,.86*PI);ctx.stroke()
      }
    }
-   if(camZ>21.93+D*.713)return;
+   if(camZ>WATER+LOG_END+.63+D*.713)return;
    // Perspective-correct strips of one continuous mossy trunk. The top of
    // the trunk, foot contacts and hop endpoints use the same world coordinates.
-   const z0=15.82,z1=21.93,start=max(z0,camZ-D*.718);
-   const get=z=>point(z,.29+.077*(z-17.35));
+   const z0=WATER-.18,z1=WATER+LOG_END+.63,start=max(z0,camZ-D*.718);
+   const get=z=>point(z,.29+.049*(z-WATER-LOG_START));
    const pic=spr.log,p=get(start),q=get(z1);
    const angle=Math.atan2(q.y-p.y,q.x-p.x);
    const len=Math.hypot(q.x-p.x,q.y-p.y);
@@ -772,16 +772,16 @@ export const Scene=(()=>{
      }
      ctx.restore()
    }
-   if(camZ<16+D*.66){
-     const a=point(16,0);stamp(spr.moss,a.x,a.y+.83*a.u,1.67*a.u,.99*a.u);
+   if(camZ<WATER+D*.66){
+     const a=point(WATER,0);stamp(spr.moss,a.x,a.y+.83*a.u,1.67*a.u,.99*a.u);
      stamp(spr.fern,a.x+.69*a.u,a.y+.4*a.u,1.13*a.u,.8*a.u)
    }
  }
  function guide(s){
    const dir=choice(s);
    if(!dir)return;
-   const z=dir>0?max(16,s.z):34.5;
-   const p=at(dir>0?spanX(z):.95,dir>0?z:max(z,camZ-D*.28),dir>0?bridgeY(z-16)+.05:.05);
+   const z=dir>0?max(WATER,s.z):MERGE-.4;
+   const p=at(dir>0?spanX(z):.95,dir>0?z:max(z,camZ-D*.28),dir>0?bridgeY(z-WATER)+.05:.05);
    const glowOn=wantsLog(s),r=clamp(.42*p.u,12*scale,49*scale);
    ctx.strokeStyle=glowOn?'#ffde81':'#ffeeb1c5';ctx.lineWidth=scale*2;
    ctx.beginPath();ctx.ellipse(p.x,p.y,r,r*.37,0,0,PI*2);ctx.stroke();
@@ -791,9 +791,9 @@ export const Scene=(()=>{
    if(!world||!choice(world))return false;
    x*=scale;y*=scale;
    if(choice(world)<0){
-     const p=at(.95,max(34.5,camZ-D*.28),.05);return Math.hypot(p.x-x,p.y-y)<max(36*scale,p.u)
+     const p=at(.95,max(MERGE-.4,camZ-D*.28),.05);return Math.hypot(p.x-x,p.y-y)<max(36*scale,p.u)
    }
-   for(let z=16;z<=22;z+=.4){
+   for(let z=WATER;z<=WATER+LOG_END+.6;z+=.4){
      const p=at(spanX(z),z,bridgeY(z-WATER));
      if(Math.hypot(p.x-x,p.y-y)<max(28*scale,p.u*.93))return true
    }
@@ -891,11 +891,17 @@ export const Scene=(()=>{
  const interiors=[
    [[.33,-1.34,'cones',.62],[.97,1.46,'toadstools',.77],[1.55,-.89,'twig',.52],
     [2.4,-1.46,'toadstools',.72],[2.65,1.13,'cones',.54],[3.23,-.81,'snail',.36],
-    [3.8,1.57,'twig',1.03],[4.53,-1.32,'cones',.61],[5.01,1.39,'filix',1.33],[5.39,-1.7,'filix',1.8]],
+    [3.8,1.57,'twig',1.03],[4.53,-1.32,'cones',.61],[5.01,1.39,'filix',1.33],[5.39,-1.7,'filix',1.8],
+    [5.97,.92,'snail',.32],[6.58,-1.35,'toadstools',.97],[7.13,1.36,'twig',.75],
+    [7.6,-1.18,'cones',.54],[8.02,1.4,'filix',1.5]],
    [[.3,-1.7,'slate',1.25],[.84,1.55,'filix',1.58],[1.26,-1.36,'bonnet',.65],
     [1.73,1.04,'pebbles',.75],[2.39,-1.51,'filix',1.46],[2.91,1.41,'slate',1.04],
     [3.54,-1.16,'bonnet',.6],[3.9,.99,'pebbles',.71],[4.19,1.49,'slate',1.07],
-    [4.57,-1.26,'slate',.82],[5.15,1.52,'filix',1.46],[5.52,-1.18,'bonnet',.74]]
+    [4.57,-1.26,'slate',.82],[5.15,1.52,'filix',1.46],[5.52,-1.18,'bonnet',.74],
+    [6.22,1.36,'filix',1.2],[6.6,-1.25,'pebbles',.63],[7.2,1.34,'bonnet',.65],
+    [7.8,-1.22,'slate',1.2],[8.48,-1.47,'bonnet',.54],[8.96,1.46,'pebbles',.57],
+    [9.44,-1.31,'filix',1.38],[10.23,1.36,'slate',1.05],[10.7,-1.23,'bonnet',.61],
+    [11.01,1.34,'filix',1.48],[11.52,-1.38,'pebbles',.83]]
  ];
  function tunnel(s){
    const d=s.den,dir=s.denDir,k=d.id,len=d.end-d.z;
@@ -920,7 +926,7 @@ export const Scene=(()=>{
      // Drops strike the stream at fixed spots. Separate ripples follow the paws.
      for(let j=0;j<12;j++){
        const paw=j>7,phase=(paw?s.walk*1.76:t*.74)+j*.371,age=phase%1;
-       const q=view(paw?s.z-dir*age*.59:d.z+.44+j*.67);
+       const q=view(paw?s.z-dir*age*.59:d.z+.44+j*(len-.88)/7);
        if(!q.a||q.y>H||paw&&(!s.speed||s.h>.06))continue;
        const x=q.x+q.u*(paw?.21*cos(j*3):dir*.81*sin(j*4.29));
        if(!paw&&age<.34){
@@ -979,7 +985,7 @@ export const Scene=(()=>{
        }
      }
    }
-   if(!k&&!reduce)for(let j=0;j<27;j++){
+   if(!k&&!reduce)for(let j=0;j*.239<len;j++){
      const q=view(d.z+.239*j);if(q.f>2)continue;
      const x=q.x+q.u*1.25*sin(j*9+.31*t),y=q.y-q.u*(1.34+1.08*cos(j*8+.47*t));
      const r=q.u*(.072+.041*sin(t*3+j));
@@ -1027,7 +1033,7 @@ export const Scene=(()=>{
    const cx=.5*W-u*drift*.285;
    const base=H*(floorLine-.018)+u*((reduce?0:.133)*s.h+.063*focus);
    const xAt=k=>cx+(k-d)*u*.948, yAt=k=>base-u*(bridgeY(k)+.044*(k-d));
-   const treeShift=(s.z-WATER)/11;
+   const treeShift=(s.z-WATER)/CHANNEL;
    cover(img.brook,.078+.839*treeShift,.56,1.43+(reduce?0:.042*focus));
    // Distant pools and rim light move several times slower than the log.
    for(let j=0;j<14;j++){
@@ -1049,7 +1055,7 @@ export const Scene=(()=>{
      const x=xAt(k),y=yAt(k),r=w*u;
      shadow(x,y+.27*u,r*1.25,u*.39,.86);
      stamp(spr.rock,x,y+r*scale*.9,r,r*scale);
-     if(k===11||k===0){
+     if(k===CHANNEL||k===0){
        const dir=k===0?-1:1;
        stamp(spr.fern,x+.67*dir*u,y+.12*u,1.55*u,1.12*u);
        stamp(spr.shrooms,x+1.03*dir*u,y+.13*u,.55*u,.54*u)
@@ -1061,15 +1067,17 @@ export const Scene=(()=>{
      }
      ctx.globalAlpha=1
    }
-   stone(0,2.77,.5);stone(7.18,1.6,.59);stone(8.98,1.62,.65);stone(11,2.67,.51);
+   stone(0,2.77,.5);
+   for(let j=3;j<stops.length-1;j++)stone(stops[j],1.61,j%2?.59:.65);
+   stone(CHANNEL,2.67,.51);
    // The top edge of the moss has a small rise of its own.
-   const ax=xAt(-.41),ay=base-u*(.29-.077*1.76+.044*(-.41-d));
-   ctx.save();ctx.translate(ax,ay);ctx.rotate(-.108);
-   ctx.drawImage(spr.log,0,-.496*u,5.897*u,1.39*u);
+   const ax=xAt(-.41),ay=base-u*(.29-.049*1.76+.044*(-.41-d));
+   ctx.save();ctx.translate(ax,ay);ctx.rotate(-.098);
+   ctx.drawImage(spr.log,0,-.496*u,(LOG_END+.89)*.948*u,1.39*u);
    ctx.restore();
    const h=f?lerp(f.side?0:bridgeY(f.from-WATER),bridgeY(f.to-WATER),f.t):bridgeY(d);
-   const y=base-u*h+u*(.013+.048*smooth((d-.05)/1.3)*smooth((6.82-d)/1.52)),dir=s.waterDir;
-   const onLog=!f&&d>=1.35-1e-4&&d<=5.3+.0001;
+   const y=base-u*h+u*(.013+.048*smooth((d-.05)/1.3)*smooth((LOG_END+1.52-d)/1.52)),dir=s.waterDir;
+   const onLog=!f&&d>=LOG_START-1e-4&&d<=LOG_END+.0001;
    shadow(cx,y+.022*u,1.31*u,.203*u,.95*clamp(1-s.h*1.87,0,1));
    if(onLog&&s.speed>.05){
      const frame=LEAPS+(dir>0?82:98)+Math.round(s.gait*16)%16;
@@ -1085,7 +1093,7 @@ export const Scene=(()=>{
      else pose(16*40+angle,cx,y,u/96)
    }
    ctx.globalAlpha=1;
-   if(!reduce&&s.plant>0&&d>5.5){
+   if(!reduce&&s.plant>0&&d>LOG_END+.2){
      const t=1-s.plant/.16;
      for(let j=0;j<15;j++){
        const x=cx+u*(j%2?1:-1)*(.46+t*(.4+.22*cos(j)));
@@ -1124,25 +1132,35 @@ export const Scene=(()=>{
    ctx.clip();
    const w=Math.hypot(b.x-a.x,b.y-a.y),h=Math.hypot(a.x-d.x,a.y-d.y);
    ctx.translate(a.x,a.y);ctx.rotate(Math.atan2(b.y-a.y,b.x-a.x));
-   ctx.globalAlpha*=.68;
+   ctx.globalAlpha*=.79;
    ctx.rotate(PI*.5);
-   ctx.drawImage(spr.trunk,67+61*(i%9),83+(i%4)*41,104,731,-h,-1.34*w,2.1*h,1.72*w);
+   const wood=spr.trunk,sw=wood.width*.13;
+   ctx.drawImage(wood,wood.width*(.08+.088*(i%9)),0,sw,wood.height,-.13*h,-1.1*w,1.32*h,1.21*w);
+   ctx.fillStyle=i%4===0?'#37211157':'#ffc35e19';ctx.fillRect(0,-1.1*w,h,1.2*w);
    ctx.restore();
    ctx.beginPath();ctx.moveTo(a.x,a.y);ctx.lineTo(b.x,b.y);ctx.strokeStyle='#422b1f';ctx.lineWidth=max(.6,a.u*.026);ctx.stroke();
    ctx.beginPath();ctx.moveTo(a.x,a.y+1);ctx.lineTo(b.x,b.y+1);ctx.strokeStyle='#ffeab85e';ctx.lineWidth=max(.7,a.u*.012);ctx.stroke()
  }
  function upperDeck(){
-   if(camZ<OVER-16||camZ>OVER+7)return;
-   for(let j=0;j<20;j++){
-     const z=OVER+3.1-j*.31;
+   if(camZ<OVER-HALF_DECK-15||camZ>OVER+HALF_DECK+4)return;
+   const count=40,spacing=2*HALF_DECK/count;
+   for(let j=0;j<count;j++){
+     const z=OVER+HALF_DECK-j*spacing;
      if(z<camZ-D*.59)break;
-     const a=at(-2.41,z,0,0),b=at(2.41,z,0,0),c=at(2.41,z-.316,0,0),d=at(-2.41,z-.316,0,0);
+     const a=at(-2.41,z,0,0),b=at(2.41,z,0,0),c=at(2.41,z-spacing-.006,0,0),d=at(-2.41,z-spacing-.006,0,0);
      ctx.save();ctx.globalAlpha=smooth((15-z+camZ)/7);plank(a,b,c,d,j);ctx.restore();
-     if(j%3===0)for(const side of [-1,1]){
+     if(j%5===0)for(const side of [-1,1]){
        if(side===1&&Math.abs(z-OVER)<1.9)continue;
-       const q=at(side*2.35,z,0,0),u=q.u;
-       stamp(spr.stump,q.x,q.y+.12*u,.66*u,.72*u);
-       stamp(spr.fern,q.x+.18*u*side,q.y+.21*u,.84*u,.59*u)
+       const q=at(side*2.24,z,0,0),u=q.u;
+       const tip=at(side*2.24,z,.77,0),next=at(side*2.24,z-5*spacing,.77,0);
+       ctx.save();ctx.globalAlpha=smooth((15-z+camZ)/7);ctx.lineCap='round';
+       for(const [color,h,width] of [['#35251c',0,.129],['#946439',.012,.084],['#d59e62',.041,.029]]){
+         ctx.beginPath();ctx.moveTo(tip.x,tip.y-h*u);ctx.lineTo(next.x,next.y-h*next.u);
+         ctx.strokeStyle=color;ctx.lineWidth=max(scale,u*width);ctx.stroke()
+       }
+       stamp(spr.stump,q.x,q.y+.12*u,.66*u,1.07*u);
+       stamp(spr.fern,q.x+.18*u*side,q.y+.21*u,.84*u,.59*u);
+       ctx.restore()
      }
    }
  }
@@ -1151,18 +1169,18 @@ export const Scene=(()=>{
    if(d>15||d< -1.6)return;
    const p=at(0,UNDER,4,0),root=at(0,UNDER,0,0),u=p.u;
    const a=smooth((15-d)/6)*smooth((d+1.6)/1.4);
-   shadow(root.x,root.y,12*u,1.7*u,.87*a);
+   shadow(root.x,root.y,2*HALF_DECK*u,1.7*u,.87*a);
    for(const dir of [-1,1]){
-     const x=p.x+dir*u*3.23;
+     const x=p.x+dir*u*4.67;
      stamp(spr.oak1,x,root.y+.44*u,u*2.39,u*7.4,a);
      stamp(spr.fern,x-.34*dir*u,root.y+.24*u,1.78*u,u*1.14,a);
      stamp(spr.rock,x,root.y+.45*u,2.2*u,u,a);
      stamp(spr.crown,x,p.y+.54*u,4.24*u,2.89*u,a)
    }
    ctx.save();ctx.translate(p.x,p.y);ctx.rotate(.052);ctx.globalAlpha=a;
-   ctx.drawImage(spr.log,-6*u,-.72*u,12*u,2.02*u);
+   ctx.drawImage(spr.log,-HALF_DECK*u,-.72*u,2*HALF_DECK*u,2.02*u);
    ctx.restore();
-   for(let j=-5;j<=5;j++){
+   for(let j=-7;j<=7;j++){
      const x=p.x+j*.91*u,y=p.y+j*.046*u;
      stamp(spr.moss,x,y+.51*u,1.37*u,.59*u,a);
      if(j%3===0)stamp(spr.fern,x,y+.22*u,1.03*u,.88*u,a)
@@ -1184,7 +1202,7 @@ export const Scene=(()=>{
    }
  }
  function paths(){
-   if(camZ>OVER-17&&camZ<OVER+8)upperDeck();
+   if(camZ>OVER-HALF_DECK-16&&camZ<OVER+HALF_DECK+5)upperDeck();
    if(camZ>UNDER-16&&camZ<UNDER+2)lowerSpan();
    for(const z of LINKS)crosswalk(z);
    for(const z of STEPS)if(z>camZ-3&&z<camZ+15){

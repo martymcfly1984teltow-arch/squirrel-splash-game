@@ -77,7 +77,7 @@ function ripples(m,q,t,scale){
 function spray(m,s){
  for(const e of s.splashes){
    const t=(s.time-e.at)/.8,bank=T.spanX(e.z);
-   if(e.z<T.WATER+5||e.z>=T.BANK)continue;
+   if(e.z<T.WATER+T.LOG_END-.3||e.z>=T.BANK)continue;
    // Water is 17 cm below the path at the stone edges.
    const q=track(e.z,bank,0,-.153);
    ripples(m,q,t,1.54);
@@ -98,7 +98,7 @@ const colonies=[
  ['bird',61,-.58,1],['frog',66.35,.96,1],['bird',83.7,-.54],['beetle',97.8,.94],
  ['bird',106.2,-1.5],['frog',113.2,1.08],['beetle',122.6,-.64],['bird',139.4,.48],
  ['beetle',153.47,.65],['dragonfly',18.8,2.14],['dragonfly',21.6,5.04],['dragonfly',24.3,2.16],['dragonfly',25.8,7.36]
-].map(([species,z,x,side=0],id)=>({kind:'wildlife',species,z,x,side,id}));
+].map(([species,z,x,side=0],id)=>({kind:'wildlife',species,z:T.station(z),x,side,id}));
 const roamingBounds={
  bird:[2.41,2.52,2.41],frog:[1.18,.92,1.18],
  dragonfly:[1.19,1.79,1.19],beetle:[.75,.25,.75]
@@ -226,8 +226,8 @@ function fallingLeaves(m,s,frame,detail){
      m.vertex(add(p,side,-half),U,0x819ea9,0,0,28);
      m.vertex(add(p,[gust*.016,speed*.016,.006]),U,0xcce0e7,0,0,28);m.tri(a,a+1,a+2)
    }
-   if(s.z>10&&s.z<33)for(let j=0;j<14;j++){
-     const z=T.WATER+((j*7.7)%10.7),d=(.62*t+.242*j)%1;
+   if(s.z>T.WATER-6&&s.z<T.BANK+6)for(let j=0;j<14;j++){
+     const z=T.WATER+((j*7.7)%(T.CHANNEL-.3)),d=(.62*t+.242*j)%1;
      ripples(m,track(z,1.8+(j*4.18)%7,0,-.155),d,.64*rain)
    }
  }

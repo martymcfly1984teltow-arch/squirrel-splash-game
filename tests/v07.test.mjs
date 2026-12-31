@@ -8,7 +8,7 @@ import {camera,project} from '../dist/follow.js';
 import {moving} from '../dist/moving.js';
 import * as T from '../dist/trail.js';
 
-const start=(z=30,x=0)=>T.create({v:1,realm:'wild',mode:'walk',found:[],z,x});
+const start=(z=T.station(30),x=0)=>T.create({v:1,realm:'wild',mode:'walk',found:[],z,x});
 const tick=(s,z=0,sprint=false)=>T.step(s,1/120,{z,x:0,sprint},()=>{});
 const joint=(f,i)=>f.joints.slice(3*i,3*i+3);
 
@@ -76,8 +76,8 @@ test('Paw sounds follow actual planted phases at walk, run and sprint, with no f
 test('Footing distinguishes the log, stones, bark, moist cave, dry path and leaf litter',()=>{
  const s=start();s.album.weather=1;tick(s);
  assert.equal(T.footing(s),'earth');s.x=1.36;assert.equal(T.footing(s),'leaves');
- s.mode='water';s.z=18.4;assert.equal(T.footing(s),'wood');
- s.z=23.18;assert.equal(T.footing(s),'stone');
+ s.mode='water';s.z=T.WATER+2.4;assert.equal(T.footing(s),'wood');
+ s.z=T.WATER+T.stops[3];assert.equal(T.footing(s),'stone');
  s.mode='climb';assert.equal(T.footing(s),'bark');
  s.mode='den';s.den=T.dens[1];assert.equal(T.footing(s),'cave')
 });

@@ -41,13 +41,13 @@ test('Bad backups and write failures cannot partially replace progress',()=>{
  assert.throws(()=>Backup.commit(store,Backup.decode(json)));assert.deepEqual([...data],was)
 });
 test('Searching takes the width of the fork and the detour to the nearest footbridge into account',()=>{
- const s=fresh(51,0,{side:1});s.album.items=7;
+ const s=fresh(T.station(51),0,{side:1});s.album.items=7;
  assert.equal(T.nearestTreasure(s).side,1);
  s.album.items|=1<<4;assert.equal(T.nearestTreasure(s).side,-1);
  s.album.items=1023;assert.equal(T.nearestTreasure(s),null)
 });
 test('Shoulders lead the tail on acceleration, brake on release and settle after touchdown',()=>{
- const s=fresh(95);run(s,19,1);assert.ok(s.heave>.05);
+ const s=fresh(T.station(95));run(s,19,1);assert.ok(s.heave>.05);
  run(s,16);assert.ok(s.heave<-.02);run(s,120);assert.ok(Math.abs(s.heave)<.002);
  T.action(s,'jump',silent);assert.ok(s.bound);
  run(s,Math.ceil(s.bound.duration*120));assert.ok(s.touchTime<.02&&s.touchForce>0);

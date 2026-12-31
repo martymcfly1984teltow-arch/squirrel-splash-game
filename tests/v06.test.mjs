@@ -71,7 +71,7 @@ test('All 96 jump distances match actual wood. The ring follows the destination 
  assert.equal(flights,96)
 });
 test('A tap turns eyes, ear and then head, yields to movement, and leaves no pose in the save',()=>{
- const s=walk(14);s.openingPose=0;
+ const s=walk(T.WATER-2);s.openingPose=0;
  const before=T.snapshot(s);
  s.startled={id:fisher.id,at:0,bearing:-.84};s.diveAt=0;
  s.time=.048;
@@ -84,7 +84,7 @@ test('A tap turns eyes, ear and then head, yields to movement, and leaves no pos
  assert.deepEqual(T.snapshot(s),before)
 });
 test('Kingfisher dives once, skims the pond, returns to its twig and is tappable from the trail',()=>{
- const s=walk(14),m=new Mesh(34000),before=T.snapshot(s);
+ const s=walk(T.WATER-2),m=new Mesh(34000),before=T.snapshot(s);
  for(const [w,h] of sizes){
    const f=camera(s,w/h),items=targets(s,f,w,h,moving(m.clear(),s,f,false));
    const bird=items.find(a=>a.item===fisher);
@@ -120,7 +120,7 @@ test('The mini-map redraws only the pointer between nearby positions and updates
  const draw=[0,0],surface=i=>new Proxy({clearRect:()=>draw[i]++},{get:(o,k)=>o[k]??noop});
  const terrain=surface(0),arrow=surface(1);
  const map=mapView({getContext:()=>terrain,ownerDocument:{getElementById:()=>({getContext:()=>arrow})}});
- const s=walk(14);
+ const s=walk(T.WATER-2);
  for(let i=0;i<4;i++){s.z=14+i/4;map.radar(s)}
  assert.deepEqual(draw,[1,4]);
  map.radar(s);assert.deepEqual(draw,[1,4]);

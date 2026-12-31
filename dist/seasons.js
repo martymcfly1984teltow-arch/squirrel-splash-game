@@ -1,5 +1,6 @@
 // The wildlife clock is game time. Pauses, hidden tabs and saved games never
 // advance the weather or take resources away from the animal.
+import {station} from './course.js';
 export const DAY=240, NEST='sammy-waldlauf.nest.1', NAP=5.6;
 export const DIVE_LENGTH=3.24, DIVE_CONTACT=.363;
 export const weatherNames=['Wechselnd','Sonne','Nieselregen','Morgennebel'];
@@ -14,7 +15,7 @@ export const curios=[
  ['cap','Violetter Lacktrichterling',1.16,101.4,0,0xe19fe9],
  ['cone','Kiefernzapfen',-.87,119.54,0,0xbb783b],
  ['drift','Treibholz',1.06,132.53,0,0xe3bc7d]
-].map(([key,name,x,z,side,color],id)=>({key,name,x,z,side,color,id,kind:'curio'}));
+].map(([key,name,x,z,side,color],id)=>({key,name,x,z:station(z),side,color,id,kind:'curio'}));
 // Short notes for the find in Sammy's cabinet. Missing entries reveal
 // only the landmark, so the object itself is still a discovery.
 export const observations={

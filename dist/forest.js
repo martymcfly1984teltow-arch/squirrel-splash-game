@@ -34,7 +34,10 @@ export function cachePoint(o){
 export const hammer=()=>track(T.treasure.z,T.treasure.x,0,.235);
 const flecks=[0xa8ac45,0x718436,0xb5b642,0x606829,0xb0a361,0x8c992f];
 function tuft(m,p,size,r){
+ // Small tufts use four blades. Consume the same seed sequence so tree
+ // silhouettes and landmarks stay put when the detail level changes.
  for(let j=0;j<7;j++){
+   if(j>=(size<.3?4:5)){r();r();r();continue}
    const a=r()*TAU,d=[sin(a),0,cos(a)],x=cross(d,U),o=add(p,d,r()*size*.34);
    const length=size*(.35+r()*.65),c=rgb(flecks[j%6]),b=m.n;
    const n=unit(add(U,d,-.64));
@@ -49,7 +52,7 @@ function fern(m,p,h,r){
  }
  for(let j=0;j<3;j++)m.card(p,h*1.52,h,a+j*PI/3,[8,867,395,362],M.fern,0xe1e6cb,h*(r()-.5)*.8)
 }
-const rock=(m,p,h,r)=>m.ell(p,[h*(1+r()*.5),h*(.5+r()*.36),h],r()>.36?0x89857a:0x696b46,M.stone,8);
+const rock=(m,p,h,r)=>m.ell(p,[h*(1+r()*.5),h*(.5+r()*.36),h],r()>.36?0x89857a:0x696b46,M.stone,h<.09?4:h<.33?6:8);
 const lanes=T.trees.filter(t=>!t.branch).map(t=>{
  const root=base(t),line=sub(base(T.partner(t)),root);return {root,line}
 });
@@ -93,9 +96,9 @@ function leaves(m,p,h,r){
 }
 function mushroom(m,p,h,c){
  const q=add(p,U,h*.89);
- m.tube([p,q],[h*.145,h*.095],0xf7dec2,0,6);
- m.ell(q,[h*.59,h*.32,h*.57],c,0,9);
- m.ell(add(q,U,-h*.115),[h*.57,h*.125,h*.55],0xffdea6,0,8)
+ m.tube([p,q],[h*.145,h*.095],0xf7dec2,0,4);
+ m.ell(q,[h*.59,h*.32,h*.57],c,0,7);
+ m.ell(add(q,U,-h*.115),[h*.57,h*.125,h*.55],0xffdea6,0,6)
 }
 // Reserve the ground around a cache for the mound and the two digging
 // paws. Move the verge out locally without reseeding the rest of the wood.
@@ -116,15 +119,15 @@ function blade(m,o,d,len,w,up,ink){
 }
 function blossom(m,q,height,r,water=false){
  const tint=water?0xffefde:[0xffefd8,0xffd24e,0xb092ff,0xd3c0fb][Math.floor(r()*4)];
- for(let j=0;j<(water?1:4);j++){
+ for(let j=0;j<(water?1:3);j++){
    const a=j*2.39+r()*.42,axis=[cos(a),0,sin(a)];
    const root=add(q,axis,j*.069),tip=add(add(root,axis,.081),U,height*(.61+.56*r()));
    if(!water){
-     m.tube([root,tip],[.008,.004],0x758542,0,4);
+     m.tube([root,tip],[.008,.004],0x758542,0,3);
      for(const side of [-1,1])blade(m,mix(root,tip,.31),times(axis,side),.093,.027,.54,0x829e43)
    }
-   m.ell(tip,[.023,.024,.023],0xffb019,0,5);
-   for(let i=0;i<(water?15:6);i++){
+   m.ell(tip,[.023,.024,.023],0xffb019,0,4);
+   for(let i=0;i<(water?15:5);i++){
      const a=i*2.39996+.17*j;
      const len=water?.154-i*.005:.057+r()*.024;
      blade(m,tip,[sin(a),0,cos(a)],len,len*.39,water?.19+.068*i:.08+.34*r(),tint)
@@ -135,7 +138,7 @@ function borders(m,z0){
  const r=random(73+Math.floor(z0*91));
  for(const side of [-1,1])for(let i=0;i<5;i++){
    const z=z0+1.5*(i+r());
-   if(abs(z-T.OVER)<6.13||side>0&&z>15.45&&z<34||T.dens.some(o=>z>o.z&&z<o.end))continue;
+   if(abs(z-T.OVER)<T.HALF_DECK+.2||side>0&&z>T.WATER-.55&&z<T.MERGE||T.dens.some(o=>z>o.z&&z<o.end))continue;
    const lane=side*(1.46+.47*r());
    const p=track(z,lane,side,-.027);
    if(clearings.some(o=>distance(p,o)<.78))continue;
@@ -148,7 +151,7 @@ function verge(m,z0){
  const r=random(22771+Math.round(z0*83));
  for(const side of [-1,1])for(let i=0;i<8;i++){
    const z=z0+.9375*(i+.22+.55*r());
-   if(z>152||abs(z-T.OVER)<6.13||side>0&&z>15.45&&z<34||T.dens.some(o=>z>o.z-.4&&z<o.end+.4))continue;
+   if(z>T.LENGTH-5.5||abs(z-T.OVER)<T.HALF_DECK+.2||side>0&&z>T.WATER-.55&&z<T.MERGE||T.dens.some(o=>z>o.z-.4&&z<o.end+.4))continue;
    const p=track(z,side*(1.19+.57*r()),side,-.028);
    if(clearings.some(o=>distance(p,o)<.73))continue;
    if(i===2||i===6&&r()<.32){
@@ -223,7 +226,7 @@ function rim(m,d,z,dir){
 function pondPlants(m){
  const r=random(32842);
  for(let j=0;j<42;j++){
-   const z=T.WATER+.47+9.91*r(),x=1.67+7.13*r();
+   const z=T.WATER+.47+(T.CHANNEL-1.09)*r(),x=1.67+7.13*r();
    if(abs(x-T.spanX(z))<1.17)continue;
    const p=track(z,x,0,-.157);
    for(let i=0;i<3;i++){
@@ -239,7 +242,7 @@ function pondPlants(m){
    if(j%2===0)blossom(m,p,.036,r,true)
  }
  for(let i=0;i<42;i++){
-   const z=T.WATER+.36+10.41*r(),x=i%2?8.23+r()*.48:1.55+.28*r();
+   const z=T.WATER+.36+(T.CHANNEL-.59)*r(),x=i%2?8.23+r()*.48:1.55+.28*r();
    if(abs(x-T.spanX(z))<.96)continue;
    const p=track(z,x,0,-.24);
    for(let j=0;j<8;j++){
@@ -254,15 +257,15 @@ function pondPlants(m){
 function roads(m,z0,z1,r){
  // Both lanes are cut out of the same ribbon, avoiding coplanar faces
  // at the fork. The upper span stops at the rails above the lower path.
- m.grid(40,30,(u,v,i)=>{
+ m.grid(36,24,(u,v,i)=>{
    const z=z0+v*(z1-z0),split=T.split(z),water=z>=T.WATER&&z<T.BANK;
-   const bridge=abs(z-T.OVER)<6.5,x=(u*2-1)*((bridge?2.54:6.35)+split);
+   const bridge=abs(z-T.OVER)<T.HALF_DECK+.2,x=(u*2-1)*((bridge?2.54:6.35)+split);
    const lane=abs(x)-split,margin=max(0,abs(lane)-1.77);
    const verge=bridge?0:T.smooth(margin/1.53)*(.28+.19*sin(z*1.95+x*1.15)+.15*sin(x*3.1+z*.91));
    let lift=verge-max(0,abs(x)-split-4.3)*1.58;
    if(water&&x>1.46)lift-=T.smooth((x-1.46)/.51)*2.1;
    if(z>=T.BANK&&z<T.MERGE&&x>1.69)lift=min(lift,-.13);
-   if(i===0||i===40)lift=bridge?-.39:-4.3;
+   if(i===0||i===36)lift=bridge?-.39:-4.3;
    const p=track(z,x,0,lift),f=along(z);
    const slope=(T.elevation(z+.17)-T.elevation(z-.17))/.34;
    const n=unit(add(U,f,-slope));
@@ -273,7 +276,7 @@ function roads(m,z0,z1,r){
  for(let side of [-1,1]){
    for(let j=0;j<(z1-z0)*10;j++){
      const z=z0+r()*(z1-z0),lane=1.09+r()*1.62,x=side*(lane+T.split(z));
-     if(z>15.5&&z<32&&x>1.26||abs(z-T.OVER)<6.4)continue;
+     if(z>T.WATER-.5&&z<T.MERGE&&x>1.26||abs(z-T.OVER)<T.HALF_DECK+.2)continue;
      let p=track(z,x,0,-.021+.16*T.smooth((lane-1.77)/1.53));
      if(clearings.some(o=>distance(p,o)<1.14))p=track(z,x+side*1.21,0,.085);
      tuft(m,p,.12+r()*.34,r);
@@ -283,7 +286,7 @@ function roads(m,z0,z1,r){
    }
    for(let j=0;j<(z1-z0)*1.4;j++){
      const z=z0+(j+r())/1.4;
-     if(abs(z-T.OVER)<6.2||side===1&&z>14&&z<34)continue;
+     if(abs(z-T.OVER)<T.HALF_DECK+.2||side===1&&z>T.WATER-2&&z<T.MERGE)continue;
      const p=track(z,side*(3+r()*2.38+T.split(z)),0,.04);
      if(j%3===0)rock(m,p,.39+r()*.66,r);
      if(j%2)m.card(p,2,1.43,r()*PI,[626,685,625,454],M.leaves,0x879a65);
@@ -293,7 +296,7 @@ function roads(m,z0,z1,r){
  }
  for(let j=0;j<(z1-z0)*12;j++){
    const z=z0+r()*(z1-z0),x=(r()-.5)*3.42+(r()>.5?1:-1)*T.split(z);
-   if(z>16&&z<27&&x>1.45)continue;
+   if(z>T.WATER&&z<T.BANK&&x>1.45)continue;
    const p=track(z,x,0,.008);
    if(j%6===0)rock(m,p,.014+r()*.048,r);
    else{
@@ -595,19 +598,19 @@ function hollow(m,d,r){
  // A separate inner lining faces the rider, including the flared rim and
  // roots below the surface. The crown uses the analytical collision ellipse.
  for(let outer=0;outer<2;outer++){
-   m.grid(56,24,(u,v)=>{
+   m.grid(48,Math.ceil(length*(outer?2.5:5)),(u,v)=>{
      const a=(u-.5)*4.1,z=d.z+v*length;
      const n=unit(add(times(across(z),sin(a)),U,cos(a)*1.24));
      const p=arch(d,z,a,outer);
      const moss=outer?T.smooth((1.09-abs(a))/.65)*(.51+.28*sin(z*4+a*7)):0;
      const c=mix(outer?[1.02,.92,.72]:d.id?[.65,.85,.82]:[1.2,.89,.75],[.56,1.04,.26],moss);
-     m.vertex(p,times(n,outer?1:-1),c,u*3,v*length*.46,outer?M.bark:d.id?M.bark:M.inner)
+     m.vertex(p,times(n,outer?1:-1),c,u*3,v*length*.46,outer?M.bark:d.id?M.stone:M.inner)
    })
  }
  for(const dir of [-1,1]){
    const z=dir>0?d.z:d.end;
    rim(m,d,z,dir);
-   m.grid(96,14,(u,v)=>{
+   m.grid(84,11,(u,v)=>{
      const a=(u-.5)*4.06,n=times(along(z),-dir);
      // Vary the exposed end, keeping the opening and walkable roof
      // joined to the original collision ellipse along both edges.
@@ -658,39 +661,90 @@ function hollow(m,d,r){
    if(distance(inner,clearings.at(-1))<.87)inner=track(z,side*1.71,0,.023);
    if(j%2)rock(m,inner,.069+r()*.23,r);
    if(j%4===0)m.card(inner,.39,.3,r()*PI,j%8===0?[427,52,385,338]:[835,901,403,285],M.litter);
-   if(j%9===1){
+   if(!d.id&&j%9===1){
      const q=arch(d,z,side*(.96+r()*.56),.018);
      for(let k=0;k<4;k++)m.ell(add(add(q,U,.105*k),along(z),sin(k*2)*.12),[.18,.047,.16],k%2?0xa35d32:0xe69759,M.wood,9)
    }
  }
+ // Shallow fissures along the inner timber, or damp faceted rock with
+ // luminous mushroom groups. Keep the centre clear across the whole run.
+ const seed=random(1978+d.id);
+ if(d.id){
+   // Broken layers of stone sit just inside the lining. Joints alternate
+   // along each course, leaving gaps where the darker substrate shows.
+   for(let band=0;band<12;band++){
+     let lo=d.z;
+     const a0=(band-6)*.282;
+     while(lo<d.end-.035){
+       const hi=min(d.end,lo+.51+seed()*1.34);
+       const bulge=.05+seed()*.11,bias=seed()*.18;
+       const slate=mix(rgb(0x45473c),rgb(0x858573),seed());
+       const ridge=(u,v)=>{
+         const z=lo+(hi-lo)*(.012+.976*v);
+         const a=a0+.291*u+.062*sin(z*2.7+band*.21)+bias*(v-.5)*.59;
+         const facets=.87+.23*sin(13*u+5*z)+.27*cos(6*u-3*z+band);
+         const inset=.015+bulge*facets*min(1,4*u,4-4*u,4*v,4-4*v);
+         return arch(d,z,a,-inset)
+       };
+       m.grid(4,4,(u,v)=>{
+         const p=ridge(u,v),ds=sub(ridge(u+.01,v),ridge(u-.01,v));
+         const dt=sub(ridge(u,v+.01),ridge(u,v-.01));
+         const n=unit(cross(dt,ds)),edge=min(1,4*u,4-4*u,4*v,4-4*v);
+         m.vertex(p,n,times(slate,.52+.48*edge),u,v,M.stone)
+       });
+       lo=hi
+     }
+   }
+ }else for(let j=0;j<29;j++){
+   const a=(j-14)*.113,start=seed()*.51,span=.18+seed()*.31;
+   const points=Array.from({length:11},(_,i)=>arch(d,d.z+length*(start+span*i/10),a+.038*sin(i*.88+j)+.024*seed(),.009));
+   m.tube(points,points.map((_,i)=>.007+(.021+.069*seed())*sin(PI*i/10)),j%3?0xab805e:0x724121,M.inner,5)
+ }
  for(let j=0;j<10;j++){
    const p=capPoint(d,j);
+   const side=j%2?1:-1,z=d.z+length*(j+.5)/10;
+   if(d.id){
+     const root=track(z,side*1.56,0,.03);
+     m.ell(root,[.32,.22,.49],0x627947,M.moss,8);
+     fern(m,add(root,U,.17),.61,r);
+     for(const sign of [-1,1]){
+       const q=add(add(p,along(z),.14*sign),U,.085*sign);
+       m.tube([add(q,U,-.39),q],[.021,.009],0x92e4eb,0,6);
+       m.ell(q,[.076,.042,.071],0x66dfff,M.light,8)
+     }
+   }else{
+     const root=arch(d,z,side*(.98+r()*.61),.012);
+     for(let k=0;k<3;k++){
+       const q=add(add(root,across(z),-side*(.07+k*.013)),U,k*.078);
+       m.ell(add(q,along(z),sin(k*4)*.105),[.18,.042,.187],k===1?0xad5529:0xef9f58,M.wood,9)
+     }
+   }
    m.tube([add(p,U,-.39),p],[.024,.016],0xead7b7,0,7);
-   m.ell(p,[.124,.059,.127],d.id?0x74ebce:0xffb03f,d.id?M.light:M.gloss,11)
+   m.ell(p,[.124,.059,.127],d.id?0x85eaff:0xffb03f,d.id?M.light:M.gloss,11)
  }
  if(d.id){
-   m.grid(5,22,(u,v)=>{
+   m.grid(5,44,(u,v)=>{
      const z=d.z+length*v;
-     m.vertex(track(z,1.3+.39*u+.11*sin(8*v),0,.018),U,0xb6f8e9,u,v,M.water)
+     m.vertex(track(z,1.22+.46*u+.16*sin(16*v),0,.018),U,0xb6f8e9,u,v,M.water)
    })
  }
 }
 function crossings(m,r){
- const {WATER,BANK,MERGE,OVER,spanX}=T;
+ const {WATER,BANK,MERGE,OVER,HALF_DECK,spanX}=T;
  pondPlants(m);
- m.grid(16,30,(u,v)=>m.vertex(track(WATER+v*11,1.49+u*7.94,0,-.17),U,0xfffbfd,u,v,M.water));
- for(let j=0;j<24;j++){
+ m.grid(16,44,(u,v)=>m.vertex(track(WATER+v*T.CHANNEL,1.49+u*7.94,0,-.17),U,0xfffbfd,u,v,M.water));
+ for(let j=0;j*.46<T.CHANNEL;j++){
    const z=WATER+j*.46,p=track(z,9.12,0,-.12);
    rock(m,p,.59+r(),r);
    if(j%3===0)fern(m,add(p,U,.34),1.26,r)
  }
  const pts=[];
- for(let j=0;j<=14;j++){
-   const z=WATER+j*.411;
+ for(let j=0;j<=22;j++){
+   const z=WATER+j*(T.LOG_END+.48)/22;
    pts.push(track(z,spanX(z),0,T.bridgeY(z-WATER)-.36))
  }
  m.tube(pts,pts.map((p,j)=>.37-.009*j/3),0xffe8c1,M.bark,12);
- for(const d of [7.18,8.98,11]){
+ for(const d of T.stops.slice(3)){
    const p=track(WATER+d,spanX(WATER+d),0,T.bridgeY(d)-.342);
    m.ell(p,[.83,.347,.71],0xb5b7a3,M.stone,12);tuft(m,add(p,across(WATER+d),.67),.36,r)
  }
@@ -698,26 +752,60 @@ function crossings(m,r){
    const z=BANK+v*(MERGE-BANK);
    m.vertex(track(z,spanX(z)+(u-.5)*5.1,0,-.017),U,0xeaf0db,u,z*.21,M.trail)
  });
+ // Continue soil and roots down to the pool. Without a front sill the
+ // water camera can see straight under the landing between the rocks.
+ const shore=random(9304);
+ m.grid(28,6,(u,v)=>{
+   const x=1.28+u*8.4;
+   const p=track(BANK-v*(.57+.18*sin(3*x)),x,0,-.018-v*1.05);
+   m.vertex(p,unit(add(U,along(BANK),-1)),0x858968,u*5,v,M.stone)
+ });
+ for(const side of [-1,1]){
+   m.grid(36,8,(u,v)=>{
+     const z=BANK+u*(MERGE-BANK);
+     const x=spanX(z)+side*(2.49+v*1.37);
+     const p=track(z,x,0,-.025+.26*sin(v*PI)-4.5*v**3);
+     m.vertex(p,unit(add(U,across(z),v*side)),0x7d9061,u*2,v,M.moss)
+   });
+   for(let j=0;j<21;j++){
+     const z=BANK+j*.37;
+     const x=spanX(z)+side*(2.44+.69*shore());
+     if(x<2.96)continue;
+     const q=track(z,x,0,-.16);
+     rock(m,q,.46+.46*shore(),shore);
+     if(j%2)fern(m,add(q,U,.31),.71+shore(),shore);
+     if(j%4===0)tuft(m,add(q,U,.29),.39,shore)
+   }
+ }
+ for(let j=0;j<28;j++){
+   const x=1.44+j*.302;
+   if(abs(x-spanX(BANK))<1.03)continue;
+   const p=track(BANK-.34*shore(),x,0,-.158);
+   rock(m,p,.37+shore()*.45,shore);
+   if(j%3===0)fern(m,add(p,U,.21),.89,shore)
+ }
  for(const z of T.LINKS)for(let j=0;j<=28;j++){
    const x=(j/28*2-1)*T.split(z);
    const p=track(z,x,0,-.114);
    m.tube([add(p,along(z),-.772),add(p,along(z),.772)],[.154,.154],0xffdea6,M.bark,7)
  }
  for(const side of [-1,1]){
-   const a=track(OVER-5.8,side*2.18,0,-.28),b=track(OVER+5.8,side*2.18,0,-.28);
+   const a=track(OVER-HALF_DECK,side*2.18,0,-.28),b=track(OVER+HALF_DECK,side*2.18,0,-.28);
    m.tube([a,b],[.25,.25],0xcbb58d,M.bark,8);
-   for(let j=0;j<=6;j++){
-     const p=track(OVER-5.8+11.6*j/6,side*2.23);
+   for(let j=0;j<=8;j++){
+     const p=track(OVER-HALF_DECK+2*j,side*2.23);
      const lower=T.routePoint(T.UNDER);
      const offset=(p[2]-lower.y)*lower.tx-(p[0]-lower.x)*lower.ty;
-     const depth=abs(offset)<2.45?-.39:-5.7;
+     const below=T.UNDER+(p[0]-lower.x)*lower.tx+(p[2]-lower.y)*lower.ty;
+     const clear=abs(offset)<2.62||below<T.MERGE&&abs(offset-spanX(below))<2.8;
+     const depth=clear?-.39:-5.7;
      m.tube([add(p,U,depth),add(p,U,.64)],[.2,.133],0xe8c98f,M.bark,8);
      if(j%2===0)fern(m,p,.55,r)
    }
    m.tube([add(a,U,.8),add(b,U,.8)],[.078,.078],0xdeba83,M.bark,8)
  }
- for(let j=0;j<30;j++){
-   const z=OVER-5.93+j*.4,a=track(z,-2.36,0,-.177),b=track(z,2.36,0,-.177);
+ for(let j=0;j<2*HALF_DECK/.4;j++){
+   const z=OVER-HALF_DECK+.2+j*.4,a=track(z,-2.36,0,-.177),b=track(z,2.36,0,-.177);
    m.tube([a,b],[.205,.205],j%2?0xa38c71:0xe6bf8c,M.bark,8)
  }
  for(const h of T.hurdles){
@@ -774,14 +862,14 @@ export function forest(upload){
    m.grid(48,2,(u,v)=>m.vertex([cos(u*TAU)*49,(v-.5)*116,sin(u*TAU)*49],U,0xffffff,u*6,v,M.sky));
    m.grid(24,16,(u,v)=>m.vertex([(u-.5)*94,-3.96,(v-.5)*71],U,0x535f3c,u*19,v*13,M.moss));
  });
- for(let i=0;i<21;i++){
+ for(let i=0;i*7.5<T.LENGTH;i++){
    const z=i*7.5;
    section(z+3.75,11,m=>{
      roads(m,z,z+7.5,r);borders(m,z);verge(m,z);
      for(const t of T.trees)if(t.z>=z&&t.z<z+7.5)oak(m,t,r,accept)
    })
  }
- for(const d of T.dens)section((d.z+d.end)/2,8,m=>hollow(m,d,r),true);
- section(25,100,m=>crossings(m,r));
+ for(const d of T.dens)section((d.z+d.end)/2,(d.end-d.z)*.5+5,m=>hollow(m,d,r),true);
+ section(T.BANK,100,m=>crossings(m,r));
  section(oldOakZ,14,oldOak)
 }

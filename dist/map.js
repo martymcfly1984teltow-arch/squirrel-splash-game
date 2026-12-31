@@ -1,4 +1,4 @@
-import {curios,owns,tracking,high,crownPosition,spanX,routePoint,TAU,FORK,JOIN,LENGTH,WATER,MERGE,OVER,STEPS,LINKS,trees,partner,dens,finds} from './trail.js';
+import {curios,owns,tracking,high,crownPosition,spanX,station,HALF_DECK,routePoint,TAU,FORK,JOIN,LENGTH,LEGACY_LENGTH,WATER,MERGE,OVER,STEPS,LINKS,trees,partner,dens,finds} from './trail.js';
 const {min,max,PI}=Math,lerp=(a,b,t)=>a+(b-a)*t;
 export function mapView(map){
  let lastMap='',terrainKey='';
@@ -11,7 +11,8 @@ export function mapView(map){
  let px=0,py=0;
  const point=(z,side=0,local=0)=>{
    const q=routePoint(z,side*.65,local*.65);
-   return [360+9.84*q.x,171+9.24*q.y]
+   const scale=LEGACY_LENGTH/LENGTH;
+   return [360+9.84*scale*q.x,171+9.24*scale*q.y]
  };
  function radar(s){
    const marker=high(s)?crownPosition(s):s;
@@ -65,7 +66,7 @@ export function mapView(map){
    // Higher ground turns honey coloured. Cool moss-green marks the dips.
    for(const [a,b,color] of [[48,59,'#e5bf74'],[62,68,'#77c6a5'],[92,96.5,'#e5bf74'],
       [101,105,'#77c6a5'],[109,125,'#e5bf74'],[125,140.5,'#ffd680']]){
-     path(a,b,-1,color,7);if(b<JOIN)path(a,b,1,color,7)
+     path(station(a),station(b),-1,color,7);if(station(b)<JOIN)path(station(a),station(b),1,color,7)
    }
    path(WATER,MERGE,2,'#062622',18);
    path(WATER,MERGE,2,'#70d6f7',10);
@@ -76,7 +77,7 @@ export function mapView(map){
      }
    }
    // Paint the upper span last so the two traversals can be distinguished.
-   ribbon(OVER-3.6,OVER+3.6,0);
+   ribbon(OVER-HALF_DECK,OVER+HALF_DECK,0);
    for(const z of STEPS){
      mc.strokeStyle='#acffda';mc.lineWidth=6;mc.beginPath();
      mc.moveTo(...point(z,0,-1.81));mc.lineTo(...point(z,0,1.81));mc.stroke()

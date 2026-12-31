@@ -94,20 +94,20 @@ test('Both crossing levels, last old tree, both old tunnels and all previous fin
  const reenter=(z,more={})=>{
    const value={v:1,realm:'wild',x:0,z,found:Array.from({length:32},(_,i)=>i),...more};
    const saved=T.load({getItem:()=>JSON.stringify(value)});
-   assert.equal(saved.length,157.5);assert.deepEqual(saved.found,value.found);
+   assert.equal(saved.length,T.LENGTH);assert.deepEqual(saved.found,value.found);
    assert.deepEqual(T.load({getItem:()=>JSON.stringify(saved)}),saved);
    return T.create(saved)
  };
- for(const [old,z] of [[32,T.UNDER],[95,T.OVER],[99,114.75],[112.46,143.96],[126,T.LENGTH]])near(reenter(old).z,z);
+ for(const [old,z] of [[32,T.UNDER],[95,T.OVER],[99,T.station(114.75)],[112.46,T.station(143.96)],[126,T.LENGTH]])near(reenter(old).z,z);
  for(const t of [T.trees[5],T.trees[11]]){
-   const s=reenter(t.z-15.75,{mode:'top',x:t.x,tree:t.id,band:2,alt:12});
+   const s=reenter(t.z-30-15.75,{mode:'top',x:t.x,tree:t.id,band:2,alt:12});
    assert.equal(s.tree,t);assert.equal(s.mode,'top');near(s.z,t.z)
  }
- for(const d of T.dens)assert.equal(reenter(d.z+1,{mode:'den',den:d.id,x:d.x}).den,d);
+ for(const d of T.dens)assert.equal(reenter([3.85,74.95][d.id]+1,{mode:'den',den:d.id,x:d.x}).den,d);
  const current=reenter(99,{length:T.LENGTH});near(current.z,99);
  assert.equal(T.trees.length,16);assert.equal(T.finds.length,42);
  assert.equal(T.finds.filter(o=>o.kind==='gold').length,8);
- assert.equal(T.STEPS.length,5);near(T.elevation(64),-.9);near(T.elevation(T.STEPS[0]),10);
+ assert.equal(T.STEPS.length,5);near(T.elevation(T.LINKS[1]),-.9);near(T.elevation(T.STEPS[0]),10);
  for(const t of T.trees)near(T.elevation(t.z),T.elevation(T.partner(t).z));
  for(let z=0;z<T.LENGTH;z+=.01)assert.ok(Math.abs(T.elevation(z+.01)-T.elevation(z))<.009)
 });

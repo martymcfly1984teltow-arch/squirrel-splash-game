@@ -22,7 +22,7 @@ function validate(m){
 }
 
 test('The door itself accepts a tap from the path across the last bend',()=>{
- for(const [w,h] of phones)for(const z of [146.5,148,150,151.5]){
+ for(const [w,h] of phones)for(const z of [146.5,148,150,151.5].map(T.station)){
    const s=fresh(z),f=camera(s,w/h),p=project(f,threshold,w,h);
    assert.ok(p.x>0&&p.x<w&&p.y<h*.79&&p.y>h*.165);
    const options=targets(s,f,w,h,[]);

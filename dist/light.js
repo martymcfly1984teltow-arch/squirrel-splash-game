@@ -71,7 +71,7 @@ uniform vec3 eye,hero;
 uniform vec4 shadow,gate,twig,skyState;
 uniform vec3 joints[9];
 uniform vec3 portrait;
-uniform float damp,bodyScale;
+uniform float damp,bodyScale,grotto;
 uniform float time;
 out vec4 outColor;
 float hash(vec2 p){
@@ -297,6 +297,9 @@ void main(){
    if(kind==11){
      float curl=sin(uv.x*21.+uv.y*3.+4.*noise(uv*vec2(1.8,4.7)));
      b=mix(b,vec3(.74,.431,.213)*(.53+b.r+.049*curl),.61);
+     float fissure=noise(vec2(uv.x*39.+.84*curl,uv.y*2.3));
+     float fibre=noise(uv*vec2(161.,12.)+fissure*.67);
+     b*=.48+.38*fibre+.45*smoothstep(.22,.44,fissure);
    }
    if(kind==23||kind==26){
      float slope=smoothstep(.08,.72,n.y);
@@ -362,6 +365,13 @@ void main(){
    float grain=noise(P.xz*26.+P.y*16.);
    float patina=smoothstep(.5,.71,noise(P.xz*5.+P.y)*.78+.22*grain)*smoothstep(.04,.77,n.y);
    albedo=mix(albedo*(.54+.81*b.g+.16*grain),vec3(.37,.445,.195)*(.64+.62*grain),patina*.84);
+   if(grotto*inside>.02){
+     vec2 rock=P.xz+P.y*vec2(.73,.38);
+     vec3 slate=texture(bark,rock*.54).rgb;
+     float fleck=noise(rock*6.)*.56+noise(rock*13.)*.29+grain*.15;
+     albedo*=.34+slate*.78+fleck*.7;
+     albedo=mix(albedo,vec3(.22,.32,.073)*(.28+fleck),smoothstep(.59,.82,fleck)*.73);
+   }
    rough=.22;
  }else if(kind==8){
    // Undulating highlights on a slow current. The reflected forest
@@ -369,7 +379,7 @@ void main(){
    vec2 flow=P.xz*vec2(1.3,3.8);
    float roll=noise(flow*vec2(1.7,1.43)+vec2(.32,.44)*time);
    float chop=noise(flow*2.7+vec2(.63,-.69)*time);
-   vec2 wave=(vec2(roll,chop)-.5)*(.22+.16*rain);
+   vec2 wave=(vec2(roll,chop)-.5)*(.075+.085*rain);
    if(rain>.01&&dist<10.){
      // Each patch of the surface receives a drop on its own beat. The
      // ripples perturb the reflected forest and fade before the cell edge.
@@ -387,8 +397,8 @@ void main(){
    vec3 pool=texture(brook,vec2(q.x,.68+.23*sin(q.y*3.1))).rgb;
    pool*=.87+.28*noise(flow*vec2(1.7,3.9)+vec2(.31,-.34)*time);
    float fresnel=pow(1.-clamp(v.y,0.,1.),2.);
-   vec3 deep=mix(pool,vec3(.117,.38,.352),.42);
-   albedo*=mix(deep,bank*vec3(.95,1.17,1.21),.31+.51*fresnel);
+   vec3 deep=mix(pool,vec3(.079,.266,.253),.66);
+   albedo*=mix(deep,bank*vec3(.68,.77,.84),.21+.53*fresnel);
    albedo+=vec3(.82,.86,.75)*smoothstep(.72,.93,.6*chop+.4*roll)*(.34+.68*fresnel);
    lambert=.81;
  }else if(hide||kind==17){
@@ -464,7 +474,7 @@ void main(){
  if(kind==5||kind==21||kind==25||kind==30)
    lighting+=vec3(.32,.36,.15)*key*(.26+.74*pow(max(0.,dot(-v,sun)),2.));
  lighting*=1.-inside*.35;
- lighting+=vec3(.23,.097,.022)*inside*(.55+.45*sin(P.y*.9+P.z));
+ lighting+=mix(vec3(.23,.097,.022),vec3(.048,.08,.105),grotto)*inside*(.55+.45*sin(P.y*.9+P.z));
  float rim=pow(max(0.,1.-abs(dot(n,v))),2.8);
  vec3 result=albedo*lighting;
  if(animal){
@@ -612,8 +622,16 @@ void main(){
  if(kind==28){outColor=vec4(C,1.);return;}
  float haze=1.-exp(-(.00268+.0031*rain+.0038*fog)*sq(max(0.,dist-4.1)));
  if(kind==1||kind==7||kind==23||kind==3){
-   float wet=rain*smoothstep(.35,.76,noise(P.xz*1.6));
+   float wet=max(rain,grotto*inside)*smoothstep(.35,.76,noise(P.xz*1.6));
    result=result*(1.-.25*wet)+vec3(.28,.39,.5)*wet*pow(1.-abs(dot(v,n)),2.);
+   if(inside>0.&&grotto>0.&&kind==1){
+     // Puddles follow the stone bed, only the glints travel downstream.
+     float pool=smoothstep(.42,.71,noise(2.4*P.xz)+.21*noise(P.xz*9.));
+     float ripple=noise(P.xz*vec2(13.,26.)+vec2(time*.67,time*.42));
+     float sheen=pow(max(0.,1.-abs(v.y)),2.)*smoothstep(.38,.89,ripple);
+     vec3 stone=vec3(.124,.171,.159)*(.52+.33*noise(P.xz*18.));
+     result=mix(result,stone+vec3(.53,.69,.74)*(.031+sheen*.64),inside*pool*.75);
+   }
  }
  vec3 mist=mix(vec3(.415,.55,.503),vec3(.91,.827,.594),beam*.88);
  mist=mix(mist,vec3(.74,.837,.858),.72*smoothstep(9.,16.,hero.y)*smoothstep(.0,.56,-v.y));

@@ -48,7 +48,7 @@ test('Seven acorn caches and the buried hammer need five strokes and one reward 
  }
 });
 test('A tap on the paw works from either side on narrow phones, includes the first cache and clears the marker afterwards',()=>{
- for(const s of [T.create(),at(77.39,0,{found:[cache.id]}),at(80.39,0,{yaw:Math.PI,denDir:-1,found:[cache.id]})]){
+ for(const s of [T.create(),at(hammer.z-1.75,0,{found:[cache.id]}),at(hammer.z+1.25,0,{yaw:Math.PI,denDir:-1,found:[cache.id]})]){
    const item=s.den?hammer:piles[0];
    for(const [w,h] of [[320,740],[390,844],[768,1024]]){
      const f=camera(s,w/h),list=pick(s,f,w,h);
@@ -64,7 +64,7 @@ test('A tap on the paw works from either side on narrow phones, includes the fir
 });
 test('Manual steering cancels both the approach and the dig before any prize is awarded',()=>{
  for(const o of [piles[0],hammer]){
-   const s=o===hammer?at(76.4):T.create();
+   const s=o===hammer?at(hammer.z-2.74):T.create();
    assert.ok(o===hammer?T.takeHammer(s,quiet):T.pointTo(s,o,quiet));
    run(s,5,quiet,-1,0);assert.ok(!s.intent&&!s.dig);
    const w=closeTo(o);

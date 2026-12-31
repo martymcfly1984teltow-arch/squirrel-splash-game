@@ -77,7 +77,7 @@ import {createForestProgress,forestStorage} from './progress.js';
      grove.gain.setTargetAtTime(mode==='nest'?.24:mode!=='play'?0:den?.32:Trail.high(state)?.65:.52,audio.currentTime,.29);
      foliage.frequency.setTargetAtTime(mode==='nest'?920:den?den.id===0?1140:2210:14900,audio.currentTime,.17)
    }
-   const vol=mode!=='play'||!state?0:Trail.high(state)?.02:(state.mode==='den'&&state.den.id===1)?.85:state.mode==='water'?1.46:Math.max(.06,1.08-Math.abs(21-state.z)*.05);
+   const vol=mode!=='play'||!state?0:Trail.high(state)?.02:(state.mode==='den'&&state.den.id===1)?.85:state.mode==='water'?1.46:Math.max(.06,1.08-Math.abs((Trail.BANK+Trail.WATER)*.5-state.z)*.05);
    if(creek)creek.gain.setTargetAtTime(vol,audio.currentTime,.34)
  }
  function unlock(){
@@ -187,7 +187,8 @@ import {createForestProgress,forestStorage} from './progress.js';
    <p><strong>Hohle Eiche und Moosgrotte</strong> · Beide Stämme liegen quer über dem Weg. Tippe auf „Hinein“, lauf geradeaus oder spring kurz in die Öffnung. Für den oberen Weg tippe auf das Dach oder halte am Eingang die Sprungtaste, bis „Auf den Stamm“ erscheint. Lauf oben bis zum Rand, dann springt Sammy sanft hinunter. Tippe zweimal kurz auf die Mitte des Sticks, um zu schleichen oder wieder aufzustehen.</p>
    <p><strong>Klettern</strong> · Lauf oder spring an einen markierten Stamm. Du kannst ihn auch antippen. Lass los, damit Sammy am nächsten Ast anhält. Tippe auf eine Höhe, um am Stamm dorthin zu klettern. Mit dem Stick kannst du jederzeit selbst steuern und den Stamm umrunden.</p>
    <p><strong>Von Ast zu Ast</strong> · Wähle eine goldene Höhe für den Sprung zum Nachbarbaum. Von 12 Metern erreichst du auch 8 und 4 Meter. Halte im 3D-Wald die goldene Höhe, um die Landung zu sehen. Ziehe hoch oder runter zum Wechseln, zur Bildmitte zum Abbrechen. Lass für den Sprung los. Die Kamera folgt Sammy von hinten. „Springen“ führt auf die gleiche Höhe. Im 3D-Wald wechselst du mit den türkisfarbenen Höhen links den Ast am eigenen Baum. Der Pfeil nach unten und „Hinunter“ führen zum Weg. Sammy landet von selbst.</p>
-   <p><strong>Waldacht</strong> · Über zwei Stege kannst du zwischen Farnweg und Pilzpfad wechseln. Oben an der Kreuzung geht es mit „Zum Bach“ zurück auf die untere Schleife. Bleib oben, um auf den Moosstufen zur alten Eiche hinabzuspringen.</p>
+   <p><strong>Am Teich</strong> · Bleib am Ufer oder lenke nach rechts auf den Ast. Halte den Stick nach vorn, damit Sammy über die Moossteine hüpft. Der Teichpfad führt unter der Holzbrücke zurück auf den Hauptweg.</p>
+   <p><strong>Waldacht</strong> · Über zwei Stege kannst du zwischen Farnweg und Pilzpfad wechseln. Oben auf der Holzbrücke geht es mit „Zum Bach“ zurück auf die untere Schleife. Bleib oben, um auf den Moosstufen zur alten Eiche hinabzuspringen.</p>
    <p><strong>Am Wasser</strong> · Wähle den Ast oder den Uferweg und bewege dich vorwärts. Auf dem Ast springt Sammy selbst von Stein zu Stein. Du kannst jederzeit umkehren.</p>
    <p><strong>Entdecken</strong> · Tippe Schmetterlinge an oder streiche mit Sammy durchs Gras. In der Moosgrotte leuchten die Pilze bei Berührung.</p>
    <p><strong>Graben</strong> · Tippe auf die goldene Pfote über einem Erdhügel oder drücke in seiner Nähe E. Sammy schnuppert und gräbt den Fund aus. Wenn du wieder lenkst, bricht er ab. In einem Hügel wartet ein kleiner Hammer. Er bleibt im Rucksack.</p>
@@ -299,7 +300,7 @@ import {createForestProgress,forestStorage} from './progress.js';
    if(pet.portrait){
      $('nestTitle').hidden=true;$('exhibitName').hidden=false;
      $('nest').dataset.inspect='false';$('sleep').hidden=$('sleep').disabled=false;
-     setText('daylight','Waldlauf · V08');setText('exhibitName','Sammy');
+     setText('daylight','Waldlauf · V09');setText('exhibitName','Sammy');
      setText('harvest','Zum Drehen wischen · Sammy antippen');
      setText('night','Überraschung');setText('leaveNest','Zurück');
      setText('nestStatus','');
@@ -461,7 +462,7 @@ import {createForestProgress,forestStorage} from './progress.js';
  function backupInfo(message=''){
    candidate=null;
    const note=message?'<p role="alert">'+message+'</p>':'';
-   dialog('backup','Sammy Waldlauf · V08','Spielstand',
+   dialog('backup','Sammy Waldlauf · V09','Spielstand',
      note+'<p>Tag '+book.day+' · '+Trail.collection(state).length+' von '+total+' Waldschätzen</p>'+
      '<p>Eine Sicherung enthält deinen Weg, den Kobel, den Wintervorrat und deine Funde. Sie bleibt auf deinem Gerät.</p>','Zur Pause')
  }
@@ -704,7 +705,7 @@ import {createForestProgress,forestStorage} from './progress.js';
          else if(!s.speed&&s.still>3.7&&s.still<8&&s.z<1.6&&!count)txt=tap?'Tippe Sammy an. Was macht er wohl?':'Klicke auf Sammy oder drücke K';
          else if(s.z<1.6&&!s.round&&!count)txt=tap?'Ziehen oder Ziel antippen · Finde 10 Waldschätze':'WASD oder Ziel anklicken · Finde 10 Waldschätze';
          else if(s.z>Trail.LENGTH-5)txt=count>=total?'Noch ein paar Schritte bis zur alten Eiche':'Noch '+missing(total-count)+' · Du kannst weitersuchen';
-         else if(s.z>7&&s.z<11&&!s.speed)txt='Lauf auf den markierten Stamm zu'
+         else if(s.z>Trail.dens[0].end&&s.z<Trail.trees[0].z+2&&!s.speed)txt='Lauf auf den markierten Stamm zu'
        }
    }
    if(s.scent&&s.sniffing>.44&&!txt&&!s.speed&&!s.groom)
@@ -1155,7 +1156,7 @@ import {createForestProgress,forestStorage} from './progress.js';
    if(requested==='nest')visit(true);else start()
  }
  Scene.ready.then(()=>{loaded=true;$('model').hidden=false;if(requested&&!blocked())openRequest()}).catch(()=>{
-   requested=false;error=true;dialog('error','Sammy Waldlauf · V08','Wald nicht geladen','<p>Ein Bild fehlt. Prüfe deine Verbindung und lade das Spiel erneut.</p>','Neu laden')
+   requested=false;error=true;dialog('error','Sammy Waldlauf · V09','Wald nicht geladen','<p>Ein Bild fehlt. Prüfe deine Verbindung und lade das Spiel erneut.</p>','Neu laden')
  });
  home();
  if(location.hash==='#spielen'||location.hash==='#zuhause'){

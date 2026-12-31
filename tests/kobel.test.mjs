@@ -56,7 +56,7 @@ test('Undisturbed patches draw a glance and a twitch, then movement and digging 
  assert.equal(events.filter(v=>v==='scent').length,1);
  assert.ok(T.pointTo(s,o,still));step(s,450);
  assert.ok(s.found.includes(o.id));assert.equal(s.scent,null);
- const d=at(78.4);step(d,46);
+ const d=at(T.treasure.z-.74);step(d,46);
  assert.equal(d.scent,T.treasure);assert.equal(d.hammer,false);
  d.hammer=true;step(d,46);assert.equal(d.scent,null);
  const quiet=at(38);step(quiet,743);assert.ok(quiet.idleGroom>.8);
@@ -73,13 +73,13 @@ test('Weather follows play time. Rain leaves short-lived tracks and splashes fol
  s.album.clock=188;step(s,1);assert.ok(s.sky.dusk>.9);
  s.album.weather=0;s.album.clock=T.DAY-.001;step(s,1);
  assert.equal(s.album.day,2);assert.equal(s.sky.phase,'Morgen');
- const water=at(21.3,0,{bridge:true,mode:'water'});
+ const water=at(T.WATER+T.LOG_END,0,{bridge:true,mode:'water'});
  step(water,81,{x:0,z:1});assert.equal(water.splashes.length,1);
  step(water,180);assert.equal(water.splashes.length,0)
 });
 test('Moss bed, decorated shelves, sleeping rig, droplets, wildlife and pawprints all contain finite indexed triangles',()=>{
  for(const z of [1.02,9.3,16,24,52,68,104,144]){
-   const s=at(z,0,{side:z>39&&z<72?-1:0});
+   const s=at(T.station(z),0,{side:z>39&&z<72?-1:0});
    s.album.weather=2;step(s,60,{x:.5,z:.3});
    const m=new Mesh(55000);
    for(const detail of [true,false]){
@@ -88,7 +88,7 @@ test('Moss bed, decorated shelves, sleeping rig, droplets, wildlife and pawprint
      if(z===9.3)assert.ok(items.some(([,o])=>o.species==='bird'))
    }
  }
- const s=at(9,-1.96,{tree:0,band:2,mode:'top',alt:12,hammer:true,found:[0,1]});
+ const s=at(T.trees[0].z,-1.96,{tree:0,band:2,mode:'top',alt:12,hammer:true,found:[0,1]});
  const m=new Mesh(52000);cupboard(m,T.visitor(s));validate(m);const base=m.n;
  s.album.items=1023;s.album.pantry=32;s.album.gold=255;
  const pet=T.visitor(s);
@@ -100,7 +100,7 @@ test('Moss bed, decorated shelves, sleeping rig, droplets, wildlife and pawprint
  }
 });
 test('One nap advances one morning and preserves the exact branch, the hammer and the independent collection',()=>{
- const s=at(9,-1.96,{tree:0,band:2,mode:'top',alt:12,hammer:true,found:[0,1]});
+ const s=at(T.trees[0].z,-1.96,{tree:0,band:2,mode:'top',alt:12,hammer:true,found:[0,1]});
  s.album.items=127;s.album.clock=176;
  const anchor=T.snapshot(s),pet=T.visitor(s);pet.nap=.001;
  let mornings=0;
@@ -144,9 +144,9 @@ test('An analogue stick gives continuous stalking, walking and running without a
  assert.ok(fast.speed>5&&fast.rapid>.9)
 });
 test('Hands lead the descent and the bright entrance at the end of the forest path opens from the trail',()=>{
- const s=at(9,-1.96,{tree:0,mode:'climb',alt:11});
+ const s=at(T.trees[0].z,-1.96,{tree:0,mode:'climb',alt:11});
  step(s,72,{x:0,z:-1});assert.ok(dot(pose(s).z,U)<-.99);
- const end=at(149);const f=camera(end,.46);
+ const end=at(T.LENGTH-8.5);const f=camera(end,.46);
  const points=targets(end,f,390,844,[]);
  const icon=points.find(p=>p.label==='Kobel');assert.ok(icon);
  assert.equal(hit(points,icon.x,icon.y).item.kind,'nest')
