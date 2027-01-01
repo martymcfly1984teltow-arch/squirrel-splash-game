@@ -1,4 +1,5 @@
 import * as T from './trail.js';
+import {droplet} from './water.js';
 import {MAT as M,U,add,sub,unit,times,cross,distance,TAU,random} from './mesh.js';
 import {track,along,across,limb,homeTrack,arch,trunkAt,trunkWidth} from './forest.js';
 import {miniature} from './cabinet.js';
@@ -79,18 +80,15 @@ function ripples(m,q,t,scale){
  }
 }
 function spray(m,s){
+ if(s.gentle)return;
  for(const e of s.splashes){
-   const t=(s.time-e.at)/.8,bank=T.spanX(e.z);
-   if(e.z<T.WATER+T.LOG_END-.3||e.z>=T.BANK)continue;
-   // Water is 17 cm below the path at the stone edges.
-   const q=track(e.z,bank,0,-.153);
-   ripples(m,q,t,1.54);
-   for(let j=0;j<19;j++){
-     const v=t*(1.15+.39*sin(j*8)**2);
-     if(v>=1)continue;
-     const a=j*2.4,z=.31+.72*v;
-     const p=add(q,[cos(a)*z,4*v*(1-v)*(.39+.38*cos(j)**2),sin(a)*z]);
-     m.ell(p,[.016,.031+.014*(1-v),.015],j%2?0xe5fff9:0xa8ddea,M.gloss,5)
+   const age=s.time-e.at;
+   if(age>.71||e.bank)continue;
+   const q=track(e.z,e.x,0,-.17);
+   for(let j=0;j<Math.ceil(17*e.strength);j++){
+     const b=droplet(e,j,age);
+     if(!b)continue;
+     m.ell(add(q,[b.x,b.y,b.z]),[b.size,1.79*b.size,b.size],j%2?0xe5fff9:0xa8ddea,M.gloss,5)
    }
  }
 }

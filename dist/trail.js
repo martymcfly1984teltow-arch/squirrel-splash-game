@@ -998,6 +998,18 @@ function startHop(s,dir,emit){
  }
  return false
 }
+// One contact drives paw compression, droplets, the surface and sound.
+// The lateral entrance has no precomputed rise or lift.
+export function waterContact(f){
+ const rise=f.rise??bridgeY(f.to-WATER)-(f.side?0:bridgeY(f.from-WATER));
+ const down=Math.max(0,(4*(f.lift??.59)-rise)/f.duration);
+ const x=spanX(f.to),a=routePoint(f.from,0,f.side?f.edge:spanX(f.from)),b=routePoint(f.to,0,x);
+ const dx=b.x-a.x,dz=b.y-a.y,length=Math.max(.001,Math.hypot(dx,dz));
+ const bank=f.to<=WATER+.01||f.to>=BANK-.01,log=!bank&&f.to<=WATER+LOG_END+.01;
+ const strength=clamp(.17+.044*down*down,.28,1.42)*(bank?.46:log?.61:1);
+ return {down,x,dx:dx/length,dz:dz/length,drift:Math.min(.54,.107*length/f.duration),
+   radius:log?.34:.754,strength,bank,log}
+}
 function stream(s,dt,i,emit){
  const f=s.flight;
  if(f){
@@ -1009,7 +1021,8 @@ function stream(s,dt,i,emit){
    f.t=Math.min(1,f.t+dt/f.duration);s.z=mix(f.from,f.to,f.t);s.h=4*f.t*(1-f.t)*(f.lift??.59);
    if(f.t>=1){s.z=f.to;s.h=0;s.flight=null;s.wait=.097;
      // Impact follows the downward velocity at contact.
-     s.plant=clamp((4*f.lift-(f.rise||0))/f.duration*.042,.125,.23);s.gait=.32;splash(s);s.shakeDue=true;emit('stone')}
+     const contact=waterContact(f);
+     s.plant=clamp(contact.down*.042,.125,.23);s.gait=.32;splash(s,contact);s.shakeDue=true;emit('stone')}
    return
  }
  const axis=Math.abs(i.z)>.26?i.z:i.x;

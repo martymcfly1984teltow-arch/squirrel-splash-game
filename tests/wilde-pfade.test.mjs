@@ -12,6 +12,7 @@ import * as Glade from '../dist/glade.js';
 import * as Habitat from '../dist/habitat.js';
 import * as Walks from '../dist/paths-canvas.js';
 import * as Trail from '../dist/trail.js';
+import * as Water from '../dist/water.js';
 import {createForestProgress} from '../dist/progress.js';
 
 const root=new URL('../dist/',import.meta.url);
@@ -41,7 +42,7 @@ test('All 384 locomotion poses and 22 sequences of 32 frames fit in their textur
 
 test('Only Level 0 remains. Existing saves are isolated',async()=>{
  const html=await file('index.html');
- assert.match(html,/<title>Sammy Waldlauf V23<\/title>/);
+ assert.match(html,/<title>Sammy Waldlauf V24<\/title>/);
  assert.doesNotMatch(html,/level[123]|id="(?:pace|duck|skills|groom|toMap)"|\.\.\//);
  for(const id of ['drop','leap','branch','power','model'])assert.match(html,new RegExp('id="'+id+'"'));
  for(const name of ['cover.webp','props.webp','woodland.webp','dens.webp','sammy.js','water.wav','canopy.webp','brook.webp','bark.webp','cascade.webp']){
@@ -798,7 +799,7 @@ test('Crown and lower branch touch targets track all portrait sizes, new poses u
  }
  const screen=canvas(),map=canvas();
  let resize;
- const env={...Trail,...Lens,...Glade,...Habitat,...Walks,mapView,jumpGuide,digIcon,ordinary,more,base,extra,clip,closeSheets,closeFrames,turnSheets,turnFrames,nearFrames,hearthFrames,sillSheets,sillFrames,Image:Picture,matchMedia:()=>({matches:false}),
+ const env={...Trail,...Water,...Lens,...Glade,...Habitat,...Walks,mapView,jumpGuide,digIcon,ordinary,more,base,extra,clip,closeSheets,closeFrames,turnSheets,turnFrames,nearFrames,hearthFrames,sillSheets,sillFrames,Image:Picture,matchMedia:()=>({matches:false}),
    document:{getElementById:id=>id==='game'?screen:map,createElement:canvas},
    innerWidth:960,innerHeight:540,devicePixelRatio:1,addEventListener:(k,cb)=>{if(k==='resize')resize=cb}};
  runInNewContext(code,env);const scene=env.Scene;await scene.ready;

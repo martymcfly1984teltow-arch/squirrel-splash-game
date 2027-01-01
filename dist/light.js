@@ -1,11 +1,39 @@
 import {interior} from './hearth.js';
 import {MAX_JOINTS,COPPER,rgb} from './mesh.js';
 import {regions} from './districts.js';
+import {MAX_WAVES} from './water.js';
+import {WAVE_LIFE} from './seasons.js';
 // WebGL 2, all textures are local. UV origin is at the top of the file.
 export const textures=['./assets/trail.webp','bark.webp','props.webp','./assets/trees.webp',
  'treasures.webp','canopy.webp','./assets/forest.webp','brook.webp','./assets/sammy.jpeg',interior,'./assets/reviere.webp','./assets/waldrand.webp'];
 // The final two samplers are exclusive to the four side trails.
 export const levelTextures=regions.some(r=>r.open)?textures:textures.slice(0,-2);
+// Same travelling pulse for the mesh height and per-pixel reflection.
+// The front spreads out as it loses energy. Its two smaller trailing
+// waves stay behind it even when the current carries the origin away.
+const waves=`
+uniform vec4 impulses[${2*MAX_WAVES}];
+vec3 surfacePulse(vec2 pos,float stream){
+ vec3 result=vec3(0.);
+ for(int i=0;i<${MAX_WAVES};i++){
+   vec4 impact=impulses[2*i];
+   if(impact.w<=0.)break;
+   vec4 motion=impulses[2*i+1];
+   if(motion.w!=stream)continue;
+   float t=impact.z;
+   vec2 offset=pos-impact.xy-motion.xy*t;
+   float radius=length(offset),edge=radius-motion.z;
+   float q=(edge-1.54*t)/(.073+.034*t);
+   if(q>1.8||q< -8.)continue;
+   float decay=impact.w*(1.-smoothstep(.28,${WAVE_LIFE},t))/(1.+1.32*t);
+   float envelope=exp(-abs(q)*.24)*(1.-smoothstep(.39,1.8,q))*(1.-smoothstep(6.,8.,-q));
+   float angle=q*1.94;
+   float power=decay*envelope*smoothstep(.0,.052,t);
+   result.xy+=offset/max(.048,radius)*sin(angle)*power*.235;
+   result.z+=cos(angle)*power*.043;
+ }
+ return result;
+}`;
 export const vertex=`#version 300 es
 precision highp float;
 layout(location=0) in vec3 position;
@@ -21,6 +49,7 @@ uniform vec4 twig,skyState,pressureBoard,furWind;
 out vec3 P,N,C;
 out vec2 uv;
 flat out int kind;
+${waves}
 void main(){
  P=position;N=normal;C=color;uv=uvType.xy;kind=int(uvType.z+.5);
  if(kind>=64){
@@ -39,6 +68,14 @@ void main(){
    gl_Position=vec4(xy,.9999,1.);return;
  }
  if(kind==9)P+=eye;
+ if(kind==8||kind==48){
+   float fade=smoothstep(.0,.074,min(uv.x,1.-uv.x));
+   if(kind==8)fade*=smoothstep(.0,.036,min(uv.y,1.-uv.y));
+   vec3 touch=surfacePulse(P.xz,kind==48?1.:0.);
+   float swell=kind==48?(.009+.016*color.y)*sin(9.4*(16.*color.x-time)+uv.x*4.):
+     (.005+.008*skyState.x)*sin(3.4*time-dot(P.xz,vec2(4.,-2.7)));
+   P.y+=fade*(clamp(touch.z,-.047,.047)+swell);
+ }
  float current=sin(1.73*time+dot(P.xz,vec2(.55,.38))-.086*P.y);
  if(kind==51){
    vec2 offset=eye.xz-P.xz;
@@ -128,6 +165,7 @@ uniform vec4 landscape,workLight;
 uniform vec3 eye,hero;
 uniform vec4 shadow,gate,twig,skyState,roomCrop,opening;
 uniform vec4 stones[5],piers[6];
+${waves}
 uniform vec3 joints[9],skylights[6];
 uniform vec3 portrait;
 uniform float damp,bodyScale,grotto;
@@ -434,7 +472,9 @@ void main(){
    if(kind==21&&along<-.83&&dist<length(line)*.45)discard;
    if((kind==2||kind==3||kind==7||kind==6||kind==11||kind==10||kind==33)&&length(line)>4.4&&dist<length(line)*.66)discard;
    float t=dot(P-eye,line)/max(dot(line,line),.001);
-   bool slopeBehind=kind==1||kind==16;
+   // The water and the stone under Sammy's feet are below the sight
+   // line. Dithering them would punch holes in the reflected silhouette.
+   bool slopeBehind=kind==1||kind==16||kind==8||(kind==7&&P.y<=shadow.y+.03);
    if(gate.w>=0.&&!slopeBehind&&t>0.&&t<.96&&(kind<22||kind==33||kind==26&&twig.y< -40.)&&length(line)>2.87&&!(twig.y>-40.&&kind==2)){
      float radius=mix(.91,.42,t)+1.08*smoothstep(3.,7.,length(line));
      float k=distance(P,eye+t*line)/radius;
@@ -479,9 +519,9 @@ void main(){
    float nail=length(vec2(abs(uv.x)-1.29,v-.061));
    albedo=mix(albedo,vec3(.15,.095,.051)+.37*smoothstep(.011,.026,nail),1.-smoothstep(.021,.028,nail));
    lambert*=.92+.08*grain;
- }else if(kind==2||kind==10||kind==11||kind==23||kind==26||kind==33||kind==47){
+ }else if(kind==2||kind==10||kind==11||kind==23||kind==26||kind==33||kind==47||kind==52||kind==53){
    vec3 b=texture(bark,uv).rgb;
-   if(kind==26||kind==23||kind==2){
+   if(kind==26||kind==23||kind==2||kind==52){
      // Long broken furrows, shallow grey ridges. Filter narrow fissures
      // away as distance grows to keep the grain stable on a phone.
      float nearWood=1.-smoothstep(3.,10.,dist);
@@ -513,7 +553,7 @@ void main(){
      b=vec3(1.02,1.065,1.15)*(.86+.21*grain+lines*.044);
      b+=.167*(1.-smoothstep(.0,.021,edge));
    }
-   if(kind==33){
+   if(kind==33||kind==53){
      // End grain. Growth bands meander round old scars, while the
      // splits run radially from the bark towards the heartwood.
      float swell=noise(uv*vec2(4.,2.3)),chip=noise(uv*vec2(83.,19.));
@@ -529,6 +569,11 @@ void main(){
      vec3 edge=mix(b*.82,vec3(.27,.385,.088)*(.54+chip),smoothstep(.39,.69,.66*swell+.34*chip));
      b=mix(core*(1.-.235*fine*groove),edge,rind);
      b*=(1.-.53*rot)*(1.-.76*crack)*(.83+.34*chip);
+   }
+   if(kind==52||kind==53){
+     float wet=1.-smoothstep(-.136,.045,P.y+.03*noise(uv*16.));
+     b*=1.-.36*wet;
+     b+=vec3(.11,.18,.19)*wet*pow(max(0.,dot(n,normalize(sun+v))),19.);
    }
    if(kind==11){
      float curl=sin(uv.x*21.+uv.y*3.+4.*noise(uv*vec2(1.8,4.7)));
@@ -631,25 +676,26 @@ void main(){
    }
    rough=.22;
  }else if(kind==48){
-   // Short wakes travel from the lip of each pool to the next. The
-   // forest reflection breaks into pale foam over the small drops.
+   // C holds transit time, air entrained below a ledge and local speed.
+   // Advect the streaks in time coordinates and leave the bed in place.
    vec2 st=vec2(uv.x*2.6,uv.y);
-   vec2 current=st-vec2(.0,.84*time);
-   float rip=noise(current*vec2(5.,11.));
-   float crest=noise(current*vec2(14.,21.)+vec2(.28*time,rip-.43*time));
-   float shoal=noise(st*vec2(5.,4.)+.24*vec2(rip,crest));
-   vec3 reflected=reflect(-v,normalize(n+vec3(rip-.5,.0,crest-.5)*.24));
+   float rapid=smoothstep(.79,2.1,2.*C.z);
+   float rim=smoothstep(.17,.43,abs(uv.x-.5));
+   vec2 current=vec2(st.x,16.*C.x-time-.22*rim);
+   float rip=noise(current*vec2(5.,5.2));
+   float crest=noise(current*vec2(15.,10.4)+vec2(.15*sin(.7*time+st.y),rip));
+   vec3 pulse=surfacePulse(P.xz,1.);
+   float shoal=noise(st*vec2(5.,4.)+.18*vec2(rip,crest)+pulse.xy);
+   vec3 reflected=reflect(-v,normalize(n+vec3(rip-.5,.0,crest-.5)*(.13+.21*rapid)+vec3(pulse.x,.0,pulse.y)));
    vec2 coord=clamp(vec2(.5,.37)+reflected.xz*.39,.01,.99);
    vec3 leaves=texture(forest,coord).rgb;
-   vec3 bed=mix(vec3(.069,.19,.175),vec3(.41,.354,.196),smoothstep(.42,.85,shoal));
-   float glaze=.28+.38*pow(1.-clamp(v.y,0.,1.),2.);
-   vec3 water=mix(bed,mix(leaves,vec3(.57,.81,.9),.52),glaze);
-   float rim=smoothstep(.22,.45,abs(uv.x-.5));
-   float rapid=smoothstep(.014,.22,1.-n.y);
-   float eddy=noise(current*vec2(21.,5.)+rip*.59);
-   float foam=smoothstep(.73,1.08,.46*rip+.54*crest+.19*rim+(.16+.27*eddy)*rapid);
-   float line=smoothstep(.8,.96,.52*crest+.48*rip);
-   albedo=mix(water,vec3(.89,.99,.96),.94*foam)+line*vec3(.6,.68,.65);
+   vec3 bed=mix(vec3(.044,.169,.158),vec3(.43,.369,.221),smoothstep(.43,.89,shoal+.23*rim));
+   float glaze=.24+.49*pow(1.-clamp(dot(n,v),0.,1.),2.);
+   vec3 water=mix(bed,mix(leaves,vec3(.52,.77,.84),.55),glaze);
+   float eddy=noise(current*vec2(24.,5.)+rip*.59);
+   float foam=smoothstep(.72,1.1,.37*rip+.48*crest+.15*rim+.52*C.y+(.12+.26*eddy)*rapid);
+   float line=smoothstep(.76,.97,.55*crest+.45*rip);
+   albedo=mix(water,vec3(.87,.968,.95),.89*foam)+vec3(.56,.68,.65)*(line+max(0.,pulse.z)*(3.+6.*crest));
    lambert=.85;
  }else if(kind==8){
    // Undulating highlights on a slow current. The reflected forest
@@ -657,7 +703,8 @@ void main(){
    vec2 flow=P.xz*vec2(1.3,3.8);
    float roll=noise(flow*vec2(1.7,1.43)+vec2(.32,.44)*time);
    float chop=noise(flow*2.7+vec2(.63,-.69)*time);
-   vec2 wave=(vec2(roll,chop)-.5)*(.075+.085*rain);
+   vec3 pulse=surfacePulse(P.xz,0.);
+   vec2 wave=(vec2(roll,chop)-.5)*(.046+.075*rain)+pulse.xy;
    if(rain>.01&&dist<10.){
      // Each patch of the surface receives a drop on its own beat. The
      // ripples perturb the reflected forest and fade before the cell edge.
@@ -675,8 +722,9 @@ void main(){
        vec2 delta=P.xz-stones[i].xy;
        float radius=length(delta);
        float edge=radius-stones[i].z;
-       float swell=sin(edge*29.-time*4.2+stones[i].w)*exp(-3.1*abs(edge));
-       wave+=delta/max(.03,radius)*.068*swell*(1.-smoothstep(8.,13.,dist));
+       float downstream=dot(delta,vec2(.79542,-.60606));
+       float swell=sin((edge-.27*downstream)*18.-time*2.8+stones[i].w)*exp(-3.1*abs(edge));
+       wave+=delta/max(.03,radius)*.03*swell*(1.-smoothstep(8.,13.,dist));
      }
    }
    vec3 refl=reflect(-v,normalize(vec3(wave.x,1.,wave.y)));
@@ -733,8 +781,11 @@ void main(){
                 .87*silhouette*(1.-smoothstep(6.,9.,dist)));
      }
    }
-   albedo*=mix(deep,bank*vec3(.68,.77,.84),.21+.53*fresnel+.24*mirror);
-   albedo+=vec3(.82,.86,.75)*smoothstep(.72,.93,.6*chop+.4*roll)*(.34+.68*fresnel);
+   albedo*=mix(deep,bank*vec3(.68,.77,.84),.16+.52*fresnel+.32*mirror);
+   // Short broken glints along a moving crest. Refraction continues
+   // through the darker stretches, including the trailing trough.
+   albedo+=vec3(.65,.8,.82)*max(0.,pulse.z)*(1.85+9.1*smoothstep(.32,.83,chop));
+   albedo+=vec3(.82,.86,.75)*smoothstep(.75,.95,.6*chop+.4*roll)*(.29+.57*fresnel);
    lambert=.81;
  }else if(hide||kind==17){
    // The reference is sampled in bind-space. Cover the eye socket with
@@ -837,7 +888,7 @@ void main(){
    lighting+=vec3(.149,.061,.012)*evening*key*lambert;
  }
  if(kind==4)lighting+=vec3(.234,.227,.162)*key*(.26+beam)*smoothstep(.72,.93,1.6-uv.y);
- if(kind==1||kind==3||kind==7||kind==2||kind==26)
+ if(kind==1||kind==3||kind==7||kind==2||kind==26||kind==52)
    lighting*=.87+.185*sunspot+.068*smoothstep(2.,11.,P.y);
  if(kind==5||kind==21||kind==25||kind==30)
    lighting+=vec3(.32,.36,.15)*key*(.26+.74*pow(max(0.,dot(-v,sun)),2.));

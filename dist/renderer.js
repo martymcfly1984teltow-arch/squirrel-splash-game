@@ -6,6 +6,7 @@ import {WATER,stops,spanX,OVER,dens,bench,homePoint,partCount,smooth} from './tr
 import {Mesh} from './mesh.js';
 import {cupboard,hearth,portraitPerch} from './cabinet.js';
 import {visible} from './follow.js';
+import {packWaves,MAX_WAVES} from './water.js';
 
 export function renderer(gl,images,terrain=null){
  const program=gl.createProgram();
@@ -24,6 +25,8 @@ export function renderer(gl,images,terrain=null){
  const joints=loc('joints[0]'),workLight=loc('workLight'),shop=homePoint(bench.z,bench.x);
  const roomCrop=loc('roomCrop'),identity=[1,1,0,0];
  const bones=loc('bones[0]'),coats=new Map();
+ const impulses=loc('impulses[0]'),waves=new Float32Array(8*MAX_WAVES);
+ let wet=false;
  images.forEach((image,i)=>{
    const target=gl.TEXTURE_2D;
    gl.activeTexture(gl.TEXTURE0+i);gl.bindTexture(target,gl.createTexture());
@@ -108,6 +111,10 @@ export function renderer(gl,images,terrain=null){
    gl.uniform4fv(workLight,[shop.x,shop.y,workshop*(floor!=null?.61+.39*smooth((floor-1.6)/.87):pet?.album?.built?1:.61),frame.craft||0]);
    gl.uniform1f(uniforms.time,frame.time);gl.uniform4fv(uniforms.twig,frame.twig);
    gl.uniform4fv(uniforms.skyState,frame.sky);
+   if(wet||pet?.splashes?.length||pet?.rings?.length){
+     wet=packWaves(pet,waves)>0;
+     gl.uniform4fv(impulses,waves)
+   }
    // Stream the tips in body space. Wet hair clumps and lifts less.
    const flow=pet?.furFlow||0,axis=frame.body.z;
    const freedom=pet?.gentle||frame.room?0:1-.74*(pet?.damp||0);

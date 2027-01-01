@@ -106,7 +106,7 @@ export function sky(album){
  return {rain,fog,dusk,wind,night,litterWet,phase:t<38?'Morgen':t<147?'Tag':t<195?'Abend':t<230?'Nacht':'Dämmerung'}
 }
 export function newDay(s){
- s.album.day++;s.album.clock=0;s.sky=sky(s.album);s.traces.length=0;s.splashes.length=0;s.leaves.length=0;s.damp=s.wetPaws=s.tailBits=0;s.shakeDue=false;s.shakeAt=-10;
+ s.album.day++;s.album.clock=0;s.sky=sky(s.album);s.traces.length=0;s.splashes.length=0;s.rings.length=0;s.leaves.length=0;s.damp=s.wetPaws=s.tailBits=0;s.shakeDue=false;s.shakeAt=-10;
  if(s.homeRun)Object.assign(s.homeRun,{damp:0,wetPaws:0,tailBits:0,shakeDue:false,shakeAt:-10});
  s.trailStep=s.walk;s.scent=null;s.listen=0
 }
@@ -124,7 +124,7 @@ export function turnBack(s){s.orbit.hold=0;s.orbit.yaw=s.orbit.pitch=0}
 export function field(){
  const album=archive();
  return {album,sky:sky(album),heave:0,heaveRate:0,coast:0,touchTime:1,touchForce:0,orbit:{yaw:0,pitch:0,pan:0,tilt:0,hold:0},
-  aimBand:null,sight:0,depression:0,traces:[],splashes:[],trailStep:0,scent:null,scentSide:0,sniffing:0,listen:0,
+  aimBand:null,sight:0,depression:0,traces:[],splashes:[],rings:[],trailStep:0,scent:null,scentSide:0,sniffing:0,listen:0,
   idleGroom:0,callAt:3.72,damp:0,wetPaws:0,tailBits:0,shakeAt:-10,shakeDue:false,leaves:[]}
 }
 export function trailLife(s,dt,emit,finds,tool,onPath){
@@ -205,7 +205,8 @@ export function trailLife(s,dt,emit,finds,tool,onPath){
    s.leaves.push({at:s.time,z:s.z,x:s.x,side:s.side,yaw:s.yaw,power:limit(s.speed/4.2,.42,1)})
  }
  while(s.traces.length&&s.time-s.traces[0].at>7)s.traces.shift();
- while(s.splashes.length&&s.time-s.splashes[0].at>.8)s.splashes.shift();
+ while(s.splashes.length&&s.time-s.splashes[0].at>WAVE_LIFE)s.splashes.shift();
+ while(s.rings.length&&s.time-s.rings[0].at>WAVE_LIFE)s.rings.shift();
  if(s.strike?.at===s.time){
    s.trailStep=s.walk;
    if((ground||shore||log)&&(s.wetPaws>.07||s.strike.surface==='mud'||s.sky.fog>.13)){
@@ -216,10 +217,11 @@ export function trailLife(s,dt,emit,finds,tool,onPath){
    }
  }
 }
-export function splash(s){
+export const WAVE_LIFE=1.38;
+export function splash(s,contact){
  s.damp=Math.min(1,s.damp+.18);s.wetPaws=1;
  if(s.splashes.length>=4)s.splashes.shift();
- s.splashes.push({at:s.time,z:s.z,x:s.x})
+ s.splashes.push({...contact,at:s.time,z:s.z})
 }
 
 // A visit uses a separate pose, so even a suspended mid-air game resumes at

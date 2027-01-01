@@ -5,6 +5,7 @@ import {moving} from './moving.js';
 import {atmosphere,roomLife,thresholdLife} from './habitat.js';
 import {lensView} from './expedition.js';
 import {camera,project} from './follow.js';
+import {waterHit,stirWater} from './water.js';
 import {renderer} from './renderer.js';
 import {targets,hit,marks} from './targets.js';
 import {mapView} from './map.js';
@@ -48,7 +49,7 @@ function createScene(){
  const reduce=matchMedia('(prefers-reduced-motion: reduce)').matches;
  const actors=new ActorMesh(compact?24576:36864);
  const quality=renderingBudget(compact),{ceiling}=quality;
- let render,frame=null,points=[],effects=[],lastPick,previous=0,images,current;
+ let render,frame=null,presented=null,points=[],effects=[],lastPick,previous=0,images,current;
  surface.id='glForest';surface.setAttribute('aria-hidden','true');
  canvas.before(surface);
  let loaded=0,sections=0,lost=false;
@@ -104,6 +105,7 @@ function createScene(){
    }
    while(effects.length&&s.time-effects[0].time>=.82)effects.shift();
    const active=lensView(frame,s,w/h);
+   presented=active;
    const nearby=moving(actors.clear(),s,active,quality.fine,effects);
    render(active,actors,s);
    if(s.photo){points=[];ctx.clearRect(0,0,w,h);atmosphere(ctx,s,w,h);return}
@@ -142,11 +144,14 @@ function createScene(){
    get lastCamera(){return frame},
    reset(){
      if(fallback)return fallback.reset();
-     frame=lastPick=current=null;points=[];effects=[];previous=0;map.clear()
+     presented=frame=lastPick=current=null;points=[];effects=[];previous=0;map.clear()
    },
    pick(x,y){
      if(fallback)return fallback.pick(x,y);
-     lastPick=hit(points,x,y);return lastPick?.item
+     lastPick=hit(points,x,y);
+     if(lastPick)return lastPick.item;
+     const view=globalThis.portraitView,w=view?.width||innerWidth,h=view?.height||innerHeight;
+     return waterHit(current,presented,x/w,y/h,w/h)
    },
    atLog:(x,y)=>fallback?.atLog(x,y),atBranch:(x,y)=>fallback?.atBranch(x,y),
    emit(kind){
@@ -157,6 +162,7 @@ function createScene(){
    },
    stir(item){
      if(fallback)return fallback.stir(item);
+     if(item.kind==='ripple')return stirWater(current,item);
      if(!lastPick||!['cap','meadow'].includes(item.kind))return false;
      burst(lastPick.p,item.kind==='cap'?0x71ffea:0xffe890);return true
    }

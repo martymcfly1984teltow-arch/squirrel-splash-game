@@ -1,4 +1,5 @@
 import * as T from './trail.js';
+import {BROOK_STEPS,brookRows} from './water.js';
 import {house,makeOakFrame} from './homestead.js';
 import {Mesh,MAT as M,add,sub,times,mix,unit,cross,distance,random,U,TAU,rgb} from './mesh.js';
 const {sin,cos,abs,min,max,PI}=Math;
@@ -870,7 +871,7 @@ function deckBoard(m,z,j){
 function pond(m,r){
  const {WATER,BANK,MERGE,spanX}=T;
  pondPlants(m);
- m.grid(16,44,(u,v)=>m.vertex(track(WATER+v*T.CHANNEL,1.49+u*7.94,0,-.17),U,0xfffbfd,u,v,M.water));
+ m.grid(32,76,(u,v)=>m.vertex(track(WATER+v*T.CHANNEL,1.49+u*7.94,0,-.17),U,0xfffbfd,u,v,M.water));
  for(let j=0;j*.46<T.CHANNEL;j++){
    const z=WATER+j*.46,p=track(z,9.12,0,-.12);
    rock(m,p,.59+r(),r);
@@ -894,7 +895,16 @@ function pond(m,r){
    const z=WATER+j*(T.LOG_END+.48)/22;
    pts.push(track(z,spanX(z),0,T.bridgeY(z-WATER)-(.37-.009*j/3)))
  }
- m.tube(pts,pts.map((p,j)=>.37-.009*j/3),0xffe8c1,M.bark,12);
+ // This is a walking surface, so it must survive the foreground tree
+ // mask on the return trip. Cap the end with the actual fluted rim.
+ const sides=12,first=m.n,end=pts.length-1,tip=pts[end];
+ m.tube(pts,pts.map((p,j)=>.37-.009*j/3),0xffe8c1,M.pondLog,sides);
+ const face=unit(sub(tip,pts[end-1])),rim=first+end*(sides+1);
+ m.grid(sides,4,(u,v,i)=>{
+   const offset=(rim+i)*12;
+   const p=mix(tip,m.v.subarray(offset,offset+3),v);
+   m.vertex(p,face,0xffedcd,u,v,M.pondCap)
+ });
  for(const d of T.stops.slice(3)){
    const p=track(WATER+d,spanX(WATER+d),0,T.bridgeY(d)-.342);
    m.ell(p,[.83,.347,.71],0xb5b7a3,M.stone,12);tuft(m,add(p,across(WATER+d),.67),.36,r)
@@ -940,12 +950,12 @@ function rivulet(m){
  const r=random(20615),length=T.SINK-T.SOURCE;
  // The UV coordinate increases downstream so the current always flows
  // with the grade, even when the camera is looking back uphill.
- m.grid(6,Math.ceil(length*8),(u,v)=>{
-   const z=T.SOURCE+v*length,{x,width,y}=T.brookAt(z);
-   const p=track(z,x+(u*2-1)*(width+.31),0,y-T.elevation(z));
-   const h=T.brookAt(min(T.SINK,z+.106)).y-T.brookAt(max(T.SOURCE,z-.106)).y;
-   const normal=unit(add(U,along(z),-h/.212));
-   m.vertex(p,normal,0xffffff,u,v*length,M.rill)
+ const rows=brookRows();
+ m.grid(6,BROOK_STEPS,(u,v,i,j)=>{
+   const {center,normal,side,width,travel,foam,speed}=rows[j];
+   const p=add(center,side,(u*2-1)*(width+.31));
+   // Keep all three channels inside the high-precision half-float range.
+   m.vertex(p,normal,[travel/16,foam,speed/2],u,v*length,M.rill)
  });
  // Asymmetric moss caps and a few exposed stones break up the surface.
  for(let i=0;i<34;i++){

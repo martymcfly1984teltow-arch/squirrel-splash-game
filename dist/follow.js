@@ -38,6 +38,16 @@ function dolly(s){
  return offset
 }
 const slope=z=>Math.atan2(T.elevation(z+.4)-T.elevation(z-.4),.8);
+// The footing is discrete. The sightline travels continuously between
+// those heights, including the drop from the log to the first stone.
+function crossingHeight(z){
+ const d=clamp(z-T.WATER,0,T.CHANNEL);
+ for(let i=1;i<T.stops.length;i++){
+   const a=T.stops[i-1],b=T.stops[i];
+   if(d<=b)return lerp(T.bridgeY(a),T.bridgeY(b),(d-a)/(b-a))
+ }
+ return 0
+}
 // Short hand-over between a horizontal stance and the bark. The support
 // point moves around the trunk, never straight through its centre.
 function handOver(body,transfer,t){
@@ -301,9 +311,9 @@ const alongZero=()=>along(0);
 // Translate the lens in its own plane and pull back just enough to fit
 // both points. The existing camera damping handles entry and release.
 function frameLanding(s,aspect,eye,focus,fov,hero){
- if(!s.charging||s.dragAim?.cancel||s.gentle||s.photo||abs(s.orbit.pan)>.04||abs(s.orbit.tilt)>.04)
+ if(s.dragAim?.cancel||s.gentle||s.photo||abs(s.orbit.pan)>.04||abs(s.orbit.tilt)>.04)
    return {eye,focus};
- const b=T.plan(s);
+ const b=s.bound||T.plan(s);
  const point=s.homeRun?homeTrack(b.toZ,b.toX,.022):
    track(b.toZ,b.toX+(s.bridge?T.spanX(b.toZ):0),s.side,b.rise||0);
  const forward=unit(sub(focus,eye)),right=unit(cross(forward,U)),up=cross(right,forward);
@@ -312,9 +322,10 @@ function frameLanding(s,aspect,eye,focus,fov,hero){
  const yScale=Math.tan(fov*PI/360),xScale=yScale*aspect;
  // Reserve the bottom quarter for thumbs and the top for directions.
  const dx=dot(dest,right),dy=dot(dest,up),hx=dot(body,right),hy=dot(body,up);
- const back=clamp(max((abs(dx-hx)/xScale-.74*far-.48*near)/1.22,
+ const edge=s.bound?.63:.74;
+ const back=clamp(max((abs(dx-hx)/xScale-edge*far-.48*near)/(edge+.48),
    ((dy-hy)/yScale-.57*far-.39*near)/.96),0,3.8);
- const shiftX=dx-clamp(dx,-.74*(far+back)*xScale,.74*(far+back)*xScale);
+ const shiftX=dx-clamp(dx,-edge*(far+back)*xScale,edge*(far+back)*xScale);
  const shiftY=dy-clamp(dy,-.42*(far+back)*yScale,.57*(far+back)*yScale);
  const shift=add(add(times(forward,-back),right,shiftX),up,shiftY);
  return {eye:add(eye,shift),focus:add(focus,shift)}
@@ -397,7 +408,12 @@ export function camera(s,aspect,previous=null,dt=0){
  const reverse=smooth(s.reverse);
  // Follow the slanting trunk and the bend back under the bridge.
  // The tangent rotates with the camera on the return trip as well.
- const rail=s.bridge?Math.atan(T.spanSlope(s.z)):0;
+ // Fade into the diagonal line of the log on the approach. At the far
+ // end spanSlope already blends into the bank's tangent.
+ const manual=s.photo||s.gentle?0:1-smooth(Math.hypot(s.orbit?.pan||0,s.orbit?.tilt||0)/.32);
+ const boarding=!s.bridge&&s.mode==='walk'&&s.z<T.WATER?
+   manual*smooth((s.z-T.WATER+3.1)/3.1)*(s.pref?Number(s.pref===1):smooth((s.x-.03)/1.08)):0;
+ const rail=(s.bridge?1:boarding)*Math.atan(T.spanSlope(s.z));
  const look=rotate(f,right,PI*reverse+rail);
  const side=unit(cross(look,U));
  const hero=add(p,body.y,.39*body.scale);
@@ -413,7 +429,7 @@ export function camera(s,aspect,previous=null,dt=0){
  let range=lerp(3.84+.52*lead+.19*pace,2.93,under)*factor*d;
  const behind=add(p,look,-range);
  let eye=add(behind,side,lerp(.47,.19,under)+s.sway*.22);
- const slopeHere=slope(s.z)*cos(PI*reverse);
+ const heading=cos(PI*reverse),slopeHere=slope(s.z)*heading;
  eye[1]+=lerp(1.82+.13*lead,1.12,under)*d-.24*s.h-.78*Math.sin(slopeHere);
  eye[1]=max(eye[1],T.elevation(s.z-range*cos(PI*reverse))+.64);
  // Above the descending moss terraces the old shoulder height crossed
@@ -433,6 +449,23 @@ export function camera(s,aspect,previous=null,dt=0){
    focus=mix(focus,ahead,.28*(1-sin(PI*reverse)))
  }
  focus[1]-=.13*s.h;
+ // Read the tangent and the height on the far side of the bend. The
+ // preview reaches farther at running speed, even when travelling back.
+ const free=s.mode==='walk'&&!s.bridge&&!s.transfer&&!s.transit&&!s.handoff&&!s.charging?
+   manual*(1-under)*(1-overlook)*(1-terrace)*(1-s.openingPose)*heading*heading:0;
+ const stride=free*pace;
+ if(free){
+   const reach=3.14+2.42*pace,z=s.z+heading*reach;
+   const target=track(z,s.x*.44,s.side);
+   const bend=clamp(dot(sub(target,p),side),-1.6,1.6);
+   const drop=smooth((T.elevation(s.z)-target[1]-.12)/1.85);
+   const lift=free*drop*(.74+.28*pace);
+   const rest=free*smooth(s.poise||0);
+   focus=add(focus,side,bend*(.14*free+.15*stride));
+   focus[1]-=.45*lift+.06*rest;
+   eye=add(add(eye,look,.33*rest-.14*stride),side,-.13*bend*stride+.21*rest);
+   eye[1]+=lift-.16*stride-.17*rest
+ }
  // On the last descent pan towards the relocated porch. Rotate around
  // Sammy so he stays centred when the opening first comes into view.
  if(s.mode==='walk'&&s.z>T.LENGTH-12&&!s.bound){
@@ -440,21 +473,34 @@ export function camera(s,aspect,previous=null,dt=0){
    const swing=v=>add(p,rotate(sub(v,p),cross(sub(v,p),U),turn));
    const y=eye[1],fy=focus[1];eye=swing(eye);focus=swing(focus);eye[1]=y;focus[1]=fy
  }
- if(s.mode==='water'){
-   const ahead=T.clamp(s.z+2.6*s.waterDir,T.WATER,T.BANK);
-   const target=track(ahead,T.spanX(ahead),0,.68+T.bridgeY(ahead-T.WATER));
-   // As the player reverses on the log, let the lens swing past the
-   // shoulders before looking down the newly selected route.
-   const heading=cos(PI*reverse);
-   focus=mix(focus,target,.49*smooth(heading*s.waterDir));
-   eye=add(eye,side,-.28);eye[1]+=.42
- }else if(s.bridge){
+ if(s.bridge&&s.mode!=='water'){
    // Follow the bend under the wooden bridge. Aim down the shared path
    // as soon as the next two metres reach the junction, in either direction.
    const heading=cos(PI*reverse),ahead=s.z+heading*2.35;
    const turn=smooth((s.z-T.BANK)/1.54)*smooth((T.MERGE-s.z)/2.05);
    const target=track(ahead,T.spanX(ahead)+s.x*.38,0,.62);
    focus=mix(focus,target,.32*turn)
+ }
+ // Keep a single shoulder throughout a series of hops. Aim along the
+ // actual rail, lifting the view before the stepping stones come into
+ // range. Neither a direction change nor an individual hop flips sides.
+ const crossing=s.mode==='water'?1:s.bridge?1-smooth((s.z-T.BANK)/3.15):boarding;
+ if(crossing){
+   const stones=smooth((s.z-T.WATER-T.LOG_END+4.4)/4.3);
+   const reach=2.66+.48*stones;
+   const ahead=clamp(s.z+heading*reach,T.WATER,T.MERGE);
+   const target=track(ahead,T.spanX(ahead),0,.39+crossingHeight(ahead));
+   const ride=crossing*manual;
+   const line=smooth(s.mode==='water'?heading*s.waterDir:abs(heading))*(1-smooth((s.z-T.BANK)/2.95));
+   focus=mix(focus,target,crossing*line*(.45+.16*manual));
+   const align=smooth((s.z-T.BANK+2.7)/2.7)*smooth(heading);
+   focus=add(focus,side,-(.21+.53*stones-.53*align+.22*reverse)*ride);
+   eye=add(eye,side,-.28*crossing+ride*(.83+.47*stones));
+   // The brush is widest in profile. Give it space even when a hop
+   // begins mid-turn, without changing the lens or orbit speed.
+   const profile=sin(PI*s.reverse)**2;
+   eye=add(eye,look,-ride*(.16+2.42*max(0,1-d)+.92*profile));
+   eye[1]+=crossing*.42+ride*(.21+1.01*stones)*d
  }
  if(s.mode==='roof'||overlook){
    const preserve=s.mode==='roof'?1:overlook;
@@ -492,22 +538,34 @@ export function camera(s,aspect,previous=null,dt=0){
    focus=mix(focus,centre,work.view)
  }
  // Make room for a leap without mirroring its high frequency motion.
- const leap=!s.gentle&&!s.tree&&!s.homeRun&&(s.flight||s.bound);
+ const leap=manual&&!s.tree&&!s.homeRun&&(s.flight||s.bound);
  const widen=leap?smooth(leap.t/.32)*smooth((1-leap.t)/.37):0;
  const vistaDeck=!s.gentle&&!s.tree&&!s.homeRun?smooth((T.HALF_DECK-Math.abs(s.z-T.OVER))/3.12):0;
  if(widen){
-   eye=add(add(eye,look,-.34*widen),U,.134*widen);
+   const ease=widen*manual*(s.flight?.47:1);
+   eye=add(add(eye,look,-(.49+2*max(0,1-d))*ease),U,.134*ease);
    if(s.flight){
      const goal=s.flight.to;
      const landing=track(goal,T.spanX(goal),0,T.bridgeY(goal-T.WATER)+.42);
-     focus=mix(focus,landing,.19*widen)
+     focus=mix(focus,landing,.13*ease)
+     focus=add(focus,side,-.52*ease)
+   }else if(free&&!leap.oak&&!leap.opening&&!s.side){
+     // A shallow arc reveals the extended paws on a long leap. Rotate
+     // about the runner and return to the chase line before touchdown.
+     const diagonal=smooth((leap.toX-leap.x)*heading/1.49);
+     const sweep=.294*free*(1-diagonal)*smooth(((leap.range||0)-1.46)/1.85)*sin(PI*leap.t)**2;
+     const arc=v=>{
+       const offset=sub(v,p);offset[1]=0;
+       return add(v,add(times(offset,cos(sweep)-1),cross(offset,U),-sin(sweep)))
+     };
+     eye=arc(eye);focus=add(arc(focus),side,-1.62*sweep-.081*ease)
    }
  }
  if(vistaDeck){
    eye=add(add(eye,side,.47*vistaDeck),U,.45*vistaDeck);
    focus=add(focus,side,-.23*vistaDeck)
  }
- let fov=60+2.25*pace*(1-reaction)+2.64*widen+2.1*vistaDeck-1.15*under,tether=0;
+ let fov=60+(2.25*pace+1.72*stride)*(1-reaction)+manual*(s.flight?.61:2.64)*widen+2.1*vistaDeck-1.15*under,tether=0;
  // On a tall screen a conventional chase camera hides the inside bank.
  // Look diagonally along each trail and blend through the log centre.
  if(s.side&&(s.mode==='walk'||s.mode==='link')){
@@ -526,8 +584,21 @@ export function camera(s,aspect,previous=null,dt=0){
      shoulder=max(shoulder,1-smooth((abs(o.z-s.z)-1.9)/2.75))
    }
    const aim=add(add(add(p,look,1.19-.53*steep),right,-(1.23-.67*shoulder-.37*steep)*bank),U,.56-.17*s.h-.21*steep);
-   eye=mix(eye,from,glimpse);focus=mix(focus,aim,glimpse);
-   fov+=4.68*glimpse
+   const creek=manual*(1-smooth(abs(s.orbit?.pan||0)*6))*(1-shoulder*.81);
+   const falls=smooth((s.z-T.station(59)+3.6)/4.5);
+   from[1]+=(.34+.42*falls)*creek;
+   const water=add(aim,right,-(.57+.23*falls)*bank*creek);
+   eye=mix(eye,from,glimpse);focus=mix(focus,water,glimpse);
+   fov+=(4.68+2.74*creek)*glimpse
+ }
+ // Isolate the flight parabola from the motion of the supporting ground.
+ // At either end this correction is exactly zero, also on uneven landings.
+ const arc=s.flight||s.bound;
+ const bounce=arc&&!s.tree&&!s.transfer&&!arc.opening&&!arc.oak?
+   4*arc.t*(1-arc.t)*(arc.lift??.59):0;
+ if(bounce){
+   eye[1]-=bounce*(s.flight?.61:.52);
+   focus[1]-=bounce*(s.flight?.26:.48)
  }
  if(s.tree){
    const t=s.tree,b=T.partner(t),a=base(t),g=base(b);
@@ -664,13 +735,14 @@ export function camera(s,aspect,previous=null,dt=0){
    focus=mix(focus,add(hero,U,.122),smooth(Math.hypot(pan,tilt)*1.8))
  }
  if(!s.tree&&s.mode==='walk'&&!s.homeRun){
-   const width=T.flare(s.z);
+   const width=T.flare(s.z)*(1-crossing);
    if(width>.01){
      eye=add(add(eye,look,-.43*width),U,.43*width);
      fov+=4.2*width
    }
  }
- if(s.charging)({eye,focus}=frameLanding(s,aspect,eye,focus,fov,hero));
+ if(s.charging||free&&s.bound&&!s.bound.oak&&!s.bound.opening)
+   ({eye,focus}=frameLanding(s,aspect,eye,focus,fov,hero));
  let realign=false,followTurn=false,orbitEye=null;
  if(previous&&dt>0){
    const rate=s.handoff?6.3:s.tree?lerp(7.5,lerp(13.4,19.5,smooth((body.air||0)+s.sight+body.pivot)),tether):s.transit||s.vault?13:work?9:11;
@@ -679,6 +751,7 @@ export function camera(s,aspect,previous=null,dt=0){
    // stable on a long descent while still damping changes of perspective.
    const carriage=s.tree?lerp(.38,.69,tether):s.transit?.kind==='cross'?.93:.49;
    const delta=times(sub(p,previous.body.origin),previous.onTree!==!!s.tree?0:carriage);
+   if(bounce||previous.bounce)delta[1]-=carriage*(bounce-(previous.bounce||0));
    const start=add(previous.eye,delta),from=add(previous.focus,delta);
    const changing=!s.tree&&!previous.onTree&&!s.handoff&&
      (abs((previous.reverse??reverse)-reverse)>.0001||previous.followTurn);
@@ -690,7 +763,9 @@ export function camera(s,aspect,previous=null,dt=0){
      const turn=yaw+clamp(diff*blend,-7.2*dt,7.2*dt);
      const r=lerp(Math.hypot(a[0],a[2]),Math.hypot(b[0],b[2]),blend);
      eye=add(hero,[r*cos(turn),lerp(a[1],b[1],blend),r*sin(turn)]);
-     focus=mix(mix(from,focus,blend),hero,.38*smooth(abs(diff)/1.4));
+     const hold=s.mode==='water'?.77*smooth(abs(diff)/1.06):.38*smooth(abs(diff)/1.4);
+     const centre=s.mode==='water'?add(hero,body.z,-.29*manual):hero;
+     focus=mix(mix(from,focus,blend),centre,hold);
      // Limit the actual lens, not the underlying arc. Otherwise smoothing
      // can carry the lens through the bark halfway around a narrow hollow.
      const z=s.z+dot(sub(eye,p),f);
@@ -728,6 +803,18 @@ export function camera(s,aspect,previous=null,dt=0){
    }
    fov=lerp(previous.fov,fov,blend)
  }
+ // The next leap can start before the turn on the log has finished.
+ // Ease off horizontal lead at the edge of a narrow display. Adjust
+ // only the aim, leaving eye height, zoom and manual inspection intact.
+ if(crossing&&!pan&&!tilt&&!s.photo){
+   const axis=unit(sub(focus,eye)),right=unit(cross(axis,U)),subject=sub(hero,eye);
+   const half=aspect*Math.tan(fov*PI/360);
+   const dx=dot(subject,right)/max(.2,dot(subject,axis)),excess=abs(dx)/half-.32;
+   if(excess>0){
+     const correction=half*excess*excess/(excess+.14);
+     focus=add(focus,right,Math.sign(dx)*distance(eye,focus)*correction*crossing)
+   }
+ }
  const shadow=[...p,1];
  if(!s.tree&&s.h>0)shadow[1]-=s.h;
  shadow[3]=1/(1+abs(s.h)*1.95);
@@ -737,7 +824,7 @@ export function camera(s,aspect,previous=null,dt=0){
    shadow[3]=1/(1+abs(shadow[1]-p[1])*1.9)
  }
  const {rain,fog,dusk,wind}=s.sky;
- return {vp:matrix(eye,focus,fov,aspect),pan,realign,reverse,followTurn,orbitEye,reaction,sky:[rain,fog,dusk,wind],support:s.transfer ? .51 : max(0,(previous?.support||0)-dt),onTree:!!s.tree,twig:body.twig,body,eye,hero,shadow,gate,grotto:den.id===1,focus,fov,time:s.time}
+ return {vp:matrix(eye,focus,fov,aspect),pan,realign,reverse,followTurn,orbitEye,reaction,bounce,sky:[rain,fog,dusk,wind],support:s.transfer ? .51 : max(0,(previous?.support||0)-dt),onTree:!!s.tree,twig:body.twig,body,eye,hero,shadow,gate,grotto:den.id===1,focus,fov,time:s.time}
 }
 export function project(frame,p,w,h){
  const a=frame.vp,[x,y,z]=p;

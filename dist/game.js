@@ -105,7 +105,8 @@ import {createForestProgress,forestStorage} from './progress.js';
    const over=state&&!state.homeRun&&!state.region&&Math.abs(state.z-Trail.OVER)<Trail.HALF_DECK;
    const brook=mode==='play'&&state&&!state.homeRun&&state.side&&state.mode!=='climb'&&state.mode!=='top'?
      Trail.smooth((state.z-Trail.SOURCE+3)/5)*Trail.smooth((Trail.SINK+3-state.z)/5):0;
-   if(creek)creek.gain.setTargetAtTime(over&&mode==='play'?.31:Math.max(vol,.57*brook),audio.currentTime,.34);
+   const falls=brook?Trail.smooth((state.z-Trail.station(59)+2)/3.7):0;
+   if(creek)creek.gain.setTargetAtTime(over&&mode==='play'?.31:Math.max(vol,(.57+.39*falls)*brook),audio.currentTime,.34);
    if(creekPan){
      const near=state&&!state.homeRun&&!state.region&&state.z>Trail.WATER-9&&state.z<Trail.MERGE+4;
      const pan=near||brook?(brook?-.48*state.side*brook:state.bridge?.13:.49)*Math.cos(state.yaw+state.orbit.pan):0;
@@ -350,7 +351,7 @@ import {createForestProgress,forestStorage} from './progress.js';
    if(pet.portrait){
      $('nestTitle').hidden=true;$('exhibitName').hidden=false;
      $('nest').dataset.inspect='false';$('sleep').hidden=$('sleep').disabled=false;
-     setText('daylight','Waldlauf · V23');setText('exhibitName','Sammy');
+     setText('daylight','Waldlauf · V24');setText('exhibitName','Sammy');
      setText('harvest','Zum Drehen wischen · Sammy antippen');
      setText('night','Überraschung');setText('leaveNest','Zurück');
      setText('nestStatus','');
@@ -681,7 +682,7 @@ import {createForestProgress,forestStorage} from './progress.js';
  function backupInfo(message=''){
    candidate=null;
    const note=message?'<p role="alert">'+message+'</p>':'';
-   dialog('backup','Sammy Waldlauf · V23','Spielstand',
+   dialog('backup','Sammy Waldlauf · V24','Spielstand',
      note+'<p>Tag '+book.day+' · '+Trail.collection(state).length+' von '+total+' Waldschätzen</p>'+
      '<p>Eine Sicherung enthält deinen Weg, den Kobel, den Wintervorrat und deine Funde. Sie bleibt auf deinem Gerät.</p>','Zur Pause')
  }
@@ -851,7 +852,9 @@ import {createForestProgress,forestStorage} from './progress.js';
     case 'land':case 'stone':
      Scene.emit(k);footSound(Trail.footing(state),false,true);
      if(k==='stone'&&state.mode==='water'){
-       rustle(.037,.013,.126,2690);tone(485,853,.08,.008,.055)
+       const force=state.splashes.at(-1)?.strength??1;
+       rustle(.039*force,.013,.08+.08*force,2390+320*force);
+       tone(536-63*force,853,.08,.008*force,.055)
      }
      break;
     case 'bark':rustle(.06,0,.24);tone(194,392,.32,.034);ambience();expiry=0;break;
@@ -1756,7 +1759,7 @@ import {createForestProgress,forestStorage} from './progress.js';
    if(requested==='nest')visit(true);else if(requested==='way'){start();wayfinder()}else start()
  }
  Scene.ready.then(()=>{loaded=true;$('model').hidden=false;if(requested&&!blocked())openRequest()}).catch(()=>{
-   requested=false;error=true;dialog('error','Sammy Waldlauf · V23','Wald nicht geladen','<p>Ein Bild fehlt. Prüfe deine Verbindung und lade das Spiel erneut.</p>','Neu laden')
+   requested=false;error=true;dialog('error','Sammy Waldlauf · V24','Wald nicht geladen','<p>Ein Bild fehlt. Prüfe deine Verbindung und lade das Spiel erneut.</p>','Neu laden')
  });
  home();
  if(['#spielen','#zuhause','#wegweiser'].includes(location.hash)){

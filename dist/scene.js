@@ -5,6 +5,7 @@ import {carePose} from './reactions.js';
 import {roomMark} from './districts.js';
 import {hike,landscape,orbitGrove,woodBundle,workDrawing,basketDrawing,buildCloseup,valley} from './paths-canvas.js';
 import {bench,basket,parts,inForest,cargo,brookAt,SOURCE,SINK} from './trail.js';
+import {brookStation,openWater,droplet} from './water.js';
 import {roomLife,atmosphere,thresholdLife} from './habitat.js';
 import {mapView} from './map.js';
 import {meadows,createGlade,flutter,butterfly} from './glade.js';
@@ -459,13 +460,14 @@ export const Scene=(()=>{
    const under=s.bound?.opening?smooth(s.bound.t*1.22):0;
    const closeUp=reduce?0:attention(s);
    unit=min(H*.174,W*.246)*(1-.32*portrait*junction)* (1-(.11+.17*portrait)*pond)*(1+.057*low-.114*fast+.27*closeUp+.127*rest+.095*under);
-   const focusJump=reduce||!s.bound?0:sin(PI*s.bound.t);
+   const focusJump=reduce||!s.bound?0:sin(PI*s.bound.t)**2;
+   const stones=reduce||!s.bridge?0:smooth((z-WATER-LOG_END+4)/4)*smooth((BANK+3-z)/3);
    const grade=(elevation(z+3.6*viewDir)-elevation(z-.76*viewDir))/4.36;
    const lookAhead=reduce?0:clamp(grade,-.6,.6);
-   const foot=floorLine+.032*lookAhead-.025*pond-.02*fast-.036*closeUp-.012*look+.026*focusJump;
-   horizon=H*(floorLine*.502+.105*lookAhead-.046*pond+.026*low-.019*fast+.014*look+.015*under);
+   const foot=floorLine+.032*lookAhead-.025*pond-.02*fast-.036*closeUp-.012*look+.013*focusJump;
+   horizon=H*(floorLine*.502+.105*lookAhead-.046*pond+.026*low-.019*fast+.014*look+.015*under-.064*stones);
    span=H*foot-horizon;
-   unit*=(1-.058*focusJump)*(1+(s.camera||0)*(1-.64*pond)*(1-.38*junction));
+   unit*=(1-.086*focusJump-.076*stones)*(1+(s.camera||0)*(1-.64*pond)*(1-.38*junction));
    const glimpse=smooth((z-SOURCE+4)/6)*smooth((SINK+4-z)/6);
    unit*=1-.14*glimpse;
    D=span/(unit*.47);top=horizon+span*D/(D+32);
@@ -476,10 +478,11 @@ export const Scene=(()=>{
    camX=road(z)+s.side*split(z)+shift+offset(s)+s.shift*.78+follow*.41;
    camX+=pond*.23*(1-smooth((z-WATER)/2))*(1-smooth((z-WATER+.85)/.85));
    slope=follow*.115+viewDir*((road(z+9*viewDir)-road(z))/10+lane*(split(z+6*viewDir)-split(z))/8);
-   camX-=glimpse*lane*.65;slope-=viewDir*glimpse*lane*.175;
+   camX-=glimpse*lane*.79;slope-=viewDir*glimpse*lane*.19;
+   camX+=viewDir*(.21*stones+.16*focusJump);
    if(s.bridge){
      // Look across the log when there is room, then follow the far bank.
-     slope+=spanSlope(z)*smooth((z-WATER)/1.9)*.73
+     slope+=spanSlope(z)*smooth((z-WATER)/1.9)*.73-.21*stones
    }
    camZ=z
  }
@@ -566,7 +569,18 @@ export const Scene=(()=>{
      const score=Math.hypot((x*scale-t.x)/t.rx,(y*scale-t.y)/t.ry);
      if(score<=1&&score-t.priority<best){best=score-t.priority;chosen=t.o}
    }
-   return chosen
+   if(chosen||!world||world.homeRun||world.region||!['walk','water','link'].includes(world.mode))return chosen;
+   // Invert the very same ground strip as the perspective pass. Perform
+   // this only on a tap, after testing Sammy and all interactive objects.
+   const k=(y*scale-horizon)/span;
+   if(k<=0)return null;
+   const z=sample(inverse,camDepth+viewDir*(D/k-D));
+   if(Math.abs(z-camZ)>10)return null;
+   const lane=viewDir*(x*scale-W*.5)/(k*unit)+camX+slope*(z-camZ)-road(z);
+   const brook=brookAt(z);
+   if(brook?Math.abs(lane-brook.x)<brook.width&&!LINKS.some(v=>Math.abs(v-z)<.92):openWater(z,lane))
+     return {kind:'ripple',x:lane,z,brook:!!brook};
+   return null
  }
  function stir(o){
    if(!world||!o)return false;
@@ -602,13 +616,13 @@ export const Scene=(()=>{
      stamp(glow,xx,yy,.053*u,.053*u,(1-f)*a)
    }
  }
- function ripple(p,age,strength=1){
+ function ripple(p,age,strength=1,start=0){
    if(age>1.42||age<0)return;
    ctx.save();
    for(let j=0;j<3;j++){
      const f=(age-j*.139)/1.16;if(f<0||f>1)continue;
-     const radius=(.098+.86*f)*p.u;
-     ctx.lineWidth=max(scale*.8,.012*p.u);ctx.globalAlpha=(1-f)*strength*.75;
+     const radius=(start+.044+1.78*f)*p.u;
+     ctx.lineWidth=max(scale*.8,.012*p.u);ctx.globalAlpha=(1-f)**2*strength*.57;
      ctx.strokeStyle='#fffee2';
      ctx.beginPath();ctx.ellipse(p.x,p.y,radius,.238*radius,0,0,TAU);ctx.stroke()
    }
@@ -617,18 +631,22 @@ export const Scene=(()=>{
  function pondLife(){
    const s=world;
    if(s.z<WATER-7||s.z>BANK+7)return;
-   const z=clamp(s.z-.77*viewDir,WATER+.2,BANK-.2);
-   for(let k=0;k<6;k++){
-     const zz=z+k*.68*viewDir;if(zz>BANK-.2||zz<WATER+.2)break;
-     for(let j=0;j<6;j++){
-       const x=2.28+j*1.08,p=at(x,zz,0,0);
-       if(zz<WATER+1.45&&x>4.11)continue;
-       offer({kind:'ripple',x,z:zz},p.x,p.y,.62*p.u,.215*p.u,-.65)
-     }
-   }
    if(!reduce){
-     for(const w of wakes)if(w.kind==='ripple')ripple(at(w.x,w.z,0,0),s.time-w.time);
-     if(s.mode==='water'&&s.plant)ripple(at(spanX(s.z),s.z,0,0),.16-s.plant,.65)
+     for(const w of wakes)if(w.kind==='ripple'&&!w.brook)ripple(at(w.x,w.z,0,0),s.time-w.time);
+     ctx.save();ctx.fillStyle='#ddfffd';
+     for(const e of s.splashes){
+       const age=s.time-e.at,a=routePoint(e.z);
+       const lateral=(x,z)=>a.tx*z-a.ty*x,forward=(x,z)=>a.tx*x+a.ty*z;
+       const shift=e.drift*age;
+       ripple(at(e.x+shift*lateral(e.dx,e.dz),e.z+shift*forward(e.dx,e.dz),0,0),age,e.strength,e.radius);
+       for(let j=0;j<Math.ceil(17*e.strength);j++){
+         const b=droplet(e,j,age);
+         if(!b)continue;
+         const p=at(e.x+lateral(b.x,b.z),e.z+forward(b.x,b.z),b.y,0);
+         ctx.beginPath();ctx.ellipse(p.x,p.y,p.u*b.size,p.u*1.7*b.size,0,0,TAU);ctx.fill()
+       }
+     }
+     ctx.restore()
    }
  }
  function paint(o){
@@ -1248,13 +1266,20 @@ export const Scene=(()=>{
    if(camZ>SOURCE-18&&camZ<SINK+18){
      ctx.save();ctx.fillStyle='#e2ffff';
      for(let i=0;i<118;i++){
-       const z=SOURCE+((i*.943+(reduce?0:world.time*.92))%(SINK-SOURCE));
+       const z=brookStation(i*1.139+(reduce?0:world.time));
        if(depthTo(z)<-2.7||depthTo(z)>18)continue;
        const water=brookAt(z),p=at(water.x+.8*water.width*sin(i*7.7),z,.016,0);
        ctx.globalAlpha=(.43+.32*sin(i*5+z*2))*smooth((18-depthTo(z))/6);
        ctx.fillRect(p.x,p.y,(z>72?.23:.12)*p.u,max(1,p.u*.018))
      }
-     ctx.restore()
+     ctx.restore();
+     if(!reduce)for(const w of wakes)if(w.kind==='ripple'&&w.brook){
+       const age=world.time-w.time,z=w.z+.45*age,b=brookAt(z);
+       if(b&&age<.67){
+         const p=at(lerp(w.x,b.x,smooth(age)),z,0,0);
+         ripple({...p,u:p.u*.48},age,1-smooth(age/.67))
+       }
+     }
    }
    upperDeck();
    lowerSpan();
