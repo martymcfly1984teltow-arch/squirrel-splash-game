@@ -39,7 +39,7 @@ test('All 384 locomotion poses and 22 sequences of 32 frames fit in their textur
 
 test('Only Level 0 remains. Existing saves are isolated',async()=>{
  const html=await file('index.html');
- assert.match(html,/<title>Sammy Waldlauf V13<\/title>/);
+ assert.match(html,/<title>Sammy Waldlauf V14<\/title>/);
  assert.doesNotMatch(html,/level[123]|id="(?:pace|duck|skills|groom|toMap)"|\.\.\//);
  for(const id of ['drop','leap','branch','power','model'])assert.match(html,new RegExp('id="'+id+'"'));
  for(const name of ['cover.webp','props.webp','woodland.webp','dens.webp','sammy.js','water.wav','canopy.webp','brook.webp','bark.webp','cascade.webp']){
@@ -377,8 +377,11 @@ test('Controller responds to the new gestures and keys, cancels held jumps and c
  hidden.frames(54);assert.equal(hidden.s.mode,'digging');hidden.frames(149);
  assert.ok(hidden.s.hammer);assert.equal(mem.getItem(Trail.HAMMER),'found');
  hidden.el('pause').onclick();assert.match(hidden.el('copy').innerHTML,/Kleiner Hammer/);
+ hidden.el('again').onclick();assert.match(hidden.el('copy').innerHTML,/Hammer/);
+ hidden.el('resume').onclick();assert.ok(hidden.s.hammer);assert.equal(mem.getItem(Trail.HAMMER),'found');
  hidden.el('again').onclick();hidden.el('again').onclick();hidden.frames(4);
- assert.equal(hidden.s.z,0);assert.ok(hidden.s.hammer);assert.deepEqual(hidden.s.found,[]);
+ assert.equal(hidden.s.z,0);assert.ok(!hidden.s.hammer);assert.deepEqual(hidden.s.found,[]);
+ assert.equal(mem.getItem(Trail.HAMMER),null);assert.ok(!Trail.load(mem).hammer);
  mem.setItem(Trail.SAVE,JSON.stringify(at(Trail.OVER)));
  const upper=await boot();
  assert.equal(upper.el('dropText').textContent,'Zum Bach');
@@ -421,7 +424,7 @@ test('Controller responds to the new gestures and keys, cancels held jumps and c
  b.el('visit').onclick();b.frames(2);assert.equal(b.s.mode,'nest');
  b.el('leaveNest').onclick();b.frames(3);assert.equal(b.el('stage').dataset.state,'won');
  assert.equal(Trail.readNest(mem).pantry,winter);
- b.el('again').onclick();b.frames(3);assert.equal(b.s.z,0);assert.equal(b.s.found.length,0);
+ b.el('again').onclick();assert.equal(b.el('stage').dataset.state,'reset');b.el('again').onclick();b.frames(3);assert.equal(b.s.z,0);assert.equal(b.s.found.length,0);
  assert.equal(mem.getItem('wald61.best'),'93');
  b.el('pause').onclick();b.el('backup').onclick();
  assert.equal(b.el('stage').dataset.state,'backup');
@@ -468,9 +471,9 @@ test('Controller responds to the new gestures and keys, cancels held jumps and c
  way.el('copy').onclick({target:{closest:q=>q==='[data-trip]'?{dataset:{trip:'forest'}}:null}});
  way.frames(3);assert.equal(way.s.z,18);assert.ok(!way.s.region);
  const direct=await boot({link:'#zuhause',reduced:false});
- assert.ok(direct.s.outside&&direct.s.entering);direct.frames(114);
+ assert.ok(direct.s.outside&&direct.s.entering);direct.frames(162);
  assert.equal(direct.s.mode,'nest');assert.ok(!direct.s.outside);assert.equal(direct.s.fade,0);
- direct.el('porch').onclick();direct.frames(3);assert.ok(!direct.s.entering);
+ direct.el('porch').onclick();direct.frames(160);assert.ok(!direct.s.entering);
  direct.el('sleep').onclick();direct.frames(16);assert.ok(direct.s.entering&&direct.s.turnIn);
  direct.el('sleep').onclick();direct.frames(20);assert.ok(!direct.s.outside);
  direct.el('leaveNest').onclick();direct.frames(3);assert.equal(direct.s.z,18);
@@ -484,6 +487,16 @@ test('Controller responds to the new gestures and keys, cancels held jumps and c
  release();await Promise.resolve();delayed.frames(2);assert.equal(delayed.s.mode,'nest');
  // On a device without WebGL, every entrance must also lead to the
  // loop and the forest action must restore the suspended play session.
+ mem.removeItem(Trail.SAVE);mem.removeItem(Trail.NEST);
+ const shortWalk=await boot({link:'#zuhause',reduced:false});
+ shortWalk.frames(169);
+ shortWalk.el('sleep').onclick();shortWalk.frames(76);assert.ok(shortWalk.s.nap>1);
+ shortWalk.el('leaveNest').onclick();shortWalk.frames(30);assert.ok(shortWalk.s.afterNap&&shortWalk.s.nap);
+ shortWalk.frames(361);assert.equal(shortWalk.s.doorRoute.destination,'forest');
+ shortWalk.frames(407);assert.ok(!shortWalk.s.homeRun&&shortWalk.s.mode==='walk'&&shortWalk.s.z<1.6);
+ shortWalk.el('supply').onclick();shortWalk.frames(112);assert.ok(shortWalk.s.homeRun);
+ shortWalk.frames(146);assert.ok(shortWalk.s.entering);
+ shortWalk.frames(260);assert.ok(shortWalk.s.mode==='nest'&&!shortWalk.s.outside);
  mem.removeItem(Trail.SAVE);mem.removeItem(Trail.NEST);
  const visit=await boot(),original=visit.s;
  visit.el('supply').onclick();visit.frames(3);assert.equal(visit.el('porch').hidden,false);

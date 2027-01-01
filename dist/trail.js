@@ -65,9 +65,9 @@ export const clamp=(n,a,b)=>Math.max(a,Math.min(b,n));
 export const smooth=t=>(t=clamp(t,0,1),t*t*(3-2*t));
 // Widen the shoulders before the two Y junctions and keep a shared
 // stretch past the centre line for a last, gentle course correction.
-export const flare=z=>Math.max(...[FORK,JOIN,WATER,MERGE,...LINKS].map(k=>1-smooth((Math.abs(z-k)-1.9)/3.3)));
+export const flare=z=>Math.max(...[FORK,JOIN,WATER,MERGE,...LINKS].map(k=>1-smooth((Math.abs(z-k)-2.15)/3.82)));
 export const forkAhead=s=>s.homeRun||s.side||s.mode!=='walk'&&s.mode!=='den'||s.bridge?0:
- s.z>=FORK-5.8&&s.z<=FORK&&s.dz>=-.1?1:s.z>=JOIN&&s.z<=JOIN+5.8&&s.dz<=.1?-1:0;
+ s.z>=FORK-6.35&&s.z<=FORK&&s.dz>=-.1?1:s.z>=JOIN&&s.z<=JOIN+6.35&&s.dz<=.1?-1:0;
 export const split=z=>4.35*smooth((z-FORK)/10)*smooth((JOIN-z)/10);
 // The loop consists of four straight tangents and two matching circular bends.
 // Use distance along the trail for input and saves, world coordinates for the
@@ -144,7 +144,7 @@ export const clearing=s=>!!s.homeRun&&!s.region&&!s.ascent&&Math.abs(homeGap(s.z
 // The last step towards the actual door is deliberately radial. Even
 // on the inner edge of the loop a held diagonal keeps running past it.
 export const atDoor=(s,input)=>!!s.homeRun&&!s.region&&!s.ascent&&s.status==='play'&&s.mode==='walk'&&
- !s.bound&&!s.charging&&!s.h&&!s.transit&&Math.abs(homeGap(s.z,HOME_GATE))<.87&&s.x>1.49&&
+ !s.bound&&!s.charging&&!s.h&&!s.transit&&!(s.doorGrace>0)&&Math.abs(homeGap(s.z,HOME_GATE))<.87&&s.x>1.49&&
  Math.abs(input.z)<.29&&input.x*(s.reverse>.5?-1:1)>.57;
 export const intoCircle=s=>polar(routePoint(s.z,0,s.x));
 export const intoForest=s=>projectTrail(homePoint(s.z,s.x));
@@ -152,7 +152,7 @@ function carry(s,n,at,from,to){
  const d=delta(Math.atan2(from.ty,from.tx),Math.atan2(to.ty,to.tx));
  const c=Math.cos(d),a=Math.sin(d);
  for(const key of ['walk','time','gait','drive','still','creep','coast','rapid','lead','sway','damp','plume','plumeSpeed',
-   'bank','bankRate','bagSwing','bagVelocity','heave','heaveRate','touchTime','touchForce','compression','wetPaws','tailBits',
+   'braking','anticipate','bank','bankRate','bagSwing','bagVelocity','heave','heaveRate','touchTime','touchForce','compression','wetPaws','tailBits',
    'shakeAt','shakeDue','listen','callAt','poise','rest','reverse','spin','speed','steer','duck','crouch','sky','album','camera','gentle'])
    if(s[key]!==undefined)n[key]=s[key];
  Object.assign(n,at,{openingPose:0,dx:c*s.dx+a*s.dz,dz:c*s.dz-a*s.dx,vx:c*s.vx+a*s.vz,vz:c*s.vz-a*s.vx,
@@ -185,11 +185,53 @@ export function crossMeadow(s,enter,button=false){
  }
  return s
 }
+// The shortcuts drive the same locomotion as the thumbstick. They are
+// interrupted by the first deliberate input and never change world position.
+export function guideHome(s,target){
+ if(s.region||s.ascent||s.mode!=='walk'||s.bound||s.charging||s.h||s.intent||s.groom||s.transit||s.status!=='play')return false;
+ if(!s.homeRun&&!homeJunction(s))return false;
+ if(target==='forest'&&!s.homeRun)return false;
+ s.seekDoor=target==='forest'?null:target;
+ s.headToTrail=target==='forest';
+ s.walkToStart=false;s.reachedDoor=false;s.duck=false;
+ return true
+}
 // Up/down retain their map direction. Steering follows the visible left
 // and right edges, including when moving clockwise with the camera turned.
 export function travel(s,dt,input,emit){
+ if(s.doorGrace>0)s.doorGrace-=dt;
+ let steer=false;
+ if(s.walkToStart||s.headToTrail||s.seekDoor){
+   const interrupt=Math.hypot(input.x,input.z)>.18||s.mode!=='walk'||s.bound||s.charging||s.intent||s.groom||s.transit;
+   if(interrupt){
+     s.seekDoor=null;s.headToTrail=s.walkToStart=false
+   }else if(s.seekDoor){
+     if(!s.homeRun){
+       const gap=s.z>LENGTH*.5?s.z-LENGTH:s.z;
+       input={z:clamp(-gap*1.25,-1,1),x:1-smooth((Math.abs(gap)-.81)/.86)}
+     }else{
+       const gap=homeGap(s.z,HOME_GATE),enter=s.seekDoor==='room';
+       const reach=enter?1.54:.08;
+       if(Math.abs(gap)<.32&&Math.abs(reach-s.x)<.12){
+         s.reachedDoor=enter;s.seekDoor=null
+       }else{
+         const lane=mix(reach,.06,smooth((Math.abs(gap)-.26)/1.13));
+         input={z:clamp(-gap*2.85,-1,1),x:clamp((lane-s.x)*3,-1,1)}
+       }
+     }
+     steer=true
+   }else if(s.headToTrail){
+     const gap=homeGap(s.z,0);
+     input={z:clamp(-gap*1.92,-1,1),x:-.93*smooth((2.35-Math.abs(gap))/.8)};
+     steer=true
+   }else if(s.walkToStart){
+     const gap=s.z>LENGTH*.5?s.z-LENGTH:s.z;
+     if(gap*s.walkToStart>=.91)s.walkToStart=false;
+     else{input={z:s.walkToStart,x:-.72*smooth(s.x/.93)};steer=true}
+   }
+ }
  const reverse=input.z<-.16||Math.abs(input.z)<=.16&&s.reverse>.5;
- const mirror=reverse&&!s.region&&!s.ascent&&['walk','den','roof','fork'].includes(s.mode);
+ const mirror=!steer&&reverse&&!s.region&&!s.ascent&&['walk','den','roof','fork'].includes(s.mode);
  const i=mirror?{...input,x:-input.x}:input;
  // A sustained reach into the mouth of a crosswalk commits the crossing.
  // An ordinary diagonal correction must still leave room to run past it.
@@ -198,9 +240,74 @@ export function travel(s,dt,input,emit){
  }
  step(s,dt,i,emit);
  if(s.region||s.ascent||s.mode!=='walk')return s;
- if(!s.homeRun&&i.x>.22&&s.x>1.31&&homeJunction(s))return crossMeadow(s,true);
- if(clearing(s)&&i.x<-.22&&s.x<-.96&&s.time-(s.lastSwitch??-10)>.09)return crossMeadow(s,false);
+ if(!s.homeRun&&i.x>.22&&s.x>1.31&&homeJunction(s)){
+   const next=crossMeadow(s,true);
+   if(next!==s&&s.seekDoor){next.seekDoor=s.seekDoor;s.seekDoor=null}
+   return next
+ }
+ if(clearing(s)&&i.x<-.22&&s.x<-.96&&s.time-(s.lastSwitch??-10)>.09){
+   const next=crossMeadow(s,false);
+   if(next!==s&&s.headToTrail)next.walkToStart=s.reverse>.5?-1:1;
+   return next
+ }
  return s
+}
+// From the rug to the threshold, the three root steps and the ring.
+// All three stretches share a reversible travel coordinate. Turning round
+// changes the target, never the point where Sammy is standing.
+export const PORCH=2.48,DOOR_PATH=3.78;
+export const nearHomeDoor=s=>!!s.homeRun&&!s.region&&!s.ascent&&s.mode==='walk'&&
+ !s.bound&&!s.charging&&!s.h&&!s.transit&&Math.abs(homeGap(s.z,HOME_GATE))<2.1;
+export function beginWalk(p,run,destination,fromRing=false){
+ const route=p.doorRoute;
+ const ring=route?.ring??(fromRing?run:aroundHome(run.homeRun?backToRun(run):run));
+ const t=route?.t??(fromRing?DOOR_PATH:p.outside?PORCH:0);
+ p.doorRoute=route||{t,ring,turn:fromRing?1:0,roomX:p.roomX,roomZ:p.roomZ,roomYaw:p.roomYaw,
+   look:p.outlook||0,fromRing,faceStop:p.outside&&!fromRing?1:0,back:run.homeRun&&fromRing?run.reverse:0};
+ Object.assign(p.doorRoute,{destination,target:destination==='room'?0:destination==='porch'?PORCH:DOOR_PATH});
+ if(fromRing){p.gait=run.gait;p.time=run.time;p.drive=run.drive;p.poise=run.poise}
+ p.entering=destination==='room';p.turnIn=p.entering&&p.outside;
+ p.doorTime=.277+.823*smooth((2.195-t)/.694);
+ p.outside=true;p.roomTarget=null;p.groom=0;p.fade=0;p.wake=-1;p.unpack=0
+}
+export function doorStep(p,dt,i,emit=()=>{}){
+ const r=p.doorRoute,old=r.t,dir=Math.sign(r.target-old);
+ const d=Math.min(dt,Math.abs(r.target-old));
+ r.t=d===Math.abs(r.target-old)?r.target:old+dir*d;
+ if(!r.fromRing&&r.t<DOOR_PATH-.46){
+   const wanted=r.destination==='forest'?0:i.z<-.16?1:i.z>.16?0:r.back;
+   r.back=mix(r.back,wanted,1-Math.exp(-dt*12))
+ }
+ const stop=r.destination==='porch'||r.faceStop>0&&old<=PORCH&&dir<0;
+ r.faceStop=clamp(r.faceStop+(stop?1:-1)*d*4.5,0,1);
+ r.turn=clamp(r.turn+(dir<0?1:-1)*d*3.85,0,1);
+ const t=r.t,door=smooth((2.195-t)/.694);
+ p.time+=dt;p.doorTime=.277+.823*door;
+ if((old-1.91)*(t-1.91)<=0&&old!==t&&old!==1.91)emit('latch');
+ for(const mark of [1.32,1.88,2.4,2.99])
+   if((old-mark)*dir<0&&(t-mark)*dir>=0)emit('step');
+ const moving=smooth(t/.31)*(r.destination==='porch'?smooth((PORCH-t)/.32):1);
+ p.drive+=(moving-p.drive)*(1-Math.exp(-dt*13));
+ p.speed=2.05*p.drive;p.walk+=p.speed*d;p.gait=(p.gait+p.speed*d/.97)%1;
+ p.poise=1-smooth(p.drive/.66);
+ if(r.destination!=='room'){p.homeCare=-1;p.outlook=r.look*smooth((PORCH+.31-t)/.4)}
+ if(t!==r.target)return null;
+ p.doorRoute=null;p.entering=p.turnIn=false;p.outside=t!==0;
+ if(t===0){
+   p.roomX=r.roomX;p.roomZ=r.roomZ;p.roomYaw=r.roomYaw;p.homeCare=p.damp>.2||p.tailBits>.15?0:-1
+ }
+ if(t<DOOR_PATH){p.drive=p.speed=0;p.poise=1;p.still=0;return {destination:r.destination}}
+ const s=r.ring;
+ Object.assign(s,{gait:p.gait,time:p.time,drive:p.drive,poise:p.poise,speed:p.speed,
+   wetPaws:p.wetPaws,tailBits:p.tailBits,damp:p.damp,walk:s.walk+p.walk,openingPose:0,
+   vx:0,vz:0,handoff:.43,rest:0,still:0,wait:0,doorGrace:.51});
+ s.headToTrail=r.destination==='forest';
+ if(!r.fromRing){
+   const back=r.back>.5;
+   s.reverse=r.back;s.yaw=r.back*Math.PI;s.dz=back?-1:1;s.dx=0;
+   s.vz=s.dz*p.speed
+ }
+ return {destination:r.destination,ring:s}
 }
 export function journey(run,id){
  if(!Number.isInteger(id)||!regions[id]?.open)return run;
@@ -956,7 +1063,7 @@ function passage(s,dt,i,emit){
  // Clockwise the second junction starts inside the last few metres of
  // the grotto. Remember a short turn there, before the mouth narrows.
  if(!b&&forward<-.1&&forkAhead(s)===-1&&Math.abs(x)>.185){
-   s.wish=Math.sign(x);s.wishUntil=s.time+6.6;
+   s.wish=Math.sign(x);s.wishUntil=s.time+7.25;
    if(Math.abs(x)<.57)x=clamp(s.wish*.29-s.x,-.42,.42)
  }
  if(b){
@@ -1436,7 +1543,7 @@ function move(s,dt,i,emit){
    if(!approaching||az*approaching<-.15)s.wishUntil=0;
    if(steering){
      if(Math.abs(ax)>.185){
-       s.wish=Math.sign(ax);s.wishUntil=s.time+6.6
+       s.wish=Math.sign(ax);s.wishUntil=s.time+7.25
      }
      // Capture the intended path before the last climbable tree. A
      // sideways reach with no forward input can still climb either trunk.
@@ -1446,13 +1553,13 @@ function move(s,dt,i,emit){
      }
    }else if(s.side&&s.laneStart!=null){
      const u=(s.z-s.laneStart)*s.entry;
-     if(u<0||u>4.7||az*s.entry<0)s.laneStart=null;
+     if(u<0||u>5.04||az*s.entry<0)s.laneStart=null;
      else if(az*s.entry>.1){
        if(ax*s.side<-.41&&(s.x*s.side<.25||Math.abs(ax)>.675)&&u>.28&&u<2.55&&Math.abs(s.x+2*s.side*split(s.z))<1.88){
          s.x+=2*s.side*split(s.z);oldX=s.x;s.side=-s.side;
          s.visited|=s.side>0?2:1;emit('choice')
        }
-       ax=mix(clamp(-s.x*1.83,-.76,.76),ax,smooth((u-2.51)/2.19));az=s.entry
+       ax=mix(clamp(-s.x*1.83,-.76,.76),ax,smooth((u-2.52)/2.52));az=s.entry
      }
    }
    // A reach sideways for the bank oak takes precedence over steering
@@ -1542,7 +1649,7 @@ function move(s,dt,i,emit){
    if(!onPath(s,t)||s.bound?.oak===t)continue;
    const gap=dist(t,s);
    if(!s.duck&&!s.bound&&!s.regrip&&!s.intent&&gap<.74&&
-     (ax||Math.abs(s.x-t.x)<.24)&&(t.x-s.x)*ax+(t.z-s.z)*az>gap*.65){
+     (Math.abs(ax)>.34||Math.abs(s.x-t.x)<.24)&&(t.x-s.x)*ax+(t.z-s.z)*az>gap*.65){
      grabBark(s,t,.15,emit);return
    }
    if(gap<.54)s.x=t.x-.54*Math.sign(t.x)
@@ -1587,7 +1694,7 @@ function move(s,dt,i,emit){
 export const delta=(to,from)=>Math.atan2(Math.sin(to-from),Math.cos(to-from));
 export function step(s,dt,i,emit){
  if(s.status!=='play')return;
- const old=s.walk,automatic=s.transit,previousPlant=s.plant;
+ const old=s.walk,paceBefore=s.speed,automatic=s.transit,previousPlant=s.plant;
  if(s.mode!=='top'||s.perch<.75||s.turn||Math.hypot(i.x,i.z)>.17)s.aimBand=null;
  const aiming=s.aimBand!=null;
  const blend=s.mode==='swing'&&s.elapsed<s.launch?0:1-Math.exp(-dt*9.4);
@@ -1648,6 +1755,13 @@ export function step(s,dt,i,emit){
  // second idle stage only engages after Sammy has planted all four feet.
  if(s.openingPose<1||moving||s.bound||s.groom||s.duck||s.charging||abs>.15||s.mode!=='walk')
    s.openingPose=Math.max(0,s.openingPose-dt*3.48);
+ // Start the weight transfer before the haunches tuck underneath.
+ const braking=s.mode==='walk'&&!s.bound&&!s.charging?clamp((paceBefore-s.speed)/Math.max(dt*21,.001),0,1):0;
+ s.braking=mix(s.braking||0,braking,1-Math.exp(-dt*(braking>.09?24:7.8)));
+ const facingSign=s.reverse>.5?-1:1;
+ const glance=forkAhead(s)&&s.wishUntil>s.time?s.wish*facingSign:
+   s.side&&s.mode==='walk'?clamp(s.side*(split(s.z+facingSign*1.72)-split(s.z)),-1,1):0;
+ s.anticipate=mix(s.anticipate||0,moving?glance:0,1-Math.exp(-dt*7.5));
  s.sway=mix(s.sway,clamp(s.vx*.12+s.spin*.018,-.43,.43),1-Math.exp(-dt*5.7));
  s.lead=mix(s.lead,clamp((Math.abs(s.vz)-1.6)/3.65,0,1),1-Math.exp(-dt*4.8));
  if(moving||s.groom||s.duck||s.bound||s.charging||abs>.15||s.mode!=='walk'&&s.mode!=='water'&&!(s.mode==='top'&&s.perch===1&&!s.impact))s.still=0;
@@ -1674,7 +1788,8 @@ export function step(s,dt,i,emit){
  s.creep=clamp(s.creep+(slow?1:-1)*dt*9.5,0,1);
  const sprint=striding&&s.speed>3.32&&!s.bound&&!s.duck;
  s.rapid=clamp(s.rapid+(sprint?1:-1)*dt*8,0,1);
- const advance=dist/(high(s)||s.ascent?GRIP_STRIDE:strideLength(Math.max(s.crouch,s.creep),s.rapid));
+ const terrain=s.mode==='walk'&&!s.bound?1-.081*s.braking-.032*Math.abs(s.bank||0)+.017*Math.sin(s.walk*1.53):1;
+ const advance=dist/(high(s)||s.ascent?GRIP_STRIDE:strideLength(Math.max(s.crouch,s.creep),s.rapid)*terrain);
  s.gait=(s.gait+advance)%1;
  contacts(s,advance);
  const back=s.mode==='digging'?s.reverse>.5:high(s)?false:s.mode==='water'?s.waterDir<0:s.dz<-.23?true:s.dz>.23?false:s.reverse>.5;

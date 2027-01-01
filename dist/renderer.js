@@ -1,8 +1,8 @@
 import {growRegion,skyDome} from './groves.js';
 import {vertex,fragment,samplers} from './light.js';
 import {STRIDE,packStatic} from './static-mesh.js';
-import {forest,track} from './forest.js';
-import {WATER,stops,spanX,OVER} from './trail.js';
+import {forest,track,arch} from './forest.js';
+import {WATER,stops,spanX,OVER,dens} from './trail.js';
 import {Mesh} from './mesh.js';
 import {cupboard,hearth} from './cabinet.js';
 import {visible} from './follow.js';
@@ -20,7 +20,7 @@ export function renderer(gl,images){
  if(!gl.getProgramParameter(program,gl.LINK_STATUS))throw Error(gl.getProgramInfoLog(program));
  gl.useProgram(program);
  const loc=name=>gl.getUniformLocation(program,name);
- const uniforms=Object.fromEntries(['vp','eye','hero','shadow','gate','grotto','time','twig','skyState','damp','bodyScale','portrait','landscape','pressureBoard'].map(name=>[name,loc(name)]));
+ const uniforms=Object.fromEntries(['vp','eye','hero','shadow','gate','grotto','time','twig','skyState','damp','bodyScale','portrait','landscape','pressureBoard','opening'].map(name=>[name,loc(name)]));
  const joints=loc('joints[0]');
  const roomCrop=loc('roomCrop'),identity=[1,1,0,0];
  images.forEach((image,i)=>{
@@ -65,6 +65,9 @@ export function renderer(gl,images){
    gl.bindVertexArray(buf.vao);gl.drawElements(gl.TRIANGLES,buf.count,buf.type,0)
  }
  gl.uniform4fv(roomCrop,identity);
+ // Shafts enter at fixed points on each actual vault.
+ gl.uniform3fv(loc('skylights[0]'),new Float32Array(dens.flatMap(d=>
+   [.23,.58,.805].flatMap((t,i)=>arch(d,d.z+t*(d.end-d.z),i===1?-.43:.28,-.056)))));
  // Anchor the current to the actual landing sites, including the log tip.
  gl.uniform4fv(loc('stones[0]'),new Float32Array(stops.slice(2).flatMap(d=>{
    const z=WATER+d,p=track(z,spanX(z));
@@ -106,7 +109,12 @@ export function renderer(gl,images){
    const r=frame.region;
    gl.uniform4fv(uniforms.landscape,r?[r.id,Math.min(.73,.86*gl.drawingBufferWidth/gl.drawingBufferHeight),
      .116*Math.sin(pet.z*.14+(pet.photo?.yaw||0)+pet.orbit.pan),0]:[-1,0,0,0]);
+   gl.uniform4fv(uniforms.opening,[0,0,0,0]);
    upload(actors,m,gl.STREAM_DRAW);draw(actors);
+   if(frame.portal){
+     const {root,front}=frame.portal;
+     gl.uniform4fv(uniforms.opening,[root[0],root[2],front[0],front[2]])
+   }
    if(r){
      if(!dome){
        dome=buffer();const board=new Mesh(8);skyDome(board);upload(dome,board,gl.STATIC_DRAW)

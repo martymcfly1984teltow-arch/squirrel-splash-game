@@ -20,7 +20,21 @@ export function roomLife(c,s,w,h,picture,flat=false){
  if(picture&&mark.nap>.86){
    c.save();c.globalAlpha=Math.min(1,(mark.nap-.86)/.13);
    const breath=s.gentle?0:s.sleep*(2.1+2.1*sin(t*2.35));
+   // Pull the knitted edge with the forepaws. The fold stays across
+   // the hindquarters and follows the breath below the chin.
+   const pull=s.sleep*(.88+.12*s.pillow);
    c.translate(0,-breath);
+   if(pull>.008){
+     c.save();
+     c.beginPath();c.moveTo(6,765);
+     c.bezierCurveTo(51,757-43*pull,121+44*pull,792-61*pull,135+53*pull,811-37*pull);
+     c.quadraticCurveTo(163+14*pull,827,109,843);c.lineTo(22,831);c.closePath();c.clip();
+     c.drawImage(picture,9,762,106,108,5,754-29*pull,143+63*pull,111+27*pull);
+     const knit=c.createLinearGradient(94,735,127,807);
+     knit.addColorStop(0,'#ffcb7433');knit.addColorStop(.71,'#20170212');knit.addColorStop(1,'#211506ab');
+     c.fillStyle=knit;c.fillRect(0,690,223,174);
+     c.fillStyle='rgba(16,12,22,'+.47*s.veil+')';c.fillRect(0,688,232,174);c.restore()
+   }
    c.beginPath();c.moveTo(0,758);c.bezierCurveTo(60,743,139,779,164,831);
    c.bezierCurveTo(218,826,264,826,305,793);c.lineTo(302,901);
    c.lineTo(0,928);c.closePath();c.clip();c.drawImage(picture,0,0,941,1672);
@@ -64,6 +78,19 @@ export function roomLife(c,s,w,h,picture,flat=false){
    c.strokeStyle='#49250799';c.lineWidth=11;c.beginPath();c.moveTo(244,250);c.lineTo(258,536);c.moveTo(110,399);c.lineTo(396,411);c.stroke()
  }
  c.restore();
+ const dawn=s.nap>3.32?(1-night):s.wake>=0?max(0,1-s.wake/1.76):0;
+ if(dawn>0){
+   c.save();c.globalAlpha=dawn*(1-rain*.83);
+   halo(c,255,396,270,'#ffea9588');
+   const beam=c.createLinearGradient(221,399,522,1081);
+   beam.addColorStop(0,'#ffea9891');beam.addColorStop(1,'#ffc94600');
+   c.fillStyle=beam;
+   for(const x of [180,274,327]){
+     c.beginPath();c.moveTo(x,383);c.lineTo(x+31,392);
+     c.lineTo(x+425,1154);c.lineTo(x+266,1128);c.fill()
+   }
+   c.restore()
+ }
  if(night>0){
    c.fillStyle='rgba(8,15,51,'+night*.21+')';c.fillRect(0,0,941,1672);
    halo(c,645,350,386,'rgba(255,162,20,'+.53*night+')')

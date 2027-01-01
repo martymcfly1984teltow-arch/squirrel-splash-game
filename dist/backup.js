@@ -4,7 +4,9 @@ import * as T from './trail.js';
 import {COMPLETED} from './progress.js';
 
 export function encode(checkpoint,album,hammer,completed){
- return JSON.stringify({game:'sammy-waldlauf',format:1,checkpoint,album,hammer,completed})
+ // A completed game may have started a new, empty collection.
+ const past=completed&&!T.completeSet({album});
+ return JSON.stringify({game:'sammy-waldlauf',format:1,checkpoint,album,hammer,completed:completed&&!past,...past?{previousWin:true}:{}})
 }
 export function decode(text){
  const raw=JSON.parse(text);
@@ -21,7 +23,7 @@ export function decode(text){
  // a half-complete dig, or arbitrary data supplied in the file.
  const checkpoint=T.snapshot(state);
  checkpoint.hammer=raw.hammer;checkpoint.album=album;
- return {checkpoint,album,hammer:raw.hammer,completed:raw.completed}
+ return {checkpoint,album,hammer:raw.hammer,completed:raw.completed||raw.previousWin===true}
 }
 export function commit(storage,record){
  if(!storage)throw Error('storage');
@@ -36,10 +38,19 @@ export function commit(storage,record){
    throw e
  }
 }
+export function restart(store,book,completed,paceId){
+ const fresh=T.create();
+ fresh.album=T.archive({...book,tracked:null,items:0,gold:0});
+ if([0,1,2].includes(paceId))fresh.paceId=paceId;
+ const record={album:fresh.album,checkpoint:T.snapshot(fresh),hammer:false,completed};
+ // Replace the trail, shelf and the old separate hammer key together.
+ if(store)commit(store,record);
+ return record
+}
 export function download(data){
  const link=document.createElement('a');
  const url=URL.createObjectURL(new Blob([data],{type:'application/json'}));
- link.href=url;link.download='Sammy-Waldlauf-V13-Spielstand.json';
+ link.href=url;link.download='Sammy-Waldlauf-V14-Spielstand.json';
  document.body.append(link);link.click();link.remove();
  setTimeout(()=>URL.revokeObjectURL(url),30000)
 }

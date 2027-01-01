@@ -263,7 +263,7 @@ function roads(m,z0,z1,r){
  const pavement=(lo,hi)=>m.grid(36,Math.ceil((hi-lo)*3.2),(u,v,i)=>{
    const z=lo+v*(hi-lo),split=T.split(z),water=z>=T.WATER&&z<T.BANK;
    const bridge=abs(z-T.OVER)<T.HALF_DECK+.2,x=(u*2-1)*((bridge?2.54:6.35)+split);
-   const lane=abs(x)-split,widen=.83*T.flare(z),margin=max(0,abs(lane)-1.77-widen);
+   const lane=abs(x)-split,widen=1.02*T.flare(z),margin=max(0,abs(lane)-1.77-widen);
    const verge=bridge?0:T.smooth(margin/1.53)*(.28+.19*sin(z*1.95+x*1.15)+.15*sin(x*3.1+z*.91));
    let lift=verge-max(0,abs(x)-split-4.3)*1.58;
    if(water&&x>1.46)lift-=T.smooth((x-1.46)/.51)*2.1;
@@ -290,7 +290,7 @@ function roads(m,z0,z1,r){
  if(z1>end)pavement(max(z0,end-.018),z1);
  for(let side of [-1,1]){
    for(let j=0;j<(z1-z0)*10;j++){
-     const z=z0+r()*(z1-z0),lane=1.09+.87*T.flare(z)+r()*1.62,x=side*(lane+T.split(z));
+     const z=z0+r()*(z1-z0),lane=1.09+1.04*T.flare(z)+r()*1.62,x=side*(lane+T.split(z));
      if(z>T.WATER-.5&&z<T.MERGE&&x>1.26||abs(z-T.OVER)<T.HALF_DECK+.2)continue;
      let p=track(z,x,0,-.021+.16*T.smooth((lane-1.77)/1.53));
      if(clearings.some(o=>distance(p,o)<1.14))p=track(z,x+side*1.21,0,.085);
@@ -934,7 +934,13 @@ function deck(m,r){
      m.tube([add(p,U,depth),add(p,U,.64)],[.2,.133],0xe8c98f,M.bark,8);
      if(j%2===0)fern(m,p,.55,r)
    }
-   m.tube(rail,rail.map(()=>.078),0xdeba83,M.wood,9);
+   // Extra rings along the rope let the sag and sway stop at each post.
+   for(let j=1;j<rail.length;j++){
+     const rope=Array.from({length:9},(_,i)=>mix(rail[j-1],rail[j],i/8));
+     const first=m.n;
+     m.tube(rope,rope.map(()=>.068),0xdeba83,M.rope,9);
+     for(let v=first;v<m.n;v++)m.v[v*12+10]=Math.floor((v-first)/10)/8
+   }
    for(const p of rail){
      m.ell(p,[.149,.08,.146],0x835e38,M.wood,8);
      for(const h of [-.088,-.12,-.152]){

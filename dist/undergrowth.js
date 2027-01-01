@@ -90,7 +90,7 @@ function spray(m,s){
      if(v>=1)continue;
      const a=j*2.4,z=.31+.72*v;
      const p=add(q,[cos(a)*z,4*v*(1-v)*(.39+.38*cos(j)**2),sin(a)*z]);
-     m.ell(p,[.012,.031,.013],j%2?0xd4f2e9:0x9ecbd6,M.gloss,5)
+     m.ell(p,[.016,.031+.014*(1-v),.015],j%2?0xe5fff9:0xa8ddea,M.gloss,5)
    }
  }
 }
@@ -119,7 +119,7 @@ function wildlife(m,s,frame,pick){
    const dir=x>0?1:-1;
    const dist=distance(dest,frame.body.origin);
    const disturbed=s.startled?.id===o.id?T.smooth((s.time-s.startled.at)/.36)*T.smooth((2.3-s.time+s.startled.at)/.65):0;
-   const flush=species==='bird'?.32*T.smooth((s.speed-1.6)/2.4):0;
+   const flush=(species==='bird'?.73:.45)*T.smooth((s.speed-1.2)/2.8);
    const shy=Math.max(disturbed,T.smooth((2.21+flush-dist)/1.77));
    let pos=dest;
    const f=unit(add(times(lane,dir),fwd,.26)),a=cross(f,U);
@@ -263,15 +263,19 @@ function fallingLeaves(m,s,frame,detail){
    const rand=random((gx+tile*x)*57+(gz+tile*z)*727+5);
    for(let i=0;i<(detail?8:4);i++){
      const phase=rand()*TAU;
-     const y=22-((t*(.68+rand()*.83)+22*rand())%22);
-     const angle=t*1.35+phase;
-     const drift=wind*sin(phase+.84*t);
+     const wet=s.sky.litterWet||0;
+     const fall=(t*(.68+rand()*.83)+22*rand())%22;
+     const delay=wet*2.7;
+     const caught=Math.min(delay,Math.max(0,fall-22+delay));
+     const y=Math.max(.018,22-fall-delay);
+     const clock=t-caught,angle=clock*1.35+phase;
+     const drift=wind*sin(phase+.84*clock);
      const p=[gx+tile*(x+rand())+sin(angle)*.49+.43*drift,y,gz+tile*(z+rand())+cos(angle)*.34+.23*drift];
      if(distance(p,c)>8||distance(p,frame.eye)<1.17)continue;
-     const a=[cos(angle),0,sin(angle)],v=unit([sin(angle),.65*sin(t*5+phase),-cos(angle)]);
+     const a=[cos(angle),0,sin(angle)],v=unit([sin(angle),caught?0:.65*sin(t*5+phase),-cos(angle)]);
      const color=phase>4?0xbb7323:phase<2?0xd7b732:0x9ca43e;
      // Roll around the midrib as the leaf settles through the canopy.
-     const roll=1.27*sin(phase+2.35*t),w=add(times(a,cos(roll)),cross(v,a),sin(roll)),n=cross(v,w);
+     const roll=caught?0:1.27*sin(phase+2.35*t),w=add(times(a,cos(roll)),cross(v,a),sin(roll)),n=cross(v,w);
      const o=m.vertex(add(p,v,-.081),n,color,0,0,M.wing);
      m.vertex(add(p,w,-.035),unit(add(n,w,-.44)),color,0,0,M.wing);
      m.vertex(add(p,n,.014),n,0xecc662,0,0,M.wing);
@@ -343,13 +347,19 @@ function passageLife(m,s,detail){
      }
    }
  }
- if(id){
+ {
    for(let i=0;i<(detail?6:3);i++){
      const d=(i+.54)/6;
-     const p=track(z+d*length,1.31+.14*sin(d*16),0,.028);
+     const p=track(z+d*length,s.den.x+(i%2?1:-1)*(.83+.17*sin(d*16)),0,.028);
+     if(abs(s.z-z-d*length)>7.8)continue;
+     const radius=(id?.21:.12)*(.86+.35*s.sky.rain);
+     m.grid(16,2,(a,b)=>{
+       const r=radius*b*(1+.14*sin(a*TAU*3+i)+.09*cos(a*TAU*5));
+       m.vertex(add(p,[r*cos(a*TAU),-.012,1.41*r*sin(a*TAU)]),U,0x598489,a,b,M.water)
+     });
      const t=(time*(.54+.074*sin(i*8))+i*.381)%1;
      const h=1.09*(1-(t/.43)**2);
-     if(t<.43)m.ell(add(p,U,h),[.012,.025+t*.017,.011],0xb0f3ff,M.gloss,6);
+     if(t<.43)m.ell(add(p,U,h),[.014,.029+t*.019,.014],0xb0f3ff,M.gloss,6);
      else ripples(m,p,(t-.43)/.57,.29)
    }
  }

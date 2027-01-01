@@ -180,7 +180,66 @@ function doorstep(s,aspect){
  return {vp:matrix(eye,focus,fov,aspect),porch:true,body,hero,eye,focus,fov,twig,time:s.time,
    sky:[rain,fog*.64,dusk,wind],gate:[...door,-1],shadow:[origin[0],origin[1]-.263*arc,origin[2],.97-.59*arc]}
 }
+// The furnished room has a camera measured in room metres. Embed that
+// volume in the hollow oak so the rug, shelves, paws and projected window
+// coincide pixel for pixel when the lens has crossed the threshold.
+function passageCamera(s,aspect){
+ const r=s.doorRoute,t=r.t,{at,right,front,root,door}=homeTree;
+ const v=T.hearthView(aspect),scale=.81,eyeZ=1.89;
+ const eyeY=.713+(v.rug-.5)*scale*v.span;
+ const zero=at(-v.eye[0]*scale,eyeY-v.eye[1]*scale,eyeZ-3.8*scale);
+ const inside=at(0,eyeY,eyeZ),fovIn=360/PI*Math.atan(v.span/7.6);
+ const portal={aspect,scale,zero,eye:inside,front,right,root};
+ const face=doorstep({...s,outlook:r.look,entering:false},aspect);
+ const landing=r.fromRing?r.ring:{...r.ring,drive:s.drive,poise:s.poise,
+   yaw:r.back*PI,reverse:r.back,dz:r.back>.5?-1:1};
+ const ring=courtyardCamera(landing,aspect,null,0);
+ const approach=smooth((t-.05)/2.43),away=smooth((t-T.PORCH)/(T.DOOR_PATH-T.PORCH));
+ const endpoint=r.frame||ring;
+ const track=(a,b,c)=>mix(mix(a,b,approach),c,away);
+ const eye=track(inside,face.eye,endpoint.eye);
+ const focus=track(add(inside,front,-3.8*scale),face.focus,endpoint.focus);
+ const fov=lerp(lerp(fovIn,face.fov,approach),endpoint.fov,away);
+ const stride=smooth(t/1.53);
+ const startX=(v.px+r.roomX-.5)*v.span*aspect*scale;
+ const startY=.713+r.roomZ*v.span*scale;
+ const startZ=eyeZ-scale*3.8;
+ const walk=clamp(t/1.5,0,1);
+ let height=lerp(startY,.706,smooth(walk*1.52));
+ let depth=lerp(startZ,1.763,walk*walk*(2.5-1.5*walk));
+ let x=lerp(startX,-.083,stride);
+ let air=0,arcTime=-1,load=0;
+ // Each small leap has its own takeoff, arc, landing and recovery.
+ for(const [a,b,z0,z1,h0,h1,h] of [[1.50,1.91,1.763,2.25,.706,.569,.152],[1.99,2.44,2.25,2.74,.569,.435,.169],
+    [2.59,3.04,2.74,3.38,.435,.022,.2]]){
+   if(t<a)continue;
+   const step=clamp((t-a)/(b-a),0,1),flight=4*step*(1-step);
+   depth=lerp(z0,z1,step);height=lerp(h0,h1,step)+flight*h;
+   if(t<=b){air=flight;arcTime=r.turn>.5?1-step:step}
+   load=max(load,.41*smooth((t-a+.067)/.065)*smooth((a+.105-t)/.107),.32*smooth((t-b+.045)/.05)*smooth((b+.11-t)/.11))
+ }
+ x=lerp(x,-.19,smooth((t-1.48)/.88));
+ const run=smooth((t-3.015)/.765);
+ const origin=mix(at(x,height,depth),ring.body.origin,run);
+ const forward=ring.body.z,yaw=Math.atan2(dot(forward,right),dot(forward,front));
+ const look=smooth(r.turn)*PI,still=.29-.062*sin(s.time*1.17);
+ const shoulder=look+T.delta(still,look)*smooth(r.faceStop)*smooth((t-2.11)/.34)*smooth((2.83-t)/.39);
+ const toward=r.roomYaw+.043*sin(s.time*1.22);
+ const heading=shoulder+T.delta(toward,shoulder)*(1-smooth(t/.44))+T.delta(yaw,shoulder)*smooth((t-2.93)/.85);
+ const z=rotate(front,right,heading),twig=[0,-50,0,0];
+ const size=lerp(lerp(scale*(1-r.roomZ*.87),.91,stride),1,away);
+ const body={origin,x:cross(z,U),y:U,z,tree:0,air,angle:air*(.34-.72*arcTime),load,pivot:0,scale:size,arcTime,twig};
+ const hero=add(origin,U,.39*size);
+ return {vp:matrix(eye,focus,fov,aspect),porch:true,portal:t<2.22?portal:null,aperture:t,
+   eye,focus,fov,hero,body,twig,time:s.time,sky:mixSky(s,approach),gate:[...door,t<2.22?-2:-1],
+   shadow:[origin[0],origin[1]-air*.163,origin[2],.97-.59*air]}
+}
+function mixSky(s,t){
+ const {rain,fog,dusk,wind}=s.sky;
+ return [rain*t,fog*t,dusk*t,wind*t]
+}
 function nestCamera(s,aspect){
+ if(s.doorRoute)return passageCamera(s,aspect);
  if(s.outside)return doorstep(s,aspect);
  if(!s.portrait&&!s.exhibit){
    const mark=T.roomMark(s),{eye,span,x,y,scale,crop,left,top,width,height}=T.bedside(aspect,mark,s.gentle);
@@ -201,7 +260,7 @@ function nestCamera(s,aspect){
      eye[1]+(.5-ground)*span+.114*packScale,0]};
    const fov=360/PI*Math.atan(span/(2*eye[2]));
    return {vp:matrix(eye,focus,fov,aspect),room:true,hearth:aspect,body,hero,eye,focus,fov,twig,time:s.time,
-     crop,sky:[0,0,0,-1-s.veil],gate:[x,y+mark.hop*.062,scale/span/aspect,scale/span],shadow:[...origin,.84]}
+     crop,sky:[0,.9*s.sleep+.49*s.pillow,0,-1-s.veil],gate:[x,y+mark.hop*.062,scale/span/aspect,scale/span],shadow:[...origin,.84]}
  }
  const sleep=s.sleep,angle=.29+(s.portrait?s.turntable:0)+.42*sleep+.018*sin(s.time*1.41);
  const origin=[.036,.112,s.portrait?.43:.053],z=[sin(angle),0,cos(angle)],twig=[0,-50,0,0];
@@ -256,7 +315,7 @@ function courtyardCamera(s,aspect,previous,dt){
    const e=add(add(add(p,dir,-radius),shoulder,.42),U,2.1-.29*s.h+1.91*s.orbit.tilt);
    eye=mix(eye,e,.43*open);focus=mix(focus,add(add(p,U,.61),dir,1.14),.43*open)
  }
- if(previous&&!previous.room&&!previous.porch&&dt>0){
+ if(previous&&!previous.room&&(!previous.porch||previous.aperture>T.PORCH)&&dt>0){
    const k=1-Math.exp(-dt*(s.handoff?6.3:12.6));
    eye=mix(previous.eye,eye,min(k,dt*26/Math.max(.01,distance(eye,previous.eye))));focus=mix(previous.focus,focus,k)
  }

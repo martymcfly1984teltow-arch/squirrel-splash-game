@@ -3,7 +3,7 @@ import * as T from './trail.js';
 import {MAT as M,add,sub,times,mix,U,unit,cross,random,TAU,distance} from './mesh.js';
 import {doorPanel} from './homestead.js';
 import {track,along,across,cachePoint,hammer,capPoint,homeTree,nectar} from './forest.js';
-import {collectionView,dust} from './cabinet.js';
+import {collectionView,dust,hearth} from './cabinet.js';
 import {sammy} from './animal.js';
 import {discoveries,outdoors,pawprints} from './undergrowth.js';
 import {outside} from './follow.js';
@@ -92,12 +92,50 @@ function patch(m,s,frame,o,done,detail,hands){
    m.ell(v,[.008,.022,.008].map(e=>e*scale),0xffedaa,M.light,4)
  }
 }
+let embedded,roomKey;
+function innerOak(m,s,space){
+ const {aspect,scale,zero,front,right,eye}=space;
+ const key=[aspect,s.album.items].join('/');
+ if(!embedded||roomKey!==key){
+   embedded=hearth(new (m.constructor)(4000),s,aspect);roomKey=key;
+   // Replace the screen-aligned backdrop with a world-space rear wall.
+   const v=T.hearthView(aspect),d=5.45,span=v.span*d/3.8;
+   for(let i=0;i<4;i++){
+     const j=12*i;
+     embedded.v[j]=v.eye[0]+embedded.v[j]*.5*span*aspect;
+     embedded.v[j+1]=v.eye[1]+embedded.v[j+1]*.5*span;
+     embedded.v[j+2]=v.eye[2]-d;embedded.v[j+11]=M.roomWall
+   }
+ }
+ m.place(embedded,zero,right,U,front,scale);
+ // Join the round jamb to all four edges of the back wall. A continuous
+ // lining hides the back of the trunk, including on narrow screens.
+ const v=T.hearthView(aspect),span=.5*v.span*5.45/3.8*scale;
+ const back=add(eye,front,-5.45*scale);
+ m.grid(56,8,(u,w)=>{
+   const a=TAU*u,c=Math.cos(a),d=Math.sin(a);
+   const div=Math.max(Math.abs(c),Math.abs(d));
+   const rim=homeTree.at(.58*c,1.474+.767*d,1.15);
+   const q=add(add(back,right,span*aspect*c/div),U,span*d/div);
+   const p=mix(rim,q,w);
+   const n=unit(add(add(times(right,-c),U,-d),front,.25));
+   m.vertex(p,n,[.73,.46,.28],u*3,w*1.4,M.inner)
+ });
+ m.grid(56,3,(u,w)=>{
+   const a=TAU*u,c=Math.cos(a),d=Math.sin(a);
+   m.vertex(homeTree.at((.55+.485*w)*c,1.474+(.739+.59*w)*d,1.154-.016*w),
+     front,[.63,.37,.22],u*3,w*.42,M.inner)
+ });
+ // The last boards meet the painted rug at the foot of the wall.
+ m.grid(6,5,(u,w)=>m.vertex(homeTree.at((u-.5)*(1.12+.55*w),.688-.11*w,1.38-w*(.22+1.84*T.smooth((s.doorRoute.t-.43)/.74))),U,[.68,.46,.31],u*1.6,w*2,M.wood))
+}
 export function moving(m,s,frame,detail=true,effects=[]){
  const pick=[],p=frame.body.origin,time=s.time;
  const shade=frame.joints=s.exhibit?null:new Float32Array(27);
  const animal=()=>sammy(m,frame.hearth?{...s,atHearth:true}:s,frame.body,detail,shade);
  if(frame.porch){
-   doorPanel(m,homeTree,s.entering?s.doorTime:0);
+   if(frame.portal)innerOak(m,s,frame.portal);
+   doorPanel(m,homeTree,s.entering||s.doorRoute?s.doorTime:0);
    animal();
    return pick
  }

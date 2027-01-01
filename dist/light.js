@@ -23,6 +23,14 @@ void main(){
    gl_Position=vec4(xy,.9999,1.);return;
  }
  if(kind==9)P+=eye;
+ float current=sin(1.73*time+dot(P.xz,vec2(.55,.38))-.086*P.y);
+ if(kind==46){
+   float tether=sin(clamp(uv.y,0.,1.)*3.141593);
+   float swing=.017*skyState.w*current+.014*sin(7.*time)*pressureBoard.z;
+   P.y+=tether*(-.129+swing);
+   P.xz+=tether*vec2(.74,-.98)*swing;
+   kind=10;
+ }
  if(kind==44){
    // Share the load across one plank. Boards at the previous landing
    // spring back as pressure leaves their centre.
@@ -44,7 +52,7 @@ void main(){
    vec3 touch=P-hero;
    P.xz+=(1.-smoothstep(.13,.69,length(touch)))*touch.xz*(kind==25?.41:.049);
    if(kind==25){
-     float gust=sin(1.81*time+dot(P.xz,vec2(.73,.41)));
+     float gust=current+.19*sin(3.77*time+P.z);
      float tremor=sin(4.6*time+P.y*2.7+P.x*3.2);
      P+=uv.y*max(0.,skyState.w)*vec3(.024*gust,.019*gust+.009*tremor,.01*tremor);
    }
@@ -53,18 +61,18 @@ void main(){
  // planted root. Closeups retain the silhouette at both quality levels.
  if(kind==18&&skyState.w>0.){
    float guard=uv.y*uv.y;
-   float flutter=sin(5.1*time+6.*P.x+2.7*P.z)+.4*sin(11.*time+4.*P.y);
+   float flutter=.56*current+sin(5.1*time+6.*P.x+2.7*P.z)+.4*sin(11.*time+4.*P.y);
    P.xz+=vec2(.0037,.0024)*guard*skyState.w*flutter;
  }
  if(kind==30){
    vec3 delta=P-hero+vec3(0.,.27,0.);
    float pressure=(1.-smoothstep(.15,.64,length(delta)))*uv.y;
-   float air=sin(2.12*time+P.z*1.14+P.x*.66);
+   float air=current+.17*sin(2.12*time+P.z*1.14+P.x*.66);
    P.xz+=delta.xz*.61*pressure+skyState.w*uv.y*vec2(.048,.026)*air;
    P.y-=.107*pressure;
  }
  if(kind==4||kind==21||kind==5){
-   float breeze=sin(time*1.9+P.z*.7+P.x*.33);
+   float breeze=current;
    float touch=1.-smoothstep(.0,.86,distance(hero,P));
    float weight=kind==4?.37+.92*clamp((.926-uv.y)*2.59,.0,1.):clamp(.05+.92*(1.-uv.y),.1,1.);
    if(kind==4){
@@ -87,9 +95,9 @@ flat in int kind;
 uniform sampler2D dirt,bark,leaves,plants,litter,horizon,forest,brook,sammyMap,hearth,panorama,edges;
 uniform vec4 landscape;
 uniform vec3 eye,hero;
-uniform vec4 shadow,gate,twig,skyState,roomCrop;
+uniform vec4 shadow,gate,twig,skyState,roomCrop,opening;
 uniform vec4 stones[5],piers[6];
-uniform vec3 joints[9];
+uniform vec3 joints[9],skylights[6];
 uniform vec3 portrait;
 uniform float damp,bodyScale,grotto;
 uniform float time;
@@ -189,8 +197,24 @@ void main(){
    }
    outColor=vec4(distant*mix(vec3(1.),vec3(.69,.78,.85),skyState.x*.7),1.);return;
  }
+ // Only remove the recessed wood behind the real hinged door. The rim,
+ // moving leaf and actual steps stay in the depth buffer throughout.
+ if(opening.z!=0.||opening.w!=0.){
+   vec2 local=P.xz-opening.xy;
+   float z=dot(local,opening.zw),x=dot(local,vec2(opening.w,-opening.z));
+   float bore=1.+max(0.,1.15-z)*.64;
+   if(z<1.135&&z> -3.2&&length(vec2(x/.587,(P.y-1.474)/.781))<bore)discard;
+ }
+ if(kind==45){
+   vec3 c=texture(hearth,uv).rgb;
+   vec2 lamp=(uv-vec2(.676,.213))*vec2(1.,1.78);
+   c+=vec3(1.,.51,.12)*(.045+.03*sin(time*2.7))*exp(-45.*dot(lamp,lamp));
+   outColor=vec4(c,1.);return;
+ }
  if(kind==37){
-   vec3 room=texture(hearth,uv).rgb;
+   vec2 cushion=(uv-vec2(.148,.438))*vec2(12.,28.);
+   float hollow=exp(-dot(cushion,cushion))*skyState.y;
+   vec3 room=texture(hearth,uv-vec2(0.,.0047*hollow)).rgb*(1.-.084*hollow);
    vec2 glow=(uv-vec2(.676,.213))*vec2(1.,1.78);
    float night=clamp(-1.-skyState.w,0.,1.);
    room*=mix(vec3(1.),vec3(.56,.51,.55),night);
@@ -263,7 +287,7 @@ void main(){
  // The valley bridges and high branches carry the player. Reserve the
  // forest obstruction test for the original course and the home oak.
  if(landscape.x<0.&&!home&&!animal && kind!=14 && kind!=20&&kind!=28){
-   if(gate.w<0.&&dist<2.77&&kind!=1&&kind!=16)discard;
+   if(gate.w<0.&&gate.w> -1.5&&dist<2.77&&kind!=1&&kind!=16)discard;
    vec3 line=hero-eye;
    float along=dot(P-hero,normalize(line));
    // A trailing camera can pass inside the right bank oak while joining
@@ -400,6 +424,9 @@ void main(){
      float fissure=noise(vec2(uv.x*39.+.84*curl,uv.y*2.3));
      float fibre=noise(uv*vec2(161.,12.)+fissure*.67);
      b*=.48+.38*fibre+.45*smoothstep(.22,.44,fissure);
+     float stain=(.42+.58*skyState.x)*smoothstep(.51,.78,noise(uv*vec2(12.,2.8))+.19*fissure);
+     float sheen=pow(max(0.,dot(n,normalize(normalize(eye-P)+vec3(.39,.73,-.54)))),19.);
+     b=b*(1.-.26*stain)+vec3(.38,.57,.67)*stain*sheen*(.41+fibre);
    }
    if(kind==23||kind==26){
      float slope=smoothstep(.08,.72,n.y);
@@ -788,6 +815,26 @@ void main(){
    float spill=1.-smoothstep(.17,1.36,distance(P,gate.xyz));
    result+=vec3(.84,.376,.064)*falloff*(.86+.044*sin(time*2.7));
    result+=vec3(.72,.283,.048)*spill*(animal?.26:.367);
+ }
+ if(inside>.01&&gate.w>0.){
+   // Intersect a slanting cone with the view segment ending at the
+   // nearest visible surface. An animal crossing a ray occludes it.
+   vec3 tint=mix(vec3(.99,.74,.34),vec3(.39,.75,.91),grotto);
+   vec2 slope=vec2(.31,-.23);
+   vec2 ray=v.xz+v.y*slope;
+   float denom=max(.003,dot(ray,ray));
+   for(int i=0;i<3;i++){
+     vec3 toHole=skylights[i+(grotto>.5?3:0)]-P;
+     vec2 offset=toHole.xz+toHole.y*slope;
+     float at=clamp(dot(offset,ray)/denom,0.,dist);
+     vec2 gap=offset-at*ray;
+     float fall=toHole.y-at*v.y;
+     float radius=.047+.084*max(0.,fall);
+     float shaft=1.-smoothstep(.004,radius,length(gap));
+     float spot=1.-smoothstep(.007,radius,length(offset));
+     float intensity=(.79+.15*sin(time*1.9+float(i)*3.))*(1.-rain*.61);
+     result+=inside*intensity*tint*(.19*shaft*step(-.046,fall)+.43*spot);
+   }
  }
  if(kind==28){outColor=vec4(C,1.);return;}
  float haze=1.-exp(-(.00268+.0031*rain+.0038*fog)*sq(max(0.,dist-4.1)));

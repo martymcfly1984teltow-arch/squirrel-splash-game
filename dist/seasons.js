@@ -75,7 +75,8 @@ export function sky(album){
  const dusk=evening*(1-ease((t-206)/34));
  const wind=(.46+rain*.58+.13*Math.sin(.31*t)+.12*Math.sin(.103*t));
  const night=ease((t-177)/24)*ease((240-t)/21);
- return {rain,fog,dusk,wind,night,phase:t<38?'Morgen':t<147?'Tag':t<195?'Abend':t<230?'Nacht':'Dämmerung'}
+ const litterWet=album.weather?rain:Math.max(rain,ease((t-55)/15)*ease((138-t)/35));
+ return {rain,fog,dusk,wind,night,litterWet,phase:t<38?'Morgen':t<147?'Tag':t<195?'Abend':t<230?'Nacht':'Dämmerung'}
 }
 export function newDay(s){
  s.album.day++;s.album.clock=0;s.sky=sky(s.album);s.traces.length=0;s.splashes.length=0;s.leaves.length=0;s.damp=s.wetPaws=s.tailBits=0;s.shakeDue=false;s.shakeAt=-10;
@@ -154,7 +155,9 @@ export function trailLife(s,dt,emit,finds,hammer,onPath){
  }else if(s.mode==='den'&&!s.vault&&s.den?.id===hammer.den&&!s.hammer)inspect(hammer);
  if(patch&&patch!==s.scent&&s.sniffing<.1)emit('scent');
  s.scent=patch;
- s.sniffing+=((patch?1-.56*d2/11.3:0)-s.sniffing)*(1-Math.exp(-7*dt));
+ const pause=s.still%8.36;
+ const sample=resting&&!s.groom?.43*ease((pause-2.48)/.25)*ease((3.67-pause)/.32):0;
+ s.sniffing+=((patch?1-.56*d2/11.3:sample)-s.sniffing)*(1-Math.exp(-7*dt));
  if(patch){
    const side=Math.atan2(patch.x-s.x,patch.z-s.z)-s.yaw;
    s.scentSide+=(limit(Math.atan2(Math.sin(side),Math.cos(side)),-1,1)-s.scentSide)*(1-Math.exp(-9*dt))
@@ -193,7 +196,7 @@ export function splash(s){
 // A visit uses a separate pose, so even a suspended mid-air game resumes at
 // the same instant. Only the album and the morning clock are shared.
 export function visitor(s){
- return {...s,mode:'nest',homeCare:s.damp>.2||s.tailBits>.15?0:-1,wake:-1,unpack:0,pillow:0,roomX:0,roomZ:0,roomYaw:.53,roomTarget:null,still:0,bagSwing:0,bagVelocity:0,heave:0,bank:0,bankRate:0,compression:0,touchTime:1,touchForce:0,time:0,groom:0,gesture:null,releasePose:null,walk:0,tree:null,h:0,impact:0,dig:null,den:null,duck:false,
+ return {...s,mode:'nest',doorRoute:null,anticipate:0,braking:0,homeCare:s.damp>.2||s.tailBits>.15?0:-1,wake:-1,unpack:0,pillow:0,roomX:0,roomZ:0,roomYaw:.53,roomTarget:null,still:0,bagSwing:0,bagVelocity:0,heave:0,bank:0,bankRate:0,compression:0,touchTime:1,touchForce:0,time:0,groom:0,gesture:null,releasePose:null,walk:0,tree:null,h:0,impact:0,dig:null,den:null,duck:false,
   aimBand:null,sight:0,depression:0,idleGroom:0,sniffing:0,listen:0,drive:0,sway:0,spin:0,plume:0,plumeSpeed:0,traverse:0,plant:0,creep:0,poise:1,
   exhibit:null,spinAt:0,turntable:0,closeUp:false,zoom:0,
   outside:false,entering:false,turnIn:false,outlook:0,doorTime:0,fade:0,openingPose:0,crouch:0,sleep:0,veil:0,nap:0,look:1,charging:false,flight:null,bound:null,transit:null,vault:null,transfer:null,vista:0,rise:0,rapid:0,vy:0,speed:0}

@@ -23,6 +23,11 @@ export function thumb(dx,dy,r,free,fast,climbing=false){
    const guide=(a,b)=>a*Math.min(1,Math.max(0,(Math.abs(a)-.24*Math.abs(b))/(.22*len)));
    [dx,dy]=[guide(dx,dy),guide(dy,dx)]
  }
+ if(!climbing&&len){
+   // A narrow soft centre, preserving both the direction and speed of diagonals.
+   const trim=(v,other)=>v*Math.min(1,Math.max(0,(Math.abs(v)-.054*Math.abs(other))/(.14*len)));
+   [dx,dy]=[trim(dx,dy),trim(dy,dx)]
+ }
  const k=Math.min(1,amount)/Math.max(Math.hypot(dx,dy),.001);
  return {x:dx*k,z:-dy*k,fast:amount>(fast?1.38:1.61),dragged:len>8}
 }

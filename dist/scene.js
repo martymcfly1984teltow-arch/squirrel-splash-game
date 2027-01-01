@@ -9,7 +9,7 @@ import {lens,SPAN,followDrop,chaseLens} from './bough.js';
 import {sheets as closeSheets,frames as closeFrames} from './jump-poses.js';
 import {sheets as turnSheets,frames as turnFrames,near as nearFrames,hearth as hearthFrames} from './turn.js';
 import {UNDER,OVER,HALF_DECK,STEPS,LINKS,routePoint,elevation,passageAt} from './trail.js';
-import {curios,owns,bedside,shelf,HOME_RADIUS,HOME_LENGTH,HOME_GATE,homeGap,exits,LOAD,SETTLE,crownPosition,treasure,digging,hammerReach} from './trail.js';
+import {PORCH,DOOR_PATH,curios,owns,bedside,shelf,HOME_RADIUS,HOME_LENGTH,HOME_GATE,homeGap,exits,LOAD,SETTLE,crownPosition,treasure,digging,hammerReach} from './trail.js';
 import {sheets as base,frames as ordinary} from './sammy.js';
 import {sheets as extra,frames as more,clip} from './atlas.js';
 import {GROOM,reactions,attention,plan,dens,hurdles,inDen,branchHeight,reachFor,rung} from './trail.js';
@@ -1886,18 +1886,23 @@ export const Scene=(()=>{
  }
  // A tilted ground plane follows the same angular coordinate as the
  // forest camera. Roots, lamps, gates and the player share this projection.
- function courtyard(s){
+ function courtyard(s,walk=null){
+   const spread=walk?smooth((walk.doorRoute.t-PORCH)/(DOOR_PATH-PORCH)):1;
+   const porch=min(H*.63,W*1.47);
+   if(walk&&!walk.doorRoute.fromRing)s={...s,drive:walk.drive,reverse:walk.doorRoute.back,yaw:walk.doorRoute.back*PI};
    const R=HOME_RADIUS,atDoor=1-smooth((Math.abs(homeGap(s.z,HOME_GATE))-.7)/3.3);
    const twist=(.39-.35*atDoor*(1-.84*s.drive))*cos(PI*smooth(s.reverse))+(s.photo?.yaw??s.orbit.pan);
    const camera=s.z/R-twist,angle=PI/2-twist;
-   const u=min(W*.225,H*.126)*(1+(s.camera||0)*.62)*Math.exp(s.lensZoom||0),tilt=clamp(.51+(s.photo?.pitch??s.orbit.tilt)*.4,.3,.86);
-   const cx=W*.5+sin(twist)*u*(s.photo?R-s.x:3.48),cy=H*floorLine-(R-s.x)*cos(twist)*u*tilt;
+   const u=lerp(porch/5.08,min(W*.225,H*.126)*(1+(s.camera||0)*.62)*Math.exp(s.lensZoom||0),spread),tilt=clamp(.51+(s.photo?.pitch??s.orbit.tilt)*.4,.3,.86);
+   const cx=lerp(W*(.5-(walk?.doorRoute.look||0)*.34),W*.5+sin(twist)*u*(s.photo?R-s.x:3.48),spread);
+   const cy=lerp(H*.841-1.93*u,H*floorLine-(R-s.x)*cos(twist)*u*tilt,spread);
    const point=(z,x=0)=>{
      const a=z/R-camera;
      return {x:cx-(R-x)*sin(a)*u,y:cy+(R-x)*cos(a)*u*tilt}
    };
    const hero=point(s.z,s.x),x=hero.x,y=hero.y-s.h*u;
-   cover(img.forest,.5+.37*sin(camera),.43,1.18);
+   cover(img.forest,lerp(.5+(walk?.doorRoute.look||0)*.31,.5+.37*sin(camera),spread),lerp(.47,.43,spread),lerp(1.43,1.18,spread));
+   if(walk){ctx.save();ctx.globalAlpha=smooth(spread*3)}
    ctx.save();ctx.translate(cx,cy);ctx.scale(1,tilt);ctx.rotate(-camera);
    ctx.drawImage(img.rundweg,-11*u,-11*u,22*u,22*u);
    for(const e of exits){
@@ -1906,6 +1911,7 @@ export const Scene=(()=>{
      ctx.restore()
    }
    ctx.restore();
+   if(walk)ctx.restore();
    // The opposite verge disappears into the forest at the far lip.
    // Dark foliage at the foot of the screen hides the outer map edge.
    const haze=ctx.createLinearGradient(0,0,0,H);
@@ -1926,7 +1932,7 @@ export const Scene=(()=>{
    }
    for(const e of exits)props.push({...point(e.z,-3.6),post:e.z,destination:e.destination});
    props.push({x:cx,y:cy+1.04*u,oak:true});
-   const doorAngle=homeGap(camera*R,HOME_GATE)/R;
+   const doorAngle=homeGap(camera*R,HOME_GATE)*spread/R;
    props.sort((a,b)=>a.y-b.y);
    for(const o of props){
      const {x,y}=o;
@@ -1979,6 +1985,16 @@ export const Scene=(()=>{
        ctx.beginPath();ctx.arc(p.x,p.y-4*u*b.lift*t*(1-t),scale*(j===14?6:2),0,TAU);ctx.fill()
      }
    }
+   if(walk){
+     const x=lerp(W*(.5-walk.doorRoute.look*.34),hero.x,spread);
+     const y=lerp(H*.841-.168*porch,hero.y,spread),w=lerp(.219*porch,u,spread);
+     const jump=sin(PI*clamp((walk.doorRoute.t-2.59)/.45,0,1));
+     const yaw=s.yaw-angle,start=PI*(1-smooth(walk.doorRoute.turn));
+     shadow(x,y,1.77*w,.4*w,.79-.4*jump);
+     if(walk.poise>.84)turntable(walk,x,y,w,.25);
+     else animal(x,y-jump*w*.32,w,0,1,true,!!jump,'walk',walk.gait,1,start+delta(yaw,start)*spread);
+     return
+   }
    shadow(x,hero.y,1.77*u,.4*u,.89/(1+s.h*1.6));
    const yaw=s.yaw-angle;
    offer({kind:'sammy'},x,y-u*.41,u*.61,u*.48,.86);
@@ -2009,7 +2025,57 @@ export const Scene=(()=>{
    const a=item.id;
    ctx.drawImage(img.regal,a%5*256,floor(a/5)*256,256,256,x-side*.5,y-side*238/256,side,side)
  }
+ // Lightweight renderer uses exactly the same timing and single set of
+ // paw cycles as the spatial path. The jamb opens onto the actual shelf.
+ function entrance(s){
+   const r=s.doorRoute,t=r.t;
+   if(t>=PORCH){
+     courtyard(r.ring,s);
+   }else{
+     const v=bedside(W/H,roomMark(s)),a=smooth(t/1.53);
+     const cx=W*(.5-r.look*.34),u=min(H*.63,W*1.47),y=H*.841,dy=y-.739*u;
+     const open=smooth((s.doorTime-.277)/.823);
+     cover(img.forest,.5+r.look*.31,.47,1.43);
+     const w=lerp(v.width*W,.444*u,a),h=lerp(v.height*H,.66*u,a);
+     const left=lerp(v.left*W,cx-.222*u,a),top=lerp(v.top*H,dy-.298*u,a);
+     const centre=lerp(.5*W,cx,a),level=lerp(.5*H,dy,a);
+     const rx=lerp(W*.5,u*.214,a),ry=lerp(H*.5,u*.269,a);
+     const oak=ry/.269;
+     stamp(img.wohneiche,centre,level+.739*oak,oak,oak*1.5);
+     stamp(flare,centre-.293*oak,level,.26*oak,.26*oak,.36);
+     // Keep the entire screen inside the room at the first step. Round
+     // the corners as the camera draws back, ending at the circular rim.
+     ctx.save();ctx.beginPath();
+     const round=Math.sqrt(a),k=1-.447715*round,q=1-round;
+     ctx.moveTo(centre+rx*q,level-ry);
+     ctx.bezierCurveTo(centre+rx*k,level-ry,centre+rx,level-ry*k,centre+rx,level-ry*q);
+     ctx.lineTo(centre+rx,level+ry*q);
+     ctx.bezierCurveTo(centre+rx,level+ry*k,centre+rx*k,level+ry,centre+rx*q,level+ry);
+     ctx.lineTo(centre-rx*q,level+ry);
+     ctx.bezierCurveTo(centre-rx*k,level+ry,centre-rx,level+ry*k,centre-rx,level+ry*q);
+     ctx.lineTo(centre-rx,level-ry*q);
+     ctx.bezierCurveTo(centre-rx,level-ry*k,centre-rx*k,level-ry,centre-rx*q,level-ry);
+     ctx.closePath();ctx.strokeStyle='rgba(53,21,6,'+Math.min(1,3*a)+')';ctx.lineWidth=oak*.036;ctx.stroke();ctx.clip();
+     ctx.drawImage(img.kobel,left,top,w,h);
+     for(const item of curios)if(owns(s,item)){
+       const slot=shelf(item,W/H);
+       shelfPiece(item,left+(slot.x-v.left)/v.width*w,top+(slot.y-v.top)/v.height*h,slot.size*w/v.width*256/590)
+     }
+     if(open<1){
+       ctx.translate(cx-.214*u,dy);ctx.scale(cos(open*1.48),1);ctx.translate(-cx+.214*u,-dy);
+       stamp(img.wohneiche,cx,y,u,u*1.5)
+     }
+     ctx.restore();
+     const b=clamp((t-1.5)/.98,0,1),x=lerp(v.x*W,cx,a),feet=lerp(v.y*H,y-u*(.479-.311*b),a);
+     const size=lerp(H/v.span*v.scale,.219*u,a);
+     shadow(x,feet,1.49*size,.25*size,.89);
+     if(s.poise>.84)turntable(s,x,feet,size,lerp(r.roomYaw,.25,a));
+     else animal(x,feet-u*.069*sin(2*PI*b)**2,size,0,1,true,false,'walk',s.gait,1,PI*(1-smooth(r.turn)))
+   }
+   pollen(s.time);ctx.fillStyle=shade;ctx.fillRect(0,0,W,H)
+ }
  function nest(s){
+   if(s.doorRoute){entrance(s);return}
    if(s.portrait){portrait(s);return}
    if(s.outside){
      cover(img.forest,.5+s.outlook*.31,.47,1.43);

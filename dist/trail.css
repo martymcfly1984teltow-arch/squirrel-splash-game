@@ -28,7 +28,7 @@ button:disabled{opacity:.5;cursor:default}
 @media(hover:hover){button:hover,a:hover{filter:brightness(1.17)}.link:hover{text-decoration:underline;text-underline-offset:4px}}
 
 /* Keep the face and the sunlit edges of the ears clear in portrait. */
-#cover{background:linear-gradient(#06160970,#07170a18 19%,transparent 30%,transparent 59%,#0a150bba 76%,#07150bf7),url(cover.webp) 52% 33%/cover}
+#cover{background:linear-gradient(#06160970,#07170a18 19%,transparent 30%,transparent 59%,#0a150bba 76%,#07150bf7),url(./assets/abendlicht.jpeg) 50% 25%/cover}
 #title{text-align:center;pointer-events:none;padding-top:max(calc(var(--top) + var(--tool) + 3px),7.3vh);text-shadow:0 2px 12px #11200c}
 .brand{font-size:.875rem;letter-spacing:.18em;text-transform:uppercase;display:flex;align-items:center;justify-content:center;gap:12px;color:var(--gold);font-weight:700}
 .brand span{width:4px;height:4px;background:currentColor;border-radius:50%}
