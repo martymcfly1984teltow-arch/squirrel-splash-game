@@ -1,3 +1,4 @@
+import {ridgeCamera,oakCamera} from './expedition.js';
 import {matrix,interpolateAxes} from './camera-math.js';
 import * as T from './trail.js';
 import {homeTree,homeTrack,track,base,across,along,limb,airPoint,trunkAt,trunkWidth} from './forest.js';
@@ -176,8 +177,8 @@ function nestCamera(s,aspect){
  if(s.outside)return doorstep(s,aspect);
  if(!s.portrait&&!s.exhibit){
    const {eye,span}=T.hearthView(aspect),focus=[eye[0],eye[1],0],twig=[0,-50,0,0];
-   const angle=.53+.043*sin(s.time*1.22)+.35*s.sleep,z=[sin(angle),0,cos(angle)];
-   const origin=[0,.112,0],hero=add(origin,U,.415-.19*s.sleep);
+   const mark=T.roomMark(s),angle=(s.roomYaw??.53)+.043*sin(s.time*1.22)+.35*s.sleep,z=[sin(angle),0,cos(angle)];
+   const origin=[mark.x*span*aspect,.112+mark.z*span*.73+mark.nap*.11,-mark.z*1.65],hero=add(origin,U,.415-.19*s.sleep);
    const body={origin,x:cross(z,U),y:U,z,tree:0,air:0,load:0,angle:0,pivot:0,scale:1,arcTime:-1,twig};
    const fov=360/PI*Math.atan(span/(2*eye[2]));
    return {vp:matrix(eye,focus,fov,aspect),room:true,hearth:aspect,body,hero,eye,focus,fov,twig,time:s.time,
@@ -236,6 +237,8 @@ function courtyardCamera(s,aspect,previous,dt){
 }
 export function camera(s,aspect,previous=null,dt=0){
  if(s.mode==='nest')return nestCamera(s,aspect);
+ if(s.region)return ridgeCamera(s,aspect);
+ if(s.ascent)return oakCamera(s,aspect,homeTree);
  if(s.homeRun)return courtyardCamera(s,aspect,previous,dt);
  if(previous?.room)previous=null;
  const body=pose(s),p=body.origin,lead=s.lead;

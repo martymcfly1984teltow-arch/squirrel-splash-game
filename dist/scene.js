@@ -1,4 +1,7 @@
 'use strict';
+import {roomMark} from './districts.js';
+import {hike,landscape,orbitGrove} from './paths-canvas.js';
+import {roomLife,atmosphere} from './habitat.js';
 import {mapView} from './map.js';
 import {meadows,createGlade,flutter,butterfly} from './glade.js';
 import {lens,SPAN,followDrop,chaseLens} from './bough.js';
@@ -83,6 +86,8 @@ export const Scene=(()=>{
  function bake(){
    slice('oak0','trees',1,20,208,347,true);slice('oak1','trees',212,20,211,344,true);
    slice('oak2','trees',424,20,205,344,true);slice('fern','trees',0,407,209,196);
+   slice('spruce','waldrand',1,1,313,312);slice('snow','waldrand',316,1,313,280);
+   slice('mooncap','waldrand',1,316,313,313);slice('hare','waldrand',316,316,313,301);
    slice('roots','trees',1,211,208,156,true);
    slice('moss','trees',210,410,202,192);slice('bush','trees',421,398,208,206);
    slice('log','items',13,9,604,181);slice('rock','items',12,440,341,169);
@@ -167,18 +172,18 @@ export const Scene=(()=>{
    recent.set(key,a);
    return a.complete&&a.naturalWidth>0
  }
- const sources=['kobel','regal','wohneiche','hinterseite','rundweg','forest','trail','trees','items','props','brook','canopy','bark','dens','woodland','cascade','treasures',...sheets.map(v=>v[0]).filter(key=>!reactionSheets.has(key))];
+ const sources=['reviere','waldrand','kobel','regal','wohneiche','hinterseite','rundweg','forest','trail','trees','items','props','brook','canopy','bark','dens','woodland','cascade','treasures',...sheets.map(v=>v[0]).filter(key=>!reactionSheets.has(key))];
  let arrived=0;
  const ready=Promise.all(sources.map(key=>new Promise((resolve,reject)=>{
    const i=img[key]=new Image();
    i.decoding='async';
    i.onload=()=>{arrived++;i.onload=i.onerror=null;resolve()};
    i.onerror=()=>reject(new Error(key));
-   i.src=key.endsWith('.webp')?key:(['forest','trail','trees','items','kobel','regal','wohneiche','hinterseite','rundweg'].includes(key)?'./assets/':'')+key+'.webp'
+   i.src=key.endsWith('.webp')?key:(['reviere','waldrand','forest','trail','trees','items','kobel','regal','wohneiche','hinterseite','rundweg'].includes(key)?'./assets/':'')+key+'.webp'
  }))).then(async()=>{
    bake();
    // These sheets have been sliced into reusable sprites. Keep only the slices.
-   for(const name of ['trees','items','woodland','props','bark','treasures'])delete img[name];
+   for(const name of ['trees','items','woodland','props','bark','treasures','waldrand'])delete img[name];
    // Freeze the composed terrain pages so each draw samples pixels only.
    // Canvas stays usable in engines without bitmap snapshots.
    if(typeof createImageBitmap==='function'){
@@ -690,7 +695,11 @@ export const Scene=(()=>{
    }
    const yaw=heading??(mode==='den'&&s.denDir<0?s.yaw+PI:s.yaw+(reduce?0:2.22*smooth(s.openingPose)));
    if(s.poise>.012&&!s.groom&&!s.charging&&!s.duck&&s.crouch<.03&&s.mode==='walk'&&!air){
-     listen(s,x,y,k,yaw,s.poise);return
+     // Stationary close-ups can afford the 376-pixel model views. Keep
+     // the motion frames for the transition, for blinking and in flight.
+     if(s.photo&&s.poise>.84&&s.speed<.12)turntable(s,x,y,u,PI-yaw);
+     else listen(s,x,y,k,yaw,s.poise);
+     return
    }
    const a=((yaw*20/PI)%40+40)%40,angle=Math.round(a)%40;
    if(!air&&(s.mode==='walk'||mode==='den')){
@@ -1823,6 +1832,12 @@ export const Scene=(()=>{
    }
    if(!img[key]){
      const image=img[key]=new Image();
+     // A paused view doesn't have another animation frame to pick up a
+     // newly decoded photograph. Ignore superseded or closed requests.
+     image.onload=()=>{
+       image.onload=null;
+       if(img[key]===image&&world?.photo)draw(world,world.time)
+     };
      image.decoding='async';image.src=key
    }
    return img[key]
@@ -1872,10 +1887,10 @@ export const Scene=(()=>{
  // forest camera. Roots, lamps, gates and the player share this projection.
  function courtyard(s){
    const R=HOME_RADIUS,atDoor=1-smooth((Math.abs(homeGap(s.z,HOME_GATE))-.7)/3.3);
-   const twist=(.39-.35*atDoor*(1-.84*s.drive))*cos(PI*smooth(s.reverse));
+   const twist=(.39-.35*atDoor*(1-.84*s.drive))*cos(PI*smooth(s.reverse))+(s.photo?.yaw??s.orbit.pan);
    const camera=s.z/R-twist,angle=PI/2-twist;
-   const u=min(W*.225,H*.126)*(1+(s.camera||0)*.62),tilt=.51;
-   const cx=W*.5+sin(twist)*u*3.48,cy=H*floorLine-R*cos(twist)*u*tilt;
+   const u=min(W*.225,H*.126)*(1+(s.camera||0)*.62)*Math.exp(s.lensZoom||0),tilt=clamp(.51+(s.photo?.pitch??s.orbit.tilt)*.4,.3,.86);
+   const cx=W*.5+sin(twist)*u*(s.photo?R-s.x:3.48),cy=H*floorLine-(R-s.x)*cos(twist)*u*tilt;
    const point=(z,x=0)=>{
      const a=z/R-camera;
      return {x:cx-(R-x)*sin(a)*u,y:cy+(R-x)*cos(a)*u*tilt}
@@ -1883,7 +1898,13 @@ export const Scene=(()=>{
    const hero=point(s.z,s.x),x=hero.x,y=hero.y-s.h*u;
    cover(img.forest,.5+.37*sin(camera),.43,1.18);
    ctx.save();ctx.translate(cx,cy);ctx.scale(1,tilt);ctx.rotate(-camera);
-   ctx.drawImage(img.rundweg,-11*u,-11*u,22*u,22*u);ctx.restore();
+   ctx.drawImage(img.rundweg,-11*u,-11*u,22*u,22*u);
+   for(const e of exits){
+     ctx.save();ctx.rotate(e.z/R);ctx.globalAlpha=.89;
+     ctx.drawImage(img.trail,-1.47*u,6.34*u,2.94*u,4.2*u);
+     ctx.restore()
+   }
+   ctx.restore();
    // The opposite verge disappears into the forest at the far lip.
    // Dark foliage at the foot of the screen hides the outer map edge.
    const haze=ctx.createLinearGradient(0,0,0,H);
@@ -1902,7 +1923,7 @@ export const Scene=(()=>{
        props.push({...tree,pic:spr['oak'+(j%3)],tree:true,w:2.7+.61*sin(j)})
      }
    }
-   for(const e of exits)props.push({...point(e.z,-3.6),fence:e.z});
+   for(const e of exits)props.push({...point(e.z,-3.6),post:e.z,destination:e.destination});
    props.push({x:cx,y:cy+1.04*u,oak:true});
    const doorAngle=homeGap(camera*R,HOME_GATE)/R;
    props.sort((a,b)=>a.y-b.y);
@@ -1928,18 +1949,15 @@ export const Scene=(()=>{
        continue
      }
      if(x<-2*u||x>W+2*u)continue;
-     if(o.fence!=null){
-       const a=o.fence/R-camera,b=u*cos(a),d=u*tilt*sin(a);
+     if(o.post!=null){
+       const a=o.post/R-camera,b=u*cos(a),d=u*tilt*sin(a);
        ctx.save();ctx.lineCap='round';
        for(const side of [-1,1]){
          const px=x+b*side,py=y+d*side;
-         ctx.lineWidth=.14*u;ctx.strokeStyle='#5e351c';ctx.beginPath();
+         ctx.lineWidth=.138*u;ctx.strokeStyle='#5e351c';ctx.beginPath();
          ctx.moveTo(px,py);ctx.lineTo(px,py-u*1.34);ctx.stroke();
-         stamp(glow,px,py-u, .69*u,.69*u,.9)
-       }
-       for(const h of [.48,.91])for(const [v,col] of [[.17,'#51321a'],[.11,'#aa7446'],[.033,'#e1bd79']]){
-         ctx.lineWidth=v*u;ctx.strokeStyle=col;ctx.beginPath();
-         ctx.moveTo(x-1.19*b,y-1.19*d-u*h);ctx.lineTo(x+1.19*b,y+1.19*d-u*h);ctx.stroke()
+         ctx.fillStyle=o.destination.color;ctx.beginPath();ctx.arc(px,py-u*1.36,u*.122,0,TAU);ctx.fill();
+         stamp(glow,px,py-u, .69*u,.69*u,.81)
        }
        ctx.restore();continue
      }
@@ -1962,6 +1980,26 @@ export const Scene=(()=>{
    if(!s.groom&&!s.bound&&s.poise>.84&&!s.duck&&!s.charging)turntable(s,x,y,u,PI-yaw);
    else animal(x,y,u,s.dx,s.dz,s.speed>.02,!!s.bound,'walk',s.gait,1,yaw)
  }
+ function climbOak(s){
+   const h=s.alt,top=smooth((h-11.2)/.8),spin=s.photo?.yaw??s.orbit.pan;
+   const u=min(W*.313,H*.19)*Math.exp(s.lensZoom||0),root=H*.566+u*h;
+   const x=W*.48-u*(.83*top+.32*sin(spin));
+   const y=H*.566+(s.photo?.pitch??s.orbit.tilt)*.18*H;
+   landscape(ctx,img,W,H,2,spin+.1*h,h*.21);
+   const v=1-top*.47;
+   trunk(x-.23*u,v*u,root,u,spin,0,1);
+   for(let j=1;j<=6;j++){
+     const a=j*2.35+spin,p=root-j*1.79*u;
+     if(p<0||p>H+u)continue;
+     stamp(spr.bough,x+1.21*u*cos(a),p,2.16*u,1.08*u,.94);
+     stamp(spr.fern,x+1.61*u*cos(a),p-.24*u,.85*u,.61*u,.92)
+   }
+   const edge=y+(h-12)*u;
+   if(edge>-.4*u)stamp(spr.limb,x+u,edge+.659*u,3.54*u,1.4*u);
+   const px=x+.32*u*cos(spin)+.764*u*top;
+   if(top<.5)cling(s,px,y,u,1,-1,.16+.34*sin(spin)**2);
+   else{shadow(px,y,1.28*u,.262*u,.88);turntable(s,px,y,u,.65-spin)}
+ }
  function shelfPiece(item,x,y,side){
    const a=item.id;
    ctx.drawImage(img.regal,a%5*256,floor(a/5)*256,256,256,x-side*.5,y-side*238/256,side,side)
@@ -1974,8 +2012,21 @@ export const Scene=(()=>{
      stamp(img.wohneiche,cx,y,u,u*1.5);
      const ax=cx-.293*u,ay=y-.869*u;
      stamp(flare,ax,ay+.13*u,.26*u,.26*u,.32+.06*sin(s.time*2.35));
-     shadow(cx,y-.168*u,.42*u,.071*u,.95);
-     turntable(s,cx,y-.168*u,.219*u,.25);
+     if(s.entering){
+       const d=s.doorTime,k=smooth((d-.277)/.823);
+       const dx=cx-.214*u,dy=y-.739*u;
+       ctx.save();ctx.beginPath();ctx.ellipse(cx,dy,.214*u,.269*u,0,0,TAU);ctx.clip();
+       ctx.drawImage(img.kobel,cx-.222*u,dy-.298*u,.444*u,.66*u);
+       ctx.fillStyle='#ffae3e49';ctx.fillRect(dx,dy-.31*u,.44*u,.66*u);
+       ctx.translate(dx,dy);ctx.scale(cos(k*1.48),1);ctx.translate(-dx,-dy);
+       stamp(img.wohneiche,cx,y,u,u*1.5);ctx.restore();
+       const h=smooth((d-.1)/1.16),feet=y-u*(.168+.31*h+.09*sin(h*PI*2)**2);
+       shadow(cx,feet,.43*u,.071*u,.79);
+       animal(cx,feet,.223*u,0,1,true,false,'den',h*3,1,PI*(1-smooth(d/.25)))
+     }else{
+       shadow(cx,y-.168*u,.42*u,.071*u,.95);
+       turntable(s,cx,y-.168*u,.219*u,.25)
+     }
      pollen(s.time);ctx.fillStyle=shade;ctx.fillRect(0,0,W,H);return
    }
    const aspect=W/H,v=hearthView(aspect);
@@ -1993,10 +2044,14 @@ export const Scene=(()=>{
      shelfPiece(item,W*x,H*y,side);
      if(!s.nap)offer(item,W*x,H*y-side*.29,side*.4,side*.4,1.4)
    }
-   const cx=v.px*W,y=v.rug*H,u=H/v.span;
+   const mark=roomMark(s);
+   const cx=(v.px+mark.x)*W,y=(v.rug-mark.z-mark.nap*.037)*H,u=H/v.span*(1-mark.z*.87);
    if(!s.nap)offer({kind:'sammy'},cx,y-u*.543,.44*u,.57*u,.67);
    shadow(cx-.051*u,y,1.1*u,.186*u,.93);
-   if(s.groom&&GROOM-s.groom>.16)wildPose(s,cx,y,u/96,0);
+   if(s.drive>.058&&!s.nap){
+     const old=s.rest;s.rest=0;
+     animal(cx,y,u,0,1,true,false,'walk',s.gait,1,PI-s.roomYaw);s.rest=old
+   }else if(s.groom&&GROOM-s.groom>.16)wildPose(s,cx,y,u/96,0);
    else{
      const phase=s.time%6.21;
      const id=s.sleep>.006?6+Math.ceil(s.sleep*5):reduce?0:phase>4.22&&phase<4.337?6:Math.round(2.5+2.5*sin(s.time*1.22));
@@ -2007,11 +2062,12 @@ export const Scene=(()=>{
    ctx.fillStyle='rgba(16,14,32,'+s.veil*.81+')';ctx.fillRect(0,0,W,H);
    const ax=W*(v.left+.676*v.width),ay=H*(v.top+.213*v.height);
    stamp(flare,ax,ay+.18*W,.36*W,.36*W,.15+.04*sin(s.time*1.74)+s.veil*.51);
-   pollen(s.time)
+   pollen(s.time);roomLife(ctx,s,W,H)
  }
  function draw(s,time){
    if(!s){ctx.clearRect(0,0,W,H);if(glow)pollen(time);return}
    if(s.mode==='roof')s={...s,mode:'walk',den:null,h:Math.max(0,s.vault?.roof?s.h:2.44+s.h)};
+   if(!s.photo&&s.lensZoom&&!s.homeRun)s={...s,camera:clamp((s.camera||0)+s.lensZoom*.68,-.31,.68)};
    world=s;hit.length=0;
    if(s.groom&&GROOM-s.groom<=.16)gesturePage(s);
    if(s.mode==='nest'){nest(s);return}
@@ -2021,7 +2077,10 @@ export const Scene=(()=>{
      previous=surface(W,H);previous.getContext('2d').drawImage(canvas,0,0)
    }
    lastZone=zone;
-   if(s.homeRun)courtyard(s);else if(high(s)||s.transit?.kind==='bough')canopy(s);else if(s.mode==='drop')descent(s);else if(inDen(s))tunnel(s);else if(s.mode==='water')sideStream(s);else walk(s);
+   if(s.photo&&!s.homeRun)orbitGrove(s,ctx,W,H,img,spr,{animal,stamp,shadow,cover,cling});
+   else if(s.region)hike(s,ctx,W,H,img,spr,{animal,stamp,twinkle,shadow,offer});
+   else if(s.ascent)climbOak(s);
+   else if(s.homeRun)courtyard(s);else if(high(s)||s.transit?.kind==='bough')canopy(s);else if(s.mode==='drop')descent(s);else if(inDen(s))tunnel(s);else if(s.mode==='water')sideStream(s);else walk(s);
    if(!inDen(s)){
      ctx.globalAlpha=1-.86*(s.sky?.rain||0);ctx.fillStyle=sun;ctx.fillRect(0,0,W,H);
      ctx.globalAlpha=1;
@@ -2039,7 +2098,7 @@ export const Scene=(()=>{
      ctx.globalAlpha=smooth(s.blend/.43);ctx.drawImage(previous,0,0,W,H);ctx.globalAlpha=1
    }else previous=null;
    if(!inDen(s)&&s.sky){
-     const {rain,fog,dusk}=s.sky;
+     const {rain,fog,dusk}=s.region?.id===3?{...s.sky,rain:0}:s.sky;
      if(rain||fog||dusk){
        ctx.fillStyle=rain?'rgba(26,64,78,'+rain*.28+')':fog?'rgba(229,234,225,'+fog*.15+')':'rgba(126,55,42,'+dusk*.25+')';
        ctx.fillRect(0,0,W,H);
@@ -2053,6 +2112,7 @@ export const Scene=(()=>{
        }
      }
    }
+   atmosphere(ctx,s,W,H);
    map.radar(s)
  }
  let previous=null,lastZone='';

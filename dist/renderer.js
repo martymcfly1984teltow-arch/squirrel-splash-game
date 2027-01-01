@@ -1,3 +1,4 @@
+import {growRegion,skyDome} from './groves.js';
 import {vertex,fragment,samplers} from './light.js';
 import {STRIDE,packStatic} from './static-mesh.js';
 import {forest} from './forest.js';
@@ -18,7 +19,7 @@ export function renderer(gl,images){
  if(!gl.getProgramParameter(program,gl.LINK_STATUS))throw Error(gl.getProgramInfoLog(program));
  gl.useProgram(program);
  const loc=name=>gl.getUniformLocation(program,name);
- const uniforms=Object.fromEntries(['vp','eye','hero','shadow','gate','grotto','time','twig','skyState','damp','bodyScale','portrait'].map(name=>[name,loc(name)]));
+ const uniforms=Object.fromEntries(['vp','eye','hero','shadow','gate','grotto','time','twig','skyState','damp','bodyScale','portrait','landscape'].map(name=>[name,loc(name)]));
  const joints=loc('joints[0]');
  images.forEach((image,i)=>{
    const target=gl.TEXTURE_2D;
@@ -62,7 +63,8 @@ export function renderer(gl,images){
    gl.bindVertexArray(buf.vao);gl.drawElements(gl.TRIANGLES,buf.count,buf.type,0)
  }
  const chunks=[],nearby=[],actors=buffer();
- let cabin,key;
+ let cabin,key,activeRegion,dome;
+ const parts=[];
  forest(({m,...section})=>{
    const buf=buffer(true);upload(buf,m,gl.STATIC_DRAW);chunks.push({...section,buf,depth:0})
  });
@@ -81,7 +83,26 @@ export function renderer(gl,images){
    gl.uniform1f(uniforms.bodyScale,frame.joints?frame.body.scale:0);
    gl.uniform1f(uniforms.damp,pet?.damp||0);
    gl.uniform3fv(uniforms.portrait,[0,0,0]);
+   const r=frame.region;
+   gl.uniform4fv(uniforms.landscape,r?[r.id,Math.min(.73,.86*gl.drawingBufferWidth/gl.drawingBufferHeight),
+     .116*Math.sin(pet.z*.14+(pet.photo?.yaw||0)+pet.orbit.pan),0]:[-1,0,0,0]);
    upload(actors,m,gl.STREAM_DRAW);draw(actors);
+   if(r){
+     if(!dome){
+       dome=buffer();const board=new Mesh(8);skyDome(board);upload(dome,board,gl.STATIC_DRAW)
+     }
+     if(activeRegion!==r){
+       let index=0;
+       growRegion(r,(mesh,start,end)=>{
+         const part=parts[index]??={buf:buffer(true)};
+         part.start=start;part.end=end;upload(part.buf,mesh,gl.STATIC_DRAW);index++
+       });
+       for(;index<parts.length;index++)parts[index].end=-100;
+       activeRegion=r
+     }
+     for(const part of parts)if(part.start<pet.z+22&&part.end>pet.z-22)draw(part.buf);
+     draw(dome);return
+   }
    if(frame.room){
      const id=[frame.hearth,pet.album.items,pet.album.gold,pet.album.pantry,pet.found.length,pet.status].join('/');
      if(key!==id){

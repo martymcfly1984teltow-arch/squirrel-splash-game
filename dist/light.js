@@ -1,7 +1,7 @@
 import {interior} from './hearth.js';
 // WebGL 2, all textures are local. UV origin is at the top of the file.
 export const textures=['./assets/trail.webp','bark.webp','props.webp','./assets/trees.webp',
- 'treasures.webp','canopy.webp','./assets/forest.webp','brook.webp','./assets/sammy.jpeg',interior];
+ 'treasures.webp','canopy.webp','./assets/forest.webp','brook.webp','./assets/sammy.jpeg',interior,'./assets/reviere.webp','./assets/waldrand.webp'];
 export const vertex=`#version 300 es
 precision highp float;
 layout(location=0) in vec3 position;
@@ -17,7 +17,7 @@ out vec2 uv;
 flat out int kind;
 void main(){
  P=position;N=normal;C=color;uv=uvType.xy;kind=int(uvType.z+.5);
- if(kind==37){gl_Position=vec4(position.xy,.9999,1.);return;}
+ if(kind==37||kind==38){gl_Position=vec4(position.xy,.9999,1.);return;}
  if(kind==9)P+=eye;
  // The leaves outside the round window pivot at their stems. Parallax
  // comes from the actual branches between the sill and the panorama.
@@ -68,7 +68,8 @@ precision highp int;
 in vec3 P,N,C;
 in vec2 uv;
 flat in int kind;
-uniform sampler2D dirt,bark,leaves,plants,litter,horizon,forest,brook,sammyMap,hearth;
+uniform sampler2D dirt,bark,leaves,plants,litter,horizon,forest,brook,sammyMap,hearth,panorama,edges;
+uniform vec4 landscape;
 uniform vec3 eye,hero;
 uniform vec4 shadow,gate,twig,skyState;
 uniform vec3 joints[9];
@@ -152,6 +153,17 @@ vec3 portraitRoom(vec3 base){
  return mix(base,bg,smoothstep(.12,.98,portrait.z));
 }
 void main(){
+ if(kind==38){
+   vec2 tile=vec2(mod(landscape.x,2.),floor(landscape.x*.5));
+   vec2 point=vec2(.5+landscape.z,.447)+vec2(landscape.y,.84)*(uv-.5);
+   vec2 sampleAt=.5*(tile+clamp(point,.007,.993));
+   vec3 distant=texture(panorama,sampleAt).rgb;
+   if(landscape.x==1.){
+     float curtain=exp(-280.*pow(abs(point.x-.487),2.))*smoothstep(.15,.21,point.y)*(1.-smoothstep(.5,.63,point.y));
+     distant+=curtain*.142*noise(point*vec2(174.,35.)-vec2(0.,6.*time));
+   }
+   outColor=vec4(distant*mix(vec3(1.),vec3(.69,.78,.85),skyState.x*.7),1.);return;
+ }
  if(kind==37){
    vec3 room=texture(hearth,uv).rgb;
    vec2 glow=(uv-vec2(.676,.213))*vec2(1.,1.78);
@@ -173,6 +185,36 @@ void main(){
  float rain=skyState.x,fog=skyState.y,dusk=skyState.z;
  bool home=skyState.w<0.;
  if(portrait.z>=.984){outColor=vec4(portraitRoom(vec3(0.)),1.);return;}
+ if(landscape.x>=0.&&dist>21.5)discard;
+ if(landscape.x>=0.&&(kind<12||kind>18)&&kind!=34&&kind!=35&&kind!=36){
+   vec3 ray=normalize(hero-eye);
+   if(dot(P-hero,ray)<-.08&&P.y>shadow.y+.13&&length(cross(P-eye,ray))<.99)discard;
+ }
+ if(kind==39||kind==40){
+   float powder=noise(P.xz*1.35)+.25*noise(P.xz*46.);
+   vec3 snow=C*(.71+.21*powder+.12*abs(n.y));
+   float shadeFoot=1.-smoothstep(.13,.72,distance(P.xz,shadow.xz));
+   if(kind==40){
+     float scratch=noise(P.xz*vec2(3.21,17.14));
+     snow=mix(vec3(.32,.54,.73),texture(panorama,vec2(.75,.68)+v.xz*.16).rgb,.29)+.163*scratch;
+   }
+   outColor=vec4(snow*(1.-.56*shadow.w*shadeFoot),1.);return;
+ }
+ if(kind==41){
+   float mist=noise(vec2(uv.x*38.,uv.y*4.+time*3.1));
+   float fall=noise(vec2(uv.x*59.,uv.y*12.+time*7.7));
+   if(abs(uv.x-.5)>.33+.15*mist)discard;
+   outColor=vec4(mix(vec3(.22,.46,.56),vec3(.9,1.,1.),.61*mist+.47*fall+.23*pow(1.-uv.y,8.)),1.);return;
+ }
+ if(kind==43){
+   vec4 specimen=texture(edges,uv);
+   if(specimen.a<.45||dist<1.46)discard;
+   outColor=vec4(specimen.rgb*C,1.);return;
+ }
+ if(kind==42){
+   float fleck=noise(37.*P.xz);
+   outColor=vec4(C*(.72+.21*fleck+.38*max(0.,dot(n,sun)))+pow(max(0.,dot(reflect(-v,n),sun)),22.)*.28,1.);return;
+ }
  if(kind==29){
    float glow=(.921+.046*sin(2.77*time)+.018*sin(7.13*time))*(home?.921+.079*max(0.,dot(n,v)):1.);
    if(home)glow*=1.-.53*clamp(-skyState.w-1.,0.,1.);
@@ -192,7 +234,9 @@ void main(){
  }
  bool hide=kind==34||kind==35||kind==36;
  bool animal=(kind>=12&&kind<=18&&kind!=16)||hide;
- if(!home&&!animal && kind!=14 && kind!=20&&kind!=28){
+ // The valley bridges and high branches carry the player. Reserve the
+ // forest obstruction test for the original course and the home oak.
+ if(landscape.x<0.&&!home&&!animal && kind!=14 && kind!=20&&kind!=28){
    if(gate.w<0.&&dist<2.77&&kind!=1&&kind!=16)discard;
    vec3 line=hero-eye;
    float along=dot(P-hero,normalize(line));
@@ -243,7 +287,7 @@ void main(){
      if(k<1.&&hash(floor(gl_FragCoord.xy))>smoothstep(.55,1.,k))discard;
    }
  }
- float inside=tunnel(P);
+ float inside=landscape.x>=0.?0.:tunnel(P);
  float lambert=max(0.,dot(n,sun));
  vec3 albedo=C;
  float rough=.0;
@@ -261,7 +305,7 @@ void main(){
        albedo=mix(albedo,earth*vec3(.82,.96,.72),verge);
      }
    }
-   if(kind==3)albedo*=1.83;
+   if(kind==3)albedo*=landscape.x==2.?1.08:1.83;
    rough=.18;
  }else if(kind==2||kind==10||kind==11||kind==23||kind==26||kind==33){
    vec3 b=texture(bark,uv).rgb;
@@ -485,6 +529,10 @@ void main(){
    lighting*=.87+.185*sunspot+.068*smoothstep(2.,11.,P.y);
  if(kind==5||kind==21||kind==25||kind==30)
    lighting+=vec3(.32,.36,.15)*key*(.26+.74*pow(max(0.,dot(-v,sun)),2.));
+ if(landscape.x>=0.&&(kind==1||kind==3||kind==10||kind==26)){
+   float shadeFoot=1.-smoothstep(.07,.67,distance(P.xz,shadow.xz));
+   lighting*=1.-.56*shadow.w*shadeFoot;
+ }
  lighting*=1.-inside*.35;
  lighting+=mix(vec3(.23,.097,.022),vec3(.048,.08,.105),grotto)*inside*(.55+.45*sin(P.y*.9+P.z));
  float rim=pow(max(0.,1.-abs(dot(n,v))),2.8);
@@ -671,4 +719,4 @@ void main(){
  if(kind==14)result=albedo;
  outColor=vec4(result,1.);
 }`;
-export const samplers=['dirt','bark','leaves','plants','litter','horizon','forest','brook','sammyMap','hearth'];
+export const samplers=['dirt','bark','leaves','plants','litter','horizon','forest','brook','sammyMap','hearth','panorama','edges'];

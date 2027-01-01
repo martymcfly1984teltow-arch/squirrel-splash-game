@@ -1,3 +1,4 @@
+import {movingGrove} from './groves.js';
 import * as T from './trail.js';
 import {MAT as M,add,sub,times,mix,U,unit,cross,random,TAU,distance} from './mesh.js';
 import {doorPanel} from './homestead.js';
@@ -106,6 +107,7 @@ export function moving(m,s,frame,detail=true,effects=[]){
    else animal();
    return pick
  }
+ if(frame.region){animal();movingGrove(m,s);return pick}
  if(distance(p,homeTree.door)<18)doorPanel(m,homeTree,0);
  const hands=animal();
  if(s.homeRun)return pick;

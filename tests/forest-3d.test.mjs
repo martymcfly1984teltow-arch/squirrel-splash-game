@@ -158,12 +158,12 @@ test('The WebGL adapter binds the forest and hearth textures and draws indexed 3
  },{get:(o,k)=>o[k]??(()=>true)});
  const render=renderer(gl,textures),s=T.create(),f=camera(s,.5),m=new Mesh();
  moving(m,s,f);render(f,m);
- assert.ok(depth);assert.equal(images,10);assert.ok(draws>4)
+ assert.ok(depth);assert.equal(images,textures.length);assert.ok(textures.includes('./assets/reviere.webp'));assert.ok(draws>4)
 });
 
 test('The actual level entry mounts the WebGL canvas behind the touch surface and loads only local 3D textures',async t=>{
  const requests=[],glCalls=[],rendered=[],handlers={};
- const ctx=new Proxy({createRadialGradient:()=>({addColorStop(){}}),fillText:text=>rendered.push(text)},
+ const ctx=new Proxy({createLinearGradient:()=>({addColorStop(){}}),createRadialGradient:()=>({addColorStop(){}}),fillText:text=>rendered.push(text)},
    {get:(o,k)=>o[k]??silent});
  const gl=new Proxy({drawElements:(...args)=>glCalls.push(args)},{get:(o,k)=>o[k]??(()=>true)});
  const layers=[];

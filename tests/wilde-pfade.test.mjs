@@ -7,6 +7,8 @@ import * as Backup from '../dist/backup.js';
 import * as Controls from '../dist/controls.js';
 import * as Lens from '../dist/bough.js';
 import * as Glade from '../dist/glade.js';
+import * as Habitat from '../dist/habitat.js';
+import * as Walks from '../dist/paths-canvas.js';
 import * as Trail from '../dist/trail.js';
 import {createForestProgress} from '../dist/progress.js';
 
@@ -37,7 +39,7 @@ test('All 384 locomotion poses and 22 sequences of 32 frames fit in their textur
 
 test('Only Level 0 remains. Existing saves are isolated',async()=>{
  const html=await file('index.html');
- assert.match(html,/<title>Sammy Waldlauf V10<\/title>/);
+ assert.match(html,/<title>Sammy Waldlauf V11<\/title>/);
  assert.doesNotMatch(html,/level[123]|id="(?:pace|duck|skills|groom|toMap)"|\.\.\//);
  for(const id of ['drop','leap','branch','power','model'])assert.match(html,new RegExp('id="'+id+'"'));
  for(const name of ['cover.webp','props.webp','woodland.webp','dens.webp','sammy.js','water.wav','canopy.webp','brook.webp','bark.webp','cascade.webp']){
@@ -120,10 +122,15 @@ test('Walk into either end in stride, return to the entrance, duck or reload ins
  }
 });
 
-test('Each fallen limb stops running, can be vaulted in both directions and yields one airborne acorn',()=>{
+test('The low limb is automatic, taller logs need a jump and yield one airborne acorn',()=>{
  for(const h of Trail.hurdles)for(const dir of [1,-1])for(const duration of [0,.9]){
    const {s,run,events}=trial({...at(h.z-1.54*dir,h.x,h.side),yaw:dir>0?0:Math.PI});
-   run(1,0,dir);assert.ok(Math.abs(s.z-h.z)>.57);assert.equal(s.found.length,0);
+   run(1,0,dir);
+   if(h.h<.5){
+     assert.ok((s.z-h.z)*dir>.59);assert.equal(events.filter(e=>e==='high').length,1);assert.ok(events.includes('hop'));
+     assert.equal(s.bound,null);assert.equal(s.h,0);continue
+   }
+   assert.ok(Math.abs(s.z-h.z)>.57);assert.equal(s.found.length,0);
    assert.ok(Trail.prepare(s));run(duration,0,dir);
    const b=Trail.plan(s);assert.ok((b.toZ-h.z)*dir>.59,'reach across '+h.id+' '+JSON.stringify(b));
    Trail.release(s,k=>events.push(k));run(1.2);
@@ -451,6 +458,10 @@ test('Controller responds to the new gestures and keys, cancels held jumps and c
  b.el('leaveNest').onclick();b.frames(3);assert.equal(b.s.z,18);
  b.press('KeyH');b.press('KeyH',false);b.frames(3);assert.equal(b.s.mode,'nest');
  b.press('KeyH');b.press('KeyH',false);b.frames(3);assert.equal(b.s.z,18);
+ const way=await boot({link:'#wegweiser',reduced:false});
+ assert.match(way.el('copy').innerHTML,/Winterwald/);
+ way.el('copy').onclick({target:{closest:q=>q==='[data-trip]'?{dataset:{trip:'3'}}:null}});
+ way.frames(3);assert.equal(way.s.region.name,'Winterwald');
  const direct=await boot({link:'#zuhause',reduced:false});
  assert.ok(direct.s.outside&&direct.s.entering);direct.frames(114);
  assert.equal(direct.s.mode,'nest');assert.ok(!direct.s.outside);assert.equal(direct.s.fade,0);
@@ -482,6 +493,23 @@ test('Controller responds to the new gestures and keys, cancels held jumps and c
  assert.equal(visit.s,original);assert.ok(!Trail.load(mem).homeWalk);
  visit.touch('drop',15,30);visit.lift('drop');visit.frames(2);
  assert.equal(visit.s.homeRun,original);
+ visit.el('waypost').onclick();visit.frames(3);
+ assert.match(visit.el('copy').innerHTML,/Wasserfalltal/);
+ const route=id=>visit.el('copy').onclick({target:{closest:query=>query==='[data-trip]'?{dataset:{trip:id}}:null}});
+ route('1');visit.frames(5);assert.equal(visit.s.region.id,1);
+ visit.press('KeyW');visit.frames(146);visit.press('KeyW',false);visit.frames(9);
+ assert.ok(visit.s.z>5);
+ visit.press('KeyB');visit.frames(5);
+ const frozenTime=visit.s.time;
+ visit.touch('game',44,25);visit.el('game').onpointermove({pointerId:1,clientX:104,clientY:7});visit.lift('game');
+ visit.el('closer').onclick();visit.frames(72);
+ assert.ok(visit.s.photo.yaw!==0&&visit.s.lensZoom>0);assert.equal(visit.s.time,frozenTime);
+ visit.press('Escape');visit.frames(4);assert.ok(!visit.s.photo);assert.equal(visit.s.lensZoom,0);
+ visit.el('compass').onclick();visit.frames(4);route('tree');visit.frames(4);
+ visit.press('ArrowUp');visit.frames(344);visit.press('ArrowUp',false);visit.frames(2);
+ assert.equal(visit.s.alt,12);
+ visit.press('KeyE');visit.press('KeyE',false);visit.frames(3);
+ assert.ok(!visit.s.ascent&&visit.s.homeRun===original);
  visit.touch('act',20,10);visit.lift('act');visit.frames(2);
  assert.equal(visit.s,original);
  visit.press('KeyD');visit.frames(90);visit.press('KeyD',false);visit.frames(3);
@@ -564,7 +592,7 @@ test('Crown and lower branch touch targets track all portrait sizes, new poses u
  }
  const screen=canvas(),map=canvas();
  let resize;
- const env={...Trail,...Lens,...Glade,mapView,ordinary,more,base,extra,clip,closeSheets,closeFrames,turnSheets,turnFrames,nearFrames,hearthFrames,Image:Picture,matchMedia:()=>({matches:false}),
+ const env={...Trail,...Lens,...Glade,...Habitat,...Walks,mapView,ordinary,more,base,extra,clip,closeSheets,closeFrames,turnSheets,turnFrames,nearFrames,hearthFrames,Image:Picture,matchMedia:()=>({matches:false}),
    document:{getElementById:id=>id==='game'?screen:map,createElement:canvas},
    innerWidth:960,innerHeight:540,devicePixelRatio:1,addEventListener:(k,cb)=>{if(k==='resize')resize=cb}};
  runInNewContext(code,env);const scene=env.Scene;await scene.ready;

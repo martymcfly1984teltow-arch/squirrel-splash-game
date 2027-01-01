@@ -1,0 +1,92 @@
+import {hearthView} from './hearth.js';
+import {stock} from './seasons.js';
+const {sin,cos,min,max,PI}=Math;
+const tau=2*PI;
+function halo(c,x,y,r,color){
+ const g=c.createRadialGradient(x,y,0,x,y,r);g.addColorStop(0,color);g.addColorStop(1,'#ffb23200');
+ c.fillStyle=g;c.fillRect(x-r,y-r,2*r,2*r)
+}
+function ellipse(c,x,y,w,h,fill,rot=0){
+ c.fillStyle=fill;c.beginPath();c.ellipse(x,y,w,h,rot,0,tau);c.fill()
+}
+export function roomLife(c,s,w,h){
+ const v=hearthView(w/h),t=s.gentle?0:s.time;
+ c.save();
+ c.translate(w*v.left,h*v.top);c.scale(w*v.width/941,h*v.height/1672);
+ const rain=s.sky.rain,night=max(s.sky.night||0,s.veil);
+ // Weather is clipped to the opening, with muntins kept in front.
+ c.save();c.beginPath();c.ellipse(255,406,129,130,0,0,tau);c.clip();
+ c.fillStyle='rgba(16,31,77,'+(.82*night+.19*rain)+')';c.fillRect(100,250,316,320);
+ if(rain>.01){
+   c.lineWidth=2;c.strokeStyle='rgba(226,249,255,'+.56*rain+')';c.beginPath();
+   for(let j=0;j<46;j++){
+     const x=136+((j*91+26*t)%277),y=240+(j*77+430*t)%337;
+     c.moveTo(x,y);c.lineTo(x-3,y+19)
+   }
+   c.stroke()
+ }
+ if(night>.2)for(let j=0;j<29;j++)ellipse(c,112+(67*j)%281,273+(44*j)%267,1.8,1.8,'#fff7b2');
+ if(rain+night>.23){
+   c.strokeStyle='#49250799';c.lineWidth=11;c.beginPath();c.moveTo(244,250);c.lineTo(258,536);c.moveTo(110,399);c.lineTo(396,411);c.stroke()
+ }
+ c.restore();
+ if(night>0){
+   c.fillStyle='rgba(8,15,51,'+night*.29+')';c.fillRect(0,0,941,1672);
+   halo(c,645,350,386,'rgba(255,162,20,'+.53*night+')')
+ }
+ if(!s.nap)halo(c,260,438,340,'rgba(255,222,141,'+.137*(1-rain)*(1-night)+')');
+ // Each stored nut goes onto the two existing baskets. The visible pile
+ // rises in tiers; the counter keeps the exact number for larger harvests.
+ const nuts=min(48,stock(s));
+ for(let j=nuts-1;j>=0;j--){
+   const row=Math.floor(j/12),col=Math.floor(j/2)%6,right=j%2;
+   const x=(right?805:89)+(col-2.5)*(23-row*2)+6*sin(j*7);
+   const y=(right?899:1094)-row*18-14*sin(PI*col/5);
+   c.save();c.translate(x,y);c.rotate(.52*sin(3.43*j));
+   ellipse(c,0,3,18,22,'#251307ac');
+   const g=c.createLinearGradient(-18,0,16,0);
+   g.addColorStop(0,'#512407');g.addColorStop(.4,'#db8734');g.addColorStop(.74,'#a24e16');g.addColorStop(1,'#48200c');
+   ellipse(c,0,0,16,22,g);ellipse(c,0,-12,18,10,'#542c0d');
+   for(let i=0;i<8;i++)ellipse(c,(i%4-1.6)*7,-10-5*Math.floor(i/4),3.7,2.4,i%2?'#956137':'#ad7740',.32);
+   ellipse(c,-1,-21,2.5,6,'#855630',.44);c.restore()
+ }
+ c.restore()
+}
+export function atmosphere(c,s,w,h){
+ const t=s.gentle?0:s.time;
+ const night=s.sky.night||0,snow=s.region?.id===3,tunnel=s.secret&&s.z>=17&&s.z<27;
+ const u=h/830;
+ c.save();
+ if(!s.den&&!tunnel&&!snow&&s.sky.rain<.8){
+   c.save();c.translate(w*(.62+.12*cos(t*.27)),0);c.transform(1,0,-.46,1,0,0);
+   c.globalAlpha=(1-night)*(1-s.sky.rain)*.105;
+   for(let k=0;k<4;k++){
+     const x=(k*k*14-43)*u,g=c.createLinearGradient(x-19*u,0,x+28*u,0);
+     g.addColorStop(0,'#fff4c100');g.addColorStop(.47,'#ffeebc');g.addColorStop(1,'#fff5b900');
+     c.fillStyle=g;c.fillRect(x-19*u,0,47*u,h)
+   }
+   c.restore()
+ }
+ if(night||tunnel){
+   c.fillStyle='rgba(5,15,52,'+max(.56*night,tunnel?.23:0)+')';c.fillRect(0,0,w,h);
+   halo(c,w*.5,h*.59,.37*h,'rgba(254,182,89,'+night*.16+')')
+ }
+ if(snow&&!tunnel){
+   for(let k=0;k<97;k++){
+     const d=.5+(k%7)/8,x=(k*.311+.27+.063*sin(t*d+k)-.014*s.z)%1;
+     const y=(.719*k+t*.17*d)%1;
+     ellipse(c,((x+1)%1)*w,y*h,u*d*1.72,u*d*1.72,'#f9ffffc9')
+   }
+ }
+ const light=max(night,s.region?.id===0?.81:0,tunnel?.89:0);
+ if(light>.025){
+   for(let j=1;j<=27;j++){
+     const x=w*((3.87+j*.384+.076*sin(t+j)-.023*s.z)%1);
+     const y=h*(.12+(j*.486%1)*.68+.037*sin(j*3+t*.8));
+     const k=light*(.56+.43*sin(t*2.7+j*3));
+     halo(c,x,y,15*u,'rgba(214,255,41,'+.56*k+')');
+     ellipse(c,x,y,1.7*u,1.8*u,'rgba(255,255,156,'+k+')')
+   }
+ }
+ c.restore()
+}

@@ -2,6 +2,8 @@ import {renderingBudget} from './quality.js';
 import {Mesh,U,add} from './mesh.js';
 import {textures} from './light.js';
 import {moving} from './moving.js';
+import {atmosphere,roomLife} from './habitat.js';
+import {lensView} from './expedition.js';
 import {camera} from './follow.js';
 import {renderer} from './renderer.js';
 import {targets,hit,marks} from './targets.js';
@@ -69,16 +71,19 @@ function createScene(){
      frame=camera(s,w/h,frame,dt);frame.aspect=w/h
    }
    while(effects.length&&s.time-effects[0].time>=.82)effects.shift();
-   const nearby=moving(actors.clear(),s,frame,quality.fine,effects);
-   render(frame,actors,s);
+   const active=lensView(frame,s,w/h);
+   const nearby=moving(actors.clear(),s,active,quality.fine,effects);
+   render(active,actors,s);
+   if(s.photo){points=[];ctx.clearRect(0,0,w,h);atmosphere(ctx,s,w,h);return}
    if(frame.porch){points=[];ctx.clearRect(0,0,w,h);return}
    if(frame.room){
      ctx.clearRect(0,0,w,h);
+     if(frame.hearth)roomLife(ctx,s,w,h);
      points=targets(s,frame,w,h,nearby);
      return
    }
-   points=targets(s,frame,w,h,nearby);
-   marks(ctx,frame,w,h,points,s);map.radar(s)
+   points=targets(s,active,w,h,nearby);
+   marks(ctx,active,w,h,points,s);atmosphere(ctx,s,w,h);map.radar(s)
  }
  function burst(p,color){
    if(reduce||!frame)return;

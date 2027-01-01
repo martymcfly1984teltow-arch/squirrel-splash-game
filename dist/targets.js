@@ -39,7 +39,7 @@ export function targets(s,frame,w,h,nearby){
  if(s.mode==='digging'||s.mode==='swing'||s.transit||s.vault||s.bound)return list;
  if(s.homeRun){
    if(!s.charging){
-     if(abs(T.homeGap(s.z,T.HOME_GATE))<5.4)offer(threshold,{kind:'nest'},'Kobel',32,6);
+     if(!s.region&&!s.ascent&&abs(T.homeGap(s.z,T.HOME_GATE))<5.4)offer(threshold,{kind:'nest'},'Kobel',32,6);
      offerSammy(7)
    }
    return list
@@ -203,7 +203,7 @@ export function marks(ctx,frame,w,h,items,s){
    for(let j=1;j<=16;j++){
      const t=j/16;
      const z=b.z+(b.toZ-b.z)*t,x=b.x+(b.toX-b.x)*t,height=(b.rise||0)*t+4*b.lift*t*(1-t);
-     const p=s.homeRun?homeTrack(z,x,height+.043):track(z,x,s.side,height);
+     const p=s.region?T.groundAt(s.region,z,x,s.secret,height+.04):s.homeRun?homeTrack(z,x,height+.043):track(z,x,s.side,height);
      const q=project(frame,p,w,h);
      if(!q)continue;
      ctx.beginPath();

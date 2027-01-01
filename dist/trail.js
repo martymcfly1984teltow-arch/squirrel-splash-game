@@ -1,3 +1,5 @@
+import {regions,stepRegion,tripPlan,slippery,spanAt,gaps} from './districts.js';
+export * from './districts.js';
 import {field,archive,sky,trailLife,owns,curios,splash,tracking} from './seasons.js';
 import {react,repertoire,lowerPaws,RELEASE} from './reactions.js';
 import {LENGTH,LEGACY_LENGTH,OVER,UNDER,HALF_DECK,WATER,BANK,MERGE,LOG_START,LOG_END,spans,dens,station} from './course.js';
@@ -89,10 +91,10 @@ export function routePoint(z,side=0,lane=0){
 // system, never advancing the main quest or crossing the finish line.
 export const HOME_RADIUS=5,HOME_LENGTH=2*Math.PI*HOME_RADIUS,HOME_WIDTH=4.4,HOME_LIMIT=1.87;
 export const HOME_GATE=HOME_LENGTH-3.65;
-export const exits=[.205,.471,.708].map((turn,id)=>({id,z:turn*HOME_LENGTH,destination:null}));
+export const exits=[.156,.335,.527,.708].map((turn,id)=>({id,z:turn*HOME_LENGTH,destination:regions[id]}));
 export const wrapHome=z=>((z%HOME_LENGTH)+HOME_LENGTH)%HOME_LENGTH;
 export const homeGap=(z,target)=>wrapHome(z-target+HOME_LENGTH/2)-HOME_LENGTH/2;
-export const homeBranch=s=>exits.find(b=>Math.abs(homeGap(s.z,b.z))<1.6);
+export const homeBranch=s=>!s.region&&!s.ascent&&exits.find(b=>Math.abs(homeGap(s.z,b.z))<1.6);
 export const homeJunction=s=>!s.homeRun&&s.mode==='walk'&&!s.bound&&!s.h&&!s.charging&&!s.intent&&
  (s.z<.5||s.z>LENGTH-3.3);
 export const homeCentre=routePoint(0,0,HOME_RADIUS+2.18);
@@ -111,6 +113,21 @@ export function aroundHome(run,atDoor=true){
    album:run.album,sky:run.sky,hammer:run.hammer,found:run.found,visited:run.visited,round:run.round,
    paceId:run.paceId,camera:run.camera,gentle:run.gentle,repertoire:run.repertoire,
    yaw:facing<0?Math.PI:0,reverse:+(facing<0),dz:facing,homeDistance:0})
+}
+export function journey(run,id){
+ if(!Number.isInteger(id)||!regions[id])return run;
+ const trip=aroundHome(backToRun(run));
+ trip.region=regions[id];trip.z=0;trip.x=0;trip.secret=false;
+ return trip
+}
+export function courtyard(s){
+ const circle=aroundHome(backToRun(s));
+ circle.z=s.region?exits[s.region.id].z:HOME_GATE;
+ return circle
+}
+export function oakClimb(run){
+ const s=courtyard(run);s.ascent=true;s.alt=.24;s.rise=0;
+ return s
 }
 export function backToRun(s){
  const run=s.homeRun;
@@ -295,6 +312,8 @@ export function near(s){
    trees.find(o=>onPath(s,o)&&dist(o,s)<1.46)||null
 }
 export function place(s){
+ if(s.region)return s.secret&&s.z>16&&s.z<28?'Versteckte Höhle':s.region.name;
+ if(s.ascent)return s.alt===12?'Aussichtspunkt':'Alte Eiche · '+Math.floor(s.alt)+' m';
  if(s.homeRun)return Math.abs(homeGap(s.z,HOME_GATE))<1.68?'Vor dem Kobel':'Eichenrunde';
  if(s.mode==='drop')return s.transit.t<1?'Im Sprung':'Gelandet';
  if(s.mode==='link')return 'Waldsteg';
@@ -411,6 +430,9 @@ export function climbDistance(gait,metres){
  return (u-gait)*direction*GRIP_STRIDE
 }
 export function footing(s){
+ if(s.ascent||s.region?.id===2)return 'bark';
+ if(s.region?.id===1)return spanAt(s.z)?'wood':'mud';
+ if(s.region?.id===3)return 'mud';
  if(s.mode==='water')return s.z-WATER>=LOG_END-.0001?'stone':'wood';
  if(inDen(s))return s.den.id===1?'cave':'wood';
  if(high(s))return 'bark';
@@ -440,6 +462,19 @@ function createBase(){
    vx:0,vz:0,yaw:0,spin:0,reverse:0,drive:0,rest:1,gait:.5,steer:0}
 }
 export function create(save=null){
+ if(save?.outing){
+   const {outing:p,...main}=save,run=create(main);
+   if(p.oak===true&&Number.isFinite(p.alt)){
+     const s=oakClimb(run);s.alt=clamp(p.alt,.24,12);return s
+   }
+   if(!Number.isInteger(p.id)||!regions[p.id]||!Number.isFinite(p.z)||!Number.isFinite(p.x))return run;
+   const s=journey(run,p.id);
+   s.z=clamp(p.z,0,s.region.length);s.x=clamp(p.x,-1.7,1.7);
+   if(p.id===2)for(const [a,b] of gaps)if(s.z>a&&s.z<b)s.z=a;
+   s.secret=p.secret===true&&s.z>=8.9&&s.z<=35.1;
+   s.yaw=Number.isFinite(p.yaw)?p.yaw:0;s.dx=Math.sin(s.yaw);s.dz=Math.cos(s.yaw);s.reverse=+(s.dz<-.2);
+   return s
+ }
  if(save?.homeWalk){
    const {homeWalk:p,...main}=save,run=create(main);
    if(!Number.isFinite(p.z)||p.z<0||p.z>=HOME_LENGTH||!Number.isFinite(p.x)||Math.abs(p.x)>HOME_LIMIT)return run;
@@ -504,6 +539,8 @@ export function create(save=null){
  return s
 }
 export function snapshot(s){
+ if(s.region||s.ascent)return {...snapshot(s.homeRun),album:{...s.album},paceId:s.paceId,
+   outing:s.ascent?{oak:true,alt:s.alt}:{id:s.region.id,z:s.bound?.toZ??s.z,x:s.bound?.toX??s.x,secret:s.secret,yaw:s.yaw}};
  if(s.homeRun)return {...snapshot(s.homeRun),album:{...s.album},paceId:s.paceId,
    homeWalk:{z:s.z,x:s.x,yaw:s.yaw,distance:s.homeDistance}};
  const album={...s.album};
@@ -606,6 +643,7 @@ function startGroom(s,emit){
 }
 export function cancelCharge(s){s.charging=false;s.charge=0;s.takeoff=0}
 export function prepare(s){
+ if(s.ascent)return false;
  if(s.mode!=='walk'||s.h||s.bound||s.wait||s.charging||s.status!=='play')return false;
  s.intent=null;s.takeoff=s.speed;s.groom=0;s.duck=false;s.align=null;
  s.charging=true;s.charge=0;s.vz=s.vx=s.speed=0;
@@ -659,6 +697,7 @@ export function plan(s){
  const length=Math.hypot(s.dx,s.dz)||1,ux=s.dx/length,uz=s.dz/length;
  let range=.85+1.58*run+(2.49-.55*run)*pressure;
  let lift=.32+.32*run+.68*pressure;
+ if(s.region)return tripPlan(s,ux,uz,range,lift,pressure);
  if(s.homeRun){
    if(ux)range=Math.min(range,Math.max(0,(Math.sign(ux)*HOME_LIMIT-s.x)/ux));
    const toX=clamp(s.x+ux*range,-HOME_LIMIT,HOME_LIMIT);
@@ -843,6 +882,11 @@ function coverGates(s,ox,oz,emit){
    if(!onPath(s,h)||Math.abs(s.x-h.x)>=1.02||Math.abs(s.z-h.z)>=.59)continue;
    if(s.h>h.h-.06)collect(s,finds.find(o=>o.hurdle===h.id),emit);
    if(s.bound)continue;
+   if(h.h<.5&&Math.abs(s.z-oz)>.0005&&!s.duck){
+     const dir=Math.sign(s.z-oz),toZ=h.z+dir*.82;
+     s.bound={x:s.x,z:s.z,toX:s.x,toZ,t:0,range:Math.abs(toZ-s.z),lift:h.h+.31,duration:.52,auto:true};
+     emit('hop');return true
+   }
    if(Math.abs(oz-h.z)>=.5899)s.z=h.z+.59*Math.sign(oz-h.z);
    else s.x=h.x+1.02*Math.sign(ox-h.x||-1)
  }
@@ -1212,6 +1256,14 @@ function move(s,dt,i,emit){
  s.overlook=s.mode==='roof'?1:Math.max(0,(s.overlook||0)-dt*.62);
  s.impact=Math.max(0,s.impact-dt);s.plant=Math.max(0,s.plant-dt);s.wait=Math.max(0,s.wait-dt);s.blend=Math.max(0,s.blend-dt);
  if(s.transit){transit(s,dt,emit);return}
+ if(s.ascent){
+   const start=s.alt;
+   s.alt=clamp(s.alt+clamp(i.z,-1,1)*dt*(i.sprint?3.62:2.38),.24,12);
+   s.rise=clamp((s.alt-start)/dt,-1,1);
+   s.speed=Math.abs(s.alt-start)/dt;s.walk+=s.speed*dt;s.groom=0;
+   if(s.alt===12&&start<12)emit('lookout');
+   return
+ }
  i=approach(s,i,dt,emit);
  const stalk=i.analog&&s.mode==='walk'&&!s.intent&&!s.charging&&!s.h&&!s.bound&&Math.hypot(i.x,i.z)>.105?
    .64*smooth((.51-Math.hypot(i.x,i.z))/.21):0;
@@ -1271,7 +1323,7 @@ function move(s,dt,i,emit){
  const v=Math.min(1,len)*swivel*pace/Math.max(1,Math.hypot(ax,az,az*bend));
  // Ease into full speed. Keep a short stopping distance for a precise
  // approach to a cache or the lip of a log.
- const acceleration=ax||az?lerpPace(v,forward):34;
+ const acceleration=slippery(s)?(ax||az?3.67:2.4):ax||az?lerpPace(v,forward):34;
  const ease=1-Math.exp(-dt*acceleration);
  s.vx=mix(s.vx,ax*v,ease);s.vz=mix(s.vz,az*v,ease);
  if(Math.abs(s.vx)<.02)s.vx=0;if(Math.abs(s.vz)<.02)s.vz=0;
@@ -1289,6 +1341,8 @@ function move(s,dt,i,emit){
      enter(s,b.opening,emit,b);return
    }
    if(b.oak&&b.t===1){grabBark(s,b.oak,b.rise,emit);return}
+ }else if(s.region){
+   s.x+=s.vx*dt;s.z=clamp(s.z+s.vz*dt,0,s.region.length)
  }else if(s.homeRun){
    s.x=clamp(s.x+s.vx*dt,-HOME_LIMIT,HOME_LIMIT);
    s.z+=s.vz*dt*HOME_RADIUS/(HOME_RADIUS-(oldX+s.x)/2)
@@ -1300,6 +1354,7 @@ function move(s,dt,i,emit){
  if(s.bound?.t===1){
    s.h=s.vy=0;s.plant=.16;s.gait=.32;s.crouch=Math.max(s.crouch,.78);s.bound=null;emit('land')
  }
+ if(s.region){stepRegion(s,prev,oldX,dt,emit);return}
  if(s.homeRun){
    const dz=homeGap(s.z,prev);
    s.z=wrapHome(s.z);
@@ -1396,7 +1451,7 @@ export function step(s,dt,i,emit){
  // Lean the upper body into the turn while the pads stay planted. A
  // critically damped response suppresses the kick of a rapid reversal.
  const aimLean=s.mode==='walk'&&!s.bound&&!s.charging?
-   clamp((s.spin+(s.homeRun?s.vz/(HOME_RADIUS-s.x):0))*s.speed*.06,-1,1):0;
+   clamp((s.spin+(s.homeRun&&!s.region?s.vz/(HOME_RADIUS-s.x):0))*s.speed*.06,-1,1):0;
  s.bankRate+=((aimLean-s.bank)*277-32*s.bankRate)*dt;
  s.bank=clamp(s.bank+s.bankRate*dt,-1,1);
  const coil=s.charging?.51+.42*smooth(s.charge/CHARGE):0;
@@ -1437,7 +1492,7 @@ export function step(s,dt,i,emit){
  s.creep=clamp(s.creep+(slow?1:-1)*dt*9.5,0,1);
  const sprint=striding&&s.speed>3.32&&!s.bound&&!s.duck;
  s.rapid=clamp(s.rapid+(sprint?1:-1)*dt*8,0,1);
- const advance=dist/(high(s)?GRIP_STRIDE:strideLength(Math.max(s.crouch,s.creep),s.rapid));
+ const advance=dist/(high(s)||s.ascent?GRIP_STRIDE:strideLength(Math.max(s.crouch,s.creep),s.rapid));
  s.gait=(s.gait+advance)%1;
  contacts(s,advance);
  const back=s.mode==='digging'?s.reverse>.5:high(s)?false:s.mode==='water'?s.waterDir<0:s.dz<-.23?true:s.dz>.23?false:s.reverse>.5;

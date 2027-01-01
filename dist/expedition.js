@@ -1,0 +1,66 @@
+import {matrix} from './camera-math.js';
+import {U,add,sub,cross,distance,unit,mix,times} from './mesh.js';
+import {groundAt} from './districts.js';
+const {sin,cos,min,max,PI}=Math;
+const clip=(v,l=0,h=1)=>max(l,min(h,v));
+const ease=t=>(t=clip(t),t*t*(3-2*t));
+const blend=(a,b,f)=>a+(b-a)*f;
+function setup(s,aspect,body,eye,focus,fov,shadow){
+ const {rain,fog,dusk,wind}=s.sky;
+ return {vp:matrix(eye,focus,fov,aspect),eye,focus,fov,body,shadow,twig:body.twig,time:s.time,
+   hero:add(body.origin,body.y,.334),sky:[s.region?.id===3?0:rain,fog*.32,dusk,wind],gate:[80,-80,80,0]}
+}
+export function ridgeCamera(s,aspect){
+ const r=s.region,o=s.orbit;
+ const root=groundAt(r,s.z,s.x,s.secret,.027);
+ const lead=groundAt(r,s.z+.17,s.x,s.secret);
+ const behind=groundAt(r,s.z-.17,s.x,s.secret);
+ const grade=Math.atan2(lead[1]-behind[1],.34);
+ const az=Math.atan2(lead[0]-behind[0],.34);
+ const yaw=s.yaw+az,b=s.bound,t=b?.t??-1,air=ease(t*5)*ease((1-t)*5);
+ const origin=add(root,U,s.h),z=[sin(yaw),0,-cos(yaw)];
+ const body={origin,x:cross(z,U),y:U,z,tree:0,air,angle:grade*cos(s.yaw)*(1-air)+clip(s.vy*.08,-.43,.44)*air,
+   load:0,scale:1,arcTime:t,pivot:0,twig:[0,-50,0,0]};
+ const a=PI*ease(s.reverse)+az*.57+o.pan;
+ const direction=[sin(a),0,-cos(a)];
+ const depth=(4.24+.38*s.drive)*(1-(s.camera||0))*clip(.48/aspect,.88,1.27);
+ const eye=add(add(origin,direction,-depth),U,2.14+.26*s.drive+1.97*o.tilt-.46*s.h);
+ const focus=add(add(origin,direction,1.03),U,.58-.33*s.h+grade*.7*cos(s.yaw));
+ const frame=setup(s,aspect,body,eye,focus,56,[...root,1/(1+1.9*s.h)]);
+ frame.region=r;
+ return frame
+}
+// Chest and planted paws turn onto a broad lateral branch at the top.
+export const lookout=(tree,h)=>{
+ const stops=[[0,1.63],[1,1.45],[4.4,1.2],[5.86,1.03],[8.31,.26],[10.48,.33],[12,.24]];
+ const i=max(1,stops.findIndex(v=>v[0]>=h)),[a,x]=stops[i-1],[b,y]=stops[i];
+ return tree.at(blend(x,y,(h-a)/(b-a)),h,h>5.86?-min(.63,.14*(h-5.86)):0)
+};
+export function oakCamera(s,aspect,tree){
+ const right=tree.right,front=tree.front,top=ease((s.alt-11.27)/.73);
+ const rod=lookout(tree,s.alt);
+ const root=add(rod,right,.02+1.08*top);
+ const z=unit(mix(U,times(right,-1),top));
+ const x=unit(cross(U,right)),up=unit(cross(x,z));
+ const body={origin:root,x,y:up,z,tree:1-top,air:0,load:0,scale:1.04,angle:0,pivot:0,arcTime:-1,twig:[...rod,0]};
+ const a=-.64-.9*top+s.orbit.pan;
+ const d=add(times(right,cos(a)),front,-sin(a));
+ const eye=add(add(root,d,(3.9+.9*top)*(1-(s.camera||0))*clip(.46/aspect,.91,1.2)),U,.1+1.64*top+1.78*s.orbit.tilt);
+ const focus=add(add(root,right,.26),U,.31+.53*top);
+ const frame=setup(s,aspect,body,eye,focus,57,[...root,top]);
+ frame.ascent=true;return frame
+}
+export function lensView(frame,s,aspect){
+ const photo=s.photo,zoom=s.lensZoom||0;
+ if((!photo&&!zoom)||s.mode==='nest')return frame;
+ let {eye,focus,fov,hero}=frame;
+ if(photo){
+   const delta=sub(eye,hero),r=max(.65,distance(eye,hero));
+   const a=Math.atan2(delta[2],delta[0])-photo.yaw;
+   const pitch=clip(Math.asin(clip(delta[1]/r,-1,1))+photo.pitch,.028,1.4);
+   const v=[cos(a)*cos(pitch),sin(pitch),sin(a)*cos(pitch)];
+   focus=add(hero,U,.055);eye=add(focus,v,r)
+ }
+ fov=clip(fov*Math.exp(-zoom),16,82);
+ return {...frame,eye,focus,fov,vp:matrix(eye,focus,fov,aspect)}
+}

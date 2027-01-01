@@ -1,4 +1,5 @@
 import {curios,owns,tracking,high,crownPosition,spanX,station,HALF_DECK,routePoint,TAU,FORK,JOIN,LENGTH,WATER,MERGE,OVER,STEPS,LINKS,trees,partner,dens,finds} from './trail.js';
+import {bend,gaps,taken} from './districts.js';
 import {homePoint,homeCentre,HOME_LENGTH,HOME_GATE,exits} from './trail.js';
 const {min,max,PI}=Math,lerp=(a,b,t)=>a+(b-a)*t;
 const mapXY=q=>[411+7.61*q.x,171+7.72*q.y];
@@ -15,7 +16,38 @@ export function mapView(map){
    const q=routePoint(z,side*.65,local*.65);
    return mapXY(q)
  };
+ function area(s){
+   const r=s.region,bg=[r.id,s.album.gems].join(':'),key=bg+'-'+[Math.round(s.z*4),s.secret,Math.round(s.x*5),s.reverse>.5].join('-');
+   if(lastMap===key)return;
+   lastMap=key;
+   const at=(z,secret=false,x=0)=>[37+644*z/r.length,195+bend(r,z,secret)*22+x*14+38*Math.sin(z*.12+r.id)];
+   if(terrainKey!==bg||mc===paint){
+     paint.clearRect(0,0,720,342);terrainKey=bg;
+     if(mc!==paint)mc.clearRect(0,0,720,342);
+     const ribbon=(from,to,secret,color,width)=>{
+       paint.lineWidth=width;paint.lineCap='round';paint.strokeStyle=color;paint.beginPath();
+       for(let z=from;z<=to;z+=.125){
+         if(r.id===2&&gaps.some(([a,b])=>z>a&&z<b)){paint.moveTo(...at(z,secret));continue}
+         paint.lineTo(...at(z,secret))
+       }
+       paint.stroke()
+     };
+     ribbon(0,r.length,false,'#efd59c',36);ribbon(0,r.length,false,'#724c31',24);
+     paint.setLineDash([5,19]);ribbon(11,33,true,r.color,10);paint.setLineDash([]);
+     for(const g of r.finds){
+       const p=at(g.z,g.hidden,g.x);
+       paint.fillStyle=taken(s,g)?'#213c2e':r.color;paint.strokeStyle='#ffdf94';paint.lineWidth=5;
+       paint.beginPath();paint.arc(...p,14,0,TAU);paint.fill();paint.stroke()
+     }
+   }
+   if(mc!==paint)mc.clearRect(px-35,py-35,70,70);
+   [px,py]=at(s.z,s.secret,s.x);mc.save();mc.translate(px,py);
+   if(s.reverse>.5)mc.rotate(PI);
+   mc.fillStyle='#fffcde';mc.strokeStyle='#09271d';mc.lineWidth=6;
+   mc.beginPath();mc.moveTo(24,0);mc.lineTo(-16,-16);mc.lineTo(-9,0);mc.lineTo(-16,16);mc.closePath();mc.fill();mc.stroke();mc.restore()
+ }
  function radar(s){
+   if(s.region&&s.mode!=='nest'){area(s);return}
    const marker=high(s)?crownPosition(s):s;
    const lane=s.bridge?spanX(s.z)*.53:marker.x;
    const run=s.homeRun||s;
@@ -112,9 +144,9 @@ export function mapView(map){
      for(const p of pts)mc.lineTo(...p);
      mc.stroke()
    };
-   for(const {z} of exits){
+   for(const {z,destination} of exits){
      stroke([ring(z),ring(z,-3.18)],'#d6c6a1',9);
-     stroke([ring(z-.55,-3.18),ring(z+.55,-3.18)],'#f6bd65',5)
+     mc.fillStyle=destination.color;mc.beginPath();mc.arc(...ring(z,-3.18),8,0,TAU);mc.fill()
    }
    const loop=Array.from({length:81},(_,i)=>ring(i*HOME_LENGTH/80));
    stroke(loop,'#132315',24);stroke(loop,'#ffde97',19);stroke(loop,'#8e5b29',12);

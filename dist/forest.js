@@ -872,9 +872,8 @@ function courtyard(m){
    leaves(m,q,5.48,r);leaves(m,mix(p,q,.69),3.64,r);
    m.card(p,4.35,2.52,r()*PI,[626,685,625,454],M.leaves,0x89ab65)
  }
- // Closed spurs are short tracks ending at split rails. Keep the posts
- // outside even the widest playable line of the main circuit.
- for(const {z} of T.exits){
+ // Lantern colours match the destination markers on the map.
+ for(const {z,destination} of T.exits){
    const outward=unit(sub(homeTrack(z),oldOakRoot)),side=cross(outward,U);
    const at=(x,d,y)=>add(homeTrack(z,-d,y),side,x);
    m.grid(8,8,(u,v)=>{
@@ -883,15 +882,21 @@ function courtyard(m){
    });
    for(const sign of [-1,1]){
      m.tube([at(sign,3.6,.02),at(sign*1.07,3.6,1.44)],[.124,.092],0xd89655,M.wood,8);
-     m.ell(at(sign*1.07,3.6,1.46),[.113,.119,.113],0xffcc66,M.amber,8);
+     m.ell(at(sign*1.07,3.6,1.46),[.113,.119,.113],destination.tint,M.light,8);
      fern(m,at(sign*1.37,3.34,.08),.86,r)
    }
-   for(const y of [.65,1.09])m.tube([at(-1.25,3.52,y),at(1.25,3.52,y+.064)],[.107,.11],0xf1ba79,M.wood,8)
+   m.tube([at(-1.45,3.54,1.12),at(-.52,3.54,1.12)],[.154,.114],0xe2a162,M.wood,8);
+   m.ell(at(-.97,3.38,1.13),[.076,.086,.073],destination.tint,M.light,7)
  }
 }
 function oldOak(m){
  const r=random(1731),p=oldOakRoot;
  house(m,homeTree);
+ const a=homeTree.at;
+ m.tube([a(.11,10.32,-.64),a(.05,11.67,-.64),a(.25,12.72,-.56)],[.245,.205,.137],0xe6bc89,M.oak,14);
+ m.tube([a(.05,11.52,-.64),a(1.22,11.62,-.64),a(2.42,11.75,-.78)],[.394,.362,.192],0xe6bd89,M.oak,13);
+ m.ell(a(1.35,11.919,-.64),[1.21,.08,.56],0x92ad47,M.moss,16,homeTree.right,U,homeTree.front);
+ leaves(m,a(-1.4,13.61,-1.7),3.7,r);
  for(let i=0;i<13;i++){
    const a=i/13*TAU,dir=[cos(a),0,sin(a)];
    if(distance(dir,front)>.826){
