@@ -75,10 +75,19 @@ export function readNest(storage){
 }
 export const owns=(s,o)=>!!(s.album.items&(1<<o.id));
 export const collection=s=>curios.filter(o=>owns(s,o));
-export const stock=s=>s.album.pantry+((s.homeRun||s).status==='won'?0:s.found.length);
+// The list of found IDs must survive unloading. Otherwise the same nut
+// could be picked a second time on the way back. The basket and daily
+// rewards share the persistent pantry, the pocket belongs to this run.
+export function pocket(s){
+ const run=s.homeRun||s;
+ return run.status==='won'?0:Math.max(0,run.found.length-(run.banked||0))
+}
+export const stock=s=>s.album.pantry+pocket(s);
+export const visibleNuts=s=>Math.min(6,s.album.pantry);
 export function remember(s){
  if(s.status==='won'&&!s.stored){
-   s.album.pantry+=s.found.length;
+   s.album.pantry+=s.found.length-(s.banked||0);
+   s.banked=s.found.length;
    s.stored=true
  }
  return s.album

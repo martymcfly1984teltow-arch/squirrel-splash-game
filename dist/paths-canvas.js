@@ -28,6 +28,42 @@ function board(c,x,y,w,h,light='#de9142'){
  c.fillStyle='#ffd475';c.fillRect(x,y,w,.012);
  c.fillStyle='#7d391b80';c.fillRect(x+w*.16,y+.58*h,w*.58,.011)
 }
+export function basketDrawing(c,s,x,y,u,hero){
+ c.save();c.translate(x,y);c.scale(u,u);
+ oval(c,-.2,0,.71,.165,'#23160983');
+ board(c,-.8,-.98,.12,.95,'#8e5125');
+ board(c,-1.23,-1.033,.982,.518,'#e1a557');
+ board(c,-1.2,-1,.923,.445,'#562d14');
+ for(const a of [-1.15,-.33])for(const b of [-.937,-.605])oval(c,a,b,.018,.018,'#ffce74');
+ c.save();c.scale(1/200,1/200);c.font='bold 72px DM,sans-serif';
+ c.textAlign='center';c.textBaseline='middle';c.fillStyle='#ffefb9';
+ c.fillText(String(s.album.pantry),-148,-153,152);c.restore();
+ c.lineCap='round';c.lineWidth=.039;c.strokeStyle='#6b381c';
+ c.beginPath();c.ellipse(0,-.415,.397,.475,0,PI,2*PI);c.stroke();
+ c.fillStyle='#653615';c.beginPath();c.moveTo(-.418,-.421);c.lineTo(-.296,-.048);
+ c.quadraticCurveTo(0,.053,.296,-.048);c.lineTo(.418,-.421);c.fill();
+ oval(c,0,-.419,.398,.118,'#45250f');
+ for(let row=0;row<8;row++){
+   const w=.305+.015*row;
+   c.beginPath();c.ellipse(0,-.064-row*.051,w,.068+.005*row,0,0,PI);
+   c.lineWidth=.046;c.strokeStyle=row%2?'#ce833d':'#e5a450';c.stroke()
+ }
+ for(let j=-3;j<=3;j++){
+   c.beginPath();c.moveTo(j*.124,-.327-.006*j*j);c.lineTo(j*.097,-.039-.003*j*j);
+   c.lineWidth=.019;c.strokeStyle='#854319';c.stroke()
+ }
+ const n=min(6,s.album.pantry),moving=!s.gentle&&s.pour&&s.time-s.pour.at<.88?min(3,s.pour.amount,n):0;
+ for(let j=0;j<n;j++){
+   const t=n-1-j<moving?smooth((s.time-s.pour.at-.123*(n-1-j))/.51):1;
+   if(t<=0)continue;
+   const a=[0,-.22,.22,-.13,.14,0][j],b=[-.469,-.432,-.432,-.558,-.558,-.396][j];
+   c.save();c.translate((hero.x-x)/u*(1-t)+a*t,((hero.y-y)/u-.52)*(1-t)+b*t-.52*sin(PI*t));
+   c.rotate(.54*sin(j*4+1));oval(c,0,0,.097,.128,'#d98934');oval(c,0,-.065,.104,.057,'#733916');
+   oval(c,-.028,-.089,.041,.013,'#c67732');oval(c,.015,-.135,.011,.036,'#773d16');c.restore()
+ }
+ c.beginPath();c.ellipse(0,-.417,.415,.108,0,0,PI);c.lineWidth=.042;c.strokeStyle='#ffbf5b';c.stroke();
+ c.restore()
+}
 function timber(c,id){
  if(id<2){
    for(const j of [-1,1])board(c,.207*j-.052,-.24,.104,.48,'#a95727');

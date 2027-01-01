@@ -261,12 +261,21 @@ function roads(m,z0,z1,r){
  const start=T.OVER-T.HALF_DECK,end=T.OVER+T.HALF_DECK;
  // Stop the earth ribbon at each abutment. The gaps in the planking
  // are open to the lower trail, not painted lines over a dirt road.
- const pavement=(lo,hi)=>m.grid(36,Math.ceil((hi-lo)*3.2),(u,v,i)=>{
+ // Close samples on the cut banks, longer strips on undivided paths.
+ const density=z0<T.SINK+1&&z1>T.SOURCE-1?3.2:2.12;
+ const pavement=(lo,hi)=>m.grid(36,Math.ceil((hi-lo)*density),(u,v,i)=>{
    const z=lo+v*(hi-lo),split=T.split(z),water=z>=T.WATER&&z<T.BANK;
    const bridge=abs(z-T.OVER)<T.HALF_DECK+.2,x=(u*2-1)*((bridge?2.54:6.35)+split);
    const lane=abs(x)-split,widen=1.02*T.flare(z),margin=max(0,abs(lane)-1.77-widen);
    const verge=bridge?0:T.smooth(margin/1.53)*(.28+.19*sin(z*1.95+x*1.15)+.15*sin(x*3.1+z*.91));
    let lift=verge-max(0,abs(x)-split-4.3)*1.58;
+   if(z>T.SOURCE-1&&z<T.SINK+1&&abs(x)<4){
+     const stream=T.brookAt(T.clamp(z,T.SOURCE,T.SINK));
+     const dx=abs(x-stream.x),cut=T.smooth((z-T.SOURCE+.84)/.84)*T.smooth((T.SINK+.84-z)/.84);
+     // Keep a low verge between the water and the playable inner lane.
+     lift*=1-cut;
+     lift+=cut*(stream.y-T.elevation(z)-.255)*(1-T.smooth((dx-stream.width+.065)/.58))
+   }
    if(water&&x>1.46)lift-=T.smooth((x-1.46)/.51)*2.1;
    if(z>=T.BANK&&z<T.MERGE&&x>1.69)lift=min(lift,-.13);
    if(x>2.65&&z>T.BANK&&z<T.UNDER+6.6){
@@ -911,6 +920,43 @@ function pond(m,r){
    if(j%3===0)fern(m,add(p,U,.21),.89,shore)
  }
 }
+function rivulet(m){
+ const r=random(20615),length=T.SINK-T.SOURCE;
+ // The UV coordinate increases downstream so the current always flows
+ // with the grade, even when the camera is looking back uphill.
+ m.grid(6,Math.ceil(length*8),(u,v)=>{
+   const z=T.SOURCE+v*length,{x,width,y}=T.brookAt(z);
+   const p=track(z,x+(u*2-1)*(width+.31),0,y-T.elevation(z));
+   const h=T.brookAt(min(T.SINK,z+.106)).y-T.brookAt(max(T.SOURCE,z-.106)).y;
+   const normal=unit(add(U,along(z),-h/.212));
+   m.vertex(p,normal,0xffffff,u,v*length,M.rill)
+ });
+ // Asymmetric moss caps and a few exposed stones break up the surface.
+ for(let i=0;i<34;i++){
+   const z=T.SOURCE+(i+.35)*length/34;
+   const {x,width,y}=T.brookAt(z);
+   for(const side of [-1,1]){
+     const d=width+.08+r()*.23;
+     const h=.126+r()*.236;
+     const p=track(z,side*d+x,0,y-T.elevation(z)+.013);
+     const w=h*(1.07+r()*.61),f=along(z),b=across(z);
+     m.ell(add(p,U,-.048),[w,h*1.08,h*1.36],i%3?0x837b65:0x514f3e,M.stone,6,b,U,f);
+     if((i+side)%3===0){
+       const q=add(add(p,U,.572*h),b,side*.022);
+       m.ell(q,[w*.84,.383*h,h*1.13],0x859c42,M.moss,6,b,U,f);
+       if(i%2)fern(m,add(add(q,b,side*w*.394),U,.047),h*1.64,r)
+     }
+     if(i>3&&i<30&&i%2===(side>0?1:0)){
+       const bank=track(z,x+side*min(width+.88,T.split(z)-2.36-side*x),0,-.014);
+       fern(m,bank,.26+.36*r(),r);tuft(m,bank,.245,r)
+     }
+   }
+   if(i%3===0){
+     const p=track(z,x+width*(r()-.5),0,y-T.elevation(z)-.053);
+     m.ell(p,[.173,.132,.178],0x9d9378,M.stone,6)
+   }
+ }
+}
 function link(m,z){
  for(let j=0;j<=28;j++){
    const x=(j/28*2-1)*T.split(z);
@@ -980,9 +1026,9 @@ function courtyard(m){
  m.grid(108,20,(u,v)=>{
    const z=T.HOME_LENGTH*u,extra=T.outerLimit(z)-T.HOME_LIMIT;
    const x=3.2-v*6.4-extra*max(0,2*v-1),p=homeTrack(z,x);
-   const apron=x<0?extra:1.55*(1-T.smooth((abs(T.homeGap(z,T.bench.z))-2.05)/1.13));
+   const apron=x<0?extra:1.55*(1-T.smooth((abs(T.homeGap(z,T.HOME_GATE))-5.03)/1.13));
    const fringe=T.smooth((abs(x)-apron-edge+.48)/.93);
-   const join=T.smooth((abs(T.homeGap(z,0))-2.28)/1.98);
+   const join=T.smooth((abs(T.homeGap(z,0))-3.42)/1.28);
    const height=fringe*(.14+.078*sin(2*z+x)+.093*sin(4*z-x));
    p[1]=.021+height*(x<0?join:1)-T.smooth((abs(x)-(x<0?extra:0)-2.96)/.24)*.22;
    m.vertex(p,U,mix([1.13,1.1,1.02],[.64,.79,.43],fringe*(x<0?join:1)),
@@ -1010,7 +1056,7 @@ function courtyard(m){
  for(let j=0;j<90;j++){
    const z=j*T.HOME_LENGTH/90,inside=j%3===0;
    if(abs(T.homeGap(z,T.bench.z))<2.15)continue;
-   if(inside?abs(T.homeGap(z,T.HOME_GATE))<2.6:
+   if(inside?abs(T.homeGap(z,T.HOME_GATE))<4.64:
      abs(T.homeGap(z,0))<3.96||T.homeGate({z}))continue;
    const p=homeTrack(z,(inside?1:-1)*(2.33+r()*.37),.038);
    fern(m,p,.39+r()*.49,r);
@@ -1123,6 +1169,7 @@ export function forest(upload){
  // Bound the water, high bridge and side crossings independently, so the
  // camera can discard the entire set of planks and reeds around the bend.
  section(T.BANK,19,m=>pond(m,r));
+ section((T.SOURCE+T.SINK)/2,11,rivulet);
  for(const z of T.LINKS)section(z,7,m=>link(m,z));
  section(T.OVER,12,m=>deck(m,r));
  for(const h of T.hurdles)section(h.z,3,m=>logBarrier(m,h));

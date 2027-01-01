@@ -2,6 +2,7 @@ import {jumpGuide} from './jump-guide.js';
 import {digIcon} from './badges.js';
 import * as T from './trail.js';
 import {seatOf} from './cabinet.js';
+import {signPoint} from './basket.js';
 import {project} from './follow.js';
 import {track,homeTrack,base,limb,threshold,airPoint} from './forest.js';
 import {add,U,distance} from './mesh.js';
@@ -41,6 +42,12 @@ export function targets(s,frame,w,h,nearby){
  if(s.mode==='digging'||s.mode==='swing'||s.transit||s.vault||s.bound)return list;
  if(s.homeRun){
    if(!s.charging&&!s.assembly){
+     if(!s.region&&!s.ascent&&abs(T.homeGap(s.z,T.basket.z))<4.2){
+       const p=homeTrack(T.basket.z,T.basket.x,.39);
+       offer(p,T.basket,'',39,9);
+       offer(signPoint,T.basket,'',34,9);
+       if(!T.byBasket(s))offer(add(p,U,.92),T.basket,'Korb',28,8,true)
+     }
      if(!s.region&&!s.ascent&&abs(T.homeGap(s.z,T.bench.z))<4.2){
        const p=homeTrack(T.bench.z,T.bench.x,.46);
        offer(add(p,U,.61),T.bench,s.album.built?'Werkbank':'Bauplatz · '+T.partCount(s)+'/5',39,8,true);
@@ -136,6 +143,13 @@ export function targets(s,frame,w,h,nearby){
        offer(add(base(t),U,1.33),t,'↑',33,5,true);
        for(const y of [.36,.81,1.79,2.32])offer(add(base(t),U,y),t,'',26,2)
      }
+     if(T.homeJunction(s)){
+       const p=homeTrack(dir*1.71,-.42,.65),q=point(p);
+       if(q){
+         const x=dir>0?w-59:59,y=h*.344;
+         list.push({x,y,px:q.x,py:q.y,rx:46,ry:23,p,label:'Vorplatz',item:{kind:'yard'},priority:2})
+       }
+     }
      if(s.z>T.LENGTH-15.35||s.z<3.8){
        const screen=point(threshold);
        if(screen&&screen.depth>1&&screen.x>-w*.08&&screen.x<w*1.08){
@@ -223,7 +237,7 @@ export function marks(ctx,frame,w,h,items,s){
  for(const item of items){
    if(!item.label)continue;
    const {label,x,y,px,py,rx}=item;
-   const gold=['landing','roof','dig','hammer','axe','bench','part'].includes(item.item.kind);
+   const gold=['landing','roof','dig','hammer','axe','bench','part','basket','yard'].includes(item.item.kind);
    const target=preview&&item.item.kind==='landing'&&item.item.band===s.aimBand;
    if(preview&&!target&&item.item.kind!=='landing')continue;
    const accent=gold?'#ffdb8a':'#abfadd';

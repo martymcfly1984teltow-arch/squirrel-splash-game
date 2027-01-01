@@ -1,6 +1,6 @@
 import {roomMark} from './districts.js';
 import {bedside} from './hearth.js';
-import {stock} from './seasons.js';
+import {visibleNuts} from './seasons.js';
 const {sin,cos,min,max,abs,PI}=Math;
 const tau=2*PI;
 function halo(c,x,y,r,color){
@@ -107,14 +107,16 @@ export function roomLife(c,s,w,h,picture,flat=false){
  }
  if(mark.nap>.1)halo(c,282,691,278,'rgba(255,176,77,'+(.085+.057*night)*mark.nap+')');
  if(!s.nap)halo(c,260,438,340,'rgba(255,222,141,'+.137*(1-rain)*(1-night)+')');
- // Each stored nut goes onto the two existing baskets. The visible pile
- // rises in tiers; the counter keeps the exact number for larger harvests.
- const nuts=min(48,stock(s));
+ // Leave the woven rims exposed. The counter keeps the full harvest.
+ const nuts=visibleNuts(s);
  for(let j=nuts-1;j>=0;j--){
-   const row=Math.floor(j/12),col=Math.floor(j/2)%6,right=j%2;
-   const x=(right?805:89)+(col-2.5)*(23-row*2)+6*sin(j*7);
-   const y=(right?899:1094)-row*18-14*sin(PI*col/5);
-   c.save();c.translate(x,y);c.rotate(.52*sin(3.43*j));
+   const col=[0,-1,1][Math.floor(j/2)],right=j%2;
+   const x=(right?849:116)+col*41+2*sin(j*7);
+   const y=(right?937:1119)-(col?6:15);
+   c.save();
+   // The front weave and the handle pass in front of the shells.
+   c.beginPath();c.rect(x-39,y-72,78,(right?948:1136)-y+72);c.clip();
+   c.translate(x,y);c.rotate(.49*sin(3.43*j));c.scale(1.34,1.34);
    ellipse(c,0,3,18,22,'#251307ac');
    const g=c.createLinearGradient(-18,0,16,0);
    g.addColorStop(0,'#512407');g.addColorStop(.4,'#db8734');g.addColorStop(.74,'#a24e16');g.addColorStop(1,'#48200c');

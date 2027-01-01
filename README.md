@@ -1,12 +1,12 @@
-# Sammy Waldlauf V18
+# Sammy Waldlauf V19
 
 Eigenständiges Waldabenteuer im Hochformat, Stand 1. Januar 2027. Spielbar sind **Level 0 · Wilde Pfade**, der Kobel, die Eichenrunde und der Aufstieg zur Aussicht. Alle künftigen Waldlauf-Fassungen gehören in den Zweig `sammy-waldlauf`.
 
 ## Spielen
 
-Öffne [Sammy Waldlauf](https://sammy-waldlauf.enthusiastichelix.chatgpt.site/) und wähle **In den Wald**. Auf dem Handy kannst du die Seite über das Teilen- oder das Browsermenü zum Home-Bildschirm hinzufügen. Das neue Symbol zeigt Sammy und die rote Aufschrift **V18**. Ein bereits gespeichertes Symbol für das frühere Gesamtspiel behält seine eigene Adresse.
+Öffne [Sammy Waldlauf](https://sammy-waldlauf.enthusiastichelix.chatgpt.site/) und wähle **In den Wald**. Auf dem Handy kannst du die Seite über das Teilen- oder das Browsermenü zum Home-Bildschirm hinzufügen. Das neue Symbol zeigt Sammy und die rote Aufschrift **V19**. Ein bereits gespeichertes Symbol für das frühere Gesamtspiel behält seine eigene Adresse.
 
-Finde die zehn verschiedenen Waldschätze und kehre zur alten Eiche zurück. Unterwegs kannst du auch die fünf Teile für Sammys Werkbank suchen. Mit **Weitergehen** bleiben alle Funde und der Baufortschritt erhalten. Bei einem bestätigten Neustart liegen Schätze, Werkzeuge, Werkbankteile und Eicheln wieder im Wald.
+Finde die zehn verschiedenen Waldschätze und kehre zur alten Eiche zurück. Unterwegs kannst du auch die fünf Teile für Sammys Werkbank suchen. Mit **Weitergehen** bleiben alle Funde und der Baufortschritt erhalten. Bei einem bestätigten Neustart liegen Schätze, Werkzeuge, Werkbankteile und die Eicheln aus der Tasche wieder im Wald. Der eingelagerte Vorrat bleibt erhalten.
 
 | Aktion | Auf dem Handy | Mit Tastatur |
 | --- | --- | --- |
@@ -45,6 +45,13 @@ Der Browser speichert den Weg, die Sammlung und den Abschluss auf diesem Gerät.
 - Wähle **Pause → Spielstand → Sicherung speichern**, um den aktuellen Waldlauf als kleine JSON-Datei zu sichern. Die Sicherung enthält nur Spielwerte.
 - Öffne auf dem Zielgerät **Pause → Spielstand → Datei auswählen**. Vergleiche Tag und Anzahl der Schätze. Erst **Spielstand ersetzen** übernimmt die Daten. Eine laufende Sprung- oder Grabbewegung startet beim letzten sicheren Stand.
 - Sichere bei Bedarf zuerst den Stand des Zielgeräts. Die Daten bleiben lokal. Ton- und Anzeigeeinstellungen gehören zum jeweiligen Gerät.
+
+## Neu in V19
+
+- **Zum Korb** führt zu dem geflochtenen Korb vor dem Kobel. Mit **Ablegen**, der Taste **E** oder einem Tipp auf den Korb legt Sammy alle Eicheln aus der Tasche hinein. Das kleine Holzschild zählt den eingelagerten Wintervorrat. Korb und Schild bleiben gleich groß. Ein Werkbankteil auf Sammys Rücken bleibt dabei an seinem Platz.
+- Im Kobel sind die beiden Körbe zunächst leer. Später liegen in jedem höchstens drei Eicheln. Die genaue Anzahl bleibt gespeichert. Eicheln aus einer laufenden älteren Runde sind beim ersten Laden in der Tasche. Zum Abschluss wandert der Rest der Runde wie bisher automatisch in den Vorrat.
+- **Vorplatz** auf der Karte öffnet den Außenbereich. An der Lichtung führt der Zugang von beiden Seiten zur Eiche. Wähle im Wegweiser den Korb oder die Werkbank. Sammy läuft auf dem kürzeren Bogen des Rundwegs zum Ziel. Mit **Stopp** oder durch Lenken übernimmst du wieder. Von weiter entfernten Stellen im Wald gibt es einen direkten Weg zum Ziel und mit **Zum Wald** geht es an derselben Stelle weiter.
+- Zwischen **Farnweg** und **Pilzpfad** fließt ein schmaler Bach über moosige Steine. An beiden Holzstegen kannst du das Ufer wechseln.
 
 ## Neu in V18
 
@@ -245,11 +252,11 @@ npm test
 | Bewegung und Kamera | `dist/animal.js`, `dist/reactions.js`, `dist/follow.js`, `dist/camera-math.js` |
 | Wald, Licht und Geometrie | `dist/forest.js`, `dist/forest3d.js`, `dist/quality.js`, `dist/light.js`, `dist/renderer.js`, `dist/static-mesh.js` |
 | Tiere am Weg und am Teich | `dist/undergrowth.js`, `dist/kingfisher.js` |
-| Alte Eiche, Kobel und Schätze | `dist/homestead.js`, `dist/cabinet.js`, `dist/targets.js` |
+| Alte Eiche, Kobel und Schätze | `dist/homestead.js`, `dist/cabinet.js`, `dist/basket.js`, `dist/targets.js` |
 | Darstellung ohne WebGL 2 | `dist/scene.js` und die gemeinsam genutzten Animationsseiten |
 | Auslieferungsprüfung und Spieltests | `tests/` |
 
-Für eine neue Kachelnummer gibt es das Originalmotiv in `design/sammy.webp` und den Generator `design/kachel.cjs`. Der Generator benutzt `@napi-rs/canvas` 0.1.100 nur für die Erstellung der Symbole. Mit `node design/kachel.cjs 18` entstehen die V18-Dateien. Bei einer neuen Version Dateinamen, Anzeigen, Manifest, Sicherungsnamen und Prüfungen gemeinsam anpassen. Die Kennung der installierten App sowie die Spielstandschlüssel bleiben versionsübergreifend gleich.
+Für eine neue Kachelnummer gibt es das Originalmotiv in `design/sammy.webp` und den Generator `design/kachel.cjs`. Der Generator benutzt `@napi-rs/canvas` 0.1.100 nur für die Erstellung der Symbole. Mit `node design/kachel.cjs 19` entstehen die V19-Dateien. Bei einer neuen Version Dateinamen, Anzeigen, Manifest, Sicherungsnamen und Prüfungen gemeinsam anpassen. Die Kennung der installierten App sowie die Spielstandschlüssel bleiben versionsübergreifend gleich.
 
 Mit `node design/lauf.mjs` werden die Ansichten für Bewegung, Ruhe und Drehung erzeugt. Für eine einzelne Serie lässt sich `motion`, `fast`, `leap` oder `portrait` als Argument angeben. Mit `node design/reaktionen.mjs` entstehen die Gesten in `dist/wild-4.webp` bis `dist/wild-11.webp`. Die Reihenfolge folgt `reactions` in `dist/reactions.js`. Beide Generatoren verwenden `design/raster.mjs` und dasselbe Zeichenpaket wie die Kachel.
 

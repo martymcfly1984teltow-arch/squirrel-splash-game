@@ -326,7 +326,7 @@ function courtyardCamera(s,aspect,previous,dt){
  const bend=1.124+.31*show+.04*s.lead;
  const yaw=clamp(lerp(bend,PI-bend,smooth(s.reverse))+pan,-.04,PI+.04);
  const direction=rotate(along,inward,yaw);
- const radius=(4.64+.36*s.lead+.55*show)*(1-(s.camera||0))*clamp(.467/aspect,.89,1.28);
+ const radius=(4.64+.36*s.lead+1.49*show)*(1-(s.camera||0))*clamp(.467/aspect,.89,1.28);
  let focus=add(add(p,U,.55+.36*show-.36*s.h),direction,.86+.48*show);
  let eye=add(add(p,direction,-radius),U,2.42+.32*s.lead+.13*show-.42*s.h+1.91*s.orbit.tilt);
  const nearShop=1-smooth((abs(T.homeGap(s.z,T.bench.z))-.93)/1.21);
@@ -359,6 +359,18 @@ function courtyardCamera(s,aspect,previous,dt){
    const shoulder=cross(dir,U);
    const e=add(add(add(p,dir,-radius),shoulder,.42),U,2.1-.29*s.h+1.91*s.orbit.tilt);
    eye=mix(eye,e,.43*open);focus=mix(focus,add(add(p,U,.61),dir,1.14),.43*open)
+ }
+ // Look past Sammy's shoulder at the basket and its small tally board.
+ const pantry=(1-smooth((abs(T.homeGap(s.z,T.basket.z))-1.16)/.99))*
+   smooth((s.x+1.22)/1.24)*(1-smooth(s.h/.52))*(1-.93*s.drive);
+ if(pantry){
+   const {tx,ty}=T.homePoint(T.basket.z),f=[tx,0,ty],r=cross(f,U);
+   const q=homeTrack(T.basket.z,T.basket.x,.484);
+   const centre=add(add(mix(q,p,.39),f,.21),U,.31);
+   const lens=rotate(f,r,1.75+.48*smooth((T.homeGap(s.z,T.basket.z)+.68)/1.77)+pan*.78);
+   const reach=max(3.64,(3.03+.36*smooth(.85-s.x))/aspect);
+   eye=mix(eye,add(add(centre,lens,-reach),U,2.33+1.31*s.orbit.tilt),pantry);
+   focus=mix(focus,centre,pantry)
  }
  if(s.charging)({eye,focus}=frameLanding(s,aspect,eye,focus,57,hero));
  if(previous&&!previous.room&&(!previous.porch||previous.aperture>T.PORCH)&&dt>0){
@@ -488,6 +500,22 @@ export function camera(s,aspect,previous=null,dt=0){
    focus=add(focus,side,-.23*vistaDeck)
  }
  let fov=60+2.25*pace*(1-reaction)+2.64*widen+2.1*vistaDeck-1.15*under,tether=0;
+ // On a tall screen a conventional chase camera hides the inside bank.
+ // Look diagonally along each trail and blend through the log centre.
+ if(s.side&&(s.mode==='walk'||s.mode==='link')){
+   const glimpse=smooth((s.z-T.SOURCE+4)/6)*smooth((T.SINK+4-s.z)/6)*(1-reaction);
+   const bank=clamp((s.side*T.split(s.z)+s.x)/3.96,-1,1);
+   const reach=(5.18+.32*pace)*factor*d;
+   const from=add(add(add(p,look,-reach),right,1.87*bank),U,3.15-.35*s.h-.87*sin(slopeHere));
+   // Keep the morel and birch wood on the outer shoulders within reach.
+   let shoulder=0;
+   for(const o of T.curios)if(o.side===s.side&&o.x*s.side>1&&!T.owns(s,o)){
+     shoulder=max(shoulder,1-smooth((abs(o.z-s.z)-1.9)/2.75))
+   }
+   const aim=add(add(add(p,look,1.19),right,-(1.23-.67*shoulder)*bank),U,.56-.17*s.h);
+   eye=mix(eye,from,glimpse);focus=mix(focus,aim,glimpse);
+   fov+=4.68*glimpse
+ }
  if(s.tree){
    const t=s.tree,b=T.partner(t),a=base(t),g=base(b);
    const axis=flat(a,g),normal=cross(axis,U);

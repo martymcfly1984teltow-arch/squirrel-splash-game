@@ -1,5 +1,5 @@
 import {MAT as M,X,U,Z,TAU,random,unit,cross,sub,add,times,mix,rgb} from './mesh.js';
-import {curios,owns,stock} from './seasons.js';
+import {curios,owns,visibleNuts} from './seasons.js';
 import {hearthView,shelf} from './hearth.js';
 
 const {cos,sin}=Math;
@@ -244,7 +244,7 @@ function furnishings(m){
  }
 }
 export function cupboard(m,s){
- const r=random(408),p=[-.21,1.57,-1.23],n=stock(s);
+ const r=random(408),p=[-.21,1.57,-1.23],n=visibleNuts(s);
  const amount=curios.filter(o=>owns(s,o)).length;
  // Curved walls enclosing a round daylight opening with a raised bark rim.
  m.grid(72,10,(u,v)=>{
@@ -338,10 +338,10 @@ export function cupboard(m,s){
    m.ell(q,[.024,.027,.02],j%2?0xffcc63:0xffad6d,M.light,6)
  }
  if(amount===curios.length)twigRing(m,...p,.496,.022,0xffb84f);
- // Build the pile in widening rows. Full stores have a second layer.
- for(let i=0;i<Math.min(n,26);i++){
-   const t=i%13,a=t*2.4+.98*Math.floor(i/13),v=Math.sqrt(t)*.047;
-   const q=[-.47+v*cos(a),.142+Math.floor(i/13)*.111+.032*sin(i*.88)+.047*(1-v/.17),.68+v*sin(a)];
+ // One low layer leaves the wicker edge in view even after many laps.
+ for(let i=0;i<n;i++){
+   const a=i*2.4,v=i?.129:0;
+   const q=[-.47+v*cos(a),.163+.013*sin(i*.88)+(i?0:.046),.68+v*sin(a)];
    const up=unit([.77*sin(i*7.77),1,.71*cos(i*2.26)]),u=cross(up,Z),v1=unit(u),v2=cross(v1,up);
    m.ell(q,[.052,.074,.053],i%3?0xc57928:0xdb9331,M.gold,10,v1,up,v2);
    m.ell(add(q,up,.049),[.062,.037,.063],0x854518,M.wood,10,v1,up,v2);

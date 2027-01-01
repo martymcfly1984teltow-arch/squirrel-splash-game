@@ -6,7 +6,7 @@ import {homeTrack,track,across,along} from './forest.js';
 import {buildTime,hammerPose,timberPose,headLength,faceDepth,toolScale,SIZE,blows} from './assembly.js';
 const {cos,sin,PI}=Math;
 const brass=0xffc15d,stain=0xab6d3e,honey=0xe6b77f;
-const plank=(m,cx,cy,cz,w,h,d,c,mat=M.joinery)=>{
+export const plank=(m,cx,cy,cz,w,h,d,c,mat=M.joinery)=>{
  const size=[w/2,h/2,d/2],axis=[X,U,Z];
  for(let k=0;k<3;k++)for(const sign of [-1,1]){
    const a=(k+1)%3,b=(k+2)%3,n=times(axis[k],sign);

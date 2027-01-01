@@ -539,6 +539,27 @@ void main(){
      albedo=mix(albedo,vec3(.22,.32,.073)*(.28+fleck),smoothstep(.59,.82,fleck)*.73);
    }
    rough=.22;
+ }else if(kind==48){
+   // Short wakes travel from the lip of each pool to the next. The
+   // forest reflection breaks into pale foam over the small drops.
+   vec2 st=vec2(uv.x*2.6,uv.y);
+   vec2 current=st-vec2(.0,.84*time);
+   float rip=noise(current*vec2(5.,11.));
+   float crest=noise(current*vec2(14.,21.)+vec2(.28*time,rip-.43*time));
+   float shoal=noise(st*vec2(5.,4.)+.24*vec2(rip,crest));
+   vec3 reflected=reflect(-v,normalize(n+vec3(rip-.5,.0,crest-.5)*.24));
+   vec2 coord=clamp(vec2(.5,.37)+reflected.xz*.39,.01,.99);
+   vec3 leaves=texture(forest,coord).rgb;
+   vec3 bed=mix(vec3(.069,.19,.175),vec3(.41,.354,.196),smoothstep(.42,.85,shoal));
+   float glaze=.28+.38*pow(1.-clamp(v.y,0.,1.),2.);
+   vec3 water=mix(bed,mix(leaves,vec3(.57,.81,.9),.52),glaze);
+   float rim=smoothstep(.22,.45,abs(uv.x-.5));
+   float rapid=smoothstep(.014,.22,1.-n.y);
+   float eddy=noise(current*vec2(21.,5.)+rip*.59);
+   float foam=smoothstep(.73,1.08,.46*rip+.54*crest+.19*rim+(.16+.27*eddy)*rapid);
+   float line=smoothstep(.8,.96,.52*crest+.48*rip);
+   albedo=mix(water,vec3(.89,.99,.96),.94*foam)+line*vec3(.6,.68,.65);
+   lambert=.85;
  }else if(kind==8){
    // Undulating highlights on a slow current. The reflected forest
    // remains anchored to the water when the camera turns on the log.

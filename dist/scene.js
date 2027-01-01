@@ -3,8 +3,8 @@ import {jumpGuide} from './jump-guide.js';
 import {digIcon} from './badges.js';
 import {carePose} from './reactions.js';
 import {roomMark} from './districts.js';
-import {hike,landscape,orbitGrove,woodBundle,workDrawing,buildCloseup,valley} from './paths-canvas.js';
-import {bench,parts,inForest,cargo} from './trail.js';
+import {hike,landscape,orbitGrove,woodBundle,workDrawing,basketDrawing,buildCloseup,valley} from './paths-canvas.js';
+import {bench,basket,parts,inForest,cargo,brookAt,SOURCE,SINK} from './trail.js';
 import {roomLife,atmosphere,thresholdLife} from './habitat.js';
 import {mapView} from './map.js';
 import {meadows,createGlade,flutter,butterfly} from './glade.js';
@@ -254,6 +254,12 @@ export const Scene=(()=>{
        c.globalAlpha=a*smooth((z-BANK+.75)/.97)*smooth((MERGE-z)/1.35);
        c.drawImage(earth,0,v,560,max(n,.05),x+(spanX(z)-2.5)*u,y,5*u,dy)
      }
+     const brook=brookAt(z);
+     if(brook){
+       const w=brook.width+.17;
+       c.globalAlpha=1;
+       c.drawImage(river,0,v,280,max(n,.05),x+(brook.x-w)*u,y,2*w*u,dy)
+     }
      const side=bank(z);
      if(side){
        const margin=wrap(z);
@@ -352,7 +358,15 @@ export const Scene=(()=>{
        add(k,side*(2.44+random()*.36+w*.34),z,w,k==='moss'?.54:.81,side);
        const outer=bank(z)===side?5.45:3.71;
        add(random()>.54?'bush':'moss',side*(outer+random()),z+.13,1.58+random()*.9,.66,side);
-       if(split(z)>2.6)add(random()>.38?'bush':'fern',side*random(),z,1+random()*1.25,.78)
+       if(split(z)>2.6){
+         const bush=random()>.38?'bush':'fern',x=side*random(),width=1+random()*1.25;
+         const brook=brookAt(z);
+         if(brook){
+           const bank=brook.x+side*(brook.width+.095);
+           add('rock',bank,z,.27*width,.68);
+           if(bush==='fern')add('fern',bank+.19*side,z+.1,.33*width,.78)
+         }else add(bush,x,z,width,.78)
+       }
      }
    }
    for(const side of [-1,1])for(let z=2;z<LENGTH;z+=2.78+random()*2.9){
@@ -360,7 +374,7 @@ export const Scene=(()=>{
      add('oak'+floor(random()*3),side*(x+random()),z,3.8+random()*1.4,2.52,side);
      add('oak'+floor(random()*3),side*(x+2.7+random()*2),z+1.6,4.7,2.63,side);
    }
-   for(const z of [51,54,59,68].map(station))add('oak'+(z%3),0,z,2.82,3);
+   for(const z of [51,54,59,68].map(station))if(!brookAt(z))add('oak'+(z%3),0,z,2.82,3);
    add('home',-2.86,.55,3.61,2.65);
    for(let z=WATER;z<=BANK;z+=.7){
      deco.push({kind:'moss',x:10+.5*cos(z*2.85),z,w:1.75,ratio:.55});
@@ -404,6 +418,8 @@ export const Scene=(()=>{
    horizon=H*(floorLine*.502+.105*lookAhead-.042*back-.046*pond+.026*low-.019*fast+.014*look+.015*under);
    span=H*foot-horizon;
    unit*=(1-.058*focusJump)*(1+(s.camera||0)*(1-.64*pond)*(1-.38*junction));
+   const glimpse=smooth((z-SOURCE+4)/6)*smooth((SINK+4-z)/6);
+   unit*=1-.14*glimpse;
    D=span/(unit*.47);top=horizon+span*D/(D+32);
    const crossing=s.mode==='link'?s.transit:null;
    const lane=crossing?s.side*(1-2*smooth(crossing.t)):s.side;
@@ -412,6 +428,7 @@ export const Scene=(()=>{
    camX=road(z)+s.side*split(z)+shift+offset(s)+s.shift*.78+follow*.41;
    camX+=pond*.23*(1-smooth((z-WATER)/2))*(1-smooth((z-WATER+.85)/.85));
    slope=follow*.115+(road(z+9)-road(z))/10+lane*smooth((z-FORK)/3)*(split(z+6)-split(z))/8;
+   camX-=glimpse*lane*.65;slope-=glimpse*lane*.175;
    if(s.bridge){
      // Look across the log when there is room, then follow the far bank.
      slope+=spanSlope(z)*smooth((z-WATER)/1.9)*.73
@@ -1241,6 +1258,17 @@ export const Scene=(()=>{
    }
  }
  function paths(){
+   if(camZ>SOURCE-18&&camZ<SINK+3){
+     ctx.save();ctx.fillStyle='#e2ffff';
+     for(let i=0;i<118;i++){
+       const z=SOURCE+((i*.943+(reduce?0:world.time*.92))%(SINK-SOURCE));
+       if(z<camZ-2.7||z>camZ+18)continue;
+       const water=brookAt(z),p=at(water.x+.8*water.width*sin(i*7.7),z,.016,0);
+       ctx.globalAlpha=(.43+.32*sin(i*5+z*2))*smooth((18+camZ-z)/6);
+       ctx.fillRect(p.x,p.y,(z>72?.23:.12)*p.u,max(1,p.u*.018))
+     }
+     ctx.restore()
+   }
    if(camZ>OVER-HALF_DECK-16&&camZ<OVER+HALF_DECK+5)upperDeck();
    if(camZ>UNDER-16&&camZ<UNDER+2)lowerSpan();
    for(const z of LINKS)crosswalk(z);
@@ -1967,10 +1995,11 @@ export const Scene=(()=>{
    if(walk&&!walk.doorRoute.fromRing)s={...s,drive:walk.drive,reverse:walk.doorRoute.back,yaw:walk.doorRoute.back*PI};
    const R=HOME_RADIUS,atDoor=1-smooth((Math.abs(homeGap(s.z,HOME_GATE))-.7)/3.3);
    const shop=walk||s.photo?0:(1-smooth((Math.abs(homeGap(s.z,bench.z))-.61)/1.52))*smooth((s.x+.16)/1.45)*(1-.82*s.drive);
-   const twist=lerp((.39-.35*atDoor*(1-.84*s.drive))*cos(PI*smooth(s.reverse)),1.24,shop)+(s.photo?.yaw??s.orbit.pan);
+   const pantry=walk||s.photo?0:(1-smooth((Math.abs(homeGap(s.z,basket.z))-1.14)/1.52))*(1-.89*s.drive);
+   const twist=lerp(lerp((.39-.35*atDoor*(1-.84*s.drive))*cos(PI*smooth(s.reverse)),1.24,shop),-.22,pantry)+(s.photo?.yaw??s.orbit.pan);
    const camera=s.z/R-twist,angle=PI/2-twist;
    const u=lerp(porch/5.08,min(W*.225,H*.126)*(1+(s.camera||0)*.62)*Math.exp(s.lensZoom||0),spread),tilt=clamp(.51+(s.photo?.pitch??s.orbit.tilt)*.4,.3,.86);
-   const cx=lerp(W*(.5-(walk?.doorRoute.look||0)*.34),W*.5+sin(twist)*u*(s.photo?R-s.x:3.48-.63*shop),spread);
+   const cx=lerp(W*(.5-(walk?.doorRoute.look||0)*.34),W*.5+sin(twist)*u*(s.photo?R-s.x:3.48-.63*shop-1.07*pantry)+.31*u*pantry,spread);
    const cy=lerp(H*.841-1.93*u,H*floorLine-(R-s.x)*cos(twist)*u*tilt,spread);
    const point=(z,x=0)=>{
      const a=z/R-camera;
@@ -2002,7 +2031,7 @@ export const Scene=(()=>{
    for(let j=0;j<68;j++){
      const z=j*HOME_LENGTH/68,near=j%3===0;
      if(Math.abs(homeGap(z,bench.z))<2.15)continue;
-     if(near?Math.abs(homeGap(z,HOME_GATE))<3.12:Math.abs(homeGap(z,0))<1.44||exits.some(e=>Math.abs(homeGap(e.z,z))<1.12))continue;
+     if(near?Math.abs(homeGap(z,HOME_GATE))<4.64:Math.abs(homeGap(z,0))<3.42||exits.some(e=>Math.abs(homeGap(e.z,z))<1.12))continue;
      const p=point(z,near?2.54:-2.57-.29*cos(j*56));
      const h=.52+.36*sin(7*j+.3)**2;
      props.push({...p,pic:spr[['bush','fern','moss','flowers','fern','shrooms','bush','filix','fern','rock','bonnet'][j%11]],w:(near?1:1.55)*h});
@@ -2031,7 +2060,7 @@ export const Scene=(()=>{
        }
        for(let j=0;j<10;j++){
          const z=j*HOME_LENGTH/10,p=point(z,2.61);
-         if(p.y<cy||Math.abs(homeGap(z,HOME_GATE))<2.66||Math.abs(homeGap(z,bench.z))<2.1)continue;
+         if(p.y<cy||Math.abs(homeGap(z,HOME_GATE))<4.64||Math.abs(homeGap(z,bench.z))<2.1)continue;
          stamp(j%3?spr.fern:spr.shrooms,p.x,p.y+.28*u,1.24*u,.93*u)
        }
        continue
@@ -2059,6 +2088,12 @@ export const Scene=(()=>{
      stamp(o.pic,x,y+.09*w,w,w*(o.tree?2.83:.79),o.tree?.89:1)
    }
    const plot=!walk&&Math.abs(homeGap(s.z,bench.z))<5?point(bench.z,bench.x):null;
+   const bin=!walk&&Math.abs(homeGap(s.z,basket.z))<5?point(basket.z,basket.x):null;
+   if(bin){
+     if(!s.photo&&Math.abs(homeGap(s.z,basket.z))<3.19)bin.x=max(bin.x-.29*u*pantry,1.34*u);
+     basketDrawing(ctx,s,bin.x,bin.y,u,hero);
+     offer(basket,bin.x-.36*u,bin.y-.51*u,.88*u,.59*u,.68)
+   }
    const inFront=plot&&plot.y>hero.y+.1*u;
    if(plot&&!inFront)workDrawing(ctx,s,plot.x,plot.y,u);
    if(s.charging||s.bound?.aimed){

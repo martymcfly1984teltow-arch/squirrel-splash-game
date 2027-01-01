@@ -21,6 +21,7 @@ export function decode(text){
  if(p?.v!==1||![T.LENGTH,T.LEGACY_LENGTH].includes(p.length)||p.realm!=='wild'||!Number.isFinite(p.x)||Math.abs(p.x)>2.35||
    !Number.isFinite(p.z)||p.z<0||p.z>p.length||!Array.isArray(p.found))throw Error('position');
  const state=T.create({...p,album});
+ if(p.banked!==undefined&&p.banked!==((state.homeRun||state).banked||0))throw Error('basket');
  if(state.found.length!==p.found.length||!Number.isFinite(state.z)||!Number.isFinite(state.x))throw Error('finds');
  // Rebuild the stationary pose from validated fields. Never replay a jump,
  // a half-complete dig, or arbitrary data supplied in the file.
@@ -53,7 +54,7 @@ export function restart(store,book,completed,paceId){
 export function download(data){
  const link=document.createElement('a');
  const url=URL.createObjectURL(new Blob([data],{type:'application/json'}));
- link.href=url;link.download='Sammy-Waldlauf-V18-Spielstand.json';
+ link.href=url;link.download='Sammy-Waldlauf-V19-Spielstand.json';
  document.body.append(link);link.click();link.remove();
  setTimeout(()=>URL.revokeObjectURL(url),30000)
 }

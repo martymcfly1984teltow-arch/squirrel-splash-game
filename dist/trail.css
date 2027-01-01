@@ -297,6 +297,10 @@ main:not([data-state="title"]) #menuNest{display:none}
  .wayGrid [data-trip="tree"] b{font-size:.84rem}
 }
 .pathButtons{display:flex;gap:8px;flex-wrap:wrap;justify-content:center}
+.yard{margin:10px auto 12px;padding:10px 12px 12px;border:1px solid #e8c98680;border-radius:17px;background:#19382a}
+#copy .yard p{margin:0 0 9px;font-size:.94rem;color:#ffe1a0}
+#copy .yard button{min-height:44px;background:#fede9f;color:#392008}
+#copy .yard [data-trip=yard]{color:#fff3db;background:#284937;border-color:#ffc680}
 .buildList{margin:14px auto;padding:13px;border-radius:17px;border:1px solid #edc17a66;background:#0b211a99}
 .buildList strong{color:#ffdc95;font:700 1.15rem Fraunces,serif}
 #copy .buildList p{margin:6px 0 10px;line-height:1.32}

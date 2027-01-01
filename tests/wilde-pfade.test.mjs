@@ -41,7 +41,7 @@ test('All 384 locomotion poses and 22 sequences of 32 frames fit in their textur
 
 test('Only Level 0 remains. Existing saves are isolated',async()=>{
  const html=await file('index.html');
- assert.match(html,/<title>Sammy Waldlauf V18<\/title>/);
+ assert.match(html,/<title>Sammy Waldlauf V19<\/title>/);
  assert.doesNotMatch(html,/level[123]|id="(?:pace|duck|skills|groom|toMap)"|\.\.\//);
  for(const id of ['drop','leap','branch','power','model'])assert.match(html,new RegExp('id="'+id+'"'));
  for(const name of ['cover.webp','props.webp','woodland.webp','dens.webp','sammy.js','water.wav','canopy.webp','brook.webp','bark.webp','cascade.webp']){
@@ -178,7 +178,7 @@ test('Controller responds to the new gestures and keys, cancels held jumps and c
    let raf,s,clock=5;
    const pads=[],stirs=[],portraitView={left:0,blocked:false};
    const handlers={},nodes={},addEventListener=(k,cb)=>handlers[k]=cb;
-   const el=id=>nodes[id]??={id,hidden:false,style:{},dataset:{},children:[],classList:{toggle(){}},focus(){},setAttribute(){},setPointerCapture(){},getBoundingClientRect:()=>({left:0,top:0,width:100,height:100}),querySelector(){return this},getContext:()=>({clearRect(){},drawImage(){}})};
+   const el=id=>nodes[id]??={id,hidden:false,style:{},dataset:{},children:[],classList:{toggle(){}},focus(){},setAttribute(){},setPointerCapture(){},getBoundingClientRect:()=>({left:0,top:0,width:100,height:100}),querySelector(){return this},getContext:()=>({clearRect(){},drawImage(){},save(){},restore(){},beginPath(){},lineTo(){},closePath(){},fill(){},stroke(){},fillText(){}})};
    const Scene={ready,fisherVisible,draw:v=>s=v,emit(){},reset(){},atBranch:(x,y)=>x===90&&y===35,atLog:(x,y)=>x===70&&y===42,
       pick:x=>x===260?{kind:'wildlife',id:'kingfisher',species:'kingfisher',z:Trail.WATER+5.65,x:1.72}:
         x===97?{kind:'nest'}:x===348?{kind:'landing',band:2,rail:true}:x===66?{kind:'sammy'}:x===62?{kind:'landing',band:0}:x===65?{kind:'hammer'}:x===77?Trail.trees[0]:x===45?Glade.meadows[0]:x===57?{kind:'height',band:1}:null,
@@ -662,7 +662,32 @@ test('Controller responds to the new gestures and keys, cancels held jumps and c
  assert.equal(build.el('what').textContent,'Zum Wald');act();
  assert.equal(build.s.z,firstPart.z);
  const again=await boot();
- assert.equal(again.s.album.built,true);assert.equal(Trail.cargo(again.s),null)
+ assert.equal(again.s.album.built,true);assert.equal(Trail.cargo(again.s),null);
+
+ // Use the live map, pocket shortcut and action button, then reload at
+ // the basket. Both keys must describe the same batch of acorns.
+ const full=Trail.archive({pantry:19});
+ mem.setItem(Trail.SAVE,JSON.stringify({...at(63,0,-1),found:[1,3,7],album:full}));
+ mem.setItem(Trail.NEST,JSON.stringify(full));
+ const trip=await boot();
+ assert.equal(trip.el('waypost').textContent,'Zum Korb');
+ trip.el('waypost').onclick();trip.frames(4);
+ assert.ok(Trail.byBasket(trip.s));assert.equal(trip.el('what').textContent,'Ablegen');
+ trip.touch('act',8,8);trip.lift('act');trip.frames(4);
+ assert.equal(Trail.readNest(mem).pantry,22);assert.equal(Trail.load(mem).banked,3);
+ const saved=await boot();
+ assert.equal(Trail.pocket(saved.s),0);assert.equal(saved.s.album.pantry,22);
+ assert.equal(saved.el('what').textContent,'Zum Wald');
+ saved.press('KeyE');saved.press('KeyE',false);saved.frames(4);
+ assert.equal(saved.s.z,63);assert.equal(saved.s.side,-1);
+ saved.el('compass').onclick();saved.frames(4);
+ assert.match(saved.el('copy').innerHTML,/Vorplatz/);assert.match(saved.el('copy').innerHTML,/22 im Korb/);
+ const map=saved.el('overview');map.width=720;map.height=342;
+ map.onclick({clientX:35,clientY:52});saved.frames(5);
+ assert.ok(Trail.nearHomeDoor(saved.s));assert.equal(saved.s.homeRun.z,63);
+ saved.el('waypost').onclick();saved.frames(4);
+ saved.el('copy').onclick({target:{closest:q=>q==='[data-trip]'?{dataset:{trip:'bench'}}:null}});
+ saved.frames(4);assert.ok(Trail.byBench(saved.s));assert.equal(saved.s.album.pantry,22)
 });
 
 test('The shoreline and log are both continuous walking routes, including the opposite bank',()=>{

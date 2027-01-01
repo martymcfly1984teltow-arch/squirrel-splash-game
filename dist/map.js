@@ -1,6 +1,6 @@
 import {curios,owns,tracking,high,crownPosition,spanX,offset,station,HALF_DECK,routePoint,TAU,FORK,JOIN,LENGTH,WATER,MERGE,OVER,STEPS,LINKS,trees,partner,dens,finds} from './trail.js';
 import {bend,gaps,taken} from './districts.js';
-import {homePoint,homeCentre,HOME_LENGTH,HOME_GATE,exits,parts,inForest,bench} from './trail.js';
+import {homePoint,homeCentre,HOME_LENGTH,HOME_GATE,exits,parts,inForest,bench,basket,SOURCE,SINK,brookAt} from './trail.js';
 const {min,max,PI}=Math,lerp=(a,b,t)=>a+(b-a)*t;
 const mapXY=q=>[411+7.61*q.x,171+7.72*q.y];
 export function mapView(map){
@@ -105,6 +105,14 @@ export function mapView(map){
    }
    path(WATER,MERGE,2,'#062622',18);
    path(WATER,MERGE,2,'#70d6f7',10);
+   for(const [color,width] of [['#123536',10],['#68d3e2',6],['#bdeae4',2]]){
+     mc.beginPath();mc.lineWidth=width;mc.strokeStyle=color;
+     for(let i=0;i<=52;i++){
+       const z=lerp(SOURCE,SINK,i/52);
+       mc.lineTo(...point(z,0,brookAt(z).x))
+     }
+     mc.stroke()
+   }
    for(const z of LINKS){
      for(const [color,w] of [['#101e17',22],['#e5b989',13]]){
        mc.lineCap='round';mc.strokeStyle=color;mc.lineWidth=w;mc.beginPath();
@@ -156,7 +164,12 @@ export function mapView(map){
    }
    const loop=Array.from({length:81},(_,i)=>ring(i*HOME_LENGTH/80));
    stroke(loop,'#132315',24);stroke(loop,'#ffde97',19);stroke(loop,'#8e5b29',12);
-   stroke([point(0),ring(0)],'#ffde97',13);
+   const apron=[ring(HOME_GATE),ring(basket.z),ring(0),ring(1.6)];
+   stroke(apron,'#ffde97',20);stroke(apron,'#996136',12);
+   for(const dir of [-1,1]){
+     const gate=[point(dir*3.6),point(dir*2),ring(dir*.75)];
+     stroke(gate,'#ffde97',13);stroke(gate,'#b67b34',7)
+   }
    const [hx,hy]=mapXY(homeCentre);
    mc.fillStyle='#ffcb6e';mc.beginPath();mc.arc(hx,hy,20,0,TAU);mc.fill();
    mc.fillStyle='#563213';mc.fillRect(hx-9,hy-2,18,13);
@@ -165,6 +178,10 @@ export function mapView(map){
    mc.beginPath();mc.arc(...ring(HOME_GATE,1.52),5,0,TAU);mc.fill()
    const bay=[-.9,0,.9].map(n=>ring(bench.z+n,-.74));
    stroke(bay,'#25160e',26);stroke(bay,'#ffc777',17);
+   const [bx,by]=ring(basket.z,.44);
+   mc.beginPath();mc.arc(bx,by,9,0,TAU);mc.fillStyle='#613712';mc.fill();
+   mc.fillStyle='#ffde90';mc.fillRect(bx-5,by-1,10,6);
+   mc.beginPath();mc.arc(bx,by-1,4,Math.PI,TAU);mc.lineWidth=2;mc.strokeStyle='#ffde90';mc.stroke();
    mc.save();mc.textAlign='center';mc.textBaseline='middle';mc.font='bold 22px DM,sans-serif';
    for(const o of parts)if(inForest(s,o)){
      dot(o.z,o.side,16,'#362419',o.x);dot(o.z,o.side,13.3,'#ffca79',o.x);
