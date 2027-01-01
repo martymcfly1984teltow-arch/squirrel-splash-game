@@ -1,0 +1,22 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="180" height="180" viewBox="0 0 96 96">
+ <defs>
+  <linearGradient id="oak">
+   <stop stop-color="#90431b"/><stop offset=".45" stop-color="#f8b451"/><stop offset="1" stop-color="#aa5220"/>
+  </linearGradient>
+  <linearGradient id="iron" x2=".28" y2="1">
+   <stop stop-color="#eef6fa"/><stop offset=".27" stop-color="#8ba8b5"/><stop offset=".76" stop-color="#405870"/><stop offset="1" stop-color="#304054"/>
+  </linearGradient>
+ </defs>
+ <g transform="rotate(37 45 45)" stroke="#341f16" stroke-linejoin="round" stroke-width="2.6">
+  <path fill="url(#oak)" d="M37 5h11c-2 17 2 35-1 48s-3 21 2 36q-6 7-16 3c-3-17 1-28 3-40s1-29 1-47Z"/>
+  <path fill="#75311e" d="M34 65q5 3 12 1-1 11 3 23-6 7-16 3-2-12 1-27Z"/>
+  <path fill="none" stroke="#dc8150" stroke-width="2.5" d="m35 70 10 5m-10 1 11 5m-11 1 12 5"/>
+  <path fill="url(#iron)" d="M23 10h26Q63 10 78 1q13 20 1 47C71 35 62 29 49 29H23Z"/>
+  <path fill="#dcf6fc" stroke="none" d="m71 6 6-3q12 18 2 42l-7-8q7-16-1-31Z"/>
+  <path fill="none" stroke="#fff9cd" stroke-width="1.6" d="M25 12h26Q62 12 73 6"/>
+  <rect x="34" y="9" width="16" height="22" rx="4" fill="#79502d" stroke-width="2"/>
+  <circle cx="42" cy="20" r="4.3" fill="#f3b443" stroke-width="1.7"/>
+  <circle cx="41" cy="19" r="1.8" fill="#fff3c3" stroke="none"/>
+  <path fill="#efb44f" stroke-width="1.4" d="M36 31h13v6H36Z"/>
+ </g>
+</svg>

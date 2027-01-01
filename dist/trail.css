@@ -106,6 +106,7 @@ main:has(#sheet:not([hidden])) #tools{display:none}
 kbd{display:none}
 .keepsake{display:flex;align-items:center;justify-content:center;gap:12px;color:#ffe4a0;font-weight:700}
 .keepsake i{display:block;flex:0 0 42px;height:42px;background:url(treasures.webp) 0 0/300% auto no-repeat}
+.keepsake i.axe{background:url(axe.svg) center/contain no-repeat;filter:drop-shadow(0 2px 2px #170e0970)}
 #stage[data-travel="swing"] :is(#touch,#location,#hud,#trailProgress){opacity:.14}
 #stage[data-travel="swing"] #touch button{pointer-events:none}
 #stage[data-quiet="true"][data-state="play"] :is(#location,#hint,#hud,#trailProgress){opacity:.15}

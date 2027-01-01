@@ -1,12 +1,12 @@
-# Sammy Waldlauf V15
+# Sammy Waldlauf V16
 
 Eigenständiges Waldabenteuer im Hochformat, Stand 1. Januar 2027. Spielbar sind **Level 0 · Wilde Pfade**, der Kobel, die Eichenrunde und der Aufstieg zur Aussicht. Alle künftigen Waldlauf-Fassungen gehören in den Zweig `sammy-waldlauf`.
 
 ## Spielen
 
-Öffne [Sammy Waldlauf](https://sammy-waldlauf.enthusiastichelix.chatgpt.site/) und wähle **In den Wald**. Auf dem Handy kannst du die Seite über das Teilen- oder das Browsermenü zum Home-Bildschirm hinzufügen. Das neue Symbol zeigt Sammy und die rote Aufschrift **V15**. Ein bereits gespeichertes Symbol für das frühere Gesamtspiel behält seine eigene Adresse.
+Öffne [Sammy Waldlauf](https://sammy-waldlauf.enthusiastichelix.chatgpt.site/) und wähle **In den Wald**. Auf dem Handy kannst du die Seite über das Teilen- oder das Browsermenü zum Home-Bildschirm hinzufügen. Das neue Symbol zeigt Sammy und die rote Aufschrift **V16**. Ein bereits gespeichertes Symbol für das frühere Gesamtspiel behält seine eigene Adresse.
 
-Finde die zehn verschiedenen Waldschätze und kehre zur alten Eiche zurück. Mit **Weitergehen** bleiben dein Fundstand und der kleine Hammer erhalten. Bei einem bestätigten Neustart verteilen sich die Schätze, der Hammer und die Eicheln erneut im Wald.
+Finde die zehn verschiedenen Waldschätze und kehre zur alten Eiche zurück. Mit **Weitergehen** bleiben dein Fundstand und beide Werkzeuge erhalten. Bei einem bestätigten Neustart kehren die Schätze, die Werkzeuge und die Eicheln in den Wald zurück.
 
 | Aktion | Auf dem Handy | Mit Tastatur |
 | --- | --- | --- |
@@ -14,8 +14,8 @@ Finde die zehn verschiedenen Waldschätze und kehre zur alten Eiche zurück. Mit
 | Umschauen | Rechts wischen | Mit der Maus rechts ziehen |
 | Suchen, graben, klettern | Objekt antippen oder Aktion rechts wählen | E |
 | Springen | Tippen, halten oder von **Springen** nach oben und seitlich ziehen | Leertaste halten, mit den Pfeiltasten zielen und loslassen |
-| Sprung abbrechen | Beim Zielen zur Taste zurückziehen und loslassen oder **Abbrechen** antippen | Esc oder E |
-| Zielast wählen | Goldene Höhe halten, verschieben und loslassen | 1, 2 oder 3 |
+| Sprung abbrechen | **Abbrechen** antippen oder beim Astsprung zur Bildmitte ziehen und loslassen | Esc oder E |
+| Zum Nachbarbaum springen | Von **Springen** zur goldenen Höhe ziehen und loslassen oder die Höhe antippen | Leertaste halten und ↓ oder ↑ drücken, alternativ 1, 2 oder 3 |
 | Nächste Asthöhe, hinunter | Angezeigte Aktion wählen | J oder F |
 | Zufällige Reaktion, ducken | Sammy antippen, Stickmitte doppelt antippen | K oder C |
 | Nach Hause | **Zuhause** oben links oder die Tür der alten Eiche antippen | H |
@@ -44,6 +44,26 @@ Der Browser speichert den Weg, die Sammlung und den Abschluss auf diesem Gerät.
 - Wähle **Pause → Spielstand → Sicherung speichern**, um den aktuellen Waldlauf als kleine JSON-Datei zu sichern. Die Sicherung enthält nur Spielwerte.
 - Öffne auf dem Zielgerät **Pause → Spielstand → Datei auswählen**. Vergleiche Tag und Anzahl der Schätze. Erst **Spielstand ersetzen** übernimmt die Daten. Eine laufende Sprung- oder Grabbewegung startet beim letzten sicheren Stand.
 - Sichere bei Bedarf zuerst den Stand des Zielgeräts. Die Daten bleiben lokal. Ton- und Anzeigeeinstellungen gehören zum jeweiligen Gerät.
+
+## Neu in V16
+
+### Die kleine Axt
+
+Lauf durch die erste Hohle Eiche und achte links auf die goldene Pfote. Tippe auf die Pfote oder wähle **Graben**. Warte, bis Sammy die Axt aus der Erde gezogen und eingepackt hat. Beim Lenken bricht Sammy die Suche ab. Du kannst den Hügel auch auf dem Rückweg erreichen.
+
+Die Axt ist ein Werkzeug für später. Du findest sie nach dem Ausgraben im Rucksack unter **Pause** und im Kobel bei den **Waldschätzen**. Axt und Hammer zählen unabhängig von den zehn Schätzen. Alte Spielstände aus V15 behalten ihren Fortschritt. Die Axt liegt dort noch in der Hohlen Eiche.
+
+### Direkt auf einen tieferen Ast
+
+Halte auf einem Ast **Springen** und ziehe den Finger nach oben zur goldenen Höhenangabe. Der Ring und die Flugbahn zeigen, wo Sammy am Nachbarbaum landet. Lass los, sobald der Ring auf dem gewünschten Ast liegt. Für einen Sprung auf gleicher Höhe genügt ein kurzer Tipp. Du kannst auch direkt eine der goldenen Höhen antippen. Der Pfeil ↓ bei einer goldenen Zahl kennzeichnet einen tieferen Ast. **Hinunter** führt zum Boden.
+
+| Start | Erreichbare Äste am Nachbarbaum |
+| --- | --- |
+| 12 m | 12 m, 8 m, 4 m |
+| 8 m | 8 m, 4 m |
+| 4 m | 4 m |
+
+Am Controller hältst du A und bewegst den linken Stick für jede Stufe einmal nach unten oder oben. Lass A zum Springen los. Mit B brichst du ab. Die Kamera blickt vor dem Absprung zum Ziel. Nach einem weiten Sprung nach unten federt der Ast stärker nach.
 
 ## Neu in V15
 
@@ -195,7 +215,7 @@ npm test
 | Darstellung ohne WebGL 2 | `dist/scene.js` und die gemeinsam genutzten Animationsseiten |
 | Auslieferungsprüfung und Spieltests | `tests/` |
 
-Für eine neue Kachelnummer gibt es das Originalmotiv in `design/sammy.webp` und den Generator `design/kachel.cjs`. Der Generator benutzt `@napi-rs/canvas` 0.1.100 nur für die Erstellung der Symbole. Mit `node design/kachel.cjs 15` entstehen die V15-Dateien. Bei einer neuen Version Dateinamen, Anzeigen, Manifest, Sicherungsnamen und Prüfungen gemeinsam anpassen. Die Kennung der installierten App sowie die Spielstandschlüssel bleiben versionsübergreifend gleich.
+Für eine neue Kachelnummer gibt es das Originalmotiv in `design/sammy.webp` und den Generator `design/kachel.cjs`. Der Generator benutzt `@napi-rs/canvas` 0.1.100 nur für die Erstellung der Symbole. Mit `node design/kachel.cjs 16` entstehen die V16-Dateien. Bei einer neuen Version Dateinamen, Anzeigen, Manifest, Sicherungsnamen und Prüfungen gemeinsam anpassen. Die Kennung der installierten App sowie die Spielstandschlüssel bleiben versionsübergreifend gleich.
 
 Mit `node design/lauf.mjs` werden die Ansichten für Bewegung, Ruhe und Drehung erzeugt. Für eine einzelne Serie lässt sich `motion`, `fast`, `leap` oder `portrait` als Argument angeben. Mit `node design/reaktionen.mjs` entstehen die Gesten in `dist/wild-4.webp` bis `dist/wild-11.webp`. Die Reihenfolge folgt `reactions` in `dist/reactions.js`. Beide Generatoren verwenden `design/raster.mjs` und dasselbe Zeichenpaket wie die Kachel.
 

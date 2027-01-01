@@ -31,7 +31,8 @@ export function cachePoint(o){
  const h=o.kind==='high'?T.hurdles[o.hurdle].h+.25:o.kind==='dig'?.07:.204;
  return track(o.z,o.x,o.side,h)
 }
-export const hammer=()=>track(T.treasure.z,T.treasure.x,0,.235);
+export const toolPoint=o=>track(o.z,o.x,0,.235);
+export const hammer=()=>toolPoint(T.treasure);
 const flecks=[0xa8ac45,0x718436,0xb5b642,0x606829,0xb0a361,0x8c992f];
 function tuft(m,p,size,r){
  // Small tufts use four blades. Consume the same seed sequence so tree
@@ -103,7 +104,7 @@ function mushroom(m,p,h,c){
 // Reserve the ground around a cache for the mound and the two digging
 // paws. Move the verge out locally without reseeding the rest of the wood.
 const clearings=[...T.curios.map(o=>track(o.z,o.x,o.side)),...T.finds.filter(o=>o.kind==='dig').map(o=>track(o.z,o.x,o.side)),
- track(T.treasure.z,T.treasure.x)];
+ ...T.denTools.map(o=>track(o.z,o.x))];
 // Folded petals and lanceolate leaves share a crease. Tiny flowers
 // are built once with their terrain section, never in the animated mesh.
 function blade(m,o,d,len,w,up,ink){
@@ -655,6 +656,7 @@ function cobweb(m,d,z,sign){
  }
 }
 function hollow(m,d,r){
+ const tool=T.denTools[d.id],patch=track(tool.z,tool.x);
  cobweb(m,d,d.z+1.39,-1);cobweb(m,d,d.end-1.6,1);
  const length=d.end-d.z;
  // A separate inner lining faces the rider, including the flared rim and
@@ -724,7 +726,7 @@ function hollow(m,d,r){
    if(j%3===1)tuft(m,p,.16+r()*.16,r);
    if(j%5===0)fern(m,p,.53,r);
    let inner=track(z,side*(1.37+r()*.29),0,.028);
-   if(distance(inner,clearings.at(-1))<.87)inner=track(z,side*1.71,0,.023);
+   if(distance(inner,patch)<.87)inner=track(z,side*1.71,0,.023);
    if(j%2)rock(m,inner,.069+r()*.23,r);
    if(j%4===0)m.card(inner,.39,.3,r()*PI,j%8===0?[427,52,385,338]:[835,901,403,285],M.litter);
    if(!d.id&&j%9===1){
@@ -738,7 +740,7 @@ function hollow(m,d,r){
  for(let i=0;i<Math.floor(length*2.4);i++){
    const j=i%2?1:-1,z=d.z+.43+(length-.9)*roots(),a=roots()*TAU;
    const foot=track(z,j*(1.15+.22*roots()),0,.035);
-   if(distance(foot,clearings.at(-1))<.89)continue;
+   if(distance(foot,patch)<.89)continue;
    const side=across(z),f=along(z);
    const elbow=add(add(foot,side,.135*j),U,.13);
    m.tube([arch(d,z,j*(1.13+.28*roots()),-.15),elbow,foot,add(add(foot,f,.35*sin(a)),side,-j*.21)],

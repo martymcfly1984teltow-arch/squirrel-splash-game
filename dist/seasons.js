@@ -100,7 +100,7 @@ export function field(){
   aimBand:null,sight:0,depression:0,traces:[],splashes:[],trailStep:0,scent:null,scentSide:0,sniffing:0,listen:0,
   idleGroom:0,callAt:3.72,damp:0,wetPaws:0,tailBits:0,shakeAt:-10,shakeDue:false,leaves:[]}
 }
-export function trailLife(s,dt,emit,finds,hammer,onPath){
+export function trailLife(s,dt,emit,finds,tool,onPath){
  const o=s.orbit;
  if(s.aimBand!=null||s.groom||s.intent||s.flight||s.vault||s.bound||s.charging||s.transit||s.mode==='swing'||s.mode==='digging'||s.mode==='fork')turnBack(s);
  o.hold=Math.max(0,o.hold-dt*(s.speed>.2?3:1));
@@ -152,7 +152,7 @@ export function trailLife(s,dt,emit,finds,hammer,onPath){
  };
  if(resting){
    for(const o of finds)if(o.kind==='dig'&&Math.abs(o.z-s.z)<3.36&&onPath(s,o)&&!s.found.includes(o.id))inspect(o);
- }else if(s.mode==='den'&&!s.vault&&s.den?.id===hammer.den&&!s.hammer)inspect(hammer);
+ }else if(s.mode==='den'&&!s.vault&&tool&&!s[tool.kind])inspect(tool);
  if(patch&&patch!==s.scent&&s.sniffing<.1)emit('scent');
  s.scent=patch;
  const pause=s.still%8.36;

@@ -1,4 +1,4 @@
-// A portable copy of the four gameplay records. Browser and audio
+// A portable copy of the gameplay records. Browser and audio
 // preferences remain local. Nothing is sent to a server.
 import * as T from './trail.js';
 import {COMPLETED} from './progress.js';
@@ -15,6 +15,8 @@ export function decode(text){
  if(Object.entries(album).some(([k,v])=>raw.album?.[k]!==v))throw Error('album');
  if(raw.completed&&!T.completeSet({album}))throw Error('incomplete');
  const p=raw.checkpoint;
+ // V15 and earlier checkpoints did not have an axe field.
+ if(p?.axe!==undefined&&typeof p.axe!=='boolean')throw Error('tool');
  if(p?.v!==1||![T.LENGTH,T.LEGACY_LENGTH].includes(p.length)||p.realm!=='wild'||!Number.isFinite(p.x)||Math.abs(p.x)>2.35||
    !Number.isFinite(p.z)||p.z<0||p.z>p.length||!Array.isArray(p.found))throw Error('position');
  const state=T.create({...p,album});
@@ -28,7 +30,7 @@ export function decode(text){
 export function commit(storage,record){
  if(!storage)throw Error('storage');
  const values=[[T.SAVE,JSON.stringify(record.checkpoint)],[T.NEST,JSON.stringify(record.album)],
-   [T.HAMMER,record.hammer?'found':null],[COMPLETED,record.completed?'won':null]];
+   [T.HAMMER,record.hammer?'found':null],[T.AXE,record.checkpoint.axe?'found':null],[COMPLETED,record.completed?'won':null]];
  const original=values.map(([k])=>[k,storage.getItem(k)]);
  const write=([k,v])=>v===null?storage.removeItem(k):storage.setItem(k,v);
  let count=0;
@@ -43,14 +45,14 @@ export function restart(store,book,completed,paceId){
  fresh.album=T.archive({...book,tracked:null,items:0,gold:0});
  if([0,1,2].includes(paceId))fresh.paceId=paceId;
  const record={album:fresh.album,checkpoint:T.snapshot(fresh),hammer:false,completed};
- // Replace the trail, shelf and the old separate hammer key together.
+ // Replace the trail, shelf and both tool flags together.
  if(store)commit(store,record);
  return record
 }
 export function download(data){
  const link=document.createElement('a');
  const url=URL.createObjectURL(new Blob([data],{type:'application/json'}));
- link.href=url;link.download='Sammy-Waldlauf-V15-Spielstand.json';
+ link.href=url;link.download='Sammy-Waldlauf-V16-Spielstand.json';
  document.body.append(link);link.click();link.remove();
  setTimeout(()=>URL.revokeObjectURL(url),30000)
 }

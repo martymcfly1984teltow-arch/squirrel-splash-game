@@ -44,6 +44,18 @@ export function slideAim(a,x,y,spacing){
    a.band=Math.max(0,Math.min(a.level,Math.round(pos)))
 }
 
+// From the jump button the thumb travels up to the actual height labels.
+// The first row is the lowest limb. A tap (or small wobble) stays level.
+export function reachBranch(a,x,y,bottom,spacing){
+ const across=x-a.left;
+ a.cancel=across<a.width*(a.cancel?.61:.55)&&x<a.x-18;
+ if(a.cancel)return;
+ if(a.y-y<20||y>bottom+.68*spacing){a.band=a.level;return}
+ const pos=(bottom-y)/spacing;
+ if(Math.abs(pos-a.band)>.5+Math.min(7,spacing*.1)/spacing)
+   a.band=Math.max(0,Math.min(a.level,Math.round(pos)))
+}
+
 // Keep a normal tap or sustained press until the thumb moves up on purpose.
 // Distance depends on vertical reach only. Turning never adds power, and
 // the two thresholds leave a little room for jitter when backing out.

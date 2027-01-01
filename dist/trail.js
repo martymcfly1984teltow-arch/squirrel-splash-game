@@ -12,7 +12,10 @@ export {react,repertoire,GROOM,attention,reactionText,reactions} from './reactio
 export const stemWidth=h=>.403-.0063*h+.25*smooth((1.37-h)/1.31);
 export const GOAL=curios.length,FORK=station(39),JOIN=station(72),HEIGHT=12;
 export const HAMMER='sammy-waldlauf.hammer.1';
+export const AXE='sammy-waldlauf.axe.1';
 export const treasure={kind:'hammer',den:1,z:station(79.14),x:.86,side:1};
+export const axe={kind:'axe',den:0,z:dens[0].z+3.06,x:-.83,side:-1};
+export const denTools=[axe,treasure];
 // Timing is shared by the hands, loose soil, sound, lens and reward.
 export const SCOOP=.245, STROKES=5, RAKE=.51, REVEAL=RAKE+SCOOP*STROKES, DIG_TIME=REVEAL+.86;
 export const SAVE='sammy-waldlauf.trail.1';
@@ -36,8 +39,7 @@ export const SPAN=4.78;
 // Grow each landing once. The map, touch targets, lens and jump must agree.
 export const reachFor=(tree,k)=>tree.reach[k];
 export const gapFor=(k,tree,target=k)=>SPAN-reachFor(tree,k)-reachFor(partner(tree),target);
-// The nominal span drives timing. The horizontal distance the player
-// sees also accounts for the two banks on the inside of a bend.
+// The horizontal distance also accounts for the banks inside a bend.
 export function landingDistance(tree,k,target=k){
  const b=partner(tree);
  const a0=routePoint(tree.z,tree.side,tree.x),b0=routePoint(b.z,b.side,b.x);
@@ -120,7 +122,7 @@ export function aroundHome(run,atDoor=true){
  const z=run.z>LENGTH-3.3?run.z-LENGTH:run.z;
  const facing=!atDoor&&run.reverse>.5?-1:1;
  return Object.assign(s,{homeRun:run,z:atDoor?HOME_GATE:wrapHome(z),openingPose:0,
-   album:run.album,sky:run.sky,hammer:run.hammer,found:run.found,visited:run.visited,round:run.round,
+   album:run.album,sky:run.sky,hammer:run.hammer,axe:run.axe,found:run.found,visited:run.visited,round:run.round,
    paceId:run.paceId,camera:run.camera,gentle:run.gentle,repertoire:run.repertoire,damp:run.damp,wetPaws:run.wetPaws,tailBits:run.tailBits,
    yaw:facing<0?Math.PI:0,reverse:+(facing<0),dz:facing,homeDistance:0})
 }
@@ -177,7 +179,7 @@ export function crossMeadow(s,enter,button=false){
    const old=s.homeRun;
    if(button&&(!homeJunction(old)||old.status!=='play'))return s;
    const n=homeJunction(old)?backToRun(s):Object.assign(createBase(),{
-     found:old.found,hammer:old.hammer,round:old.round,crossed:old.crossed,visited:old.visited,repertoire:old.repertoire,paceId:s.paceId
+     found:old.found,hammer:old.hammer,axe:old.axe,round:old.round,crossed:old.crossed,visited:old.visited,repertoire:old.repertoire,paceId:s.paceId
    });
    if(at.z>LENGTH-4&&old.z<LENGTH/2)n.backLoop=true;
    if(at.z<3)n.backLoop=false;
@@ -489,7 +491,7 @@ export const finds=[
 export const onPath=(s,o)=>!s.homeRun&&(!o.side||s.side===o.side)&&!(s.bridge&&o.kind!=='nut'&&o.z>BANK&&o.z<MERGE);
 const valid=ids=>Array.isArray(ids)&&ids.every(id=>Number.isInteger(id)&&id>=0&&id<finds.length)&&new Set(ids).size===ids.length;
 // The ten unique cabinet slots are shared across laps. Food, gold and
-// the hammer are separate rewards and can never fill a missing slot.
+// tools are separate rewards and can never fill a missing slot.
 export const completeSet=s=>s?.album?.items===(1<<GOAL)-1;
 export const won=s=>s?.realm==='wild'&&s.status==='won'&&s.round===true&&s.z===LENGTH&&valid(s.found)&&completeSet(s);
 const dist=(a,b)=>Math.hypot(a.x-b.x,a.z-b.z);
@@ -655,7 +657,7 @@ function contacts(s,advance){
 }
 function createBase(){
  return {...field(),x:0,z:0,h:0,vy:0,dx:0,dz:1,speed:0,walk:0,time:0,side:0,visited:0,
-   status:'play',mode:'walk',round:false,found:[],hammer:false,tree:null,alt:0,branch:0,toBand:0,
+   status:'play',mode:'walk',round:false,found:[],hammer:false,axe:false,tree:null,alt:0,branch:0,toBand:0,
    azimuth:0,grip:0,gripTarget:0,traverse:0,rise:0,vista:0,perch:0,perched:false,launch:0,landed:false,impact:0,
    realm:'wild',creep:0,plant:0,groom:0,gesture:null,repertoire:repertoire(),look:1,duck:false,crouch:0,align:null,
    paceId:1,rapid:0,den:null,denDir:1,crossed:0,band:2,arc:0,duration:0,
@@ -711,7 +713,7 @@ export function create(save=null){
    if(oldSpan||shifted)save={...save,z:support.z}
  }
  for(const k of ['damp','wetPaws','tailBits'])if(Number.isFinite(save[k]))s[k]=clamp(save[k],0,1);
- s.x=save.x;s.z=save.z;s.hammer=save.hammer===true;s.found=save.found.slice();s.round=save.round===true;s.backLoop=save.backLoop===true;s.reverseLap=save.reverseLap===true;
+ s.x=save.x;s.z=save.z;s.hammer=save.hammer===true;s.axe=save.axe===true;s.found=save.found.slice();s.round=save.round===true;s.backLoop=save.backLoop===true;s.reverseLap=save.reverseLap===true;
  if(s.z>.01||s.round||s.x||s.found.length||s.duck)s.openingPose=0;
  s.side=[1,-1].includes(save.side)&&s.z>=FORK&&s.z<=JOIN?save.side:0;
  s.visited=(save.visited|0)&3;
@@ -763,7 +765,7 @@ export function snapshot(s){
  if(s.vault?.saved)return {...s.vault.saved,found:s.found.slice()};
  if(s.transit)return {...s.transit.saved,found:s.found.slice()};
  const sideHop=!!s.flight?.side;
- return {v:1,album,realm:'wild',portals:1,length:LENGTH,hammer:s.hammer,paceId:s.paceId,duck:s.duck,den:s.den?.id??null,denDir:s.denDir,crossed:s.crossed,band:s.band,
+ return {v:1,album,realm:'wild',portals:1,length:LENGTH,hammer:s.hammer,axe:s.axe,paceId:s.paceId,duck:s.duck,den:s.den?.id??null,denDir:s.denDir,crossed:s.crossed,band:s.band,
    x:sideHop?s.flight.edge:s.bound?.x??s.x,z:s.flight?.from??s.bound?.origin??s.bound?.z??s.z,side:s.side,mode:sideHop?'walk':s.mode==='digging'?(s.den?'den':'walk'):s.mode,tree:s.tree?.id??null,
    alt:s.alt,branch:s.branch,azimuth:s.azimuth,grip:s.grip,perched:s.perched,landed:s.landed,round:s.round,backLoop:!!s.backLoop,reverseLap:!!s.reverseLap,found:s.found.slice(),waterDir:s.waterDir,visited:s.visited,
    damp:+s.damp.toFixed(3),wetPaws:+s.wetPaws.toFixed(3),tailBits:s.tailBits,
@@ -783,17 +785,21 @@ export function load(storage){
    return snapshot(create(save))
  }catch{return null}
 }
-// The buried keepsake is independent of the winter supply. A tap selects
-// its patch. Reaching it by walking never transfers the reward.
-export function hammerReach(s){
- if(s.status!=='play'||s.mode!=='den'||s.den?.id!==treasure.den||s.hammer||s.vault||s.h)return false;
- const ahead=(treasure.z-s.z)*(s.reverse>.5?-1:1);
- return (ahead>=-.53&&ahead<=3.64)||Math.abs(treasure.z-s.z)<1.17
+// Only an explicit dig uncovers a tool. Walking past or over the patch
+// never adds it to the pack, including on the way back through a log.
+export function reachableTool(s){
+ if(s.status!=='play'||s.mode!=='den'||!s.den||s.vault||s.h)return null;
+ const o=denTools[s.den.id];
+ if(!o||s[o.kind])return null;
+ const ahead=(o.z-s.z)*(s.reverse>.5?-1:1);
+ return ahead>=-.53&&ahead<=3.64||Math.abs(o.z-s.z)<1.17?o:null
 }
-export function takeHammer(s,emit){
- if(!hammerReach(s)||s.intent?.obj===treasure)return false;
+export const hammerReach=s=>reachableTool(s)===treasure;
+export const takeHammer=s=>takeTool(s,treasure);
+export function takeTool(s,o){
+ if(!o||reachableTool(s)!==o||s.intent?.obj===o)return false;
  s.duck=s.crawl=false;
- s.intent={obj:treasure};
+ s.intent={obj:o};
  s.groom=0;
  return true
 }
@@ -1178,8 +1184,8 @@ function approach(s,i,dt,emit){
  }
  const o=task.obj;
  if(inDen(s)){
-   if(o!==treasure)return {...i,z:s.denDir};
-   const dx=o.x-.47-s.x,dz=o.z-s.z;
+   if(o!==denTools[s.den.id])return {...i,z:s.denDir};
+   const dx=o.x-Math.sign(o.x)*.47-s.x,dz=o.z-s.z;
    if(Math.hypot(dx,dz)<.57){
      startDig(s,o,emit);
      return {x:0,z:0}
@@ -1227,10 +1233,16 @@ export function jumpTo(s,target,emit){
 }
 // The landing preview and flight have one source of truth for time and lift.
 export function flightPlan(tree,k,target){
- const drop=branchHeight(tree,k)-branchHeight(partner(tree),target);
- const gap=gapFor(k,tree,target),launchSpeed=2.19+.23*gap;
- const gravity=drop?12.6:10.16;
- const duration=drop?(launchSpeed+Math.sqrt(launchSpeed**2+2*gravity*drop))/gravity:.50+.12*gap;
+ const other=partner(tree),lower=target<k;
+ // Each tip follows the slope between the two roots. Use the actual
+ // vertical difference between those tips, even on the return jump.
+ const grade=(elevation(tree.z)-elevation(other.z))*gapFor(k,tree,target)/SPAN;
+ const drop=branchHeight(tree,k)-branchHeight(other,target)+grade;
+ // Preserve the rhythm of chained, level return jumps on tight bends.
+ const gap=lower?landingDistance(tree,k,target):gapFor(k,tree,target);
+ const launchSpeed=2.19+.23*gap;
+ const gravity=lower?12.6:10.16;
+ const duration=lower?(launchSpeed+Math.sqrt(launchSpeed**2+2*gravity*drop))/gravity:.50+.12*gap;
  return {duration,arc:gravity*duration*duration/8}
 }
 // A stationary finger previews a landing. The gold height buttons stay
@@ -1246,7 +1258,10 @@ function jumpBranch(s,k,emit,target=k){
  // Give a chained return enough time to plant the paws and face back.
  s.reframe=Math.max(.5*s.impact,s.impact-.32);s.returnFrom=s.impact;s.launchPerch=s.perch;
  const recenter=Math.max(0,Math.abs(s.orbit.pan)/5.8-.16);
- s.launch=LOAD+(1-s.perch)*.48+s.reframe+.157*s.poise+recenter;s.perched=true;
+ // On a direct tap, give Sammy time to look down before pushing off.
+ // A held preview already supplied that time and can launch immediately.
+ const spot=target<k&&s.perch>=.75?.19*(1-s.sight):0;
+ s.launch=LOAD+(1-s.perch)*.48+s.reframe+.157*s.poise+recenter+spot;s.perched=true;
  Object.assign(s,flightPlan(s.tree,k,target));
  s.aimBand=null;s.impact=0;s.ladder=-1;s.holdStill=true;s.plant=0;emit('hop')
 }
@@ -1297,7 +1312,8 @@ function canopy(s,dt,i,emit){
      const landing=farSide(s)?Math.PI:0;
      s.arrivalDrop=s.band-s.toBand;
      mount(s,partner(s.tree));s.band=s.toBand;s.azimuth=landing;s.alt=branchHeight(s.tree,s.band);
-     s.mode='top';s.elapsed=s.launch=0;s.perch=1;s.perched=true;s.landed=true;s.plant=.18;s.impact=SETTLE;s.holdStill=Math.hypot(i.x,i.z)>.18;
+     s.mode='top';s.elapsed=s.launch=0;s.perch=1;s.perched=true;s.landed=true;
+     s.plant=.18+.035*s.arrivalDrop;s.impact=SETTLE;s.holdStill=Math.hypot(i.x,i.z)>.18;
      s.wait=0;emit('twig');
      if(s.band===2)collect(s,finds.find(o=>o.kind==='gold'&&o.tree===s.tree.pair),emit)
    }
@@ -1384,7 +1400,7 @@ export function action(s,key,emit,automatic=false){
    return
  }
  if(key==='drop'){startTransit(s,emit);return}
- if(key==='act'&&hammerReach(s)){takeHammer(s,emit);return}
+ if(key==='act'&&takeTool(s,reachableTool(s)))return;
  if(!automatic&&key!=='pace'){s.intent=null;s.holdStill=false}
  if(key==='next'){if((s.mode==='top'||s.mode==='climb')&&s.alt<HEIGHT)ascend(s);return}
  if(key==='pace'){s.paceId=(s.paceId+1)%3;emit('tempo');return}
@@ -1470,8 +1486,8 @@ function dig(s,dt,i,emit){
  s.dig=null;s.depth=0;s.mode=s.den?'den':'walk';
  if(s.den){s.dx=0;s.dz=s.reverse>.5?-1:1}
  if(cancel){emit('stopDig');return}
- if(o===treasure){
-   if(!s.hammer){s.hammer=true;s.hammerTime=s.time;emit('hammer')}
+ if(denTools.includes(o)){
+   if(!s[o.kind]){s[o.kind]=true;s[o.kind+'Time']=s.time;emit(o.kind)}
  }else collect(s,o,emit)
 }
 function fork(s,dir,emit){
@@ -1717,10 +1733,14 @@ export function step(s,dt,i,emit){
  if(s.status!=='play')return;
  const old=s.walk,paceBefore=s.speed,automatic=s.transit,previousPlant=s.plant;
  if(s.mode!=='top'||s.perch<.75||s.turn||Math.hypot(i.x,i.z)>.17)s.aimBand=null;
- const aiming=s.aimBand!=null;
- const blend=s.mode==='swing'&&s.elapsed<s.launch?0:1-Math.exp(-dt*9.4);
+ const preparing=s.mode==='swing'&&s.elapsed<s.launch;
+ // A bark launch first has to circle the trunk onto the limb. Leave
+ // that turn to the climb camera until the paws are facing the gap.
+ const lookingDown=preparing&&s.toBand<s.band&&s.launchPerch>=.75;
+ const aiming=s.aimBand!=null||lookingDown;
+ const blend=preparing&&!lookingDown?0:1-Math.exp(-dt*(lookingDown?6.8:9.4));
  s.sight+=((aiming?1:0)-s.sight)*blend;
- if(aiming)s.depression+=(s.band-s.aimBand-s.depression)*blend;
+ if(aiming)s.depression+=(s.band-(lookingDown?s.toBand:s.aimBand)-s.depression)*blend;
  else s.depression*=1-blend;
  // After settling at 12 m lift the gaze into the crown. Do not lose the
  // previous angle on the frame a jump, aim or dismount is requested.
@@ -1816,5 +1836,5 @@ export function step(s,dt,i,emit){
  const back=s.mode==='digging'?s.reverse>.5:high(s)?false:s.mode==='water'?s.waterDir<0:s.dz<-.23?true:s.dz>.23?false:s.reverse>.5;
  s.reverse=mix(s.reverse,back?1:0,1-Math.exp(-dt*4.85));
  // Finish a guided move before emitting nearby animal and scent events.
- if(s.status==='play'&&(!automatic||s.transit))trailLife(s,dt,emit,finds,treasure,onPath)
+ if(s.status==='play'&&(!automatic||s.transit))trailLife(s,dt,emit,finds,denTools[s.den?.id],onPath)
 }

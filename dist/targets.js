@@ -1,4 +1,5 @@
 import {jumpGuide} from './jump-guide.js';
+import {digIcon} from './badges.js';
 import * as T from './trail.js';
 import {seatOf} from './cabinet.js';
 import {project} from './follow.js';
@@ -97,8 +98,8 @@ export function targets(s,frame,w,h,nearby){
        if(s.mode==='walk'||s.mode==='water')offer(p,o,'',29,2.5);
        continue
      }
-     if(o.kind==='hammer'){
-       if(T.hammerReach(s))digTarget(p,o);
+     if(T.denTools.includes(o)){
+       if(T.reachableTool(s)===o)digTarget(p,o);
        continue
      }
      if(o.kind==='nut'||o.kind==='dig'||o.kind==='curio'){
@@ -209,7 +210,7 @@ export function marks(ctx,frame,w,h,items,s){
  for(const item of items){
    if(!item.label)continue;
    const {label,x,y,px,py,rx}=item;
-   const gold=['landing','roof','dig','hammer'].includes(item.item.kind);
+   const gold=['landing','roof','dig','hammer','axe'].includes(item.item.kind);
    const target=preview&&item.item.kind==='landing'&&item.item.band===s.aimBand;
    if(preview&&!target&&item.item.kind!=='landing')continue;
    const accent=gold?'#ffdb8a':'#abfadd';
@@ -224,23 +225,14 @@ export function marks(ctx,frame,w,h,items,s){
        ctx.stroke()
      }
    }
-   if(label==='paw'){
-     ctx.save();ctx.translate(x,y);
-     ctx.fillStyle='#372411e3';ctx.beginPath();ctx.arc(0,0,17,0,Math.PI*2);ctx.fill();ctx.stroke();
-     ctx.fillStyle=accent;
-     for(const side of [-1,1])for(const j of [0,1]){
-       ctx.beginPath();ctx.ellipse(side*(3.25+j*5.2),-7+j*3.9,2.1,3.15,side*(.14+j*.32),0,Math.PI*2);ctx.fill()
-     }
-     ctx.beginPath();ctx.moveTo(-6,4);ctx.quadraticCurveTo(0,-6,6,4);
-     ctx.quadraticCurveTo(10,11,0,8);ctx.quadraticCurveTo(-10,11,-6,4);ctx.fill();
-     ctx.restore();continue
-   }
+   if(label==='paw'){digIcon(ctx,x,y);continue}
    const radius=big?15:target?19:16,width=big?15:target?rx+2:rx;
    ctx.beginPath();
    if(ctx.roundRect)ctx.roundRect(x-width,y-radius,width*2,radius*2,radius);
    else ctx.rect(x-width,y-radius,width*2,radius*2);
    ctx.fillStyle=target?'#ffde88':gold?'#362712e8':'#0b2b21e8';ctx.fill();ctx.stroke();
    ctx.fillStyle=target?'#311801':accent;ctx.font=big?'700 18px DM,sans-serif':'700 14px DM,sans-serif';
-   ctx.fillText(label,x,y+.8)
+   const lower=item.item.kind==='landing'&&item.item.band<s.band;
+   ctx.fillText(lower?'↓ '+label:label,x,y+.8)
  }
 }

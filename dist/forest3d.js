@@ -121,7 +121,7 @@ function createScene(){
      if(fallback)return fallback.emit(kind);
      if(!frame)return;
      if(['land','scratch'].includes(kind))burst(add(frame.body.origin,U,.08),0xb7854e);
-     if(['nut','secret','high','gold','dig','hammer','curio'].includes(kind))burst(frame.hero,0xffdc71)
+     if(['nut','secret','high','gold','dig','hammer','axe','curio'].includes(kind))burst(frame.hero,0xffdc71)
    },
    stir(item){
      if(fallback)return fallback.stir(item);

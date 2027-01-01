@@ -1,5 +1,6 @@
 'use strict';
 import {jumpGuide} from './jump-guide.js';
+import {digIcon} from './badges.js';
 import {carePose} from './reactions.js';
 import {roomMark} from './districts.js';
 import {hike,landscape,orbitGrove} from './paths-canvas.js';
@@ -11,10 +12,10 @@ import {sheets as closeSheets,frames as closeFrames} from './jump-poses.js';
 import {sheets as sillSheets,frames as sillFrames} from './threshold.js';
 import {sheets as turnSheets,frames as turnFrames,near as nearFrames,hearth as hearthFrames} from './turn.js';
 import {UNDER,OVER,HALF_DECK,STEPS,LINKS,routePoint,elevation,passageAt} from './trail.js';
-import {PORCH,DOOR_PATH,curios,owns,bedside,shelf,HOME_RADIUS,HOME_LENGTH,HOME_GATE,homeGap,exits,LOAD,SETTLE,crownPosition,treasure,digging,hammerReach} from './trail.js';
+import {PORCH,DOOR_PATH,curios,owns,bedside,shelf,HOME_RADIUS,HOME_LENGTH,HOME_GATE,homeGap,exits,LOAD,SETTLE,crownPosition,denTools,digging,reachableTool} from './trail.js';
 import {sheets as base,frames as ordinary} from './sammy.js';
 import {sheets as extra,frames as more,clip} from './atlas.js';
-import {GROOM,reactions,attention,dens,hurdles,inDen,branchHeight,reachFor,rung} from './trail.js';
+import {GROOM,reactions,attention,dens,hurdles,inDen,branchHeight,reachFor,rung,flightPlan,bandRow} from './trail.js';
 const sheets=[...base,...extra,...closeSheets],EXTRA=ordinary.length,LEAPS=EXTRA+more.length;
 const frames=[...ordinary,...more.map(([sheet,...row])=>[sheet+base.length,...row]),...closeFrames.map(([sheet,...row])=>[sheet+base.length+extra.length,...row])];
 import {choice,wantsLog,spanX,spanSlope,offset,WATER,BANK,MERGE,CHANNEL,LOG_START,LOG_END,stops,station,bridgeY} from './trail.js';
@@ -177,12 +178,13 @@ export const Scene=(()=>{
  }
  const sources=['reviere','waldrand','kobel','regal','wohneiche','hinterseite','rundweg','forest','trail','trees','items','props','brook','canopy','bark','dens','woodland','cascade','treasures',...sheets.map(v=>v[0]).filter(key=>!reactionSheets.has(key))];
  let arrived=0;
+ sources.push('axe.svg');
  const ready=Promise.all(sources.map(key=>new Promise((resolve,reject)=>{
    const i=img[key]=new Image();
    i.decoding='async';
    i.onload=()=>{arrived++;i.onload=i.onerror=null;resolve()};
    i.onerror=()=>reject(new Error(key));
-   i.src=key.endsWith('.webp')?key:(['reviere','waldrand','forest','trail','trees','items','kobel','regal','wohneiche','hinterseite','rundweg'].includes(key)?'./assets/':'')+key+'.webp'
+   i.src=key.endsWith('.webp')||key.endsWith('.svg')?key:(['reviere','waldrand','forest','trail','trees','items','kobel','regal','wohneiche','hinterseite','rundweg'].includes(key)?'./assets/':'')+key+'.webp'
  }))).then(async()=>{
    bake();
    // These sheets have been sliced into reusable sprites. Keep only the slices.
@@ -892,7 +894,7 @@ export const Scene=(()=>{
  // Near details move past the camera faster than the mouth of the passage.
  const interiors=[
    [[.33,-1.34,'cones',.62],[.97,1.46,'toadstools',.77],[1.55,-.89,'twig',.52],
-    [2.4,-1.46,'toadstools',.72],[2.65,1.13,'cones',.54],[3.23,-.81,'snail',.36],
+    [2.4,-1.46,'toadstools',.72],[2.65,1.13,'cones',.54],[3.83,-1.16,'snail',.36],
     [3.8,1.57,'twig',1.03],[4.53,-1.32,'cones',.61],[5.01,1.39,'filix',1.33],[5.39,-1.7,'filix',1.8],
     [5.97,.92,'snail',.32],[6.58,-1.35,'toadstools',.97],[7.13,1.36,'twig',.75],
     [7.6,-1.18,'cones',.54],[8.02,1.4,'filix',1.5]],
@@ -972,18 +974,19 @@ export const Scene=(()=>{
      const n=dir>0?props.length-1-j:j;
      prop(props[n],n)
    }
-   if(k===treasure.den){
-     const q=view(treasure.z),x=q.x+dir*treasure.x*q.u;
-     if(!s.hammer&&q.depth>=-1.17&&q.depth<=3.64){
-       const w=.85*q.u,stage=digging(s);
+   const tool=denTools[k];
+   if(tool&&!s[tool.kind]){
+     const q=view(tool.z),x=q.x+dir*tool.x*q.u;
+     if(q.depth>=-1.17&&q.depth<=3.64){
+       const w=.85*q.u,stage=s.dig===tool?digging(s):null;
        shadow(x,q.y,w*1.11,w*.3,q.a);
        stamp(spr[stage?.depth>.7?'hole':'dig'],x,q.y+.075*w,w,(.52-.21*(stage?.depth||0))*w,q.a);
        if(stage){
          const v=stage.present;
-         if(v>.01)stamp(spr.hammer,x-dir*v*w*.22,q.y-v*w*.44,.65*w*v,.67*w*v,q.a)
-       }else if(hammerReach(s)){
+         if(v>.01)stamp(tool.kind==='axe'?img['axe.svg']:spr.hammer,x-dir*Math.sign(tool.x)*v*w*.22,q.y-v*w*.71,.67*w*v,.67*w*v,q.a)
+       }else if(reachableTool(s)===tool){
          twinkle(x-.07*w,q.y-.56*w,.43*w,q.a*(.6+.38*cos(t*3)));
-         offer({kind:'hammer'},x,q.y-.29*w,w*.61,w*.52,.5)
+         offer(tool,x,q.y-.29*w,w*.61,w*.52,.5)
        }
      }
    }
@@ -995,7 +998,14 @@ export const Scene=(()=>{
    }
    const px=W*.5+1.08*u*side;
    shadow(px,foot,u*1.71,u*.37,.9-.83*s.h);
-   animal(px,foot-u*s.h,u,s.dx*dir,dir,!!s.speed,s.h>.001,s.mode==='digging'?'dig':'den',s.walk)
+   animal(px,foot-u*s.h,u,s.dx*dir,dir,!!s.speed,s.h>.001,s.mode==='digging'?'dig':'den',s.walk);
+   if(tool&&reachableTool(s)===tool&&!s.intent&&!s.groom){
+     const q=view(tool.z),pad=26*scale;
+     const x=clamp(q.x+dir*tool.x*q.u,pad,W-pad);
+     const y=clamp(q.y-.49*q.u,.235*H,min(foot-1.11*u,.645*H));
+     digIcon(ctx,x,y,scale);
+     offer(tool,x,y,pad,pad,1.8)
+   }
  }
  function flecks(s,x,y,u){
    if(reduce||s.speed<2.3||s.h>.01||s.mode!=='walk'||s.duck)return;
@@ -1522,7 +1532,7 @@ export const Scene=(()=>{
    const x=a.x+side*.88*w,y=a.y+w*(tilt*.88+flex*.774+.02);
    stamp(spr.moss,x,y+.226*u,.78*u,.29*u,fade);
    stamp(spr.fern,x-.093*u*side,y+.18*u,.61*u,.49*u,.83*fade);
-   if(!b&&s.mode==='top')waymark(x,min(y-.05*u,floorLine*H+.072*H),.381*u,0,fade*smooth(rig.land*3))
+   if(!b&&s.mode==='top'&&s.aimBand==null)waymark(x,min(y-.05*u,floorLine*H+.072*H),.381*u,0,fade*smooth(rig.land*3))
  }
  function descent(s){
    const b=s.transit,t=b.t,over=b.kind==='cross',r=reduce?0:1;
@@ -1589,14 +1599,45 @@ export const Scene=(()=>{
    ctx.fillText(meters+' m',x,y+.035*size);ctx.restore();
    if(fade>.32)offer({kind:'height',band:k},x,y,w*.55,h*.7,.42)
  }
+ // The canvas fallback uses the same fixed height rows as the 3D view
+ // during a drag, even when the neighbouring oak is on the left.
+ function branchGuide(s,goals,rig){
+   const j=s.aimBand,other=partner(s.tree),tip=goals[j];
+   const a=reachFor(s.tree,s.band),b=SPAN-reachFor(other,j);
+   const from=branchHeight(s.tree,s.band),to=branchHeight(other,j);
+   const {arc}=flightPlan(s.tree,s.band,j);
+   const x=W-42*scale,gold='#ffde88',ink='#362712';
+   ctx.save();
+   ctx.lineWidth=2*scale;ctx.strokeStyle=ink;ctx.fillStyle=gold;
+   let last=tip;
+   for(let i=47;i>2;i--){
+     const t=i/48,q=rig.project(lerp(a,b,t),lerp(from,to,t)+4*arc*t*(1-t));
+     if(Math.hypot(last.x-q.x,last.y-q.y)<11*scale||Math.hypot(q.x-tip.x,q.y-tip.y)<20*scale)continue;
+     ctx.beginPath();ctx.arc(q.x,q.y,2.4*scale,0,TAU);ctx.stroke();ctx.fill();last=q
+   }
+   landingRing(tip.x,tip.y,max(.48*tip.u,15*scale),1);
+   ctx.strokeStyle=gold;ctx.lineWidth=1.5*scale;
+   ctx.textAlign='center';ctx.textBaseline='middle';ctx.font='bold '+14*scale+'px system-ui, sans-serif';
+   for(let k=0;k<=s.band;k++){
+     const y=bandRow(H/scale,k)*scale;
+     if(k===j){
+       ctx.beginPath();ctx.moveTo(tip.x,tip.y);ctx.lineTo(x,y);ctx.stroke()
+     }
+     ctx.beginPath();ctx.roundRect(x-34*scale,y-16*scale,68*scale,32*scale,16*scale);
+     ctx.fillStyle=k===j?gold:ink;ctx.fill();ctx.stroke();
+     ctx.fillStyle=k===j?ink:gold;
+     ctx.fillText((k<s.band?'↓ ':'')+branchHeight(other,k)+' m',x,y)
+   }
+   ctx.restore()
+ }
  // Place the height and the full mossy tip in the same touch region.
  // The next tree can be on either side after a return or a half turn.
  function landingChoice(s,tip,k,side,alpha,rig){
    const f=clamp(.035*W,12*scale,16*scale);
-   const sz=f*1.95,w=f*(k===2?3.77:3.26);
+   const sz=f*1.95,w=f*(k===2||k<s.band?4.1:3.26);
    const x=clamp(tip.x+side*(.52*tip.u+.5*w),w*.66,W-w*.66);
    const y=tip.y-.27*tip.u;
-   const selection={kind:'landing',band:k};
+   const selection={kind:'landing',band:k,rail:true};
    if(k!==s.band){
      landingRing(tip.x,tip.y,max(.463*tip.u,13*scale),.93*alpha);
      twinkle(tip.x,tip.y-.16*tip.u,.216*tip.u,alpha)
@@ -1607,7 +1648,7 @@ export const Scene=(()=>{
    ctx.fillStyle='#ffdf99';ctx.beginPath();ctx.roundRect(x-.5*w,y-.5*sz,w,sz,sz*.5);ctx.fill();
    ctx.strokeStyle='#553614';ctx.lineWidth=scale;ctx.stroke();ctx.fillStyle='#312009';
    ctx.font='bold '+f+'px system-ui, sans-serif';ctx.textBaseline='middle';ctx.textAlign='center';
-   ctx.fillText(branchHeight(partner(s.tree),k)+' m',x,y+.055*f);ctx.restore();
+   ctx.fillText((k<s.band?'↓ ':'')+branchHeight(partner(s.tree),k)+' m',x,y+.055*f);ctx.restore();
    offer(selection,x,y,.6*w,.9*sz,.37);
    offer(selection,tip.x,tip.y-.1*tip.u,.64*tip.u,.46*tip.u,.51);
    const mid=rig.project(SPAN-.46*reachFor(partner(s.tree),k),branchHeight(partner(s.tree),k)-.058);
@@ -1664,7 +1705,7 @@ export const Scene=(()=>{
    }
    // Cantilevers load during compression and rebound after push-off.
    const elapsed=land*SETTLE;
-   const bounce=reduce?0:.158*Math.exp(-5.5*elapsed)*sin(16*elapsed);
+   const bounce=reduce?0:.158*(1+.17*(s.arrivalDrop||0))*Math.exp(-5.5*elapsed)*sin(16*elapsed);
    const b=s.transit,diving=b?.kind==='bough',air=diving?b.elapsed-b.prep:dt;
    const spring=reduce?0:.092*Math.exp(-6*max(0,air))*cos(22*air);
    const flex=fly||diving?(air<0?.035+bounce+load*.057:spring):.035+bounce;
@@ -1723,9 +1764,12 @@ export const Scene=(()=>{
      twinkle(to.x,to.y-.18*r,.71*r,targetOpacity*.89)
    }
    if(s.mode==='top'&&v>.72&&!s.transit&&targetOpacity>.2){
-     for(let k=0;k<=s.band;k++)landingChoice(s,goals[k],k,side,targetOpacity,rig);
-     landingRing(to.x,to.y,.48*to.u,targetOpacity*.88);
-     twinkle(to.x,to.y-.25*to.u,.307*to.u,targetOpacity);
+     if(s.aimBand!=null)branchGuide(s,goals,rig);
+     else{
+       for(let k=0;k<=s.band;k++)landingChoice(s,goals[k],k,side,targetOpacity,rig);
+       landingRing(to.x,to.y,.48*to.u,targetOpacity*.88);
+       twinkle(to.x,to.y-.25*to.u,.307*to.u,targetOpacity)
+     }
      branchTarget={x:to.x,y:to.y-to.u*.22,rx:max(.93*to.u,31*scale),ry:max(.82*to.u,28*scale)}
    }
    const lag=delta(s.azimuth,a)*(1-v);
@@ -1796,7 +1840,7 @@ export const Scene=(()=>{
      if(wakes.length>=7)wakes.shift();
      wakes.push({kind:'leaves',time:world.time,x:world.x+offset(world),z:world.z})
    }
-   if(!['gold','dig','nut','secret','high'].includes(kind))return;
+   if(!['gold','dig','nut','secret','high','axe','hammer'].includes(kind))return;
    for(let i=0;i<18;i++)bursts.push({time:world.time,theta:random()*PI*2,rate:random()+.25})
  }
  function trinket(o,x,y,r){

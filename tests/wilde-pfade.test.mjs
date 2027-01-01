@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import {readFile,stat} from 'node:fs/promises';
 import {runInNewContext} from 'node:vm';
 import {jumpGuide} from '../dist/jump-guide.js';
+import {digIcon} from '../dist/badges.js';
 import {mapView} from '../dist/map.js';
 import * as Backup from '../dist/backup.js';
 import * as Controls from '../dist/controls.js';
@@ -40,7 +41,7 @@ test('All 384 locomotion poses and 22 sequences of 32 frames fit in their textur
 
 test('Only Level 0 remains. Existing saves are isolated',async()=>{
  const html=await file('index.html');
- assert.match(html,/<title>Sammy Waldlauf V15<\/title>/);
+ assert.match(html,/<title>Sammy Waldlauf V16<\/title>/);
  assert.doesNotMatch(html,/level[123]|id="(?:pace|duck|skills|groom|toMap)"|\.\.\//);
  for(const id of ['drop','leap','branch','power','model'])assert.match(html,new RegExp('id="'+id+'"'));
  for(const name of ['cover.webp','props.webp','woodland.webp','dens.webp','sammy.js','water.wav','canopy.webp','brook.webp','bark.webp','cascade.webp']){
@@ -270,9 +271,10 @@ test('Controller responds to the new gestures and keys, cancels held jumps and c
  key('KeyC');assert.ok(!s.duck);assert.equal(el('stick').dataset.low,'false');
  press('ShiftLeft');press('ArrowUp');frames(21);press('ArrowUp',false);press('ShiftLeft',false);
  assert.ok(s.speed>5);frames(15);assert.equal(el('what').textContent,'Hinein',JSON.stringify(Trail.snapshot(s)));
- tap('act');touch('stick',50,15);frames(210);assert.equal(s.mode,'den');assert.equal(el('act').hidden,true);assert.equal(el('buttons').hidden,false);assert.equal(el('leap').disabled,false);
+ tap('act');touch('stick',50,15);frames(210);assert.equal(s.mode,'den');assert.equal(Trail.reachableTool(s),Trail.axe);
+ assert.equal(el('act').hidden,false);assert.equal(el('what').textContent,'Graben');assert.equal(el('buttons').hidden,false);assert.equal(el('leap').disabled,false);
  tap('leap');frames(5);assert.ok(s.vault&&s.h>0);
- frames(265);lift('stick');assert.equal(s.mode,'walk');assert.equal(s.crossed,1);assert.equal(el('act').hidden,false);
+ frames(265);lift('stick');assert.equal(s.mode,'walk');assert.equal(s.crossed,1);assert.equal(el('act').hidden,false);assert.equal(s.axe,false);
  assert.ok(!el('buttons').hidden);frames(10);
  touch('leap',20,10,3);frames(36);assert.ok(s.charging);assert.match(el('leapText').textContent,/ m$/);
  el('leap').onpointercancel({pointerId:3});frames(2);
@@ -371,6 +373,51 @@ test('Controller responds to the new gestures and keys, cancels held jumps and c
  assert.equal(pond.s.z,Trail.WATER-2);assert.ok(pond.s.time-pond.s.diveAt>Trail.DIVE_LENGTH);
  keyAim.press('Digit2');keyAim.press('Digit2',false);keyAim.frames(160);
  assert.equal(keyAim.s.tree.id,6);assert.equal(keyAim.s.alt,8);
+ const highStart=async(band=2)=>{
+   mem.setItem(Trail.SAVE,JSON.stringify({...at(Trail.trees[0].z,-1.96),mode:'top',tree:0,band,alt:4*(band+1)}));
+   const view=await boot();
+   Object.assign(view.portraitView,{width:390,height:844,left:70});
+   view.el('stage').dataset.spatial='true';
+   return view
+ };
+ const crown=await highStart();
+ const aimAt=(x,y)=>crown.el('leap').onpointermove({clientX:x+70,clientY:y,pointerId:51});
+ const pressCrown=()=>crown.touch('leap',360,790,51);
+ pressCrown();aimAt(340,562);crown.frames(10);
+ assert.equal(crown.s.aimBand,0);assert.match(crown.el('hint').textContent,/8 m tiefer/);
+ aimAt(340,475);crown.frames(5);assert.equal(crown.s.aimBand,1);
+ aimAt(158,480);crown.frames(3);assert.equal(crown.s.aimBand,null);
+ crown.lift('leap',51);assert.equal(crown.s.mode,'top');
+ pressCrown();aimAt(340,562);crown.el('leap').onlostpointercapture({pointerId:51});
+ crown.lift('leap',51);crown.frames(10);assert.equal(crown.s.mode,'top');
+ pressCrown();aimAt(340,475);crown.el('pause').onclick();crown.el('resume').onclick();
+ crown.lift('leap',51);crown.frames(4);assert.equal(crown.s.mode,'top');
+ pressCrown();crown.el('leap').onpointerup({pointerId:51,clientX:418,clientY:562});
+ assert.equal(crown.s.toBand,0);crown.frames(180);
+ assert.equal(crown.s.tree.id,6);assert.equal(crown.s.alt,4);
+ const tapAcross=await highStart();
+ tapAcross.touch('leap',365,789);tapAcross.lift('leap');tapAcross.frames(162);
+ assert.equal(tapAcross.s.tree.id,6);assert.equal(tapAcross.s.alt,12);
+ const lower=await highStart(1);
+ lower.press('Space');lower.press('ArrowDown');lower.frames(10);lower.press('ArrowDown',false);
+ assert.equal(lower.s.aimBand,0);lower.press('Escape');lower.press('Space',false);
+ assert.equal(lower.s.mode,'top');assert.equal(lower.s.aimBand,null);
+ lower.press('Space');lower.press('ArrowDown');lower.press('Space',false);lower.frames(158);
+ assert.equal(lower.s.tree.id,6);assert.equal(lower.s.alt,4);
+ const padView=await highStart(),padAim={connected:true,mapping:'standard',index:0,buttons:[{pressed:true}],axes:[0,0]};
+ padView.pads.push(padAim);padView.frames(14);
+ padAim.axes[1]=1;padView.frames(21);assert.equal(padView.s.aimBand,1);
+ padAim.axes[1]=0;padView.frames(3);padAim.axes[1]=1;padView.frames(8);assert.equal(padView.s.aimBand,0);
+ padAim.buttons[0].pressed=false;padView.frames(186);
+ assert.equal(padView.s.tree.id,6);assert.equal(padView.s.alt,4);
+ padAim.axes[1]=0;padView.frames(3);padAim.axes[1]=1;padView.frames(16);
+ assert.ok(padView.s.alt<4);
+ mem.setItem(Trail.SAVE,JSON.stringify({...at(Trail.axe.z-1.11,0),mode:'den',den:0,denDir:1}));
+ const axeView=await boot();
+ axeView.touch('act',44,63);axeView.lift('act');axeView.frames(226);
+ assert.ok(axeView.s.axe&&!axeView.s.hammer);
+ assert.equal(mem.getItem(Trail.AXE),'found');assert.ok(Trail.load(mem).axe);
+ axeView.el('pause').onclick();assert.match(axeView.el('copy').innerHTML,/Kleine Axt/);
  mem.setItem(Trail.SAVE,JSON.stringify({...at(Trail.treasure.z-.69,1.62),mode:'den',den:1,denDir:1}));
  const hidden=await boot();
  hidden.touch('game',65,60);hidden.lift('game');hidden.frames(2);
@@ -378,11 +425,13 @@ test('Controller responds to the new gestures and keys, cancels held jumps and c
  hidden.frames(54);assert.equal(hidden.s.mode,'digging');hidden.frames(149);
  assert.ok(hidden.s.hammer);assert.equal(mem.getItem(Trail.HAMMER),'found');
  hidden.el('pause').onclick();assert.match(hidden.el('copy').innerHTML,/Kleiner Hammer/);
+ assert.match(hidden.el('copy').innerHTML,/Kleine Axt/);
  hidden.el('again').onclick();assert.match(hidden.el('copy').innerHTML,/Hammer/);
  hidden.el('resume').onclick();assert.ok(hidden.s.hammer);assert.equal(mem.getItem(Trail.HAMMER),'found');
  hidden.el('again').onclick();hidden.el('again').onclick();hidden.frames(4);
  assert.equal(hidden.s.z,0);assert.ok(!hidden.s.hammer);assert.deepEqual(hidden.s.found,[]);
  assert.equal(mem.getItem(Trail.HAMMER),null);assert.ok(!Trail.load(mem).hammer);
+ assert.equal(mem.getItem(Trail.AXE),null);assert.ok(!Trail.load(mem).axe);
  mem.setItem(Trail.SAVE,JSON.stringify(at(Trail.OVER)));
  const upper=await boot();
  assert.equal(upper.el('dropText').textContent,'Zum Bach');
@@ -658,7 +707,7 @@ test('Crown and lower branch touch targets track all portrait sizes, new poses u
  }
  const screen=canvas(),map=canvas();
  let resize;
- const env={...Trail,...Lens,...Glade,...Habitat,...Walks,mapView,jumpGuide,ordinary,more,base,extra,clip,closeSheets,closeFrames,turnSheets,turnFrames,nearFrames,hearthFrames,sillSheets,sillFrames,Image:Picture,matchMedia:()=>({matches:false}),
+ const env={...Trail,...Lens,...Glade,...Habitat,...Walks,mapView,jumpGuide,digIcon,ordinary,more,base,extra,clip,closeSheets,closeFrames,turnSheets,turnFrames,nearFrames,hearthFrames,sillSheets,sillFrames,Image:Picture,matchMedia:()=>({matches:false}),
    document:{getElementById:id=>id==='game'?screen:map,createElement:canvas},
    innerWidth:960,innerHeight:540,devicePixelRatio:1,addEventListener:(k,cb)=>{if(k==='resize')resize=cb}};
  runInNewContext(code,env);const scene=env.Scene;await scene.ready;
@@ -702,6 +751,7 @@ test('Crown and lower branch touch targets track all portrait sizes, new poses u
    visitor.veil=.72;visitor.sleep=1;scene.draw(visitor,1);
    assert.equal(scene.pick(40,40),null);
    for(const [save,kind] of [[at(0),'sammy'],[{...at(Trail.treasure.z-.59,1.59),den:1,mode:'den',denDir:1},'hammer'],[at(.18),'meadow'],[at(2.6,.81),'door'],[at(Trail.dens[0].end+.09),'oak'],[at(Trail.WATER+2),'ripple'],
+      [{...at(Trail.axe.z-1.11),den:0,mode:'den',denDir:1},'axe'],
       [{...at(Trail.treasure.z-1.24,1.59),den:1,mode:'den',denDir:1},'cap']]){
      const f=trial(save);scene.reset();scene.draw(f.s,0);
      let found;
@@ -753,6 +803,7 @@ test('Crown and lower branch touch targets track all portrait sizes, new poses u
          assert.equal(scene.pick(mid.x,mid.y)?.band,k)
        }
      }
+     assert.ok(Trail.aimAt(f.s,0));f.run(.24);scene.draw(f.s,f.s.time);f.s.aimBand=null;
      f.act('groom');f.run(.86);poses=0;scene.draw(f.s,f.s.time);assert.ok(poses>0);
      assert.ok(Trail.jumpTo(f.s,0,()=>{}));
      f.run(.88);scene.draw(f.s,f.s.time);assert.equal(f.s.groom,0);

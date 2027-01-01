@@ -126,7 +126,8 @@ export function pose(s){
    // At first contact the pad is still at its unloaded height. Transfer
    // weight to the wood only once the paw is planted.
    const loadTime=max(0,T.SETTLE-impact-.022);
-   const spring=impact>0?-.086*sin(20*loadTime)*Math.exp(-5.3*loadTime)*smooth(loadTime/.045):0;
+   const weight=1+.17*(s.arrivalDrop||0);
+   const spring=impact>0?-.086*weight*sin(20*loadTime)*Math.exp(-5.3*loadTime)*smooth(loadTime/.045):0;
    const flex=clamp(T.reachFor(a,k)/1.18,.74,1.26);
    const bend=(spring-.046*load)*perch*flex;
    const release=elapsed>0?.034*sin(22*elapsed)*Math.exp(-6*elapsed):0;

@@ -1,7 +1,7 @@
 {
   "id": "./",
-  "name": "Sammy Waldlauf V15",
-  "short_name": "Sammy V15",
+  "name": "Sammy Waldlauf V16",
+  "short_name": "Sammy V16",
   "description": "Sammys Eiche umrunden, im Wald klettern und zehn Schätze für den Kobel finden.",
   "lang": "de",
   "start_url": "./",
@@ -18,24 +18,24 @@
       "name": "Sammys Zuhause",
       "short_name": "Zuhause",
       "url": "./#zuhause",
-      "icons": [{ "src": "./icons/sammy-v15-192.png", "sizes": "192x192", "type": "image/png" }]
+      "icons": [{ "src": "./icons/sammy-v16-192.png", "sizes": "192x192", "type": "image/png" }]
     }
   ],
   "icons": [
     {
-      "src": "./icons/sammy-v15-192.png",
+      "src": "./icons/sammy-v16-192.png",
       "sizes": "192x192",
       "type": "image/png",
       "purpose": "any"
     },
     {
-      "src": "./icons/sammy-v15-512.png",
+      "src": "./icons/sammy-v16-512.png",
       "sizes": "512x512",
       "type": "image/png",
       "purpose": "any"
     },
     {
-      "src": "./icons/sammy-v15-maskable.png",
+      "src": "./icons/sammy-v16-maskable.png",
       "sizes": "512x512",
       "type": "image/png",
       "purpose": "maskable"

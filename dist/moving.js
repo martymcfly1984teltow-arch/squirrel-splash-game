@@ -2,7 +2,7 @@ import {movingGrove} from './groves.js';
 import * as T from './trail.js';
 import {MAT as M,add,sub,times,mix,U,unit,cross,random,TAU,distance} from './mesh.js';
 import {doorPanel} from './homestead.js';
-import {track,along,across,cachePoint,hammer,capPoint,homeTree,nectar} from './forest.js';
+import {track,along,across,cachePoint,toolPoint,capPoint,homeTree,nectar} from './forest.js';
 import {collectionView,dust,hearth} from './cabinet.js';
 import {sammy} from './animal.js';
 import {discoveries,outdoors,pawprints} from './undergrowth.js';
@@ -31,11 +31,40 @@ function keepsake(m,q,x,f,r){
    m.ell(add(end,f,.091*r*a),[.029*r,.029*r,.018*r],0xffdf8d,M.gold,7,x,U,f)
  }
 }
+// The blade fans out from a reinforced eye to a curved, polished edge.
+// Both faces are modelled since the log can be entered from either end.
+function hatchet(m,q,x,f,r){
+ const shaft=unit(add(U,x,.68)),across=unit(add(x,U,-.68));
+ const at=(a,b,c=0)=>add(add(add(q,across,a*r),shaft,b*r),f,c*r);
+ const wood=[at(.016,-.284),at(-.008,-.18),at(0,-.074),at(0,.204)];
+ m.tube(wood,[.038,.029,.026,.032].map(t=>t*r),0xe8943f,M.wood,9);
+ m.tube(wood.slice(0,2),[.041*r,.034*r],0x77321f,M.leather,9);
+ for(let i=0;i<4;i++){
+   const a=mix(wood[0],wood[1],.09+.23*i);
+   m.tube([a,add(a,shaft,.012*r)],[.042*r,.041*r],0xc56a38,M.leather,9)
+ }
+ m.tube([at(0,.069),at(0,.092)],[.037*r,.037*r],0xfec360,M.gold,10);
+ m.tube([at(-.104,.14),at(.052,.14)],[.057*r,.062*r],0x52667c,M.gloss,8);
+ for(const side of [-1,1]){
+   m.ell(at(0,.14,.054*side),[.022*r,.022*r,.009*r],0xffc054,M.gold,7,across,shaft,f);
+   m.grid(8,8,(u,v)=>{
+     const a=side>0?1-u:u,b=2*v-1,flare=a*a;
+     const pos=at(.017+a*(.188-.026*b*b),.14+.055*b+flare*(.068*b-.027),
+       side*(.047*(1-a)+.003));
+     const normal=unit(add(unit(add(f,across,side*.26)),shaft,b*.14*side));
+     m.vertex(pos,times(normal,side),a>=.875?0xe1f8ff:0x708ba1,a,v,M.gloss)
+   });
+ }
+ for(const b of [-1,1]){
+   const rim=[0,.25,.5,.75,1].map(a=>at(.017+a*.162,.14+.055*b+a*a*(.068*b-.027)));
+   m.tube(rim,[.046,.037,.026,.015,.004].map(t=>t*r),0x637b8c,M.gloss,6)
+ }
+}
 // Build the crown, rim, clods and a shallow, dark hollow on the local slope.
 // The same five pulls drive contact, dirt trajectories and the uncovered prize.
 function patch(m,s,frame,o,done,detail,hands){
  const active=o===s.dig?T.digging(s):null;
- const depth=done?1:active?.depth||0,rare=o===T.treasure;
+ const depth=done?1:active?.depth||0,rare=T.denTools.includes(o);
  const x=across(o.z),f=along(o.z),p=track(o.z,o.x,rare?0:o.side,.019);
  const slope=(T.elevation(o.z+.18)-T.elevation(o.z-.18))/.36;
  const tangent=add(f,U,slope),normal=unit(add(U,f,-slope));
@@ -84,7 +113,8 @@ function patch(m,s,frame,o,done,detail,hands){
  const base=soil(0,-.013+.127*grow,0);
  const q=mix(mix(base,hands,lift),add(frame.hero,frame.body.x,.19),stow);
  const scale=(1-stow)*(.18+.82*grow);
- if(rare)keepsake(m,q,x,f,scale*.98);
+ if(o===T.axe)hatchet(m,q,x,f,scale);
+ else if(rare)keepsake(m,q,x,f,scale*.98);
  else acorn(m,q,false,s.time,.9*scale);
  for(let i=0;i<7;i++){
    const a=i*TAU/7+s.time*1.8,b=.24+.05*sin(3*a);
@@ -178,11 +208,12 @@ export function moving(m,s,frame,detail=true,effects=[]){
      if(o.kind==='nut')pick.push([q,o])
    }
  }
- const d=T.dens[T.treasure.den];
- if(distance(hammer(),p)<11){
-   patch(m,s,frame,T.treasure,s.hammer,detail,hands);
-   if(T.hammerReach(s))pick.push([hammer(),T.treasure]);
-   for(let j=0;j<10;j++)pick.push([capPoint(d,j),{kind:'cap'}])
+ for(const o of T.denTools){
+   const spot=toolPoint(o);
+   if(distance(spot,p)>=11)continue;
+   patch(m,s,frame,o,s[o.kind],detail,hands);
+   if(T.reachableTool(s)===o)pick.push([spot,o]);
+   if(o===T.treasure)for(let j=0;j<10;j++)pick.push([capPoint(T.dens[o.den],j),{kind:'cap'}])
  }
  // Independent hinged wings and rising pollen in lit patches.
  for(let j=0;j*2.95+.7<T.LENGTH;j++){
