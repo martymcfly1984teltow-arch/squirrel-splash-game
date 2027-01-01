@@ -1,10 +1,10 @@
-# Sammy Waldlauf V31
+# Sammy Waldlauf V32
 
 Eigenständiges Waldabenteuer im Hochformat, Stand 1. Januar 2027. Spielbar sind **Level 0 · Wilde Pfade**, der Kobel, die Eichenrunde und der Aufstieg zur Aussicht. Alle künftigen Waldlauf-Fassungen gehören in den Zweig `sammy-waldlauf`.
 
 ## Spielen
 
-Öffne [Sammy Waldlauf V31](https://sammy-waldlauf.enthusiastichelix.chatgpt.site/?v=31) und wähle **In den Wald**. Auf dem Startbildschirm erkennst du die Fassung an der roten **V31**. Auf dem Handy kannst du das Spiel über das Teilen- oder das Browsermenü zum Home-Bildschirm hinzufügen.
+Öffne [Sammy Waldlauf V32](https://sammy-waldlauf.enthusiastichelix.chatgpt.site/?v=32) und wähle **In den Wald**. Auf dem Startbildschirm erkennst du die Fassung an der roten **V32**. Auf dem Handy kannst du das Spiel über das Teilen- oder das Browsermenü zum Home-Bildschirm hinzufügen.
 
 Finde die zehn verschiedenen Waldschätze und kehre zur alten Eiche zurück. Unterwegs kannst du auch die fünf Teile für Sammys Werkbank suchen. Mit **Weitergehen** bleiben alle Funde und der Baufortschritt erhalten. Bei einem bestätigten Neustart liegen Schätze, Werkzeuge, Werkbankteile und die Eicheln aus der Tasche wieder im Wald. Der eingelagerte Vorrat bleibt erhalten.
 
@@ -15,6 +15,9 @@ Finde die zehn verschiedenen Waldschätze und kehre zur alten Eiche zurück. Unt
 | Umschauen | Rechts wischen | Mit der Maus rechts ziehen |
 | Suchen, graben, klettern | Objekt antippen oder Aktion rechts wählen | E |
 | Werkbank bauen | **Mitnehmen**, am Stamm **Ablegen**, zum Schluss **Bauen** | E für die angezeigte Aktion |
+| Bauplan finden | **Karte → Bauen → Eiche erklimmen**, auf 12 m **Bauplan nehmen** | ↑ oder W, oben Z |
+| Zwille bauen | Mit allen vier Teilen an der fertigen Werkbank **Zwille bauen** | E |
+| Eichelschießen | **Zwille**, eine Scheibe antippen oder zum Zielen ziehen und loslassen | Z, Pfeiltasten und Leertaste, Esc zum Beenden |
 | Springen | Tippen, halten oder von **Springen** nach oben und seitlich ziehen | Leertaste halten, mit den Pfeiltasten zielen und loslassen |
 | Sprung abbrechen | **Abbrechen** antippen oder beim Astsprung zur Bildmitte ziehen und loslassen | Esc oder E |
 | Automatischen Anlauf anhalten | Vor der Astspitze **Stopp** antippen | Esc oder E |
@@ -51,6 +54,24 @@ Der Browser speichert den Weg, die Sammlung und den Abschluss auf diesem Gerät.
 - Wähle **Pause → Spielstand → Sicherung speichern**, um den aktuellen Waldlauf als kleine JSON-Datei zu sichern. Die Sicherung enthält nur Spielwerte.
 - Öffne auf dem Zielgerät **Pause → Spielstand → Datei auswählen**. Vergleiche Tag und Anzahl der Schätze. Erst **Spielstand ersetzen** übernimmt die Daten. Eine laufende Sprung- oder Grabbewegung startet beim letzten sicheren Stand.
 - Sichere bei Bedarf zuerst den Stand des Zielgeräts. Die Daten bleiben lokal. Ton- und Anzeigeeinstellungen gehören zum jeweiligen Gerät.
+
+## Neu in V32
+
+Auf der Plattform von Sammys Eiche wartet ein versiegelter Bauplan. Nimm ihn auf 12 m Höhe mit. Erst danach erscheinen die vier Teile im Wald und auf der Karte unter **Bauen**. Mit **Spur folgen** findest du den Weg zu jedem Teil. Du kannst sie in beliebiger Reihenfolge einsammeln.
+
+| Teil | Fundort vom Start aus | So bekommst du es |
+| --- | --- | --- |
+| Ranken | Erster Kletterbaum links am Bachweg | Klettere auf 4 m. |
+| Harz | Derselbe Baum | Klettere weiter bis auf 8 m. |
+| Holzscheit | Hinter der hohlen Eiche rechts am Weg | Wähle **Mitnehmen**. |
+| Gurthalter | Unter einem Erdhügel rechts hinter dem Teich | Wähle **Graben** und warte, bis Sammy den Halter hervorholt. |
+
+Die Werkbank muss fertig sein. Falls sie noch fehlt, kannst du die vier Teile schon sammeln und behalten. An der fertigen Werkbank wählst du **Zwille bauen**. Sammy trägt die Zwille anschließend am Riemen. Bei der Zielübung färbt sich jede getroffene Scheibe grün. Du kannst beliebig oft üben, ohne Eicheln aus dem Wintervorrat zu verbrauchen.
+
+- **Fell und Gesicht** – Öffne **Sammy drehen → Nahansicht**. Achte beim Schnuppern auf die Nase, die hellen Wangen und die feinen Haare an den Ohren. Die Augen spiegeln das Licht im Wald.
+- **Klettern und Springen** – Auf dicken Ästen kannst du schräg vorwärts bis an die Unterseite laufen. Sammy balanciert mit dem Schwanz und federt beim Landen mit den Pfoten ab.
+- **Kamera** – Vor weiten Sprüngen siehst du mehr vom Zielast. Bei einem Fund rückt die Kamera kurz näher, sofern du den Blick gerade nicht selbst steuerst und reduzierte Bewegung ausgeschaltet ist.
+- **Waldkarte** – Zoome mit zwei Fingern oder mit den Tasten auf der Karte. Verschiebe den Ausschnitt und setze ein Fähnchen. Es bleibt beim Speichern erhalten, auch wenn du eine Fundspur auswählst.
 
 ## Neu in V31
 
@@ -361,7 +382,7 @@ npm run bench
 | Darstellung ohne WebGL 2 | `dist/scene.js` und die gemeinsam genutzten Animationsseiten |
 | Auslieferungsprüfung, Spieltests und Leistungsmessung | `tests/`, `tests/performance.mjs` |
 
-Für eine neue Kachelnummer gibt es das Originalmotiv in `design/sammy.webp` und den Generator `design/kachel.cjs`. Der Generator benutzt `@napi-rs/canvas` 0.1.100 nur für die Erstellung der Symbole. Mit `node design/kachel.cjs 31` entstehen die V31-Dateien. Bei einer neuen Version Dateinamen, Anzeigen, Manifest, Sicherungsnamen und Prüfungen gemeinsam anpassen. Die Kennung der installierten App sowie die Spielstandschlüssel bleiben versionsübergreifend gleich.
+Für eine neue Kachelnummer gibt es das Originalmotiv in `design/sammy.webp` und den Generator `design/kachel.cjs`. Der Generator benutzt `@napi-rs/canvas` 0.1.100 nur für die Erstellung der Symbole. Mit `node design/kachel.cjs 32` entstehen die V32-Dateien. Bei einer neuen Version Dateinamen, Anzeigen, Manifest, Sicherungsnamen und Prüfungen gemeinsam anpassen. Die Kennung der installierten App sowie die Spielstandschlüssel bleiben versionsübergreifend gleich.
 
 Mit `node design/lauf.mjs` werden die Ansichten für Bewegung, Ruhe und Drehung erzeugt. Für eine einzelne Serie lässt sich `motion`, `fast`, `leap` oder `portrait` als Argument angeben. Mit `node design/reaktionen.mjs` entstehen die Gesten in `dist/wild-4.webp` bis `dist/wild-11.webp`. Die Reihenfolge folgt `reactions` in `dist/reactions.js`. Beide Generatoren verwenden `design/raster.mjs` und dasselbe Zeichenpaket wie die Kachel.
 

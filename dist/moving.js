@@ -6,6 +6,8 @@ import {track,along,across,cachePoint,toolPoint,capPoint,homeTree,nectar} from '
 import {collectionView,dust,hearth} from './cabinet.js';
 import {sammy} from './animal.js';
 import {materials,worksite} from './carpentry.js';
+import {placeKit} from './sling-wood.js';
+import {limb} from './forest.js';
 import {cacheBasket} from './basket.js';
 import {discoveries,outdoors,pawprints} from './undergrowth.js';
 import {outside} from './follow.js';
@@ -115,7 +117,8 @@ function patch(m,s,frame,o,done,detail,hands){
  const base=soil(0,-.013+.127*grow,0);
  const q=mix(mix(base,hands,lift),add(frame.hero,frame.body.x,.19),stow);
  const scale=(1-stow)*(.18+.82*grow);
- if(o===T.axe)hatchet(m,q,x,f,scale);
+ if(o.kind==='kit')placeKit(m,'holder',q,x,U,f,scale*2.35);
+ else if(o===T.axe)hatchet(m,q,x,f,scale);
  else if(rare)keepsake(m,q,x,f,scale*.98);
  else acorn(m,q,false,s.time,.9*scale);
  for(let i=0;i<7;i++){
@@ -186,6 +189,35 @@ export function meadow(s,p){
  }
  return visitors
 }
+function workshopFinds(m,s,frame,detail,pick,hands){
+ const sparkle=(center,r)=>{
+   for(let j=0;j<6;j++){
+     const a=j*TAU/6+(s.gentle?0:s.time*1.52);
+     const q=add(center,[r*cos(a),.12+.071*sin(2*a+j),r*sin(a)]);
+     m.ell(q,[.014,.028,.014],0xffdd66,M.light,4)
+   }
+ };
+ if(s.ascent&&s.alt>9&&!T.hasPlan(s)){
+   const p=homeTree.at(1.05,12.25,-.68);
+   placeKit(m,'plan',p,homeTree.right,U,homeTree.front,1.14);
+   sparkle(p,.45);
+   if(T.canTakePlan(s))pick.push([p,{kind:'plan'}])
+ }
+ if(s.homeRun||s.bridge)return;
+ for(const o of T.kitFinds(s)){
+   if(T.hasFind(s,o)||Math.abs(s.z-o.z)>11||s.side!==o.side)continue;
+   const x=across(o.z),f=along(o.z);
+   if(o.band!=null){
+     const tree=T.trees[o.tree],p=add(limb(tree,o.band,T.limbLength(tree,o.band)*.73),U,.26);
+     placeKit(m,o.key,p,x,U,f);sparkle(p,.31)
+   }else if(!T.high(s)){
+     const p=track(o.z,o.x,0,.15);
+     if(o.buried)patch(m,s,frame,o,false,detail,hands);
+     else placeKit(m,o.key,p,x,U,f);
+     if(o!==s.dig){sparkle(p,.36);pick.push([p,o])}
+   }
+ }
+}
 export function moving(m,s,frame,detail=true,effects=[]){
  const pick=[],p=frame.body.origin,time=s.time;
  const shade=frame.joints=s.exhibit?null:new Float32Array(27);
@@ -209,6 +241,7 @@ export function moving(m,s,frame,detail=true,effects=[]){
  if(distance(p,homeTree.door)<18)doorPanel(m,homeTree,0);
  const butterflies=s.homeRun?[]:meadow(s,p);
  const hands=animal(butterflies);
+ workshopFinds(m,s,frame,detail,pick,hands);
  cacheBasket(m,s,frame);
  worksite(m,s,frame);
  if(s.homeRun){pawprints(m,s);return pick}

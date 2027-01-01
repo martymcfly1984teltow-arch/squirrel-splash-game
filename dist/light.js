@@ -1018,20 +1018,25 @@ void main(){
      // The pads and lower jaw need clean fur under the moving mouth
      // and whiskers. Use the uninterrupted lower cheek of the texture.
      float pad=smoothstep(508.,602.,st.x)*smoothstep(558.,603.,st.y);
-     float milk=smoothstep(580.,647.,st.y+.062*(st.x-620.));
+     float padWave=5.1*sin(st.x*.131+st.y*.045)+3.6*sin(st.x*.38+st.y*.16);
+     float milk=smoothstep(572.,643.,st.y+.062*(st.x-620.)+padWave);
      vec2 fine=vec2(465.,687.)+vec2(.49,.38)*(st-vec2(523.,566.));
-     vec3 cream=texture(sammyMap,fine/1254.).rgb*vec3(.78,.89,1.)+vec3(.285,.247,.199);
+     vec3 cream=texture(sammyMap,fine/1254.).rgb*vec3(.788,.916,1.08)+vec3(.279,.241,.205);
      float lighter=smoothstep(645.,815.,st.x)*smoothstep(569.,614.,st.y);
-     tint=mix(coatColour(tint),mix(copper*vec3(.942,1.,1.),
+     tint=mix(coatColour(tint),mix(copper*vec3(.911,.922,.954),
            cream,clamp(milk+.56*lighter,0.,1.)),pad);
      // Direction changes from the crown to the cheekbone. Follow the
      // pad around the eye and sweep outwards below the whiskers.
      float cheek=smoothstep(530.,610.,st.y);
-     vec2 crown=vec2(st.x-.45*st.y,st.y);
-     vec2 fan=vec2(st.y+.29*st.x+.00057*sq(st.x-560.),st.x);
+     vec2 crown=vec2(st.x-.45*st.y+.00062*sq(st.x-670.),st.y);
+     vec2 fan=vec2(st.y+.32*st.x+.00053*sq(st.x-560.),st.x);
      float nap=mix(filaments(crown/vec2(4.5,31.)),filaments(fan/vec2(4.2,46.)),cheek);
      float down=filaments(mix(crown,fan,cheek)/vec2(2.56,23.)+vec2(.43,1.71));
-     tint+=(vec3(.131,.096,.065)*nap+vec3(.091,.071,.047)*down);
+     tint+=vec3(.149,.111,.084)*nap+vec3(.103,.078,.051)*down;
+     // A short, darker underlayer curls under the whisker pads. Bring
+     // the fine strands into the cream area right up to the lip.
+     float napLight=noise(vec2(.26*fan.x,.051*fan.y))-.5;
+     tint*=1.+napLight*.189*pad-.072*smoothstep(707.,775.,st.y);
    }else if(kind==36){
      tint=coatColour(tint);
      // A broad S-shaped parting carries fine strands out to the curl.
@@ -1070,9 +1075,21 @@ void main(){
      float broad=1.-smoothstep(.74,2.4,fwidth(lay.x)*67.);
      float nap=.858+.239*grain+.153*comb*broad+.145*pass*distanceFade;
      float pale=smoothstep(.48,.82,albedo.b);
-     float soft=1.-.56*pale;
-     albedo*=mix(.91,nap*(.43+.496*fiber),soft)+.225*fine*soft;
+     float soft=1.-.48*pale;
+     albedo*=mix(.908,nap*(.42+.521*fiber),soft)+.263*fine*soft;
      albedo+=vec3(.133,.091,.054)*max(0.,fine+.5*comb)*broad;
+     if(uv.x>3.5){
+       // The darker concha and the soft inner edge come from the ear
+       // itself. Wrap the reference around the hollow at both scales.
+       float a=6.2831853*(uv.x-4.),u=cos(a),h=uv.y;
+       float bowl=smoothstep(.22,.74,sin(a))*smoothstep(.066,.24,h)*(1.-smoothstep(.69,.91,h));
+       vec2 ear=vec2(448.+72.*u*(.42+.58*sin(h*3.141593)),466.-397.*h);
+       vec3 curl=texture(sammyMap,ear/1254.).rgb;
+       float inner=filaments(vec2((u+.28*sin(h*4.))*21.,h*7.));
+       albedo=mix(albedo,curl*vec3(.95,.967,.98)+vec3(.142,.088,.054)*inner,bowl*.83);
+       float rimHair=bowl*smoothstep(.31,.77,abs(u));
+       albedo+=vec3(.17,.089,.036)*rimHair;
+     }
    }else{
      if(uv.x>1.5){
        // Each tapered ribbon carries several fine, bowed hairs. Below
@@ -1231,19 +1248,23 @@ void main(){
      if(kind==17){
        vec3 reflected=reflect(-v,n);
        vec3 grove=texture(forest,clamp(vec2(.5,.46)+reflected.xy*vec2(.42,-.45),.02,.98)).rgb;
-       float shine=smoothstep(.03,.41,reflected.y);
-       result=albedo*(1.12-.25*inside)+grove*shine*.152+spec*.14+rim*vec3(.074,.042,.024);
+       float shine=smoothstep(-.02,.37,reflected.y);
+       float varnish=smoothstep(.03,.52,1.-dot(n,v));
+       result=albedo*(1.058-.22*inside)+grove*(shine*.196+.041*varnish)*(1.-inside*.74)+spec*.115+rim*vec3(.063,.039,.024);
        float catchLight=pow(max(0.,dot(reflected,normalize(vec3(-.32,.56,.73)))),124.);
        float fleck=pow(max(0.,dot(reflected,normalize(vec3(.21,.41,.89)))),212.);
-       result+=vec3(.92,.98,1.)*(catchLight+.41*fleck)*(1.-inside*.74);
-       float iris=1.-smoothstep(.64,.94,length((uv-vec2(602.,508.))/vec2(37.,36.)));
+       result+=vec3(.91,.97,1.)*(.74*catchLight+.29*fleck)*(1.-inside*.74);
+       float ring=length((uv-vec2(614.,507.))/vec2(41.,42.));
+       float iris=smoothstep(.36,.64,ring)*(1.-smoothstep(.81,1.06,ring));
        float amber=iris*smoothstep(491.,535.,uv.y)*smoothstep(.064,.31,albedo.r);
        float spokes=sin(43.*atan(uv.y-508.,uv.x-602.)+length(uv-vec2(602.,508.))*.17);
-       result+=vec3(.189,.087,.013)*amber*(1.-shine)*(.92+.15*spokes);
+       result+=vec3(.242,.114,.021)*amber*(1.-shine)*(.86+.26*spokes);
        // A broad sky reflection in the upper iris, plus a tiny
        // point of window light. Both disappear behind a closing lid.
-       vec2 glimmer=(uv-vec2(607.,489.))/vec2(6.7,5.3);
-       result+=vec3(.87,.968,1.)*exp(-dot(glimmer,glimmer))*(1.-inside*.85);
+       vec2 glimmer=(uv-vec2(605.,489.))/vec2(4.5,3.8);
+       result+=vec3(.691,.769,.812)*exp(-dot(glimmer,glimmer))*(1.-inside*.85);
+       float glint=exp(-dot(uv-vec2(591.,496.),uv-vec2(591.,496.))*.117);
+       result+=vec3(.34,.415,.494)*glint*(1.-inside*.76);
      }
    }
  }else{

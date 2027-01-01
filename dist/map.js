@@ -1,4 +1,4 @@
-import {branchMarker,chart,waymarks} from './field-map.js';
+import {bearing,branchMarker,chart,flagMark,waymarks} from './field-map.js';
 import {mapTarget,targetLane,targetPoint} from './trail.js';
 import {curios,owns,high,crownPosition,spanX,offset,station,HALF_DECK,routePoint,TAU,FORK,JOIN,LENGTH,WATER,MERGE,OVER,STEPS,LINKS,trees,partner,dens,finds} from './trail.js';
 import {bend,gaps,taken} from './districts.js';
@@ -53,16 +53,17 @@ export function mapView(map){
    const marker=high(s)?crownPosition(s):s;
    const lane=s.bridge?offset(s)*.53+s.x+s.shift:marker.x;
    const run=s.homeRun||s;
-   const terrain=[!!s.homeRun,Math.floor(run.z),run.side,s.visited,s.found.length,s.album?.items,s.album?.tracked,s.album?.marker,s.album?.cargo,s.album?.delivered].join('|');
-   const key=[terrain,Math.round(marker.z*4),s.bridge,Math.round(lane*4),Math.round(s.yaw*21),s.reverse>.5].join('|');
+   const pin=s.album?.pin,angle=bearing(s);
+   const terrain=[!!s.homeRun,Math.floor(run.z),run.side,s.visited,s.found.length,s.album?.items,s.album?.tracked,
+    s.album?.marker,s.album?.cargo,s.album?.delivered,pin?.z,pin?.side].join('|');
+   const key=[terrain,Math.round(marker.z*4),s.bridge,Math.round(lane*4),Math.round(angle*21),s.reverse>.5].join('|');
    if(lastMap===key)return;lastMap=key;
    if(terrainKey!==terrain||mc===paint){drawTerrain(paint,run);terrainKey=terrain}
    if(mc!==paint)mc.clearRect(px-34,py-34,68,68);
-   const dir=s.homeRun?homePoint(marker.z,lane):routePoint(marker.z);
    const clearing=!s.homeRun&&min(marker.z,LENGTH-marker.z)<4;
-   [px,py]=s.homeRun?mapXY(dir):high(s)?branchMarker(s,point):clearing?mapXY(routePoint(marker.z,0,lane)):point(marker.z,s.side,lane);
+   [px,py]=s.homeRun?mapXY(homePoint(marker.z,lane)):high(s)?branchMarker(s,point):clearing?mapXY(routePoint(marker.z,0,lane)):point(marker.z,s.side,lane);
    mc.save();mc.translate(px,py);
-   mc.rotate(Math.atan2(dir.ty,dir.tx)+s.yaw);
+   mc.rotate(angle);
    mc.strokeStyle='#122e20';mc.lineWidth=6;mc.fillStyle='#fffef0';mc.beginPath();
    mc.moveTo(24,0);mc.lineTo(-14,-15);mc.lineTo(-8,0);mc.lineTo(-14,15);mc.closePath();mc.fill();mc.stroke();mc.restore()
  }
@@ -198,6 +199,8 @@ export function mapView(map){
      mc.strokeStyle='#86fff6';mc.lineWidth=6;mc.stroke();
      dot(find.z,targetLane(find),10,'#b1fffc',find.x)
    }
+   const flag=s.album?.pin;
+   if(flag)flagMark(mc,...point(flag.z,flag.side,flag.x),1.25)
  }
 
  return {radar,chart,waymarks,clear(){lastMap=terrainKey=''}}

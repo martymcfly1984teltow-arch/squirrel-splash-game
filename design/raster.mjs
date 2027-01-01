@@ -23,10 +23,11 @@ function ramp(a,b,x){
 }
 // Precompute the same clean patch as light.js. This keeps painted
 // whiskers out of all the small views, even between two blink frames.
-const creamGain=[.78,.89,1],warmth=[.285,.247,.199],base=[.942,1,1];
+const creamGain=[.788,.916,1.08],warmth=[.279,.241,.205],base=[.911,.922,.954];
 for(let y=558;y<=780;y++)for(let x=508;x<=842;x++){
  const i=4*(x+y*size),pad=ramp(508,602,x)*ramp(558,603,y);
- const milk=ramp(580,647,y+.062*(x-620));
+ const wave=5.1*Math.sin(x*.131+y*.045)+3.6*Math.sin(x*.38+y*.16);
+ const milk=ramp(572,643,y+.062*(x-620)+wave);
  const amount=Math.min(1,milk+.56*ramp(645,815,x)*ramp(569,614,y));
  const q=4*(Math.floor(465+.49*(x-523))+size*Math.floor(687+.38*(y-566)));
  for(let c=0;c<3;c++){
@@ -35,15 +36,39 @@ for(let y=558;y<=780;y++)for(let x=508;x<=842;x++){
    coatSamples[i+c]+=(clean-coatSamples[i+c])*pad
  }
 }
+// Short, tapered strands curve down under the cheek. Precompute them
+// in the same texture coordinates as the live shader once per bake.
+function strand(x,y){
+ const lane=Math.floor(x),height=y+.495*Math.sin(lane*13.692);
+ const t=height-Math.floor(height),seed=Math.sin(lane*41.26+Math.floor(height)*21.42);
+ const d=x-lane-.5-seed*(.136+.29*t*(1-t));
+ const shine=1-ramp(.01,.27-.12*t,Math.abs(d));
+ const valley=1-ramp(.1,.38,Math.abs(d+.187));
+ return 4*t*(1-t)*((.83+.41*seed)*shine-.48*valley)
+}
+for(let y=315;y<781;y++)for(let x=416;x<844;x++){
+ const i=4*(x+y*size),cheek=ramp(530,610,y);
+ const crown=x-.45*y+.00062*(x-670)**2;
+ const fan=y+.32*x+.00053*(x-560)**2;
+ const nap=(1-cheek)*strand(crown/4.5,y/31)+cheek*strand(fan/4.2,x/46);
+ const down=strand(((1-cheek)*crown+cheek*fan)/2.56+.43,((1-cheek)*y+cheek*x)/23+1.71);
+ const shade=1-.072*ramp(707,775,y);
+ for(let c=0;c<3;c++)coatSamples[i+c]=shade*(coatSamples[i+c]+(36-8*c)*nap+(25-6*c)*down)
+}
 for(let y=388;y<=801;y++)for(let x=24;x<=214;x++){
  const i=4*(x+y*size),gain=1-.19*ramp(.57,.98,coatSamples[i]/255);
  for(let c=0;c<3;c++)coatSamples[i+c]*=gain
 }
 const eyes=samples.slice();
-for(let y=465;y<512;y++)for(let x=585;x<629;x++){
- const glint=Math.exp(-(((x-607)/6.7)**2+((y-489)/5.3)**2));
- const i=4*(x+size*y);
- eyes[i]+=glint*209;eyes[i+1]+=glint*234;eyes[i+2]+=glint*245
+for(let y=451;y<574;y++)for(let x=527;x<672;x++){
+ const glint=Math.exp(-(((x-605)/4.5)**2+((y-489)/3.8)**2));
+ const fleck=Math.exp(-((x-591)**2+(y-496)**2)*.117);
+ const i=4*(x+size*y),r=Math.hypot((x-614)/41,(y-507)/42);
+ const spoke=Math.sin(43*Math.atan2(y-508,x-602)+Math.hypot(x-602,y-508)*.17);
+ const amber=ramp(.36,.64,r)*(1-ramp(.81,1.06,r))*ramp(491,535,y)*ramp(16,79,samples[i])*(.86+.26*spoke);
+ eyes[i]+=glint*176+fleck*87+amber*62;
+ eyes[i+1]+=glint*196+fleck*106+amber*29;
+ eyes[i+2]+=glint*207+fleck*126+amber*5
 }
 function pigment(x,y,kind){
  if(kind===MAT.cheek){
@@ -81,14 +106,14 @@ function draw(model){
    const ao=.69+.31*min(1,max(0,src[k+1]*4.3));
    const tip=mat===MAT.hair?src[k+10]:0;
    const fringe=hair?ramp(.15,.93,1-Math.abs(nz))*ramp(-.74,.23,ny)*(.25+.69*tip):0;
-   const light=mat===MAT.eye?1.09:mapped?ao*(.846+.247*diff+.074*ny+.24*rim):mat===MAT.light?1:
+   const light=mat===MAT.eye?1.052:mapped?ao*(.846+.247*diff+.074*ny+.24*rim):mat===MAT.light?1:
      hair?ao*(.733+.325*diff+.073*ny+.197*rim+.043*tip):ao*(.65+.54*diff+.125*ny+.28*rim);
    const spec=max(0,-.26*nx+.27*ny+.92*nz);
    const shine=mat===MAT.gloss?77*spec**32:mat===MAT.eye?23*spec**27:
      mat===MAT.gold?146*spec**10:mat===MAT.leather?42*spec**12:hair?13*spec**6:0;
    for(let c=0;c<3;c++){
      const value=src[k+6+c]*light*(c===0?269:c===1?252:240)+shine+
-       (rim*(1+.38*tip)+fringe)*(c===0?121:c===1?72:29);
+       (rim*(1+.41*tip)+fringe*(1+.51*tip))*(c===0?133:c===1?87:38);
      vx[j+3+c]=mapped||mat===MAT.eye||value<218?value:218+37*(value-218)/(value-181)
    }
  }
@@ -144,7 +169,7 @@ function draw(model){
        }
        rgb[p*4+3]=255;continue
      }
-     let fibre=strand;
+     let fibre=strand,bowl=0,ear=0,inner=0;
      if(clip.portrait){
        const mat=src[a*2+11];
        if(mat===MAT.fur||mat===MAT.hair||mat===MAT.leather){
@@ -161,8 +186,14 @@ function draw(model){
            const lock=433.54*lay+2.7*Math.sin(f*15+11*s);
            const fine=.066*Math.sin(lock)+.055*Math.cos(1.807*lock+4.4*f);
            const pale=ramp(.48,.82,src[a*2+8]);
-           const tone=.858*(.43+.496*max(.59,min(1.35,pattern)))+fine;
-           fibre=tone+(.91-tone)*pale*.56
+           const tone=.858*(.42+.521*max(.59,min(1.35,pattern)))+fine;
+           fibre=tone+(.908-tone)*pale*.48;
+           if(s>3.5){
+             const a=(s-4)*Math.PI*2,u=Math.cos(a);
+             bowl=.83*ramp(.22,.74,Math.sin(a))*ramp(.066,.24,f)*(1-ramp(.69,.91,f));
+             ear=4*(floor(448+72*u*(.42+.58*Math.sin(Math.PI*f)))+size*floor(466-397*f));
+             inner=ramp(.31,.77,Math.abs(u))
+           }
          }else if(mat===MAT.leather){
            const px=151+floor(57*Math.abs(((s*1.7)%1)*2-1));
            const py=1040+floor(59*Math.abs((f*12-floor(f*12))*2-1));
@@ -177,7 +208,8 @@ function draw(model){
      // Never blend across the silhouette or onto a different body part.
      const transmit=kind===MAT.hair&&z-below<.124?.46:0;
      for(let k=3;k<6;k++){
-       const value=fibre*(t*vx[a+k]+v*vx[b+k]+u*vx[c+k]);
+       let value=fibre*(t*vx[a+k]+v*vx[b+k]+u*vx[c+k]);
+       if(bowl)value+=(samples[ear+k-3]+(92-14*k)*inner-value)*bowl;
        rgb[p*4+k-3]=value+(rgb[p*4+k-3]-value)*transmit
      }
      rgb[p*4+3]=255

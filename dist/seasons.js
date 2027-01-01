@@ -1,6 +1,6 @@
 // The wildlife clock is game time. Pauses, hidden tabs and saved games never
 // advance the weather or take resources away from the animal.
-import {station,UNDER,OVER,HALF_DECK,BANK,MERGE,WATER,LOG_START,LOG_END} from './course.js';
+import {station,LENGTH,UNDER,OVER,HALF_DECK,BANK,MERGE,WATER,LOG_START,LOG_END} from './course.js';
 export const DAY=240, NEST='sammy-waldlauf.nest.1', NAP=5.6;
 export const DIVE_LENGTH=3.24, DIVE_CONTACT=.363;
 export const weatherNames=['Wechselnd','Sonne','Nieselregen','Morgennebel'];
@@ -63,10 +63,19 @@ export function archive(input={}){
  const id=safe.tracked;
  const tracked=Number.isInteger(id)&&id>=0&&id<curios.length&&!(items&(1<<id))?id:null;
  const delivered=integer(safe.delivered,ALL_PARTS),load=integer(safe.cargo,parts.length);
- const marker=tracked==null&&typeof safe.marker==='string'&&/^(part[0-4]|axe|hammer|nut\d{1,3})$/.test(safe.marker)?safe.marker:null;
+ const plan=safe.plan===true,kit=plan?integer(safe.kit,15):0;
+ const built=delivered===ALL_PARTS&&safe.built===true;
+ const sling=kit===15&&built&&safe.sling===true;
+ const mark=safe.marker;
+ const marker=tracked==null&&typeof mark==='string'&&(/^(part[0-4]|axe|hammer|nut\d{1,3})$/.test(mark)||
+   plan&&/^kit[0-3]$/.test(mark)&&!(kit&(1<<Number(mark.at(-1)))))?mark:null;
+ const p=safe.pin;
+ const pin=p&&Number.isFinite(p.z)&&p.z>=0&&p.z<=LENGTH&&p.x===0&&[-1,0,1].includes(p.side)?
+   {x:0,z:p.z,side:p.side}:null;
  return {...(marker?{marker}:{}),...(delivered?{delivered}:{}),
+   ...(pin?{pin}:{}),...(plan?{plan:true}:{}),...(kit?{kit}:{}),...(sling?{sling:true}:{}),
    ...(load&&!(parts[load-1].bit&delivered)?{cargo:load}:{}),
-   ...(delivered===ALL_PARTS&&safe.built===true?{built:true}:{}),
+   ...(built?{built:true}:{}),
    ...(safe.gems?{gems:integer(safe.gems,1048575)}:{}),
    ...(safe.taskDay?{taskDay:integer(safe.taskDay),task:integer(safe.task,3)}:{}),items,tracked,gold:integer(safe.gold,255),
    day:integer(safe.day)||1,pantry:integer(safe.pantry),weather:integer(safe.weather,3),
@@ -129,24 +138,28 @@ export function field(){
   aimBand:null,sight:0,depression:0,traces:[],splashes:[],rings:[],trailStep:0,scent:null,scentSide:0,sniffing:0,listen:0,
   idleGroom:0,callAt:3.72,damp:0,wetPaws:0,tailBits:0,shakeAt:-10,shakeDue:false,leaves:[]}
 }
-// A brief, non-blocking glance at a new cabinet item. The eyes lead
+// A brief, non-blocking glance at a new find. The eyes lead
 // the head, then the lens follows. A missed item does not keep zooming
 // in and out while the player stands beside it.
-function noticeFind(s,onPath){
+function noticeFind(s,onPath,kit){
  const free=s.mode==='walk'&&!s.gentle&&!s.photo&&!s.homeRun&&!s.region&&!s.bridge&&
    !s.openingPose&&!s.bound&&!s.charging&&!s.h&&!s.groom&&!s.transit&&!s.duck;
  if(!free){s.notice=null;return}
+ // Cabinet items and slingshot parts have separate sets of IDs. A
+ // glance at a mound is allowed only after the plan reveals it.
+ const unavailable=o=>o.kind==='kit'?!kit?.includes(o)||!!(s.album.kit&o.bit):owns(s,o);
  if(s.notice){
    const o=s.notice.item;
-   if(owns(s,o)||!onPath(s,o)||Math.hypot(s.x-o.x,s.z-o.z)>4.4)s.notice=null
+   if(unavailable(o)||!onPath(s,o)||Math.hypot(s.x-o.x,s.z-o.z)>4.4)s.notice=null
  }
  if(!s.notice){
    const dir=s.reverse>.5?-1:1;
-   for(const o of curios){
+   const visible=o=>{
      const dz=(o.z-s.z)*dir;
-     if(dz<.16||dz>3.32||!onPath(s,o)||owns(s,o)||Math.hypot(s.x-o.x,dz)>3.52)continue;
-     s.notice={item:o,at:s.time,bearing:0};break
-   }
+     return dz>=.16&&dz<=3.32&&onPath(s,o)&&!unavailable(o)&&Math.hypot(s.x-o.x,dz)<=3.52
+   };
+   const item=kit?.find(o=>o.band==null&&visible(o))||curios.find(visible);
+   if(item)s.notice={item,at:s.time,bearing:0}
  }
  const look=s.notice;
  if(!look)return;
@@ -159,8 +172,8 @@ function noticeFind(s,onPath){
  look.head=gate*ease((t-.05)/.21);
  look.lens=gate*ease((t-.14)/.37)*ease((1.56-t)/.65)
 }
-export function trailLife(s,dt,emit,finds,tool,onPath){
- noticeFind(s,onPath);
+export function trailLife(s,dt,emit,finds,tool,onPath,kit){
+ noticeFind(s,onPath,kit);
  const o=s.orbit;
  if(s.aimBand!=null||s.groom||s.intent||s.flight||s.vault||s.bound||s.charging||s.transit||s.mode==='swing'||s.mode==='digging'||s.mode==='fork')turnBack(s);
  o.hold=Math.max(0,o.hold-dt*(s.speed>.2?3:1));

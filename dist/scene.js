@@ -1,6 +1,8 @@
 'use strict';
 import {jumpGuide,runGuide} from './jump-guide.js';
 import {digIcon} from './badges.js';
+import {findArt,fork as carrySling} from './sling-art.js';
+import {hasPlan,hasSling,canTakePlan,hasFind,kitFinds} from './trail.js';
 import {carePose} from './reactions.js';
 import {roomMark} from './districts.js';
 import {hike,landscape,orbitGrove,woodBundle,workDrawing,basketDrawing,buildCloseup,valley} from './paths-canvas.js';
@@ -10,16 +12,16 @@ import {roomLife,atmosphere,thresholdLife} from './habitat.js';
 import {mapView} from './map.js';
 import {meadows,createGlade,flutter,butterfly} from './glade.js';
 import {lens,followDrop,chaseLens} from './bough.js';
-import {sheets as closeSheets,frames as closeFrames} from './jump-poses.js';
+import {sheets as closeSheets,frames as closeFrames,rear} from './jump-poses.js';
 import {sheets as sillSheets,frames as sillFrames} from './threshold.js';
 import {sheets as turnSheets,frames as turnFrames,near as nearFrames,hearth as hearthFrames} from './turn.js';
 import {UNDER,OVER,HALF_DECK,STEPS,LINKS,routePoint,elevation,passageAt,woodRadius} from './trail.js';
-import {PORCH,DOOR_PATH,curios,owns,bedside,shelf,HOME_RADIUS,HOME_LENGTH,HOME_GATE,homeGap,exits,LOAD,denTools,digging,reachableTool} from './trail.js';
+import {PORCH,DOOR_PATH,curios,owns,bedside,shelf,HOME_RADIUS,HOME_LENGTH,HOME_GATE,homeGap,exits,LOAD,SETTLE,denTools,digging,reachableTool} from './trail.js';
 import {sheets as base,frames as ordinary} from './sammy.js';
 import {sheets as extra,frames as more,clip} from './atlas.js';
-import {GROOM,reactions,attention,dens,hurdles,inDen,branchHeight,reachFor,rung,flightPlan,bandRow,branchSpring} from './trail.js';
+import {GROOM,reactions,attention,dens,hurdles,inDen,branchHeight,reachFor,rung,flightPlan,bandRow,branchSpring,branchFlex,branchRelease,launchCompression,discoveryZoom} from './trail.js';
 const sheets=[...base,...extra,...closeSheets],EXTRA=ordinary.length,LEAPS=EXTRA+more.length;
-const frames=[...ordinary,...more.map(([sheet,...row])=>[sheet+base.length,...row]),...closeFrames.map(([sheet,...row])=>[sheet+base.length+extra.length,...row])];
+const frames=[...ordinary,...more.map(([sheet,...row])=>[sheet+base.length,...row]),...closeFrames.concat(rear).map(([sheet,...row])=>[sheet+base.length+extra.length,...row])];
 import {choice,wantsLog,spanX,spanSlope,offset,WATER,BANK,MERGE,LOG_START,LOG_END,stops,station,bridgeY} from './trail.js';
 import {clamp,smooth,split,trees,partner,finds,near,LENGTH,FORK,JOIN,high,TAU,delta,farSide} from './trail.js';
 export const Scene=(()=>{
@@ -180,13 +182,13 @@ export const Scene=(()=>{
    recent.set(key,a);
    return a.complete&&a.naturalWidth>0
  }
- // Keep the walk, the two ends of the sit and one full turn in mid-air
- // resident. Blink, lean and transition pages load on demand. The optional
+ // Keep the walk, the start of the sit and one full turn in mid-air
+ // resident. Prefetch the upright pose as the haunches lower. The optional
  // pages are several MB each when decoded. Limit those independently of
  // the portraits and reactions, which have their own tiny working sets.
  const resident=new Set();
  for(let i=0;i<ordinary.length;i++){
-   if(i<24*40||i>=1944&&i<1984||i>=2104&&i<2144||i>=28*40&&i<29*40||i===1440)
+   if(i<24*40||i>=1944&&i<1984||i>=28*40&&i<29*40||i===1440)
      resident.add(base[ordinary[i][0]][0])
  }
  const poses=new Set();
@@ -498,7 +500,8 @@ export const Scene=(()=>{
    unit=min(H*.174,W*.246)*(1-.32*portrait*junction)* (1-(.11+.17*portrait)*pond)*(1+.057*low-.114*fast+.27*closeUp+.127*rest+.095*under);
    const focusJump=reduce||!s.bound?0:sin(PI*s.bound.t)**2;
    const stones=reduce||!s.bridge?0:smooth((z-WATER-LOG_END+4)/4)*smooth((BANK+3-z)/3);
-   const grade=(elevation(z+3.6*viewDir)-elevation(z-.76*viewDir))/4.36;
+   const gradeAt=q=>(elevation(q+3.6*viewDir)-elevation(q-.76*viewDir))/4.36;
+   const grade=.5*gradeAt(z)+.25*(gradeAt(z-.53)+gradeAt(z+.53));
    const lookAhead=reduce?0:clamp(grade,-.6,.6);
    const foot=floorLine+.032*lookAhead-.025*pond-.02*fast-.036*closeUp-.012*look+.013*focusJump;
    horizon=H*(floorLine*.502+.105*lookAhead-.046*pond+.026*low-.019*fast+.014*look+.015*under-.064*stones);
@@ -506,7 +509,7 @@ export const Scene=(()=>{
    unit*=(1-.086*focusJump-.076*stones)*(1+(s.camera||0)*(1-.64*pond)*(1-.38*junction));
    const glimpse=smooth((z-SOURCE+4)/6)*smooth((SINK+4-z)/6);
    const notice=reduce||s.photo||s.lensZoom?0:s.notice?.lens||0;
-   unit*=(1-.14*glimpse)*(1+.082*notice);
+   unit*=(1-.14*glimpse)*(1+.082*notice+.067*discoveryZoom(s));
    D=span/(unit*.47);top=horizon+span*D/(D+32);
    const crossing=s.mode==='link'?s.transit:null;
    const lane=crossing?s.side*(1-2*smooth(crossing.t)):s.side;
@@ -826,7 +829,10 @@ export const Scene=(()=>{
    if((n<EXTRA+clip.start||n>=LEAPS)&&!requestPose(n)){
      if(n>=LEAPS)n=n-LEAPS>=202&&n-LEAPS<250?1440:28*40+10;
      else if(n>=EXTRA)n=40*Math.floor((n-EXTRA)%192/16)+Math.round((n-EXTRA)%16*2.5)%40;
-     else if(n>=1944)n=(n<2024?1944:2104)+(n-1944)%40;
+     else if(n>=1944){
+       const yaw=(n-1944)%40;
+       n=(n>=2024&&requestPose(2104+yaw)?2104:1944)+yaw
+     }
      else if(n>=1704)n=40*Math.floor((n-1704)/20)+2*((n-1704)%20);
      else if(n>=1632&&n<1648)n=8*40+10;
      else if(n>=1440)n=1440;
@@ -899,6 +905,7 @@ export const Scene=(()=>{
    const beat=s.time%6.21;
    const base=1944+idx;
    const p=4*smooth(v);
+   if(p<4)requestPose(2104+idx);
    const shift=reduce?0:sin(s.time*1.34+.85)*sin(s.time*2.35);
    const n=p<4?floor(p):4,blink=!reduce&&beat>4.22&&beat<4.337;
    const next=p<4?n+1:blink?7:shift>0?5:6;
@@ -908,6 +915,18 @@ export const Scene=(()=>{
    ctx.globalAlpha=1
  }
  function pack(s,x,y,u,angle=0,climb=0){
+   if(hasSling(s)&&!s.nap){
+     // Carry it on the strap opposite the bag. Fade only as the shoulder
+     // turns behind the body. The clasp follows the diagonal of the belt.
+     const visible=smooth((cos(angle)-.35*sin(angle)+.26)/.53);
+     if(visible>.01){
+       const bob=reduce?0:.023*sin(TAU*s.gait);
+       ctx.save();ctx.globalAlpha*=visible;
+       ctx.translate(x-u*(.177*cos(angle)+.073*sin(angle)),y-u*(.55+.10*(s.poise||0)+bob)*(1-climb));
+       ctx.rotate(-.27+.11*sin(angle)+.12*(s.bagSwing||0));
+       carrySling(ctx,0,0,u*.00336,null,true);ctx.restore()
+     }
+   }
    const o=cargo(s);
    if(!o||s.portrait||s.nap)return;
    const side=sin(angle),bob=reduce?0:.026*sin(TAU*s.gait);
@@ -1155,7 +1174,7 @@ export const Scene=(()=>{
  function tunnel(s){
    const d=s.den,dir=viewDir,k=d.id,len=d.end-d.z;
    const amount=clamp((s.z-(dir>0?d.z:d.end))*dir/len,0,1);
-   const side=(s.x-d.x)*dir,u=min(H*.21,W*.27)*(1+(reduce?0:.061*s.crouch)+.7*(s.camera||0));
+   const side=(s.x-d.x)*dir,u=min(H*.21,W*.27)*(1+(reduce?0:.061*s.crouch)+.7*(s.camera||0)+.064*discoveryZoom(s));
    const foot=H*(floorLine+.014+(reduce?0:.017*s.h));
    const eye=H*(floorLine*.51+.05),stride=foot-eye,leaving=smooth((amount-.67)/.33);
    const bw=max(W*1.12,H*.608)*(1+(reduce?0:.64*smooth(amount)+.94*leaving)),bh=2*bw;
@@ -1459,6 +1478,28 @@ export const Scene=(()=>{
        w*u*spread,.44*w*u*spread,.44*direct)
    }
  }
+ function questPath(s){
+   if(s.bridge||s.homeRun)return;
+   for(const o of kitFinds(s)){
+     if(o.band!=null||o.side!==s.side||hasFind(s,o))continue;
+     const depth=depthTo(o.z);
+     if(depth<-.98||depth>11)continue;
+     const q=at(o.x,o.z),u=q.u,x=q.x,y=q.y;
+     const dig=o.buried,phase=s.dig===o?digging(s):null;
+     shadow(x,y,.99*u,.24*u,.83);
+     if(dig)stamp(spr[phase?.depth>.71?'hole':'dig'],x,y+.11*u,u*.92,(.46-.18*(phase?.depth||0))*u,1);
+     else findArt(ctx,'log',x,y-.16*u,.84*u,-.15);
+     if(phase)continue;
+     twinkle(x,y-.22*u,.48*u,1);
+     if(depth>7.5||s.bound||s.charging||s.intent||s.mode!=='walk')continue;
+     const pad=24*scale;
+     if(dig){
+       const tx=clamp(x,pad,W-pad),ty=clamp(y-.59*u,H*.24,H*.66);
+       digIcon(ctx,tx,ty,scale);offer(o,tx,ty,pad,pad,1.9)
+     }
+     offer(o,x,y-u*.14,max(pad,u*.44),max(pad,u*.28),.93)
+   }
+ }
  function walk(s,arrival=null){
    camera(s);
    if(arrival){
@@ -1481,7 +1522,7 @@ export const Scene=(()=>{
    }
    for(let j=viewDir>0?lo:lo-1;j>=0&&j<deco.length&&depthTo(deco[j].z)>=-D*.57;j+=viewDir)paint(deco[j]);
    if(arrival)return at(s.x,s.z);
-   crossing(s);guide(s);pathTarget(s);
+   crossing(s);guide(s);pathTarget(s);questPath(s);
    if(mapTarget(s))trailLights(s,(z,x,h,r)=>{
      if(depthTo(z)<-.68||Math.hypot(s.z-z,s.x-x)<.4)return;
      const q=at(x,z,h),size=clamp(r*q.u,.86*scale,3.8*scale);
@@ -1508,7 +1549,11 @@ export const Scene=(()=>{
    }
    if(atPatch){
      const phase=digging(s);
-     if(phase?.present>.01)nut(p.x+viewDir*s.dx*.37*unit,p.y-phase.present*unit*.44,unit*.31*phase.present,false,1,1)
+     if(phase?.present>.01){
+       const x=p.x+viewDir*s.dx*.37*unit,y=p.y-phase.present*unit*.44;
+       if(s.dig.kind==='kit')findArt(ctx,'holder',x,y,.46*unit*phase.present);
+       else nut(x,y,unit*.31*phase.present,false,1,1)
+     }
    }
    if(s.mode==='digging'&&!reduce&&digging(s).scoop>.25){
      for(let i=0;i<13;i++){
@@ -1685,6 +1730,25 @@ export const Scene=(()=>{
    pose(LEAPS+p,0,0,u/96,1-d*d);
    if(d>.001)pose(LEAPS+p+1,0,0,u/96,d);
    ctx.restore()
+ }
+ // The chase camera turns from profile to rear during the push-off.
+ // Use the corresponding joint projections for the push and the first
+ // two beats of a catch. Fall back to the walking page while decoding.
+ function chasePose(rig,x,y,size,leaving){
+   const load=leaving&&rig.dt<=0,age=SETTLE-rig.rest;
+   if(load||rig.rest&&age<=.32){
+     const frame=closeFrames.length+(load?7*rig.u:8+9*clamp(age/.32,0,1));
+     if(requestPose(LEAPS+floor(frame))&&requestPose(LEAPS+Math.ceil(frame)))
+       return trackedPose(frame,x,y,size,load?rig.side:1)
+   }
+   // The walking atlas also has ten rear-facing airborne poses.
+   const phase=rig.fly&&rig.dt>=0?24+9*rig.t:leaving?8-3*rig.load:5+3*smooth(rig.land*4);
+   const n=floor(phase),next=min(33,n+1);
+   const yaw=Math.round((1-rig.chase)*6.5*rig.side*(leaving?1:-1));
+   const idx=(yaw+40)%40,fade=smooth(phase-n);
+   pose(n*40+idx,x,y,size/96,1-fade*fade);
+   if(fade)pose(next*40+idx,x,y,size/96,fade);
+   ctx.globalAlpha=1
  }
  // Articulated descent. The airborne and recovery tracks start and end
  // on precisely the same pose. The last frame looks along the path.
@@ -1898,8 +1962,9 @@ export const Scene=(()=>{
    // Cantilevers load during compression and rebound after push-off.
    const bounce=reduce?0:-branchSpring(s);
    const b=s.transit,diving=b?.kind==='bough',air=diving?b.elapsed-b.prep:dt;
-   const spring=reduce?0:.092*Math.exp(-6*max(0,air))*cos(22*air);
-   const flex=fly||diving?(air<0?.035+bounce+load*.057:spring):.035+bounce;
+   const yieldOfWood=branchFlex(s.tree,s.band);
+   const pressure=reduce?0:.046*yieldOfWood*launchCompression(air);
+   const flex=.035+bounce+pressure-(reduce?0:branchRelease(yieldOfWood,air));
    const levels=[],goals=[];
    let to;
    const bough=(o,q,isOther)=>{
@@ -1921,6 +1986,14 @@ export const Scene=(()=>{
    else{bough(s.tree,trunkPos,false);bough(neighbor,other,true)}
    if(!rig.chase)lowerLimb(rig,s);
    if(fly&&!rig.chase)lowerLimb(rig,s,true);
+   if(!s.transit&&!fly)for(const o of kitFinds(s)){
+     if(o.tree!==s.tree.id||hasFind(s,o))continue;
+     const tip=levels[o.band],k=trunkPos.u;
+     const x=lerp(trunkPos.x,tip.x,.34)+side*.26*k;
+     const y=tip.y-.32*k;
+     if(y<-k||y>H+k)continue;
+     findArt(ctx,o.key,x,y,.68*k);twinkle(x,y,.46*k,1)
+   }
    if(diving&&b.t>.56){approachGround(s,rig);return}
    if(s.mode==='climb'&&v<.35){
      const opacity=(1-smooth(v/.35))*rig.spread;
@@ -1970,7 +2043,7 @@ export const Scene=(()=>{
    // Bind all four paws to the branch until push-off. Continue the
    // tangent through the jump without inheriting the rebounding tip.
    const planted=v*u*rig.tierScale*(.11*.56/(rig.pawReach+.56)+.035);
-   const off=planted+v*u*rig.tierScale*(flex-.035)*(1-smooth(f/.18));
+   const off=planted+v*u*rig.tierScale*(bounce+pressure);
    const py=cy+(diving?off*(1-smooth(f/.24)):off-rig.height*u);
    const px=cx+radius*u*(sin(lag)+.518*profile*side);
    const size=lerp(1.039,.857+.14*smooth(s.band/2)*(1-f)+.14*smooth(rig.dest/2)*f,v)*u;
@@ -2004,16 +2077,7 @@ export const Scene=(()=>{
        bodyPose(px,py,size,side,0,true,false,'top',0,1,yaw)
      }
      else if(s.poise>.002&&(!fly||dt<-LOAD))listen(s,px,py,size/96,side*1.12,s.poise);
-     else if(rig.chase){
-       // The walking atlas also has ten rear-facing airborne poses.
-       const phase=fly&&dt>=0?24+9*t:leaving?8-3*rig.load:5+3*smooth(land*4);
-       const n=floor(phase),next=min(33,n+1);
-       const yaw=Math.round((1-rig.chase)*6.5*side*(leaving?1:-1));
-       const idx=(yaw+40)%40,fade=smooth(phase-n);
-       pose(n*40+idx,px,py,size/96,1-fade*fade);
-       if(fade)pose(next*40+idx,px,py,size/96,fade);
-       ctx.globalAlpha=1
-     }
+     else if(rig.chase)chasePose(rig,px,py,size,leaving);
      else if(leaving)trackedPose(17*rig.u,px,py,size,side);
      else if(rest>0&&rig.recovery<1)trackedPose(60+21*rig.recovery,px,py,size,-side);
      else if(rest<=0&&!fly&&!reduce){
@@ -2120,7 +2184,10 @@ export const Scene=(()=>{
    shadow(cx,feet,.95*width,.17*width,.92);
    offer({kind:'sammy'},cx+.13*width*sin(angle),feet-.63*width,.355*width,.65*width,.75);
    if(s.groom&&GROOM-s.groom>.16)wildPose(s,W*.5,feet,min(width,W*.53)/96,0);
-   else turntable(s,cx,feet,width,angle);
+   else{
+     turntable(s,cx,feet,width,angle);
+     if(hasSling(s))pack(s,cx,feet,width,PI-angle)
+   }
    const close=smooth((z-.52)/.48);
    if(close>0){
      // Keep the decorative branch out of the collectible and hit lists.
@@ -2157,7 +2224,8 @@ export const Scene=(()=>{
    const run=walk?0:smooth(s.drive)*smooth(Math.abs(s.dz)*1.6);
    const twist=lerp(lerp(lerp(.39-.35*atDoor*(1-.84*s.drive),1.37,run)*cos(PI*smooth(s.reverse)),1.24,shop),-.22,pantry)+(s.photo?.yaw??s.orbit.pan);
    const camera=s.z/R-twist,angle=PI/2-twist;
-   const u=lerp(porch/5.08,min(W*.225,H*.126)*(1+(s.camera||0)*.62)*Math.exp(s.lensZoom||0),spread),tilt=clamp(.51+(s.photo?.pitch??s.orbit.tilt)*.4,.3,.86);
+   const zoom=(s.lensZoom||0)+.066*discoveryZoom(s);
+   const u=lerp(porch/5.08,min(W*.225,H*.126)*(1+(s.camera||0)*.62)*Math.exp(zoom),spread),tilt=clamp(.51+(s.photo?.pitch??s.orbit.tilt)*.4,.3,.86);
    const cx=lerp(W*(.5-(walk?.doorRoute.look||0)*.34),W*.5+sin(twist)*u*(s.photo?R-s.x:lerp(3.48-.63*shop-1.07*pantry,R-s.x,run))+.31*u*pantry,spread);
    const cy=lerp(H*.841-1.93*u,H*floorLine-(R-s.x)*cos(twist)*u*tilt,spread);
    const point=(z,x=0)=>{
@@ -2283,7 +2351,7 @@ export const Scene=(()=>{
  }
  function climbOak(s){
    const h=s.alt,top=smooth((h-11.2)/.8),spin=s.photo?.yaw??s.orbit.pan;
-   const u=min(W*.313,H*.19)*Math.exp(s.lensZoom||0),root=H*.566+u*h;
+   const u=min(W*.313,H*.19)*Math.exp((s.lensZoom||0)+.072*top*discoveryZoom(s)),root=H*.566+u*h;
    const x=W*.48-u*(1.71*top+.32*sin(spin));
    const tilt=s.photo?.pitch??s.orbit.tilt,y=H*.566+tilt*.18*H;
    landscape(ctx,img,W,H,2,spin+.1*h,h*.21);
@@ -2314,6 +2382,11 @@ export const Scene=(()=>{
    }
    if(top<.5)cling(s,px,y,u,1,-1,.16+.34*sin(spin)**2);
    else{shadow(px,y,1.28*u,.262*u,.88);turntable(s,px,y,u,.65-spin)}
+   if(!hasPlan(s)&&edge>-.4*u){
+     const tx=x+2.18*u,ty=edge-.34*u;
+     findArt(ctx,'plan',tx,ty,.65*u,-.24);twinkle(tx,ty,.4*u,1);
+     if(canTakePlan(s))offer({kind:'plan'},tx,ty,.42*u,.39*u,2)
+   }
    pack(s,px,y,u,.65-spin,1-top)
  }
  function shelfPiece(item,x,y,side){
@@ -2455,6 +2528,7 @@ export const Scene=(()=>{
  }
  function draw(s,time){
    if(!s){ctx.clearRect(0,0,W,H);if(glow)pollen(time);return}
+   if(s.mode==='swing')requestPose(LEAPS+closeFrames.length);
    if(s.charging||s.bound||s.flight){
      for(let i=24*40;i<34*40;i+=40)requestPose(i)
    }

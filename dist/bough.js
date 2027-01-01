@@ -1,6 +1,6 @@
 // The camera looks along the diagonal between the oaks. The local coordinate
 // reverses at touchdown, but the lens and its projection remain continuous.
-import {clamp,smooth,delta,partner,farSide,crossingSide,reachFor,branchHeight,HEIGHT,TAU,LOAD,SETTLE,SPAN} from './trail.js';
+import {clamp,smooth,delta,partner,farSide,crossingSide,reachFor,branchHeight,HEIGHT,TAU,LOAD,SETTLE,SPAN,crossingRoom,discoveryZoom} from './trail.js';
 const {PI,abs,sin,cos,min,max}=Math;
 const mix=(a,b,t)=>a+(b-a)*t;
 export {SPAN};
@@ -43,7 +43,8 @@ export function lens(s,w,h,reduce=false,floorLine=.64){
  const jump=mix(framing(s.band),framing(dest),blend);
  const amount=mix(s.band,dest,blend);
  const glide=sin(PI*t)**2;
- const unit=mix(wide,jump*(1+follow*(.034*load*(1-smooth(t/.37))+.051*glide)),v);
+ const detail=1+.035*follow*discoveryZoom(s);
+ const unit=mix(wide,jump*(1+follow*(.034*load*(1-smooth(t/.37))+.051*glide)),v)*detail;
  const rise=follow*.027*(s.rise||0);
  const anchor=clamp(.596-.205*smooth((alt-.6)/11.4)+rise,.34,floorLine-.022);
  const seat=k=>min([.568,.436,.347][k],floorLine-.048);
@@ -85,7 +86,7 @@ export function lens(s,w,h,reduce=false,floorLine=.64){
  const angle=v<1?side*yaw:rest>0?-side*facing:side*liftYaw;
  return {side,poseAngle,pano,project,unit,cx,cy,dt,fly,u,t,v,alt,p:alt/HEIGHT,
    reach,height,angle,land,rest,recovery,load,track,yaw,spread,fall,tierScale,dest,reduce,
-   pawReach:mix(reach,tip,blend)}
+   pawReach:mix(reach,tip,blend),detail}
 }
 
 // The lens tilts down before the fastest part of a fall. The destination
@@ -121,7 +122,8 @@ export function chaseLens(rig,s,w,h){
  const weight=outbound?rig.load:1-smooth((rig.land*SETTLE-.22)/.63);
  if(weight<=0)return rig;
  const direction=outbound?1:-1;
- const unit=mix(rig.unit,min(.197*h,.406*w),weight);
+ const framing=rig.detail*(1-.094*crossingRoom(s));
+ const unit=mix(rig.unit,min(.197*h,.406*w)*framing,weight);
  const cx=mix(rig.cx,w*.465,weight),cy=mix(rig.cy,h*.661,weight);
  const fall=outbound?s.band-rig.dest:s.arrivalDrop||0;
  const down=fall===2?1.12:fall===1?.93:.54;

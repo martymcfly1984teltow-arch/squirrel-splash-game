@@ -636,6 +636,43 @@ export const river=(s)=>s.mode==='water';
 export const high=(s)=>s.mode==='climb'||s.mode==='top'||s.mode==='swing';
 export const canDig=(s)=>s.mode==='walk'&&!s.h&&!s.bound&&!s.charging;
 const free=s=>s.status==='play'&&canDig(s)&&!s.intent&&!s.transit&&!s.assembly&&!s.seekDoor&&!s.headToTrail;
+// The lookout of Sammy's own oak is a separate place from the sixteen
+// climbing trees. The plan unlocks a second set of parts, never acorn IDs.
+const oak=trees[0];
+const kit=[
+ {key:'log',name:'Holzscheit',place:'Bachweg',x:.78,z:16.05,advice:'Rechts am Weg hinter der hohlen Eiche mitnehmen.'},
+ {key:'vine',name:'Ranken',place:'Bachweg · 4 m Höhe',x:oak.x,z:oak.z,tree:oak.id,band:0,advice:'Am ersten Baum links bis auf 4 m klettern.'},
+ {key:'resin',name:'Harz',place:'Bachweg · 8 m Höhe',x:oak.x,z:oak.z,tree:oak.id,band:1,advice:'Am selben Baum bis auf 8 m klettern.'},
+ {key:'holder',name:'Gurthalter',place:'Hinter dem Teich',x:1.13,z:45.7,buried:true,advice:'Im Erdhügel rechts hinter dem Teich graben.'}
+].map((o,id)=>Object.freeze({...o,kind:'kit',id,side:0,bit:1<<id}));
+const emptyKit=Object.freeze([]);
+export const hasPlan=s=>s.album?.plan===true;
+export const hasSling=s=>hasPlan(s)&&s.album.sling===true;
+export const kitFinds=s=>hasPlan(s)?kit:emptyKit;
+export const kitCount=s=>kitFinds(s).filter(o=>hasFind(s,o)).length;
+export const canTakePlan=s=>s.status==='play'&&!!s.ascent&&s.alt===HEIGHT&&!hasPlan(s);
+export function takePlan(s,emit){
+ if(!canTakePlan(s))return false;
+ s.album.plan=true;s.discovery={at:s.time};emit('plan');return true
+}
+function gather(s,o,emit){
+ if(!kitFinds(s).includes(o)||hasFind(s,o))return false;
+ if(mapTarget(s)===o)delete s.album.marker;
+ s.album.kit=(s.album.kit||0)|o.bit;
+ s.discovery={at:s.time};emit('material',o);return true
+}
+export function nearbyKit(s){
+ if(!hasPlan(s)||s.homeRun||s.bridge||!free(s))return null;
+ return kit.find(o=>o.band==null&&!hasFind(s,o)&&onPath(s,o)&&dist(s,o)<1.17)||null
+}
+export const readySling=s=>hasPlan(s)&&s.album.kit===15&&!!s.album.built&&!hasSling(s);
+export const canCraft=s=>readySling(s)&&byBench(s)&&free(s);
+export function craftSling(s,emit){
+ if(!canCraft(s))return false;
+ s.album.sling=true;s.discovery={at:s.time};s.groom=s.speed=0;
+ emit('crafted');return true
+}
+export const canShoot=s=>hasSling(s)&&free(s)&&!s.region&&!s.ascent&&!s.vault;
 export function nearbyPart(s){
  if(!free(s)||s.homeRun||s.bridge)return null;
  return parts.find(o=>onPath(s,o)&&inForest(s,o)&&dist(s,o)<1.33)||null
@@ -644,12 +681,21 @@ export const readyToBuild=s=>s.album.delivered===ALL_PARTS&&!cargo(s)&&!s.album.
 export function workAction(s){
  if(!free(s))return '';
  if(byBasket(s)&&pocket(s))return 'store';
- if(byBench(s))return cargo(s)?'deposit':readyToBuild(s)?'build':'';
+ if(byBench(s))return cargo(s)?'deposit':readyToBuild(s)?'build':readySling(s)?'sling':'';
+ const supply=nearbyKit(s);
+ if(supply)return supply.buried?'unearth':'log';
  return !cargo(s)&&nearbyPart(s)?'take':''
 }
 function work(s,emit){
  const key=workAction(s);
  if(!key)return false;
+ if(key==='sling')return craftSling(s,emit);
+ if(key==='log'||key==='unearth'){
+   const o=nearbyKit(s);
+   if(o.buried)startDig(s,o,emit);
+   else gather(s,o,emit);
+   return true
+ }
  const part=key==='take'?nearbyPart(s):cargo(s);
  s.duck=false;s.groom=0;s.align=null;
  if(key==='store'){
@@ -659,7 +705,7 @@ function work(s,emit){
    s.pour={at:s.time,amount};emit('store',amount)
  }else if(key==='take'){
    if(mapTarget(s)===part)delete s.album.marker;
-   s.album.cargo=part.id+1;emit('pickup',part)
+   s.album.cargo=part.id+1;s.discovery={at:s.time};emit('pickup',part)
  }else if(key==='deposit'){
    s.album.delivered=(s.album.delivered||0)|part.bit;
    delete s.album.cargo;s.unload={part,at:s.time};emit('deposit',part)
@@ -762,23 +808,24 @@ export function nearestTreasure(s){
 // A single saved pin drives the chart, HUD, radar and trail lights.
 // Treasure IDs still address the original cabinet slots independently.
 const markers=new Map([...finds.map(o=>['nut'+o.id,o]),...parts.map(o=>['part'+o.id,o]),
- ...denTools.map(o=>[o.kind,o])]);
+ ...denTools.map(o=>[o.kind,o]),...kit.map(o=>['kit'+o.id,o])]);
 export function hasFind(s,item){
  const run=s.homeRun||s;
  if(item.kind==='curio')return owns(s,item);
+ if(item.kind==='kit')return hasPlan(s)&&!!(s.album.kit&item.bit);
  if(item.kind==='part')return !inForest(s,item);
  if(denTools.includes(item))return !!run[item.kind];
  return run.found.includes(item.id)
 }
 export function mapTarget(s){
  const item=markers.get(s.album?.marker);
- return item&&!hasFind(s,item)?item:tracking(s)
+ return item&&(item.kind!=='kit'||hasPlan(s))&&!hasFind(s,item)?item:tracking(s)
 }
 export function markFind(s,item){
  const stop=mapTarget(s)===item;
  if(item?.kind==='curio'&&curios[item.id]===item)return traceItem(s,item.id);
  const key=[...markers].find(([,o])=>item===o)?.[0];
- if(!key||hasFind(s,item))return mapTarget(s);
+ if(!key||hasFind(s,item)||item.kind==='kit'&&!hasPlan(s))return mapTarget(s);
  s.album.tracked=null;
  if(stop)delete s.album.marker;
  else s.album.marker=key;
@@ -824,11 +871,17 @@ export function guide(s){
  }
  const atJunction=Math.abs(dz)<.5||(kind==='link'&&Math.abs(dz)<=1.46);
  const dir=atJunction?'':direction*heading(s)<0?'↓ ':'↑ ';
- const name=item.kind==='curio'?'Waldschatz':item.kind==='part'?item.name:
+ const name=item.kind==='curio'?'Waldschatz':item.kind==='part'||item.kind==='kit'?item.name:
    item.kind==='gold'?'Goldene Eichel':item.kind==='axe'?'Axt':item.kind==='hammer'?'Hammer':'Eichel';
  if(kind==='find'&&meters<3.6){
    if(item.kind==='gold')label='Auf 12 m zum Nachbarbaum springen';
    if(item.kind==='high')label='Über das Hindernis springen';
+   if(item.kind==='kit'){
+     const left=heading(s)>0;
+     if(item.band!=null)label=item.name+' · '+(left?'Links':'Rechts')+' auf '+4*(item.band+1)+' m klettern';
+     else if(item.buried)label=(left?'Rechts':'Links')+' am Weg graben';
+     else label='Holzscheit '+(left?'rechts':'links')+' am Weg'
+   }
    if(item.den!=null)label=!s.den?'In den Stamm laufen':item.kind==='secret'?'Durch den Stamm laufen':'Im Stamm graben'
  }
  const text=dir+(label||name)+(!atJunction&&meters>1.45&&s.mode!=='fork'?' · '+Math.ceil(meters)+' m':'');
@@ -1529,7 +1582,8 @@ export function pointTo(s,obj,emit){
    }
    s.duck=!obj.leap;if(s.duck)emit('duck');return true
  }
- if(!['oak','dig','nut','curio','part'].includes(obj.kind))return false;
+ if(!['oak','dig','nut','curio','part','kit'].includes(obj.kind))return false;
+ if(obj.kind==='kit'&&(!kitFinds(s).includes(obj)||hasFind(s,obj)||obj.band!=null))return false;
  if(obj.kind==='part'&&(!parts.includes(obj)||cargo(s)||!inForest(s,obj)))return false;
  if(obj.kind==='curio'&&(!curios.includes(obj)||owns(s,obj)))return false;
  if(dens.some(d=>s.z<=d.z&&obj.z>d.z||s.z>=d.end&&obj.z<d.end))return false;
@@ -1553,6 +1607,10 @@ function approach(s,i,dt,emit){
    return {x:clamp(dx*2,-1,1),z:clamp(dz*1.52,-1,1)}
  }
  const door=o.kind==='door'||o.kind==='roof';
+ if(o.kind==='kit'&&dist(s,o)<.91){
+   s.intent=null;if(nearbyKit(s)===o)work(s,emit);
+   return i
+ }
  if(o.kind==='part'&&dist(s,o)<.91){
    s.intent=null;if(nearbyPart(s)===o)work(s,emit);
    return i
@@ -1616,6 +1674,36 @@ export function branchFlex(t,k){
  const length=limbLength(t,k)*t.chord/t.span;
  return (.97+.15*smooth((length-1.6)/5.5))*(.167/tipRadius(t,k))**1.58
 }
+// Settle into the haunches, then drive through the back pads in a
+// shorter stroke. At the launch frame all compression has released.
+export function launchCompression(elapsed){
+ if(elapsed<=-LOAD||elapsed>=0)return 0;
+ const t=1+elapsed/LOAD;
+ const phase=t-.072*Math.sin(Math.PI*t);
+ return Math.sin(Math.PI*smooth(phase))
+}
+// A shared, short lens cue for special finds. Fade back to the player's
+// framing when aiming or inspecting the surroundings. Never alter the
+// saved zoom or orbit, even if a jump interrupts the discovery.
+export function discoveryZoom(s){
+ if(!s.discovery||s.gentle||s.photo||s.lensZoom||s.orbit?.hold||s.bound||s.charging||s.transit)return 0;
+ const t=s.time-s.discovery.at;
+ const manual=smooth(Math.hypot(s.orbit?.pan||0,s.orbit?.tilt||0)/.17);
+ const aiming=s.mode==='swing'?smooth(s.elapsed/.22):smooth(s.sight||0);
+ const pace=s.coast??s.speed;
+ return smooth(t/.31)*(1-smooth((t-.47)/.61))*(1-manual)*(1-aiming)*(1-.55*smooth(pace/4))
+}
+// Keep the incoming tip visible over the back before a long launch.
+// Begin the pullback once the paws are planted, not during the turn.
+export function crossingRoom(s){
+ if(s.mode!=='swing')return 0;
+ const reach=landingDistance(s.tree,s.band,s.toBand),t=s.elapsed-s.launch;
+ return smooth((reach-2.37)/1.77)*smooth((t+LOAD)/.32)*(1-smooth(t/(.57*s.duration)))
+}
+// The tip springs back freely once the rear pads leave the bark.
+export function branchRelease(flex,elapsed){
+ return elapsed>0?.034*flex*Math.sin(22*elapsed/Math.sqrt(flex))*Math.exp(-6*elapsed):0
+}
 // The front pads catch first, then the hind feet add their weight. Both
 // renderers use the same damped response, including a queued return.
 export function branchSpring(s){
@@ -1623,8 +1711,13 @@ export function branchSpring(s){
  const t=SETTLE-s.impact-.022,force=s.catchForce||0;
  if(t<=0)return 0;
  const flex=branchFlex(s.tree,s.band),rate=1/Math.sqrt(flex);
- const pulse=x=>x<=0?0:Math.sin(20*rate*x)*Math.exp(-5.4*rate*x)*smooth(x/.05);
- return -flex*(.091+.077*force)*(.83*pulse(t)+.36*pulse(t-.077-.036*force))*smooth(s.impact/.18)
+ // The wrists take the first, short impulse. The hind pair shares
+ // more of a deep landing and damps the next oscillation of the wood.
+ const damp=(.76+.41*force)*smooth((t-.18)/.36);
+ const pulse=(x,press)=>x<=0?0:Math.sin(20*rate*x)*Math.exp(-5.4*rate*x-damp)*smooth(x/press);
+ const front=.83*pulse(t,.05+.014*force);
+ const rear=(.36+.12*force)*pulse(t-.077-.036*force,.085);
+ return -flex*(.091+.077*force)*(front+rear)*smooth(s.impact/.18)
 }
 export const runningUp=s=>s.mode==='swing'&&s.perch===1&&s.inset>0&&s.elapsed<s.launch-LOAD;
 const APPROACH_SPEED=3.48;
@@ -1737,10 +1830,11 @@ function rightSammy(s,start,elapsed,dt){
 // the stick stops underneath. Reversing reaches the top without needing
 // to release at exactly the right frame.
 function walkAround(s,x,z,dt,sprint){
- const room=gripRoom(s),turn=4.8*dt;
- if(s.wrap&&z&&room<=.32){
-   rollOnWood(s,Math.sign(s.wrap)*Math.max(0,Math.abs(s.wrap)-turn),dt);
- }else if(x){
+ const room=gripRoom(s),recover=s.wrap&&z&&room<=.32,held=Math.sign(x);
+ // Roll back to the crown on the same curve as a thumb-controlled
+ // turn. This also brakes the last steps before the paws move axially.
+ if(recover)x=-Math.sign(s.wrap);
+ if(x){
    // Ramp into a steady traverse, then brake before hanging upside
    // down. Invert the ramp to resume from a saved angle at any FPS.
    const ramp=.152,total=1+ramp,progress=Math.abs(s.wrap)/Math.PI;
@@ -1751,8 +1845,15 @@ function walkAround(s,x,z,dt,sprint){
    const t=Math.min(Math.abs(u),total-Math.abs(u));
    const distance=t<ramp?.5*t*t/ramp:t-ramp*.5;
    const next=Math.sign(u)*Math.PI*(Math.abs(u)>total*.5?1-distance:distance);
-   if(s.wrap&&s.wrap*next<=0)s.topStop=Math.sign(x);
+   if(s.wrap&&s.wrap*next<=0)s.topStop=held;
    rollOnWood(s,s.wrap*next<0?0:next,dt);
+   if(z&&!recover){
+     // Diagonal grips advance along the grain as well as around it.
+     // Count only the length of the resulting step in the gait clock.
+     const sideways=s.speed,walk=s.walk-sideways*dt;
+     strideOnLimb(s,dt,z*(sprint?1.87:1.32)*(.35+.65*smooth((room-.32)/.34)));
+     s.speed=Math.hypot(sideways,s.speed);s.walk=walk+dt*s.speed
+   }
  }else{
    // Shorter, careful strides when the weight hangs from the claws.
    const hold=Math.abs(s.wrap)/Math.PI;
@@ -1997,6 +2098,7 @@ function dig(s,dt,i,emit){
  s.dig=null;s.depth=0;s.mode=s.den?'den':'walk';
  if(s.den){s.dx=0;s.dz=heading(s)}
  if(cancel){emit('stopDig');return}
+ if(o.kind==='kit'){gather(s,o,emit);return}
  if(denTools.includes(o)){
    if(!s[o.kind]){
      if(mapTarget(s)===o)delete s.album.marker;
@@ -2252,6 +2354,7 @@ export const delta=(to,from)=>Math.atan2(Math.sin(to-from),Math.cos(to-from));
 export function step(s,dt,i,emit){
  if(s.status!=='play')return;
  const old=s.walk,paceBefore=s.speed,automatic=s.transit,previousPlant=s.plant;
+ const {items,gold}=s.album,hadHammer=s.hammer,hadAxe=s.axe;
  if(s.mode!=='top'||s.perch<.75||s.turn||Math.hypot(i.x,i.z)>.17)s.aimBand=null;
  const preparing=s.mode==='swing'&&s.elapsed<s.launch;
  // A bark launch first has to circle the trunk onto the limb. Leave
@@ -2294,7 +2397,10 @@ export function step(s,dt,i,emit){
  // The tip of the tail trails a quick reversal and settles after the
  // feet stop. Integrate once per physics step on both fast and slow phones.
  const balance=s.mode==='water'&&(!s.flight||!s.flight.side) ? .093*Math.sin(s.gait*TAU+.6)*s.drive:0;
- const counter=clamp(-s.spin*.049-s.traverse*.21-.082*s.bank+balance,-.51,.51);
+ // Countersteer the brush while the body rolls around the branch.
+ // Even when stopped on the side, keep weight opposite the lower paws.
+ const brace=s.tree&&!s.gentle?-.135*Math.sin(s.wrap||0)-.186*(s.sideStep||0):0;
+ const counter=clamp(-s.spin*.049-s.traverse*.21-.082*s.bank+balance+brace,-.51,.51);
  s.plumeSpeed+=((counter-s.plume)*106-s.plumeSpeed*13.4)*dt;
  s.plume=clamp(s.plume+s.plumeSpeed*dt,-.59,.59);
  // Lean the upper body into the turn while the pads stay planted. A
@@ -2363,11 +2469,20 @@ export function step(s,dt,i,emit){
  const advance=dist/mix(stride,.397,transverse);
  s.gait=(s.gait+advance)%1;
  contacts(s,advance);
+ // Collect only at the actual trunk or on one of its two lower limbs.
+ // A flight over the same horizontal position must not collect either.
+ if(hasPlan(s)&&s.tree===oak&&!s.transit&&(s.mode==='climb'||s.mode==='top')){
+   for(const o of kit)if(o.tree===oak.id&&Math.abs(s.alt-branchHeight(oak,o.band))<.32)
+     gather(s,o,emit)
+ }
  const back=high(s)?false:s.mode==='water'?s.waterDir<0:s.pathDir!=null?s.pathDir<0:
    s.mode==='digging'?s.reverse>.5:s.dz<-.23?true:s.dz>.23?false:s.reverse>.5;
  s.reverse=mix(s.reverse,back?1:0,1-Math.exp(-dt*4.85));
  // Finish a guided move before emitting nearby animal and scent events.
- if(s.status==='play'&&(!automatic||s.transit))trailLife(s,dt,emit,finds,denTools[s.den?.id],onPath)
+ if(s.status==='play'&&(!automatic||s.transit))trailLife(s,dt,emit,finds,denTools[s.den?.id],onPath,kitFinds(s));
+ if(items!==s.album.items||gold!==s.album.gold||!hadHammer&&s.hammer||!hadAxe&&s.axe)
+   s.discovery={at:s.time};
+ else if(s.discovery&&s.time-s.discovery.at>1.08)delete s.discovery
 }
 
 // Two linked, damped joints. The thick middle rises first on braking.
@@ -2377,11 +2492,16 @@ function followCoat(s,dt,landing){
  const wet=s.damp||0,free=s.gentle?0:1;
  const wind=s.mode==='den'||s.mode==='nest'?0:s.sky.wind;
  const windward=Math.sin(2.17*s.time+s.z*.13)*wind;
- const base=free*clamp(.74*s.braking-.31*s.heave-.38*landing+.097*windward,-.48,.93);
+ // The brush rises with the crouch and trails the hind legs at release.
+ // The existing spring chain carries the impulse out to the lighter tip.
+ const launch=s.elapsed-s.launch;
+ const sweep=s.mode==='swing'?.226*launchCompression(launch)-.187*Math.sin(Math.PI*clamp(launch/.314,0,1))**2:0;
+ const base=free*clamp(.74*s.braking-.31*s.heave-.38*landing+.097*windward+sweep,-.48,.93);
  const draw=free*clamp(s.drive*(.47+.39*s.rapid)+.24*s.heave-.36*s.braking+.26*windward,-.46,1);
  // Lateral inertia is independent of running speed. The short hairs
  // follow a turn before the brush catches up. Moisture damps the return.
- const across=free*clamp(.113*s.spin+.39*s.bank+.28*wind*Math.sin(1.64*s.time+.23*s.z),-1,1);
+ const slide=s.tree?.29*(s.sideStep||0):0;
+ const across=free*clamp(.113*s.spin+.39*s.bank+slide+.28*wind*Math.sin(1.64*s.time+.23*s.z),-1,1);
  // Short substeps keep the springs stable at both 30 and 120 Hz.
  const count=Math.ceil(dt*120),h=dt/count;
  for(let i=0;i<count;i++){

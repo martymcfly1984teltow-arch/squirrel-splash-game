@@ -1,4 +1,5 @@
 import * as Backup from './backup.js';
+import * as Zwille from './zwille.js';
 import * as Atlas from './field-guide.js';
 import {readPad,thumb,slideAim,jumpDrag,reachBranch} from './controls.js';
 import * as Trail from './trail.js';
@@ -26,6 +27,7 @@ import {createForestProgress,forestStorage} from './progress.js';
    book.items|=save.album.items;book.gold|=save.album.gold;
    // A previous write may have stopped between the nest and trail keys.
    book=Trail.archive({...book,pantry:Math.max(book.pantry,save.album.pantry),delivered:(book.delivered||0)|(save.album.delivered||0),
+     plan:book.plan||save.album.plan,kit:(book.kit||0)|(save.album.kit||0),sling:book.sling||save.album.sling,
      built:book.built||save.album.built,cargo:book.cargo||save.album.cargo})
  }
  const keepBook=()=>{
@@ -196,10 +198,12 @@ import {createForestProgress,forestStorage} from './progress.js';
  function set(m){
    if(state&&mode==='play'&&m!=='play'&&m!=='nest'){state.vx=state.vz=0;state.pace=0;state.turn=0;state.intent=state.align=null;state.ladder=-1}
    clear();mode=stage.dataset.state=m;$('cameraBar').hidden=m!=='photo';redraw=true;nextHud=0;sheet.hidden=m==='title'||m==='play'||m==='nest'||m==='photo';
+   $('range').hidden=m!=='range';
+   if(m==='range')sheet.hidden=true;
    $('nest').hidden=m!=='nest';
    $('compass').setAttribute('aria-expanded',String(m==='map'));
    $('veil').style.opacity='0';
-   tools.inert=!sheet.hidden;last=0;acc=0;
+   tools.inert=!sheet.hidden||m==='range';last=0;acc=0;
    if(document.activeElement?.tagName==='BUTTON')document.activeElement.blur();
    ambience()
  }
@@ -215,6 +219,7 @@ import {createForestProgress,forestStorage} from './progress.js';
    }catch{}
  }
  const instructions=`<div class="instructions">
+   <p><strong>Zwille</strong> · Wähle auf der Karte „Bauen“ und „Eiche erklimmen“. Klettere auf 12 m und nimm den Bauplan mit. Die vier Teile erscheinen dann auf der Karte. Bring sie zur fertigen Werkbank. Über „Zwille“ oder Z kannst du mit Eicheln auf drei Holzscheiben zielen. Dein Vorrat bleibt erhalten.</p>
    <p>Finde <strong>alle zehn Waldschätze</strong> und kehre zur alten Eiche zurück. Du kannst mehrere Runden gehen.</p>
    <p>Wähle auf der Karte <strong>Zum Korb</strong> und dann <strong>Ablegen</strong> oder drücke E. Das Holzschild zählt die eingelagerten Eicheln. Über den Vorplatz erreichst du auch den Kobel und die Werkbank.</p>
    <p><strong>Ziehen oder tippen</strong> · Ziehe auf der linken Bildhälfte oder am Stick. Mit kurzen Bewegungen schleicht Sammy. Ziehe weiter zum Laufen und bis zum Rand zum Rennen. Tippe auf markierte Bäume, Eicheln, Erdhügel oder einen Eingang. Lenke selbst, um den Weg abzubrechen.</p>
@@ -235,7 +240,8 @@ import {createForestProgress,forestStorage} from './progress.js';
    <p><strong>Klettern</strong> · Lauf oder spring an einen markierten Stamm. Du kannst ihn auch antippen. Lass los, damit Sammy am nächsten Ast anhält. Tippe auf eine Höhe, um am Stamm dorthin zu klettern. Mit dem Stick kannst du jederzeit selbst steuern und den Stamm umrunden.</p>
    <p><strong>Auf den Ästen</strong> · Schiebe den Stick vor, um zur Astspitze zu laufen. Lass ihn zum Anhalten los. Mit dem Stick nach unten läuft Sammy zum Stamm zurück und klettert dann hinab. Mit „Springen“ nimmt er den Anlauf selbst. Helle grüne Pfeile zeigen den Anlauf, goldene Punkte den Sprung. Bis zur Astspitze kannst du mit „Stopp“, E oder Esc anhalten und neu zielen.</p>
    <p><strong>Unter dem Ast</strong> · Geh vom Stamm ein Stück auf den dicken Ast. Zieh den Stick nach links oder rechts, bis Sammy seitlich hängt. Halte ihn länger, um ganz nach unten zu klettern. Mit ↑ und ↓ läuft Sammy dort weiter. Zieh zur anderen Seite, um wieder hochzuklettern. Vor einem Sprung klettert er selbst nach oben.</p>
-   <p><strong>Waldkarte</strong> · Tippe auf Karte oder drücke M. Wähle eine Nummer auf der Karte oder in der Liste. Mit „Spur folgen“ markierst du den Weg zum Fundort. Unter „Wege“ findest du die Stege, die Kletterbäume und den Weg zum Kobel.</p>
+   <p><strong>Waldkarte</strong> · Tippe auf Karte oder drücke M. Ziehe zwei Finger auseinander, um die Karte zu vergrößern. Mit einem Finger verschiebst du sie. Die Prozentanzeige setzt die Ansicht zurück. Der orange Pfeil zeigt Sammys Blickrichtung.</p>
+   <p><strong>Fundorte</strong> · Wähle ein Bild oder eine Nummer aus. Der grüne Wert zeigt die ungefähre Entfernung. Mit „Spur folgen“ markierst du ein Ziel. Tippe auf „Fähnchen“ und dann auf den Waldweg, um dir zusätzlich einen Ort zu merken. Mit dem Kreuz neben dem Fähnchen entfernst du es wieder.</p>
    <p><strong>Zum Nachbarbaum</strong> · Halte „Springen“ und ziehe nach oben zur goldenen Höhe rechts. Der Ring zeigt den Zielast. Lass los, um zu springen. Von 12 m kommst du direkt auf 8 m oder 4 m, von 8 m auf 4 m. Ein kurzer Tipp auf „Springen“ führt auf die gleiche Höhe. Du kannst auch direkt auf eine goldene Höhe tippen. Zum Abbrechen ziehst du nach links zur Bildmitte. Die grünen Höhen am eigenen Baum sind zum Klettern. „Hinunter“ führt zum Boden.</p>
    <p><strong>Zielast wählen</strong> · Halte die Leertaste und wähle mit ↓ oder ↑ einen Ast. Am Controller hältst du A und bewegst den linken Stick einmal pro Ast nach unten oder oben. Lass die Sprungtaste los, wenn der Ring am Ziel liegt. Esc oder B bricht die Auswahl ab.</p>
    <p><strong>Am Teich</strong> · Der Ast liegt auf dem Hinweg rechts und auf dem Rückweg links. Halte den Stick nach vorn, damit Sammy über die Moossteine hüpft. Bleib auf einem Moosstein stehen und tippe Sammy an oder drücke K, damit er trinkt. Lenke weiter, um loszuspringen. Der Teichpfad führt unter der Holzbrücke zurück auf den Hauptweg.</p>
@@ -251,13 +257,14 @@ import {createForestProgress,forestStorage} from './progress.js';
    set(m);$('overline').textContent=line;$('heading').textContent=title;
    $('copy').innerHTML=content;$('resume').textContent=label;
    $('overview').hidden=m!=='map';
+   $('mapPanel').hidden=m!=='map';$('atlasTools').hidden=m!=='map'||!!state?.region;
    $('closeMap').hidden=m!=='map';$('mapTabs').hidden=m!=='map'||!!state?.region;
    $('copy').scrollTop=0;
    $('saveTools').hidden=m!=='backup';$('restore').hidden=m!=='restore';
    $('visit').hidden=m!=='pause'&&m!=='won';$('viewOptions').hidden=m!=='pause';
    $('again').hidden=!['pause','won','reset'].includes(m);
    $('again').textContent=m==='won'?'Noch eine Runde':m==='reset'?'Alle Funde zurücksetzen':'Neu starten';
-   $('home').hidden=['way','reset','map','album','won','backup','restore'].includes(m);
+   $('home').hidden=['way','reset','map','album','won','backup','restore','blueprint'].includes(m);
    $('home').textContent=m==='help'?'Zurück':'Zum Start';
    sheet.querySelector('section').scrollTop=0;
    $('resume').focus({preventScroll:true})
@@ -358,7 +365,7 @@ import {createForestProgress,forestStorage} from './progress.js';
    if(pet.portrait){
      $('nestTitle').hidden=true;$('exhibitName').hidden=false;
      $('nest').dataset.inspect='false';$('sleep').hidden=$('sleep').disabled=false;
-     setText('daylight','Waldlauf · V31');setText('exhibitName','Sammy');
+     setText('daylight','Waldlauf · V32');setText('exhibitName','Sammy');
      setText('harvest','Zum Drehen wischen · Sammy antippen');
      setText('night','Überraschung');setText('leaveNest','Zurück');
      setText('nestStatus','');
@@ -565,7 +572,7 @@ import {createForestProgress,forestStorage} from './progress.js';
      (Trail.delivered(state,o)?'✓ Am Stamm':load===o?'Auf dem Rücken':o.place)+'</span></li>').join('');
    return '<div class="buildList"><strong>Werkbank · '+n+'/5</strong><p>'+note+'</p>'+
      (book.built?'':'<ol>'+rows+'</ol>')+'<button class="viewChoice" data-trip="bench">'+(book.built?'Zur Werkbank':'Zum Bauplatz')+'</button>'+
-     (book.built&&state.hammer?'<button class="viewChoice" data-trip="replay">Bau noch mal ansehen</button>':'')+'</div>'
+     (book.built&&state.hammer?'<button class="viewChoice" data-trip="replay">Bau noch mal ansehen</button>':'')+Zwille.notes(state)+'</div>'
  }
  function destinations(){
    return '<div class="wayGrid">'+
@@ -617,13 +624,42 @@ import {createForestProgress,forestStorage} from './progress.js';
    else if(state.ascent)say('Nach oben klettern · 12 m bis zum Ausblick',3.3);
    tone(493,740,.2,.022);write();hud()
  }
+ function pattern(fresh=false){
+   if(!Trail.hasPlan(state))return;
+   dialog('blueprint',Trail.hasSling(state)?'Werkbank · Fertig':fresh?'Bauplan gefunden':'Werkbank · Bauplan','Zwille',Zwille.blueprint(state),'Weiter');
+   Zwille.paintPlan($('copy').querySelector('canvas'),state)
+ }
+ function takePlan(){
+   if(mode==='play'&&Trail.takePlan(state,event)){hud();pattern(true)}
+ }
+ let range;
+ function shoot(){
+   if(!['play','blueprint'].includes(mode)||!Trail.canShoot(state))return;
+   write();unlock();set('range');
+   range=Zwille.openRange($,stillView.matches,hit=>{
+     if(hit==null){rustle(.035,0,.1,2640);tone(393,145,.13,.025)}
+     else if(hit){tone(655,917,.12,.021);tone(880,1100,.22,.022,.1)}
+     else rustle(.034,0,.17,425)
+   })
+ }
+ $('takePlan').onclick=takePlan;
+ $('sling').onclick=shoot;
+ $('closeRange').onclick=()=>{
+   if(mode!=='range')return;
+   range=null;set('play');expiry=0;hud();$('sling').focus({preventScroll:true})
+ };
  $('copy').onclick=e=>{
+   const patternAction=e.target.closest?.('[data-pattern]')?.dataset?.pattern;
+   if(patternAction==='open'){pattern();return}
+   if(patternAction==='shoot'){shoot();return}
+   if(patternAction==='map'){resume();overview();showPage(3);return}
    if(mode==='map'&&page){
      if(blocked())return;
      const pin=e.target.closest?.('[data-pin]')?.dataset?.pin;
      const filter=e.target.closest?.('[data-missing]')?.dataset?.missing;
      const follow=e.target.closest?.('[data-follow]')?.dataset?.follow;
      if(pin||filter){
+       if(pin)chartControls.focus(pins.find(p=>p.row.number===+pin));
        showPage(page.group,pin?+pin:page.selected?.number,filter?!page.missing:page.missing);
        $('copy').querySelector(filter?'[data-missing]':'[data-follow], [data-missing]')?.focus({preventScroll:true});
        return
@@ -638,7 +674,7 @@ import {createForestProgress,forestStorage} from './progress.js';
    }
    const trip=e.target.closest?.('[data-trip]')?.dataset?.trip;
    if(trip==='continue'&&mode==='reset'&&resetOrigin==='title'&&!save){start();write();return}
-   if(trip!=null&&['map','way'].includes(mode)){go(trip);return}
+   if(trip!=null&&['map','way','blueprint'].includes(mode)){go(trip);return}
    if(mode==='map'&&e.target.closest?.('[data-circuit]')?.dataset.circuit==='yes'){
      if(!stillView.matches&&(Trail.homeJunction(state)||state.homeRun&&!state.region&&!state.ascent&&Trail.homeJunction(state.homeRun))){
        go(state.homeRun?'forest':'ring')
@@ -669,6 +705,15 @@ import {createForestProgress,forestStorage} from './progress.js';
    setText('weather','Wetter · '+Trail.weatherNames[book.weather])
  };
  let page=null,pins=[],routes='',mapFromPause=false;
+ const chartControls=Atlas.controls($,{
+   active:()=>mode==='map'&&!blocked()&&!state.region,
+   readFlag:()=>state.album.pin,
+   saveFlag:pin=>{
+     if(pin)state.album.pin=pin;else delete state.album.pin;
+     write();redraw=true
+   },
+   draw:drawChart,select:tapChart
+ });
  function overview(){
    if(!['play','pause'].includes(mode)||blocked())return;
    mapFromPause=mode==='pause';
@@ -683,17 +728,21 @@ import {createForestProgress,forestStorage} from './progress.js';
    routes='<div class="toRing">'+route+'<span>'+line+'</span></div>'+yardNotes()+stop+'<div class="pathButtons">'+oak+'</div>'+workNotes()+daily()+(state.region?'<p>'+state.region.hint+' Der gepunktete Weg führt zur Höhle.</p>':profile(state.homeRun||state)+toolNote()+
      '<p>Gestrichelte grüne Linien verbinden die Kletterbäume. Die Zahlen zeigen die Werkbankteile. Tippe auf den Vorplatz, um nach Hause zu gehen.</p><p>Das Farnblatt führt über den Farnweg, der rote Pilz über den Pilzpfad. Die beiden Stege verbinden die Wege über den Bach.</p>');
    dialog('map',state.region?'Wintervorrat · '+stash(Trail.stock(state)):Atlas.progress(state),state.region?.name||'Waldkarte','','Weiter');
-   showPage()
+   chartControls.open();showPage()
  }
  function showPage(group,number,missing=false){
    page=state.region?null:Atlas.openChart(state,group,number,missing);
    $('mapTabs').innerHTML=page?Atlas.tabs(state,page):'';
    $('copy').innerHTML=page&&page.group!==4?Atlas.indexCard(page):routes;
+   Atlas.illustrate($('copy'));
    if(page)setText('overline',page.group===4?'Wintervorrat · '+stash(Trail.stock(state)):Atlas.progress(state));
    $('copy').scrollTop=0;pins=[];
+   drawChart(chartControls.view)
+ }
+ function drawChart(view){
    const map=$('overview'),c=map.getContext('2d');
    c.clearRect(0,0,map.width,map.height);
-   if(page&&Scene.chart)pins=Scene.chart(c,state,page)||[];
+   if(page&&Scene.chart)pins=Scene.chart(c,state,page,view)||[];
    else{
      c.drawImage($('radar'),0,0,map.width,map.height);
      c.drawImage($('needle'),0,0,map.width,map.height)
@@ -705,24 +754,19 @@ import {createForestProgress,forestStorage} from './progress.js';
    showPage(+group,undefined,page.missing);
    $('mapTabs').querySelector('[aria-pressed="true"]')?.focus({preventScroll:true})
  };
- $('overview').onclick=e=>{
-   if(mode!=='map'||state.region||blocked())return;
-   const el=$('overview'),r=el.getBoundingClientRect();
-   const scale=Math.min(r.width/720,r.height/438);
-   const x=360+(e.clientX-r.left-r.width/2)/scale;
-   const y=219+(e.clientY-r.top-r.height/2)/scale;
-   let hit=null,best=Math.min(32,Math.max(21,14/scale));
+ function tapChart(x,y,scale){
+   let hit=null,best=Math.min(32,Math.max(page.group===0||page.group===3?29:21,14/scale));
    for(const p of pins){
      const d=Math.hypot(x-p.x,y-p.y);
      if(d<best){hit=p;best=d}
    }
    if(hit){showPage(page.group,hit.row.number,page.missing);return}
    if(x>=171&&x<=324&&y>=194&&y<=251)go('yard')
- };
+ }
  function backupInfo(message=''){
    candidate=null;
    const note=message?'<p role="alert">'+message+'</p>':'';
-   dialog('backup','Sammy Waldlauf · V31','Spielstand',
+   dialog('backup','Sammy Waldlauf · V32','Spielstand',
      note+'<p>Tag '+book.day+' · '+Trail.collection(state).length+' von '+total+' Waldschätzen</p>'+
      '<p>Eine Sicherung enthält deinen Weg, den Kobel, den Wintervorrat und deine Funde. Sie bleibt auf deinem Gerät.</p>','Zur Pause')
  }
@@ -772,7 +816,7 @@ import {createForestProgress,forestStorage} from './progress.js';
      if(resetOrigin==='won'){finish();return}
      pauseInfo();return
    }
-   if(['pause','map'].includes(mode)){unlock();set('play')}
+   if(['pause','map','blueprint'].includes(mode)){unlock();set('play');hud()}
    else start()
  }
  function finish(){
@@ -830,7 +874,17 @@ import {createForestProgress,forestStorage} from './progress.js';
       say(state.region.item+' · '+n+'/5 · +'+(n===5?'4 Eicheln':'1 Eichel'),2.1);
       tone(741,1120,.25,.037);Scene.emit('gold');write();break
     }
-    case 'lookout':say('Aussichtspunkt · 12 m über dem Waldboden',3);break;
+    case 'lookout':say(Trail.hasPlan(state)?'Aussichtspunkt · 12 m über dem Waldboden':'Ein Bauplan auf der Plattform!',3);break;
+    case 'plan':tone(520,880,.22,.023);tone(784,1046,.24,.019,.15);expiry=0;write();break;
+    case 'material':{
+      const n=Trail.kitCount(state);
+      say(target.name+' · '+n+'/4'+(n===4?(book.built?' · Zur Werkbank':' · Werkbank fertigstellen'):
+        target.key==='vine'&&!(book.kit&4)?' · Harz auf 8 m':''),3);
+      tone(441+66*n,900,.19,.021);write();break
+    }
+    case 'crafted':
+      tone(392,523,.21,.023);tone(660,784,.25,.023,.16);tone(880,1046,.3,.02,.3);
+      write();pattern();break;
     case 'edge':say('Sprung halten und loslassen',2.2);break;
     case 'hidden':say('Geheimpfad entdeckt!',2.6);break;
     case 'summit':say('Ziel erreicht · '+Trail.tally(state)+'/5 · Zurück zur Eiche',3.2);write();break;
@@ -935,6 +989,8 @@ import {createForestProgress,forestStorage} from './progress.js';
    const work=Trail.workAction(s),partNear=Trail.nearbyPart(s),load=Trail.cargo(s);
    const building=String(!!s.assembly);
    if(stage.dataset.building!==building)stage.dataset.building=building;
+   $('takePlan').hidden=!Trail.canTakePlan(s);
+   $('sling').hidden=!Trail.canShoot(s);
    $('waypost').hidden=!!(s.ascent||s.assembly||s.bound||s.charging||s.transit||s.intent||s.mode!=='walk');
    setText('waypost',({bench:'Bauplatz',basket:'Zum Korb',yard:'Vorplatz'})[shortcut(s)]||'Wegweiser');
    const found=s.region?Trail.tally(s):count,goal=s.region?5:total;
@@ -1082,7 +1138,7 @@ import {createForestProgress,forestStorage} from './progress.js';
        if(s.region||s.ascent){
          left='Zur Eiche';arrow='back';
          if(s.ascent){
-           if(!txt)txt=s.alt===12?'Wischen zum Umschauen':'Auf und ab klettern';break
+           if(!txt)txt=s.alt===12?(Trail.canTakePlan(s)?'Bauplan antippen oder Z drücken':'Wischen zum Umschauen'):'Auf und ab klettern';break
          }
          if(!txt)txt=branchPath?'Zwischen den Wurzeln führt ein Pfad zur Höhle.':
             s.z>=s.region.length-.1?'Wegende · Zurücklaufen oder zur Eiche':
@@ -1100,6 +1156,8 @@ import {createForestProgress,forestStorage} from './progress.js';
            break
          }
          if(Trail.byBench(s)&&!s.seekDoor&&!s.headToTrail){
+           if(work==='sling'){left='Zwille bauen';arrow='';txt='Bauplan · Alle vier Teile gefunden';break}
+           if(Trail.hasPlan(s)&&s.album.built&&!txt)txt=Trail.hasSling(s)?'Zwille am Gurt · Z für die Zielübung':'Zwille · '+Trail.kitCount(s)+'/4 · Karte für Fundorte';
            if(work){left=work==='deposit'?'Ablegen':'Bauen';arrow=''}
            if(!txt)txt=load?load.name+' · Am Stamm ablegen':s.album.built?'Tippe auf die Werkbank, um den Bau noch mal zu sehen.':
              work==='build'?'Alle fünf Teile da · Mit dem Hammer bauen':
@@ -1113,9 +1171,13 @@ import {createForestProgress,forestStorage} from './progress.js';
            entrance?'Zur Tür lenken oder „Hinein“ wählen':Math.abs(Trail.homeGap(s.z,0))<1.6?'Hier beginnt der Waldlauf':'';
          break
        }
+       if(work==='log'||work==='unearth'){
+         left=work==='log'?'Mitnehmen':'Graben';arrow='';
+         txt=work==='log'?'Holzscheit · Für die Zwille':'Hier ist etwas vergraben';break
+       }
        if(work==='take'){left='Mitnehmen';txt=partNear.name+' · Teil '+(partNear.id+1)+' der Werkbank';break}
        if(s.intent){
-         const name={part:'Zum Werkteil',curio:'Zum Waldschatz',roof:'Auf den Stamm',door:'Zum Eingang',nut:'Zur Eichel',oak:'Zum Baum',dig:'Zum Erdhügel'}[s.intent.obj.kind];
+         const name={kit:'Zum Fundort',part:'Zum Werkteil',curio:'Zum Waldschatz',roof:'Auf den Stamm',door:'Zum Eingang',nut:'Zur Eichel',oak:'Zum Baum',dig:'Zum Erdhügel'}[s.intent.obj.kind];
          txt=name+' · Lenken zum Abbrechen';left='Stopp';arrow='still'
        }else if(s.groom||s.bound){
          txt=s.groom?Trail.reactionText(s):txt
@@ -1174,7 +1236,7 @@ import {createForestProgress,forestStorage} from './progress.js';
    if(pathHint&&!work&&s.time>=expiry&&!s.charging&&!s.intent&&!s.groom&&!s.bound&&!s.drink&&!Trail.canDrink(s)){
      if((s.mode==='walk'&&!s.align&&o?.kind!=='dig')||(s.mode==='water'&&!s.flight)||(s.mode==='fork'&&pathHint.kind==='fork'))txt=pathHint.text
    }
-   if(partNear&&load)txt='Erst '+load.name+' am Stamm ablegen';
+   if(partNear&&load&&!work)txt='Erst '+load.name+' am Stamm ablegen';
    else if(!txt&&quickTrip(s))txt=load.name+' auf dem Rücken';
    setText('hint',txt)
  }
@@ -1451,6 +1513,12 @@ import {createForestProgress,forestStorage} from './progress.js';
  }
  function touchTarget(o){
    if(!o||mode!=='play'||state.assembly)return;
+   if(o.kind==='plan'){takePlan();return}
+   if(o.kind==='kit'){
+     if(Trail.nearbyKit(state)===o)trigger('act');
+     else if(!Trail.pointTo(state,o,event))say(o.band==null?'Gehe näher an den Fundort.':o.advice,2);
+     hud();return
+   }
    if(o.kind==='part'){
      if(Trail.cargo(state))say('Nur ein Teil passt auf den Rücken.',2);
      else if(Trail.nearbyPart(state)===o)trigger('act');
@@ -1627,6 +1695,15 @@ import {createForestProgress,forestStorage} from './progress.js';
  document.addEventListener('keydown',e=>{
    if(mode==='play'&&audio?.state!=='running')unlock();
    const k=e.code;
+   if(mode==='range'){
+     if(k==='Escape'||k==='KeyP'||k==='KeyZ'){if(!e.repeat)$('closeRange').onclick()}
+     else range.key(e);
+     return
+   }
+   if(k==='KeyZ'&&mode==='play'){
+     if(!e.repeat){if(Trail.canTakePlan(state))takePlan();else shoot()}
+     return
+   }
    if(['play','photo'].includes(mode)&&['Equal','NumpadAdd','Minus','NumpadSubtract','Digit0'].includes(k)){
      e.preventDefault();zoomBy(k==='Digit0'?-(state.lensZoom||0):['Equal','NumpadAdd'].includes(k)?.12:-.12);return
    }
@@ -1678,7 +1755,7 @@ import {createForestProgress,forestStorage} from './progress.js';
        if(mode==='pause'&&k==='KeyM')overview();
        else if(mode==='play'){if(k==='KeyM')overview();else pause()}
        else if(mode==='map')closeMap();
-       else if(['pause','way','reset','album','backup','restore'].includes(mode))resume();
+       else if(['pause','way','reset','album','backup','restore','blueprint'].includes(mode))resume();
        else if(mode==='help')home()
      }return
    }
@@ -1736,8 +1813,9 @@ import {createForestProgress,forestStorage} from './progress.js';
    requestAnimationFrame(tick);
    if(blocked()){last=0;return}
    if(requested&&!loaded)loading();
-   samplePad();
+   if(mode!=='range')samplePad();
    const dt=last?Math.min(.1,(t-last)/1000):0;last=t;wall+=dt;
+   if(mode==='range'){range.tick(dt);return}
    if((mode==='play'||mode==='nest')&&dt)Scene.frameTime?.(dt);
    if(mode==='nest'){
      const porch=pet.outside,reacting=pet.groom;
@@ -1835,7 +1913,7 @@ import {createForestProgress,forestStorage} from './progress.js';
    if(requested==='nest')visit(true);else if(requested==='way'){start();wayfinder()}else start()
  }
  Scene.ready.then(()=>{loaded=true;$('model').hidden=false;if(requested&&!blocked())openRequest()}).catch(()=>{
-   requested=false;error=true;dialog('error','Sammy Waldlauf · V31','Wald nicht geladen','<p>Ein Bild fehlt. Prüfe deine Verbindung und lade das Spiel erneut.</p>','Neu laden')
+   requested=false;error=true;dialog('error','Sammy Waldlauf · V32','Wald nicht geladen','<p>Ein Bild fehlt. Prüfe deine Verbindung und lade das Spiel erneut.</p>','Neu laden')
  });
  home();
  if(['#spielen','#zuhause','#wegweiser'].includes(location.hash)){

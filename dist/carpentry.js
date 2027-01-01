@@ -1,6 +1,7 @@
 // The same five meshes lie on the trail, ride on the pack, stack on the
 // ground and finally rotate into their joints. Dimensions in metres.
 import {Mesh,MAT as M,X,U,Z,add,times,mix,cross,axes,TAU} from './mesh.js';
+import {holster} from './sling-wood.js';
 import {parts,delivered,inForest,smooth,bench,cargo,LENGTH,homePoint} from './trail.js';
 import {homeTrack,track,across,along} from './forest.js';
 import {buildTime,hammerPose,timberPose,headLength,faceDepth,toolScale,SIZE,blows} from './assembly.js';
@@ -60,8 +61,9 @@ function bundle(m,o,p,x,up,z,size){
  }
 }
 export function onBack(m,s,p,x,back,spine,size){
+ if(s.album?.sling)holster(m,p,x,back,spine,size,s.bagSwing||0);
  const o=cargo(s);
- if(!o)return;
+ if(!o||s.portrait)return;
  const mid=add(add(p,back,size*.279),spine,-.104*size);
  // Tilt the load with the straps, leaving both shoulder blades free.
  const a=-.105+.32*(s.bagSwing||0);

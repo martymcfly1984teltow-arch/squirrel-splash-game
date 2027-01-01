@@ -1,6 +1,7 @@
 // The folded chart and the signs share symbols and the trail survey.
 // All measurements are from the sign, not from the moving camera.
 import * as T from './trail.js';
+import {findArt} from './sling-art.js';
 const {sin,cos,PI,abs,min,max}=Math;
 const ink='#47351f',moss='#245735',rust='#a13821',gold='#fac56c',paper='#f7e7b9';
 function line(c,points,color,width,fill){
@@ -100,6 +101,105 @@ export function waymarks(c,s,w,h,project){
 const xy=p=>[411+7.61*p.x,208+7.72*p.y];
 const point=(z,side=0,x=0)=>xy(T.routePoint(z,side,x));
 const points=(a,b,n,fn)=>Array.from({length:n+1},(_,i)=>fn(a+(b-a)*i/n,i));
+// A bookmark belongs to one of the two branches of the eight. Work in
+// paper coordinates, then save an ordinary forest station, not pixels.
+export function nearestStation(x,y){
+ let best=Infinity,flag=null;
+ function check(z,side){
+   const [u,v]=point(z,side),d=(u-x)**2+(v-y)**2;
+   if(d<best||z===T.OVER&&d===best){best=d;flag={z,x:0,side}}
+ }
+ for(let i=0;i<=Math.ceil(4*T.LENGTH);i++){
+   const z=min(T.LENGTH,i/4);
+   if(z>T.FORK&&z<T.JOIN){check(z,-1);check(z,1)}
+   else check(z,0)
+ }
+ return flag
+}
+export function bearing(s){
+ if(T.high(s)&&s.tree){
+   const a=s.tree,b=T.partner(a);
+   const p=point(a.z,a.side,a.x),q=point(b.z,b.side,b.x);
+   const turn=s.impact>0?PI*(1-T.smooth((T.SETTLE-s.impact-.081)/(T.SETTLE-.081))):0;
+   return Math.atan2(q[1]-p[1],q[0]-p[0])+turn*Math.sign(b.x-a.x)+PI*(s.backing||0)
+ }
+ const path=s.homeRun?T.homePoint(s.z,s.x):T.routePoint(s.z,s.side,s.x);
+ return Math.atan2(path.ty,path.tx)+(s.yaw||0)
+}
+export function flagMark(c,x,y,scale=1){
+ c.save();c.translate(x,y);c.scale(scale,scale);
+ spot(c,0,0,6,'#ffe9a8','#382457',3);
+ line(c,[[0,-2],[0,-39]],'#fff9e2',8);
+ line(c,[[0,-2],[0,-39]],'#382457',4);
+ line(c,[[0,-39],[24,-39],[18,-31],[24,-23],[0,-23]],'#382457',2.7,'#994fd4');
+ line(c,[[3,-36],[17,-36]],'#efc0ff',2.2);c.restore()
+}
+// The same little field sketches appear on the parchment, on the
+// selected card and alongside their corresponding rows in the list.
+export function treasureIcon(c,key,x,y,size){
+ if(['log','resin','vine','holder','plan'].includes(key)){
+   findArt(c,key,x,y,size,key==='log'?-.48:key==='plan'?-.18:0);
+   return
+ }
+ c.save();c.translate(x,y);c.scale(size/32,size/32);
+ c.lineCap=c.lineJoin='round';
+ const b='#58341a',light='#fff4c0',brown='#b7642b';
+ function oval(x,y,w,h,fill,angle=0,edge=b){
+   c.beginPath();c.ellipse(x,y,w,h,angle,0,T.TAU);c.fillStyle=fill;c.fill();
+   if(edge){c.strokeStyle=edge;c.lineWidth=1.6;c.stroke()}
+ }
+ function shape(points,color,edge=b){line(c,points,edge,1.7,color)}
+ switch(key){
+   case 'hazel':
+     shape([[-10,-5],[-13,-11],[-6,-9],[-6,-14],[0,-10],[5,-14],[5,-9],[12,-12],[9,-4]],'#7c9a32','#415721');
+     shape([[-10,-6],[0,-8],[9,-6],[10,2],[6,9],[0,13],[-7,9],[-11,3]],brown);
+     oval(-3,-.4,4,6,'#efaa56',.27,null);oval(-6,-3,1.3,2.4,light,.36,null);break;
+   case 'walnut':
+     oval(-3,0,8,11,'#dd9b47',.24);oval(3,0,8,11,'#efbf71',-.24);
+     line(c,[[0,-11],[-2,-5],[1,-1],[-2,5],[0,11]],b,2.3);
+     for(const i of [-1,1])line(c,[[4*i,-6],[7*i,-3],[4*i,2],[6*i,5]],'#a15222',1.8);
+     break;
+   case 'amber':
+     shape([[-13,2],[-8,-9],[2,-13],[11,-6],[12,3],[6,11],[-5,12]],'#dc5d13');
+     shape([[-9,-1],[-6,-7],[2,-10],[8,-4],[7,4],[0,9],[-8,6]],'#ffac13','#f38616');
+     line(c,[[-8,-2],[-5,-7],[1,-9]],light,3);
+     line(c,[[2,-3],[5,0],[1,1],[2,4],[-3,2]],brown,2);break;
+   case 'morel':
+     shape([[-3,0],[4,0],[6,11],[1,14],[-5,11]],light);
+     oval(0,-4,8.5,10,'#e69a42');
+     for(const [a,d] of [[-3,-8],[3,-8],[0,-3],[-5,-2],[5,-2],[-3,2],[3,2]])oval(a,d,1.5,2.2,b,0,null);
+     break;
+   case 'wood':
+     c.rotate(.65);shape([[-5,-11],[5,-11],[5,10],[0,13],[-5,10]],'#fff5d5');
+     oval(0,-11,5,2.6,'#deb980');
+     for(const k of [-1,1])for(const a of [-4,3])line(c,[[k*5,a+k],[k,a+k+.5]],b,1.6);
+     break;
+   case 'feather':
+     shape([[-8,8],[-9,-1],[-5,-8],[3,-12],[12,-13],[10,-5],[3,-3],[8,-3],[6,2],[-2,7]],'#1e98ae','#08455a');
+     shape([[-7,5],[-6,-2],[-2,-7],[7,-10]],'#83fff4','#83fff4');
+     line(c,[[-12,13],[-5,4],[8,-9]],'#123f51',2.2);break;
+   case 'crystal':
+     shape([[-9,-4],[1,-14],[9,-6],[6,10],[-3,13],[-9,9]],'#50b6ca','#185470');
+     shape([[-8,-4],[1,-13],[-2,-3],[-3,11],[-8,8]],'#ccfff7','#e8fffe');
+     line(c,[[-2,-3],[8,-6],[4,8]],'#187598',1.6);
+     line(c,[[1,-11],[6,-6]],'#e5fffe',2.5);break;
+   case 'cap':
+     shape([[-3,-2],[4,-2],[2,8],[6,12],[-4,12]],'#e8c5ed','#6a3961');
+     oval(0,-4,12,6,'#884bb2',-.24,'#572a66');
+     oval(-1,-6,9,3.8,'#df9ae8',-.24,null);oval(1,-6,4,1.9,'#773d91',-.24,null);break;
+   case 'cone':
+     c.rotate(.36);
+     for(let j=0;j<4;j++)for(let i=0;i<j%2+2;i++){
+       const a=(i-.5-(j%2)*.5)*7,d=-10+6*j;
+       shape([[a-4,d],[a,d-4],[a+4,d],[a,d+6]],j%2?brown:'#e9a458')
+     }
+     break;
+   case 'drift':
+     shape([[-13,7],[-6,0],[-7,-9],[-3,-6],[-1,-2],[9,-10],[14,-7],[5,1],[2,2],[9,4],[5,7],[-3,6],[-10,12]],'#c68143');
+     line(c,[[-9,7],[0,1],[9,-6]],light,2.2);break;
+ }
+ c.restore()
+}
 // Even on the inside of a bend the branch itself is a straight line.
 export function branchMarker(s,project){
  const a=s.tree,b=T.partner(a),u=T.crownPosition(s).fraction;
@@ -108,7 +208,7 @@ export function branchMarker(s,project){
 }
 // Distances here are in the original 720 × 438 ink coordinates. A
 // leader joins displaced numbers back to the exact surveyed position.
-function pinLayout(page,sammy){
+function pinLayout(page,sammy,flag){
  const placed=[];
  const reserved=[[22,24,237,67],[453,22,619,56],[164,186,329,258],
    [336,105,477,147],[468,187,634,222],[35,287,145,320],[252,337,337,370]];
@@ -120,30 +220,40 @@ function pinLayout(page,sammy){
      at[0]=(at[0]+p[0])/2;at[1]=(at[1]+p[1])/2
    }
    let best=Infinity,location;
+   const gap=o.kind==='curio'||o.kind==='kit'?61:44;
    for(let d=0;d<151&&d<best;d+=8)for(let i=0;i<(d?24:1);i++){
      const a=i*PI/12,x=at[0]+d*sin(a),y=at[1]+d*cos(a);
-     if(x<38||x>682||y<38||y>354)continue;
-     if(Math.hypot(sammy[0]-x,sammy[1]-y)<39)continue;
-     if(placed.some(p=>Math.hypot(p.x-x,p.y-y)<44))continue;
+     if(x<38||x>682||y<38||y>(gap===61?347:354))continue;
+     if(Math.hypot(sammy[0]-x,sammy[1]-y)<(gap===61?53:46))continue;
+     if(placed.some(p=>Math.hypot(p.x-x,p.y-y)<(o.kind==='kit'&&p.row.item.kind!=='kit'?50:gap)))continue;
      const crowded=reserved.some(([l,t,r,b])=>x>l-16&&x<r+16&&y>t-16&&y<b+16);
-     const cost=d+(crowded?86:0);
+     const byFlag=flag&&Math.hypot(x-flag[0]-8,y-flag[1]+24)<53;
+     const cost=d+(crowded?86:0)+(byFlag?150:0);
      if(cost<best){best=cost;location={x,y}}
    }
    placed.push({...location,at,row})
  }
  return placed.filter(p=>page.rows.includes(p.row))
 }
-function markers(c,page,sammy){
- const pins=pinLayout(page,sammy);
+function markers(c,page,sammy,flag){
+ const pins=pinLayout(page,sammy,flag);
  for(const {x,y,at} of pins)if(Math.hypot(x-at[0],y-at[1])>9){
    line(c,[at,[x,y]],paper,6);line(c,[at,[x,y]],ink,2.7);spot(c,...at,4,ink)
  }
  for(const {x,y,row} of pins){
    const selected=row===page.selected;
    const color=row.done?'#43613c':selected?'#923018':'#124e4a';
-   if(selected)spot(c,x,y,23,'#ffe79d',ink,2.5);
-   spot(c,x,y,18,color,'#fff2c7',2);
-   c.font='700 23px DM,sans-serif';c.fillStyle='#fffae5';c.fillText(String(row.number),x,y+1);
+   const sketch=row.item.kind==='curio'||row.item.kind==='kit';
+   if(selected)spot(c,x,y,sketch?28:23,'#ffe79d',ink,2.5);
+   if(sketch){
+     spot(c,x,y,22,'#fff2cf',color,4);
+     treasureIcon(c,row.item.key,x,y,38);
+     spot(c,x+17,y+14,13.4,color,'#fff2c7',1.8);
+     c.font='700 20px DM,sans-serif';c.fillStyle='#fffae5';c.fillText(String(row.number),x+17,y+15)
+   }else{
+     spot(c,x,y,18,color,'#fff2c7',2);
+     c.font='700 23px DM,sans-serif';c.fillStyle='#fffae5';c.fillText(String(row.number),x,y+1)
+   }
    if(row.done){
      spot(c,x+12,y-13,8.6,'#edffd2',moss,2);
      line(c,[[x+8,y-13],[x+11,y-10],[x+16,y-16]],moss,2.8)
@@ -152,8 +262,11 @@ function markers(c,page,sammy){
  }
  return pins
 }
-export function chart(c,s,page){
+export function chart(c,s,page,view){
  c.save();c.scale(c.canvas.width/720,c.canvas.height/438);
+ if(view?.k>1){
+   c.translate(360,219);c.scale(view.k,view.k);c.translate(-view.x,-view.y)
+ }
  c.lineJoin=c.lineCap='round';c.textAlign='center';c.textBaseline='middle';
  const wash=c.createRadialGradient(350,175,38,355,210,429);
  wash.addColorStop(0,'#fff1c8');wash.addColorStop(.79,'#ecd49d');wash.addColorStop(1,'#c38c54');
@@ -243,8 +356,13 @@ export function chart(c,s,page){
  label('Vorplatz',252,223,25);
  const p=s.homeRun?xy(T.homePoint(s.z,s.x)):T.high(s)?branchMarker(s,point):
    point(s.z,s.side,s.x+(s.bridge?.61*T.offset(s)+s.shift:0));
- const pins=interactive?markers(c,page,p):[];
- spot(c,...p,13,'#fff9de',ink,3);spot(c,...p,7.5,'#cc4820');
+ const mark=s.album?.pin,flag=mark&&point(mark.z,mark.side,mark.x);
+ const pins=interactive?markers(c,page,p,flag):[];
+ if(flag)flagMark(c,...flag);
+ c.save();c.translate(...p);c.rotate(bearing(s));
+ spot(c,0,0,16,'#fff9de',ink,2.6);
+ const arrow=[[23,0],[-9,-10],[-5,0],[-9,10],[23,0]];
+ line(c,arrow,'#fff6d5',6);line(c,arrow,'#8e2513',2,'#ee5524');c.restore();
  line(c,[[44,379],[677,379]],'#76552f84',1.3);
  const legend=interactive?[[44,'#cc4820','Sammy'],[191,'#124e4a','Offen'],[322,'#923018','Auswahl'],[503,'#43613c','Gefunden']]:
   [[45,'#cc4820','Sammy'],[195,'#507439','Kletterbaum'],[422,'#91e7e5','Schatz'],[563,gold,'Eichel']];

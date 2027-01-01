@@ -5,7 +5,7 @@ import {createHash} from 'node:crypto';
 import {writeFileSync,readFileSync,readdirSync,unlinkSync} from 'node:fs';
 import {sammy} from '../dist/animal.js';
 import {Mesh,TAU,cross} from '../dist/mesh.js';
-import {create,visitor,smooth,RAKE,SCOOP,SETTLE} from '../dist/trail.js';
+import {create,visitor,smooth,launchCompression,LOAD,RAKE,SCOOP,SETTLE} from '../dist/trail.js';
 import {raster} from './raster.mjs';
 const {createCanvas}=createRequire(import.meta.url)('@napi-rs/canvas');
 const {floor,sin,cos,min,max,PI}=Math;
@@ -15,9 +15,17 @@ base.openingPose=0;
 // water steps and the two side views of the bark in scene.js.
 function leap(s,pose,i){
  let yaw=PI*.5,pitch=0;
- if(i<18){
-   s.mode='swing';s.elapsed=i/17*.34;s.launch=.34;pose.arcTime=0;
-   pose.load=sin(PI*smooth(i/17));
+ // Keep the 330 original side views addressable. During the chase,
+ // rotate with the camera through push-off and follow the first paw
+ // contact from behind before rejoining the standard recovery.
+ if(i<18||i>=330&&i<338){
+   const t=i<18?i/17:(i-330)/7;
+   if(i>=330)yaw=1.02*(1-smooth(t));
+   s.mode='swing';s.elapsed=t*LOAD;s.launch=LOAD;pose.arcTime=0;
+   pose.load=launchCompression(s.elapsed-s.launch);
+ }else if(i>=338){
+   const age=.32*(i-338)/9;
+   s.mode='top';s.impact=SETTLE-age;s.time+=age;yaw=0
  }else if(i<60||i>=114&&i<178||i>=274){
    const drop=i>=114&&i<178;
    const t=drop?(i-114)/63:i>=274?(i-274)/55:(i-18)/41;
@@ -171,7 +179,9 @@ function pack(family,count,unit=96){
    if(new RegExp('^'+prefix+'-[0-9]+(?:-[a-f0-9]{12})?\\.webp$').test(key)&&!used.has(key))unlinkSync('dist/'+key)
  }
  if(portrait)return {sheets,frames};
- return 'export const sheets='+JSON.stringify(sheets)+';\nexport const frames=[\n'+frames.map(row=>JSON.stringify(row)).join(',\n')+'\n];\n'
+ const describe=(name,rows)=>'export const '+name+'=[\n'+rows.map(row=>JSON.stringify(row)).join(',\n')+'\n];\n';
+ const rear=family==='leap'?describe('rear',frames.splice(330)):'';
+ return 'export const sheets='+JSON.stringify(sheets)+';\n'+describe('frames',frames)+rear
 }
 if(!process.argv[2]||['portrait','hearth'].includes(process.argv[2])){
  let sheets,frames,near;
@@ -195,7 +205,7 @@ if(!process.argv[2]||process.argv[2]==='sill'){
  writeFileSync('dist/threshold.js',Object.entries(group).map(([k,value])=>'export const '+k+'=[\n'+
    value.map(r=>JSON.stringify(r)).join(',\n')+'\n];\n').join(''))
 }
-if(!process.argv[2]||process.argv[2]==='leap')writeFileSync('dist/jump-poses.js',pack('leap',330));
+if(!process.argv[2]||process.argv[2]==='leap')writeFileSync('dist/jump-poses.js',pack('leap',348));
 if(!process.argv[2]||process.argv[2]==='fast'){
  const original=readFileSync('dist/atlas.js','utf8');
  writeFileSync('dist/atlas.js',original.split('export const sheets')[0]+pack('fast',384)+'\n'+original.slice(original.indexOf('// Additional Canvas poses')));

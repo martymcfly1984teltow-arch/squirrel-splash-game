@@ -36,6 +36,17 @@ function dolly(s){
  return offset
 }
 const slope=z=>Math.atan2(T.elevation(z+.4)-T.elevation(z-.4),.8);
+// The pads follow each ridge. Use a longer, weighted footprint for
+// the camera to avoid following every change of slope under the paws.
+const sightSlope=z=>.5*slope(z)+.25*(slope(z-.53)+slope(z+.53));
+// Join the linear response smoothly to the maximum tracking speed.
+// The shoulder near the speed limit avoids a hitch on quick reversals.
+function arcStep(angle,limit){
+ const t=abs(angle)/limit;
+ if(t<.68)return angle;
+ const u=min(1,(t-.68)/.64);
+ return Math.sign(angle)*limit*(.68+.32*u*(2-u))
+}
 // The footing is discrete. The sightline travels continuously between
 // those heights, including the drop from the log to the first stone.
 function crossingHeight(z){
@@ -120,7 +131,7 @@ export function pose(s){
      branch=airPoint(branch,target,s.arc,t);
      air=smooth(t*7.9)*smooth((1-t)*7.1);
      angle=air*clamp(Math.atan2(vy,5.9)*.81,-.96,.6);
-     load=sin(PI*smooth(1+elapsed/T.LOAD))
+     load=T.launchCompression(elapsed)
    }else if(tr){
      const land=track(tr.z,tr.x,tr.side),t=tr.t;
      arcTime=t;
@@ -128,7 +139,7 @@ export function pose(s){
      direction=unit(mix(takeoff,f,smooth(t)));
      branch=mix(branch,land,t*(1+.68*t*(1-t)));branch[1]=land[1]+s.h+(limb(a,k,s.inset)[1]-land[1]-tr.height)*(1-t);
      angle=clamp(s.vy*.09,-.61,.39);air=smooth(t*4.6)*smooth((1-t)*6.2);
-     load=sin(PI*smooth(1+elapsed/T.LOAD))
+     load=T.launchCompression(elapsed)
    }
    const impact=s.impact;
    if(impact>0){
@@ -145,7 +156,7 @@ export function pose(s){
    const spring=T.branchSpring(s);
    const flex=T.branchFlex(a,k);
    const bend=(spring-.046*load*flex)*perch;
-   const release=elapsed>0?.034*flex*sin(22*elapsed/Math.sqrt(flex))*Math.exp(-6*elapsed):0;
+   const release=T.branchRelease(flex,elapsed);
    twig=[...limb(a,k,s.inset),bend+release];
    branch[1]+=bend;
    origin=mix(attach,branch,perch);
@@ -416,7 +427,9 @@ function courtyardCamera(s,aspect,previous,dt){
    const k=1-Math.exp(-dt*(s.handoff?6.3:12.6));
    eye=mix(previous.eye,eye,min(k,dt*26/Math.max(.01,distance(eye,previous.eye))));focus=mix(previous.focus,focus,k)
  }
- const {rain,fog,dusk,wind}=s.sky,fov=previous&&s.handoff?lerp(57,previous.fov,Math.exp(-dt*8)):57;
+ const {rain,fog,dusk,wind}=s.sky;
+ const framing=57-3.74*T.discoveryZoom(s);
+ const fov=previous&&s.handoff?lerp(framing,previous.fov,Math.exp(-dt*8)):framing;
  return {vp:matrix(eye,focus,fov,aspect),circuit:true,craft,body,hero,eye,focus,fov,twig:body.twig,time:s.time,
    sky:[rain,fog,dusk,wind],gate:[...homeTree.door,-1],shadow:[p[0],.022,p[2],1/(1+1.95*s.h)]}
 }
@@ -453,7 +466,7 @@ export function camera(s,aspect,previous=null,dt=0){
  let range=lerp(3.84+.52*lead+.31*pace,2.93,under)*factor*d;
  const behind=add(p,look,-range);
  let eye=add(behind,side,lerp(.47,.19,under)+s.sway*.22);
- const heading=cos(PI*reverse),slopeHere=slope(s.z)*heading;
+ const heading=cos(PI*reverse),slopeHere=sightSlope(s.z)*heading;
  eye[1]+=lerp(1.82+.13*lead,1.12,under)*d-.24*s.h-.78*Math.sin(slopeHere);
  eye[1]=max(eye[1],T.elevation(s.z-range*cos(PI*reverse))+.64);
  // Above the descending moss terraces the old shoulder height crossed
@@ -706,9 +719,10 @@ export function camera(s,aspect,previous=null,dt=0){
    const sweep=sideArc;
    // Pull back during the crouch and ease in over the second half.
    // Avoid coupling the camera to the very fast wrist extension.
+   const reach=T.crossingRoom(s);
    const room=swing?smooth((elapsed+.23)/(.23+.15*s.duration))*smooth((1-flight)/.39):0;
    const widen=approach*(.51+.65*s.sight);
-   const range=(4.02+.094*tier-.126*move*(1-landing)+.24*arc+.21*sweep+.78*room+widen+(.39+.38*manual)*vista*(1-move)+1.88*flank)*clamp(.46/aspect,.96,1.22)*lerp(1,d,.56);
+   const range=(4.02+.094*tier-.126*move*(1-landing)+.24*arc+.21*sweep+.78*room+.32*reach+widen+(.39+.38*manual)*vista*(1-move)+1.88*flank)*clamp(.46/aspect,.96,1.22)*lerp(1,d,.56);
    const lensUp=rotate(U,radial,-pitch);
    // Shift just enough to separate the lowest perch from Sammy's
    // silhouette. Centre the lens again before his paws leave the wood.
@@ -780,7 +794,7 @@ export function camera(s,aspect,previous=null,dt=0){
      eye=add(add(p,rotate(radial,lateral,yaw),radius),U,lerp(v[1],1.42,reaction));
      focus=mix(focus,add(add(p,U,.694),follow,-.139),reaction)
    }
-   fov=59+1.65*arc+1.26*sweep+3.75*manual*vista*(1-move)*(1-reaction);
+   fov=59+2.35*reach+1.65*arc+1.26*sweep+3.75*manual*vista*(1-move)*(1-reaction);
    tether=perched
  }
  // Glance into the path, retaining both Sammy and the find in portrait.
@@ -829,6 +843,7 @@ export function camera(s,aspect,previous=null,dt=0){
  }
  if(s.charging||free&&s.bound&&!s.bound.oak&&!s.bound.opening)
    ({eye,focus}=frameLanding(s,aspect,eye,focus,fov,hero));
+ fov-=(s.tree?1.86:3.74)*T.discoveryZoom(s);
  let realign=false,followTurn=false,orbitEye=null;
  if(previous&&dt>0){
    const tracking=lerp(12.1,17.4,smooth((body.air||0)+s.sight+body.pivot));
@@ -847,7 +862,7 @@ export function camera(s,aspect,previous=null,dt=0){
      // tail. Limit angular speed even if a phone omits several frames.
      const a=sub(previous.orbitEye?add(previous.orbitEye,delta):start,hero),b=sub(eye,hero);
      const yaw=Math.atan2(a[2],a[0]),diff=T.delta(Math.atan2(b[2],b[0]),yaw);
-     const turn=yaw+clamp(diff*blend,-7.2*dt,7.2*dt);
+     const turn=yaw+arcStep(diff*blend,7.2*dt);
      const r=lerp(Math.hypot(a[0],a[2]),Math.hypot(b[0],b[2]),blend);
      eye=add(hero,[r*cos(turn),lerp(a[1],b[1],blend),r*sin(turn)]);
      const hold=s.mode==='water'?.77*smooth(abs(diff)/1.06):.38*smooth(abs(diff)/1.4);
@@ -879,7 +894,7 @@ export function camera(s,aspect,previous=null,dt=0){
      const a=sub(start,from),b=sub(eye,focus);
      const yaw=Math.atan2(a[2],a[0]);
      const diff=T.delta(Math.atan2(b[2],b[0]),yaw);
-     const turn=yaw+clamp(diff*blend,-6.5*dt,6.5*dt);
+     const turn=yaw+arcStep(diff*blend,6.5*dt);
      realign=abs(diff)>.19&&(abs(pan)>.001||previous.reaction||!!previous.realign||abs(previous.pan||0)>.001);
      const r=lerp(Math.hypot(a[0],a[2]),Math.hypot(b[0],b[2]),blend);
      focus=mix(from,focus,blend);

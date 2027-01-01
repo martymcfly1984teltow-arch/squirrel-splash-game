@@ -13,6 +13,7 @@ import * as Glade from '../dist/glade.js';
 import * as Habitat from '../dist/habitat.js';
 import * as Walks from '../dist/paths-canvas.js';
 import * as Trail from '../dist/trail.js';
+import * as Zwille from '../dist/zwille.js';
 import * as Water from '../dist/water.js';
 import {createForestProgress} from '../dist/progress.js';
 
@@ -43,7 +44,7 @@ test('All 384 locomotion poses and 22 sequences of 32 frames fit in their textur
 
 test('Only Level 0 remains. Existing saves are isolated',async()=>{
  const html=await file('index.html');
- assert.match(html,/<title>Sammy Waldlauf V31<\/title>/);
+ assert.match(html,/<title>Sammy Waldlauf V32<\/title>/);
  assert.doesNotMatch(html,/level[123]|id="(?:pace|duck|skills|groom|toMap)"|\.\.\//);
  for(const id of ['drop','leap','branch','power','model'])assert.match(html,new RegExp('id="'+id+'"'));
  for(const name of ['cover.webp','props.webp','woodland.webp','dens.webp','sammy.js','water.wav','canopy.webp','brook.webp','bark.webp','cascade.webp']){
@@ -188,7 +189,7 @@ test('Controller responds to the new gestures and keys, cancels held jumps and c
       stir:o=>{if(o.kind!=='meadow')return false;stirs.push(o);return true}
    };
    el('stage').dataset.spatial='true';
-   runInNewContext(controller,{Trail,Backup,Atlas,...Controls,Scene,navigator:{getGamepads:()=>pads},innerWidth:100,innerHeight:216,createForestProgress,forestStorage:()=>mem,matchMedia:q=>({matches:!q.includes('reduced-motion')||reduced}),
+   runInNewContext(controller,{Trail,Zwille,Backup,Atlas,...Controls,Scene,navigator:{getGamepads:()=>pads},innerWidth:100,innerHeight:216,createForestProgress,forestStorage:()=>mem,matchMedia:q=>({matches:!q.includes('reduced-motion')||reduced}),
      document:{getElementById:el,addEventListener},window:{addEventListener,portraitView},requestAnimationFrame:cb=>raf=cb,history:{replaceState(){}},location:{hash:link,pathname:'/',search:'',replace:p=>routes.push(p)}});
    await Promise.resolve();
    const frames=n=>{for(let i=0;i<n;i++)raf(clock+=1000/60)};
@@ -203,6 +204,56 @@ test('Controller responds to the new gestures and keys, cancels held jumps and c
  // The new right-hand orbit must not steal a left thumb. A cancelled
  // orbit or a visit home must never start the object under that finger.
  const data=(key,value)=>({target:{closest:q=>q==='[data-'+key+']'?{dataset:{[key]:String(value)}}:null}});
+ // Open the map, climb the courtyard oak, then use each of the two ways
+ // to take the plan. No part should be discoverable before this point.
+ for(const keyboard of [false,true]){
+   const trip=await boot(),ui=trip.el;
+   trip.press('KeyM');trip.press('KeyM',false);
+   ui('mapTabs').onclick(data('page',3));
+   assert.match(ui('copy').innerHTML,/data-trip="tree"/);
+   assert.doesNotMatch(ui('copy').innerHTML,/Holzscheit|Ranken|Harz|Gurthalter/);
+   ui('copy').onclick(data('trip','tree'));trip.frames(4);
+   assert.ok(trip.s.ascent&&ui('takePlan').hidden);
+   trip.press('ArrowUp');trip.frames(344);trip.press('ArrowUp',false);trip.frames(6);
+   assert.equal(trip.s.alt,12);assert.ok(!ui('takePlan').hidden);
+   assert.equal(Trail.kitFinds(trip.s).length,0);
+   if(keyboard){trip.press('KeyZ');trip.press('KeyZ',false)}
+   else ui('takePlan').onclick();
+   trip.frames(3);
+   assert.equal(ui('stage').dataset.state,'blueprint');
+   assert.equal(ui('heading').textContent,'Zwille');
+   assert.match(ui('copy').innerHTML,/data-pattern="map"/);
+   assert.ok(Trail.readNest(mem).plan&&Trail.load(mem).album.plan);
+   ui('copy').onclick(data('pattern','map'));trip.frames(2);
+   assert.equal(ui('stage').dataset.state,'map');
+   assert.match(ui('mapTabs').innerHTML,/data-page="3" aria-pressed="true"/);
+   assert.match(ui('copy').innerHTML,/Holzscheit.*Ranken.*Harz.*Gurthalter/);
+   ui('copy').onclick(data('pin',10));
+   assert.match(ui('copy').innerHTML,/Harz.*8 m.*data-follow="10"/);
+   ui('copy').onclick(data('follow',10));trip.frames(4);
+   assert.equal(ui('stage').dataset.state,'play');
+   assert.ok(!trip.s.homeRun);assert.equal(Trail.mapTarget(trip.s).key,'resin');
+   assert.equal(Trail.readNest(mem).marker,'kit2');
+   mem.removeItem(Trail.NEST);mem.removeItem(Trail.SAVE)
+ }
+ {
+   const current=Trail.create();current.hammer=true;
+   Object.assign(current.album,{delivered:31,built:true,plan:true,kit:15,pantry:12});
+   const yard=Trail.workshop(current);mem.setItem(Trail.SAVE,JSON.stringify(Trail.snapshot(yard)));
+   mem.setItem(Trail.NEST,JSON.stringify(yard.album));
+   const visit=await boot(),ui=visit.el;
+   assert.equal(ui('what').textContent,'Zwille bauen');assert.ok(ui('sling').hidden);
+   visit.press('KeyE');visit.press('KeyE',false);
+   assert.equal(ui('stage').dataset.state,'blueprint');assert.ok(Trail.readNest(mem).sling);
+   ui('copy').onclick(data('pattern','shoot'));
+   assert.equal(ui('stage').dataset.state,'range');assert.equal(ui('range').hidden,false);
+   visit.press('Escape');visit.press('Escape',false);visit.frames(3);
+   assert.ok(!ui('sling').hidden);assert.ok(Trail.canShoot(visit.s));
+   visit.press('KeyZ');visit.press('KeyZ',false);
+   assert.equal(ui('stage').dataset.state,'range');ui('closeRange').onclick();
+   assert.equal(ui('stage').dataset.state,'play');assert.equal(Trail.readNest(mem).pantry,12);
+   mem.removeItem(Trail.SAVE);mem.removeItem(Trail.NEST)
+ }
  const demo=await boot();
  assert.equal(demo.el('score').textContent,'0/10');
  demo.touch('act',0,0);demo.lift('act');demo.frames(3);
@@ -822,7 +873,7 @@ test('Reverse entrance, turning round on the log and edge steering do not trap S
 test('Crown and lower branch touch targets track all portrait sizes, new poses use the correct atlas',async()=>{
  const {sheets:base,frames:ordinary}=await import('../dist/sammy.js');
  const {sheets:extra,frames:more,clip}=await import('../dist/atlas.js');
- const {sheets:closeSheets,frames:closeFrames}=await import('../dist/jump-poses.js');
+ const {sheets:closeSheets,frames:closeFrames,rear}=await import('../dist/jump-poses.js');
  const {sheets:sillSheets,frames:sillFrames}=await import('../dist/threshold.js');
  const {sheets:turnSheets,frames:turnFrames,near:nearFrames,hearth:hearthFrames}=await import('../dist/turn.js');
  const code=(await file('scene.js')).replace(/^import .*$/gm,'').replace('export const Scene','globalThis.Scene');
@@ -857,7 +908,7 @@ test('Crown and lower branch touch targets track all portrait sizes, new poses u
  }
  const screen=canvas(),map=canvas();
  let resize;
- const env={...Trail,...Water,...Lens,...Glade,...Habitat,...Walks,mapView,jumpGuide,runGuide,digIcon,ordinary,more,base,extra,clip,closeSheets,closeFrames,turnSheets,turnFrames,nearFrames,hearthFrames,sillSheets,sillFrames,Image:Picture,matchMedia:()=>({matches:false}),
+ const env={...Trail,...Water,...Lens,...Glade,...Habitat,...Walks,mapView,jumpGuide,runGuide,digIcon,ordinary,more,base,extra,clip,closeSheets,closeFrames,rear,turnSheets,turnFrames,nearFrames,hearthFrames,sillSheets,sillFrames,Image:Picture,matchMedia:()=>({matches:false}),
    document:{getElementById:id=>id==='game'?screen:map,createElement:canvas},
    innerWidth:960,innerHeight:540,devicePixelRatio:1,addEventListener:(k,cb)=>{if(k==='resize')resize=cb}};
  runInNewContext(code,env);const scene=env.Scene;await scene.ready;

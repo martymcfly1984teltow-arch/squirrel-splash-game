@@ -1,4 +1,5 @@
 import {matrix} from './camera-math.js';
+import {discoveryZoom} from './trail.js';
 import {U,add,sub,cross,distance,unit,mix,times} from './mesh.js';
 import {groundAt} from './districts.js';
 const {sin,cos,min,max,PI}=Math;
@@ -58,7 +59,8 @@ export function oakCamera(s,aspect,tree){
  const focus=add(add(root,offset),U,lift);
  const pitch=blend(-.21,1.04,summit)+s.orbit.tilt*(1.78+1.38*summit)+.45*reveal;
  const eye=add(add(root,d,radius),U,lift+pitch);
- const frame=setup(s,aspect,body,eye,focus,57+4*summit+3.8*reveal,[...root,top]);
+ const fov=57+4*summit+3.8*reveal-4.1*top*discoveryZoom(s);
+ const frame=setup(s,aspect,body,eye,focus,fov,[...root,top]);
  frame.ascent=true;frame.summit=summit;return frame
 }
 export function lensView(frame,s,aspect){

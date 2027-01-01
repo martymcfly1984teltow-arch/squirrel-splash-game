@@ -12,7 +12,9 @@ export function decode(text){
  const raw=JSON.parse(text);
  if(raw?.game!=='sammy-waldlauf'||raw.format!==1||typeof raw.hammer!=='boolean'||typeof raw.completed!=='boolean')throw Error('format');
  const album=T.archive(raw.album);
- if(Object.entries(album).some(([k,v])=>raw.album?.[k]!==v))throw Error('album');
+ if(Object.entries(album).some(([k,v])=>k==='pin'?
+   Object.keys(v).some(name=>raw.album.pin?.[name]!==v[name]):raw.album?.[k]!==v))throw Error('album');
+ if(['plan','kit','sling'].some(k=>raw.album?.[k]!==album[k])||raw.album?.pin&&!album.pin)throw Error('kit');
  if(['delivered','cargo','built'].some(k=>raw.album[k]!==album[k])||album.built&&!raw.hammer)throw Error('workshop');
  if(raw.completed&&!T.completeSet({album}))throw Error('incomplete');
  const p=raw.checkpoint;
@@ -44,7 +46,7 @@ export function commit(storage,record){
 }
 export function restart(store,book,completed,paceId){
  const fresh=T.create();
- fresh.album=T.archive({...book,tracked:null,marker:null,items:0,gold:0,cargo:0,delivered:0,built:false});
+ fresh.album=T.archive({...book,tracked:null,marker:null,pin:null,plan:false,kit:0,sling:false,items:0,gold:0,cargo:0,delivered:0,built:false});
  if([0,1,2].includes(paceId))fresh.paceId=paceId;
  const record={album:fresh.album,checkpoint:T.snapshot(fresh),hammer:false,completed};
  // Replace the trail, shelf and both tool flags together.
@@ -54,7 +56,7 @@ export function restart(store,book,completed,paceId){
 export function download(data){
  const link=document.createElement('a');
  const url=URL.createObjectURL(new Blob([data],{type:'application/json'}));
- link.href=url;link.download='Sammy-Waldlauf-V31-Spielstand.json';
+ link.href=url;link.download='Sammy-Waldlauf-V32-Spielstand.json';
  document.body.append(link);link.click();link.remove();
  setTimeout(()=>URL.revokeObjectURL(url),30000)
 }

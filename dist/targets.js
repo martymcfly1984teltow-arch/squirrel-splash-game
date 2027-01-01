@@ -41,6 +41,7 @@ export function targets(s,frame,w,h,nearby){
  }
  if(s.mode==='digging'||s.mode==='swing'||s.transit||s.vault||s.bound)return list;
  if(s.homeRun){
+   for(const [p,o] of nearby)if(o.kind==='plan')offer(p,o,'',39,9);
    if(!s.charging&&!s.assembly){
      if(!s.region&&!s.ascent&&abs(T.homeGap(s.z,T.basket.z))<4.2){
        const p=homeTrack(T.basket.z,T.basket.x,.39);
@@ -105,6 +106,13 @@ export function targets(s,frame,w,h,nearby){
      offer(p,o,'',29,4)
    }
    for(const [p,o] of nearby){
+     if(o.kind==='kit'){
+       if((o.z-s.z)*dir>=-1.28&&Math.abs(o.z-s.z)<8.6&&!s.charging&&s.intent?.obj!==o){
+         if(o.buried)digTarget(p,o);
+         else{offer(add(p,U,.337),o,'Holzscheit',30,8,true);offer(p,o,'',32,5)}
+       }
+       continue
+     }
      if(o.kind==='part'){
        const ahead=(o.z-s.z)*dir;
        if(ahead>=-1.28&&ahead<8.5&&!s.charging&&s.intent?.obj!==o&&T.inForest(s,o)){

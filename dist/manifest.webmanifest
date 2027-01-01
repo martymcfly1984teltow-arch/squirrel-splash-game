@@ -1,8 +1,8 @@
 {
   "id": "./",
-  "name": "Sammy Waldlauf V31",
-  "short_name": "Sammy V31",
-  "description": "Zehn Waldschätze für den Kobel finden, Sammys Werkbank bauen und die Aussicht von der alten Eiche genießen.",
+  "name": "Sammy Waldlauf V32",
+  "short_name": "Sammy V32",
+  "description": "Finde mit Sammy zehn Waldschätze und den Bauplan auf der alten Eiche. Baue eine Zwille und triff alle drei Holzscheiben.",
   "lang": "de",
   "start_url": "./",
   "scope": "./",
@@ -18,24 +18,24 @@
       "name": "Sammys Zuhause",
       "short_name": "Zuhause",
       "url": "./#zuhause",
-      "icons": [{ "src": "./icons/sammy-v31-192.png", "sizes": "192x192", "type": "image/png" }]
+      "icons": [{ "src": "./icons/sammy-v32-192.png", "sizes": "192x192", "type": "image/png" }]
     }
   ],
   "icons": [
     {
-      "src": "./icons/sammy-v31-192.png",
+      "src": "./icons/sammy-v32-192.png",
       "sizes": "192x192",
       "type": "image/png",
       "purpose": "any"
     },
     {
-      "src": "./icons/sammy-v31-512.png",
+      "src": "./icons/sammy-v32-512.png",
       "sizes": "512x512",
       "type": "image/png",
       "purpose": "any"
     },
     {
-      "src": "./icons/sammy-v31-maskable.png",
+      "src": "./icons/sammy-v32-maskable.png",
       "sizes": "512x512",
       "type": "image/png",
       "purpose": "maskable"
