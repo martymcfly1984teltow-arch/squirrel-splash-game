@@ -294,6 +294,28 @@ function nestCamera(s,aspect){
 // Stay on the outside of the bend. Looking into the turn reveals the
 // circular path ahead and keeps the trunk out of the way on reversals.
 const alongZero=()=>along(0);
+// Keep both Sammy and a distant landing inside a narrow portrait frame.
+// Translate the lens in its own plane and pull back just enough to fit
+// both points. The existing camera damping handles entry and release.
+function frameLanding(s,aspect,eye,focus,fov,hero){
+ if(!s.charging||s.dragAim?.cancel||s.gentle||s.photo||abs(s.orbit.pan)>.04||abs(s.orbit.tilt)>.04)
+   return {eye,focus};
+ const b=T.plan(s);
+ const point=s.homeRun?homeTrack(b.toZ,b.toX,.022):
+   track(b.toZ,b.toX+(s.bridge?T.spanX(b.toZ):0),s.side,b.rise||0);
+ const forward=unit(sub(focus,eye)),right=unit(cross(forward,U)),up=cross(right,forward);
+ const dest=sub(point,eye),body=sub(hero,eye);
+ const far=dot(dest,forward),near=dot(body,forward);
+ const yScale=Math.tan(fov*PI/360),xScale=yScale*aspect;
+ // Reserve the bottom quarter for thumbs and the top for directions.
+ const dx=dot(dest,right),dy=dot(dest,up),hx=dot(body,right),hy=dot(body,up);
+ const back=clamp(max((abs(dx-hx)/xScale-.74*far-.48*near)/1.22,
+   ((dy-hy)/yScale-.57*far-.39*near)/.96),0,3.8);
+ const shiftX=dx-clamp(dx,-.74*(far+back)*xScale,.74*(far+back)*xScale);
+ const shiftY=dy-clamp(dy,-.42*(far+back)*yScale,.57*(far+back)*yScale);
+ const shift=add(add(times(forward,-back),right,shiftX),up,shiftY);
+ return {eye:add(eye,shift),focus:add(focus,shift)}
+}
 function courtyardCamera(s,aspect,previous,dt){
  const body=pose(s),p=body.origin,hero=add(p,U,.39);
  const {tx,ty}=T.homePoint(s.z),along=[tx,0,ty],inward=cross(along,U);
@@ -315,6 +337,7 @@ function courtyardCamera(s,aspect,previous,dt){
    const e=add(add(add(p,dir,-radius),shoulder,.42),U,2.1-.29*s.h+1.91*s.orbit.tilt);
    eye=mix(eye,e,.43*open);focus=mix(focus,add(add(p,U,.61),dir,1.14),.43*open)
  }
+ if(s.charging)({eye,focus}=frameLanding(s,aspect,eye,focus,57,hero));
  if(previous&&!previous.room&&(!previous.porch||previous.aperture>T.PORCH)&&dt>0){
    const k=1-Math.exp(-dt*(s.handoff?6.3:12.6));
    eye=mix(previous.eye,eye,min(k,dt*26/Math.max(.01,distance(eye,previous.eye))));focus=mix(previous.focus,focus,k)
@@ -583,6 +606,7 @@ export function camera(s,aspect,previous=null,dt=0){
      fov+=4.2*width
    }
  }
+ if(s.charging)({eye,focus}=frameLanding(s,aspect,eye,focus,fov,hero));
  let realign=false;
  if(previous&&dt>0){
    const rate=s.handoff?6.3:s.tree?lerp(7.5,lerp(13.4,19.5,smooth((body.air||0)+s.sight+body.pivot)),tether):s.transit||s.vault?13:work?9:11;

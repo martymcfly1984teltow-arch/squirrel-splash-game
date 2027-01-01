@@ -870,12 +870,20 @@ function startGroom(s,emit){
  }
  react(s);s.rest=Math.max(s.rest,.12);emit('groom')
 }
-export function cancelCharge(s){s.charging=false;s.charge=0;s.takeoff=0}
+export function cancelCharge(s){s.charging=false;s.charge=0;s.takeoff=0;s.dragAim=null}
+// Sample pointer events immediately, including a final position delivered
+// on release between physics ticks. The simulation owns the launch itself.
+export function aimJump(s,aim){
+ if(!s.charging||s.mode!=='walk'||!aim)return;
+ s.dragAim=aim;
+ s.charge=aim.power*CHARGE;
+ if(!aim.cancel){s.dx=aim.x;s.dz=aim.z}
+}
 export function prepare(s){
  if(s.ascent)return false;
  if(s.mode!=='walk'||s.h||s.bound||s.wait||s.charging||s.status!=='play')return false;
  s.intent=null;s.takeoff=s.speed;s.groom=0;s.duck=false;s.align=null;
- s.charging=true;s.charge=0;s.vz=s.vx=s.speed=0;
+ s.charging=true;s.dragAim=null;s.charge=0;s.vz=s.vx=s.speed=0;
  return true
 }
 // One trajectory calculation for both takeoff and the landing preview. A
@@ -976,7 +984,10 @@ export function plan(s){
 }
 export function release(s,emit){
  if(!s.charging||s.mode!=='walk'||s.status!=='play')return;
- const jump=plan(s);cancelCharge(s);
+ if(s.dragAim?.cancel){cancelCharge(s);return}
+ const jump=plan(s);
+ jump.aimed=s.charge>.12||!!s.dragAim;
+ cancelCharge(s);
  if(jump.roof){startRoof(s,jump,emit);return}
  s.bound=jump;s.gait=.93;s.wait=0;s.plant=0;
  s.rest=0;s.vy=4*s.bound.lift/s.bound.duration;emit('jump')
@@ -988,6 +999,21 @@ function roofPlan(s,m){
  const toX=clamp(s.x*.54,-.84,.84),toZ=m.z+m.dir*.89;
  return {roof:true,dir:m.dir,d:m.d,x:s.x,z:s.z,toX,toZ,t:0,
    range:Math.hypot(s.x-toX,s.z-toZ),duration:.91,rise:roofHeight(toX),lift:1.55}
+}
+// The roof lip delays the horizontal part of the leap. Both renderers
+// sample the same path as the physics, even when starting at the rim.
+export function jumpPoint(b,t){
+ let f=t;
+ if(b.roof){
+   const edge=b.dir>0?b.d.z:b.d.end;
+   const rim=Math.min(.44,Math.abs((edge-b.z)/(b.toZ-b.z)));
+   f=t<.44?rim*t/.44:mix(rim,1,(t-.44)/.56)
+ }else if(b.exit)f=1-(1-t)**1.68;
+ const z=mix(b.z,b.toZ,f);
+ let x=mix(b.x,b.toX,f);
+ if(b.opening&&(z-b.opening.z)*b.opening.dir>=0)x=clamp(x,-INSIDE,INSIDE);
+ const rise=b.exit?-roofHeight(b.x):b.rise||0;
+ return {x,z,h:rise*t+4*b.lift*t*(1-t),vy:(rise+4*b.lift*(1-2*t))/b.duration}
 }
 function startRoof(s,b,emit){
  b.saved=snapshot(s);s.vault=b;s.mode='roof';s.den=b.d;s.denDir=b.dir;
@@ -1012,16 +1038,7 @@ function onRoof(s,dt,i,emit){
  const b=s.vault,ox=s.x,oz=s.z;
  if(b){
    const t=b.t=Math.min(1,b.t+dt/b.duration);
-   let f=t;
-   if(b.roof){
-     const edge=b.dir>0?s.den.z:s.den.end;
-     const rim=Math.abs(edge-b.z)/Math.abs(b.toZ-b.z);
-     f=t<.44?Math.min(.44,rim)*t/.44:mix(Math.min(.44,rim),1,(t-.44)/.56)
-   }
-   if(b.exit)f=1-(1-t)**1.68;
-   s.x=mix(b.x,b.toX,f);s.z=mix(b.z,b.toZ,f);
-   const rise=b.exit?-deck(s):b.rise||0;
-   s.h=rise*t+4*b.lift*t*(1-t);s.vy=(rise+4*b.lift*(1-2*t))/b.duration;
+   Object.assign(s,jumpPoint(b,t));
    if(t>=1){
      s.vault=null;s.plant=.23;s.h=s.vy=0;s.speed=0;
      if(b.exit){
@@ -1467,8 +1484,9 @@ function fork(s,dir,emit){
 }
 // The automatic low pose never toggles the player's sneak speed or save flag.
 function posture(s){
- if(s.homeRun)return s.duck||s.charging?1:.78*smooth(s.plant/.16);
- if(s.duck||s.charging)return 1;
+ if(s.charging)return s.dragAim?.cancel?0:.46+.54*smooth(s.charge/CHARGE);
+ if(s.duck)return 1;
+ if(s.homeRun)return .78*smooth(s.plant/.16);
  if(s.bound||s.vault)return 0;
  if(inDen(s)){
    const d=s.den,inside=Math.min(s.z-d.z,d.end-s.z);
@@ -1529,6 +1547,7 @@ function move(s,dt,i,emit){
    if(s.groom){s.speed=0;return}
  }
  if(s.charging){
+   if(s.dragAim)return;
    s.charge=Math.min(CHARGE,s.charge+dt);
    if(len>.16){s.dx=i.x/len;s.dz=i.z/len}
    return
@@ -1597,8 +1616,7 @@ function move(s,dt,i,emit){
  if(Math.abs(s.vx)<.02)s.vx=0;if(Math.abs(s.vz)<.02)s.vz=0;
  if(s.bound){
    const b=s.bound;b.t=Math.min(1,b.t+dt/b.duration);
-   s.x=mix(b.x,b.toX,b.t);s.z=mix(b.z,b.toZ,b.t);
-   s.h=(b.rise||0)*b.t+4*b.lift*b.t*(1-b.t);s.vy=((b.rise||0)+4*b.lift*(1-2*b.t))/b.duration;
+   Object.assign(s,jumpPoint(b,b.t));
    if(b.board&&s.z>=WATER){
      s.flight={side:true,edge:b.x,from:b.z,to:b.toZ,t:b.t,duration:b.duration,lift:b.lift};
      s.mode='water';s.waterDir=1;s.duck=false;s.align=null;s.bridge=true;s.pref=0;s.x=0;
@@ -1632,7 +1650,10 @@ function move(s,dt,i,emit){
  }
  if(!s.homeRun&&!s.bound?.opening&&!s.bound?.oak&&coverGates(s,oldX,prev,emit))return;
  if(s.bound?.t===1){
-   s.h=s.vy=0;s.plant=.16;s.gait=.32;s.crouch=Math.max(s.crouch,.78);s.bound=null;emit('land')
+   // Even a short hop needs a visible landing. A longer jump loads
+   // the paws and hips more deeply without delaying the next input.
+   s.plant=clamp(-s.vy*.039,.11,.235);
+   s.h=s.vy=0;s.gait=.32;s.crouch=Math.max(s.crouch,.45+1.68*s.plant);s.bound=null;emit('land')
  }
  if(s.region){stepRegion(s,prev,oldX,dt,emit);return}
  if(s.homeRun){
@@ -1743,7 +1764,7 @@ export function step(s,dt,i,emit){
  const hang=clamp(.19*(s.heave||0)-.16*kick+.061*s.drive*Math.sin(TAU*s.gait),-.24,.24);
  s.bagVelocity=((s.bagVelocity||0)+(hang-(s.bagSwing||0))*167*dt)*Math.exp(-dt*12.7);
  s.bagSwing=clamp((s.bagSwing||0)+dt*s.bagVelocity,-.28,.28);
- const coil=s.charging?.51+.42*smooth(s.charge/CHARGE):0;
+ const coil=s.charging&&!s.dragAim?.cancel ? .51+.42*smooth(s.charge/CHARGE) : 0;
  s.compression+=(coil-s.compression)*(1-Math.exp(-dt*(s.charging?18:26)));
  const turn=clamp(s.spin*dt,-abs,abs);
  s.yaw+=turn;

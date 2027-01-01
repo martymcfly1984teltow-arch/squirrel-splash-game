@@ -1,3 +1,4 @@
+import {jumpGuide} from './jump-guide.js';
 import * as T from './trail.js';
 import {seatOf} from './cabinet.js';
 import {project} from './follow.js';
@@ -197,19 +198,12 @@ export function marks(ctx,frame,w,h,items,s){
  ctx.fillStyle=v;ctx.fillRect(0,0,w,h);
  const preview=s.mode==='top'&&s.aimBand!=null;
  if(preview||s.mode==='swing')trajectory(ctx,frame,w,h,s);
- if(s.charging){
-   const b=T.plan(s),tint=b.range<.14?'#ff8b67':'#ffdb85';
-   ctx.fillStyle=tint;ctx.strokeStyle=tint;ctx.lineWidth=2;
-   for(let j=1;j<=16;j++){
-     const t=j/16;
-     const z=b.z+(b.toZ-b.z)*t,x=b.x+(b.toX-b.x)*t,height=(b.rise||0)*t+4*b.lift*t*(1-t);
-     const p=s.region?T.groundAt(s.region,z,x,s.secret,height+.04):s.homeRun?homeTrack(z,x,height+.043):track(z,x,s.side,height);
-     const q=project(frame,p,w,h);
-     if(!q)continue;
-     ctx.beginPath();
-     if(j<16){ctx.arc(q.x,q.y,2.1,0,Math.PI*2);ctx.fill()}
-     else{ctx.ellipse(q.x,q.y,21,6,0,0,Math.PI*2);ctx.stroke()}
-   }
+ if(s.charging||s.bound?.aimed||s.vault?.aimed){
+   jumpGuide(ctx,s,w,h,(x,z,height)=>{
+     const p=s.region?T.groundAt(s.region,z,x,s.secret,height+.04):
+       s.homeRun?homeTrack(z,x,height+.022):track(z,x,s.side,height);
+     return project(frame,p,w,h)
+   })
  }
  ctx.textAlign='center';ctx.textBaseline='middle';
  for(const item of items){

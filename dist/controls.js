@@ -43,3 +43,18 @@ export function slideAim(a,x,y,spacing){
  if(Math.abs(pos-a.band)>.5+extra)
    a.band=Math.max(0,Math.min(a.level,Math.round(pos)))
 }
+
+// Keep a normal tap or sustained press until the thumb moves up on purpose.
+// Distance depends on vertical reach only. Turning never adds power, and
+// the two thresholds leave a little room for jitter when backing out.
+export function jumpDrag(start,x,y){
+ const up=start.y-y;
+ if(!start.active&&up<20)return null;
+ const cancel=up<(start.cancel?20:13);
+ const reach=Math.max(78,Math.min(122,start.height*.135));
+ const power=cancel?0:Math.min(1,Math.max(0,(up-18)/reach));
+ const dx=x-start.x;
+ const across=Math.sign(dx)*Math.max(0,Math.abs(dx)-6);
+ const angle=Math.atan2(across,Math.max(27,Math.min(reach,up)*.55));
+ return {cancel,power,angle,x:start.dir*Math.sin(angle),z:start.dir*Math.cos(angle)}
+}

@@ -1,10 +1,10 @@
-# Sammy Waldlauf V14
+# Sammy Waldlauf V15
 
 Eigenständiges Waldabenteuer im Hochformat, Stand 1. Januar 2027. Spielbar sind **Level 0 · Wilde Pfade**, der Kobel, die Eichenrunde und der Aufstieg zur Aussicht. Alle künftigen Waldlauf-Fassungen gehören in den Zweig `sammy-waldlauf`.
 
 ## Spielen
 
-Öffne [Sammy Waldlauf](https://sammy-waldlauf.enthusiastichelix.chatgpt.site/) und wähle **In den Wald**. Auf dem Handy kannst du die Seite über das Teilen- oder das Browsermenü zum Home-Bildschirm hinzufügen. Das neue Symbol zeigt Sammy und die rote Aufschrift **V14**. Ein bereits gespeichertes Symbol für das frühere Gesamtspiel behält seine eigene Adresse.
+Öffne [Sammy Waldlauf](https://sammy-waldlauf.enthusiastichelix.chatgpt.site/) und wähle **In den Wald**. Auf dem Handy kannst du die Seite über das Teilen- oder das Browsermenü zum Home-Bildschirm hinzufügen. Das neue Symbol zeigt Sammy und die rote Aufschrift **V15**. Ein bereits gespeichertes Symbol für das frühere Gesamtspiel behält seine eigene Adresse.
 
 Finde die zehn verschiedenen Waldschätze und kehre zur alten Eiche zurück. Mit **Weitergehen** bleiben dein Fundstand und der kleine Hammer erhalten. Bei einem bestätigten Neustart verteilen sich die Schätze, der Hammer und die Eicheln erneut im Wald.
 
@@ -13,7 +13,8 @@ Finde die zehn verschiedenen Waldschätze und kehre zur alten Eiche zurück. Mit
 | Gehen, laufen, rennen | Links kurz bis weit ziehen | Pfeiltasten oder WASD, Umschalt zum Rennen |
 | Umschauen | Rechts wischen | Mit der Maus rechts ziehen |
 | Suchen, graben, klettern | Objekt antippen oder Aktion rechts wählen | E |
-| Springen | Tippen oder für mehr Weite halten | Leertaste |
+| Springen | Tippen, halten oder von **Springen** nach oben und seitlich ziehen | Leertaste halten, mit den Pfeiltasten zielen und loslassen |
+| Sprung abbrechen | Beim Zielen zur Taste zurückziehen und loslassen oder **Abbrechen** antippen | Esc oder E |
 | Zielast wählen | Goldene Höhe halten, verschieben und loslassen | 1, 2 oder 3 |
 | Nächste Asthöhe, hinunter | Angezeigte Aktion wählen | J oder F |
 | Zufällige Reaktion, ducken | Sammy antippen, Stickmitte doppelt antippen | K oder C |
@@ -43,6 +44,13 @@ Der Browser speichert den Weg, die Sammlung und den Abschluss auf diesem Gerät.
 - Wähle **Pause → Spielstand → Sicherung speichern**, um den aktuellen Waldlauf als kleine JSON-Datei zu sichern. Die Sicherung enthält nur Spielwerte.
 - Öffne auf dem Zielgerät **Pause → Spielstand → Datei auswählen**. Vergleiche Tag und Anzahl der Schätze. Erst **Spielstand ersetzen** übernimmt die Daten. Eine laufende Sprung- oder Grabbewegung startet beim letzten sicheren Stand.
 - Sichere bei Bedarf zuerst den Stand des Zielgeräts. Die Daten bleiben lokal. Ton- und Anzeigeeinstellungen gehören zum jeweiligen Gerät.
+
+## Neu in V15
+
+- **Mit einem Finger zielen** geht auf dem Waldweg und auf der Eichenrunde. Ziehe von **Springen** nach oben, um die Weite zu wählen. Ziehe nach links oder rechts, bis der Ring dort liegt, wo Sammy landen soll. Lass dann los. Kurzes Tippen und längeres Halten funktionieren weiterhin.
+- **Die Punkte zeigen die Flugbahn.** Der goldene Ring markiert die Landestelle. Bei besonderen Zielen wie dem hohlen Baumstamm leuchtet er mintgrün. Ein rotes Kreuz bedeutet, dass Sammy in dieser Richtung kaum Platz hat. Beim Zielen passt die Kamera den Bildausschnitt auf dem Handy an.
+- **Zurückziehen und loslassen** bricht einen gezielten Sprung ab. Du kannst auch **Abbrechen**, die Esc-Taste oder B am Controller drücken.
+- **Sammy geht vor weiten Sprüngen tiefer in die Hocke** und federt beim Aufsetzen stärker mit den Pfoten ab. Die Lautstärke der Landung passt sich der Bewegung an.
 
 ## Neu in V14
 
@@ -187,7 +195,7 @@ npm test
 | Darstellung ohne WebGL 2 | `dist/scene.js` und die gemeinsam genutzten Animationsseiten |
 | Auslieferungsprüfung und Spieltests | `tests/` |
 
-Für eine neue Kachelnummer gibt es das Originalmotiv in `design/sammy.webp` und den Generator `design/kachel.cjs`. Der Generator benutzt `@napi-rs/canvas` 0.1.100 nur für die Erstellung der Symbole. Mit `node design/kachel.cjs 14` entstehen die V14-Dateien. Bei einer neuen Version Dateinamen, Anzeigen, Manifest, Sicherungsnamen und Prüfungen gemeinsam anpassen. Die Kennung der installierten App sowie die Spielstandschlüssel bleiben versionsübergreifend gleich.
+Für eine neue Kachelnummer gibt es das Originalmotiv in `design/sammy.webp` und den Generator `design/kachel.cjs`. Der Generator benutzt `@napi-rs/canvas` 0.1.100 nur für die Erstellung der Symbole. Mit `node design/kachel.cjs 15` entstehen die V15-Dateien. Bei einer neuen Version Dateinamen, Anzeigen, Manifest, Sicherungsnamen und Prüfungen gemeinsam anpassen. Die Kennung der installierten App sowie die Spielstandschlüssel bleiben versionsübergreifend gleich.
 
 Mit `node design/lauf.mjs` werden die Ansichten für Bewegung, Ruhe und Drehung erzeugt. Für eine einzelne Serie lässt sich `motion`, `fast`, `leap` oder `portrait` als Argument angeben. Mit `node design/reaktionen.mjs` entstehen die Gesten in `dist/wild-4.webp` bis `dist/wild-11.webp`. Die Reihenfolge folgt `reactions` in `dist/reactions.js`. Beide Generatoren verwenden `design/raster.mjs` und dasselbe Zeichenpaket wie die Kachel.
 

@@ -2,6 +2,7 @@ import {test} from 'node:test';
 import assert from 'node:assert/strict';
 import {readFile,stat} from 'node:fs/promises';
 import {runInNewContext} from 'node:vm';
+import {jumpGuide} from '../dist/jump-guide.js';
 import {mapView} from '../dist/map.js';
 import * as Backup from '../dist/backup.js';
 import * as Controls from '../dist/controls.js';
@@ -39,7 +40,7 @@ test('All 384 locomotion poses and 22 sequences of 32 frames fit in their textur
 
 test('Only Level 0 remains. Existing saves are isolated',async()=>{
  const html=await file('index.html');
- assert.match(html,/<title>Sammy Waldlauf V14<\/title>/);
+ assert.match(html,/<title>Sammy Waldlauf V15<\/title>/);
  assert.doesNotMatch(html,/level[123]|id="(?:pace|duck|skills|groom|toMap)"|\.\.\//);
  for(const id of ['drop','leap','branch','power','model'])assert.match(html,new RegExp('id="'+id+'"'));
  for(const name of ['cover.webp','props.webp','woodland.webp','dens.webp','sammy.js','water.wav','canopy.webp','brook.webp','bark.webp','cascade.webp']){
@@ -406,9 +407,42 @@ test('Controller responds to the new gestures and keys, cancels held jumps and c
  rotation.portraitView.left=310;
  rotation.touch('game',355,30);rotation.lift('game');
  assert.equal(rotation.stirs.length,1);
+ // A single finger can shorten or steer an already charged jump. Only the
+ // owning pointer can release it, including a move coalesced with pointerup.
+ mem.setItem(Trail.SAVE,JSON.stringify(at(120)));
+ const aim=await boot();
+ Object.assign(aim.portraitView,{width:390,height:844});
+ const leap=aim.el('leap');
+ const slide=(x,y,pointerId=4)=>leap.onpointermove({clientX:x,clientY:y,pointerId});
+ const hold=()=>{aim.touch('leap',280,795,4);aim.frames(50)};
+ hold();slide(310,665,18);assert.ok(!aim.s.dragAim);
+ slide(280,737);aim.frames(12);
+ const half=Trail.plan(aim.s);
+ assert.ok(half.range>1&&half.range<2&&aim.s.dragAim);
+ assert.equal(aim.el('what').textContent,'Abbrechen');
+ aim.lift('leap',18);assert.ok(aim.s.charging);
+ slide(280,792);aim.frames(3);assert.equal(leap.dataset.drag,'cancel');
+ aim.lift('leap',4);aim.frames(3);
+ assert.ok(!aim.s.bound&&!aim.s.dragAim&&!aim.s.charging);
+ assert.equal(aim.s.z,120);
+ hold();slide(280,687);aim.touch('act',260,730,6);aim.lift('act',6);
+ aim.lift('leap',4);aim.frames(3);assert.ok(!aim.s.bound&&!aim.s.charging);
+ hold();slide(280,688);leap.onlostpointercapture({pointerId:4});
+ assert.ok(!aim.s.charging&&!aim.s.dragAim&&!aim.s.bound);
+ aim.press('Space');aim.frames(8);aim.press('Escape');aim.press('Space',false);
+ assert.equal(aim.el('stage').dataset.state,'play');assert.ok(!aim.s.bound&&!aim.s.charging);
+ hold();slide(255,707);aim.frames(10);assert.ok(aim.s.dx<0);
+ leap.onpointerup({pointerId:4,clientX:317,clientY:688});
+ assert.ok(aim.s.bound?.aimed&&aim.s.bound.toX>0);
+ const goal=aim.s.bound.toZ;aim.frames(56);
+ assert.ok(Math.abs(aim.s.z-goal)<.00001);
  mem.setItem(Trail.SAVE,JSON.stringify(at(0)));
  const controllerPlayer=await boot(),pad={mapping:'standard',connected:true,index:0,buttons:[],axes:[0,-1]};
  controllerPlayer.pads.push(pad);controllerPlayer.frames(23);assert.ok(controllerPlayer.s.speed>2);
+ pad.buttons[0]={pressed:true};controllerPlayer.frames(6);
+ pad.buttons[1]={pressed:true};controllerPlayer.frames(2);
+ assert.ok(!controllerPlayer.s.charging&&!controllerPlayer.s.bound&&!controllerPlayer.s.duck);
+ pad.buttons=[];controllerPlayer.frames(2);
  pad.buttons[0]={pressed:true};controllerPlayer.frames(18);assert.ok(controllerPlayer.s.charging);
  controllerPlayer.pads.length=0;controllerPlayer.frames(2);
  assert.ok(!controllerPlayer.s.bound&&!controllerPlayer.s.charging);assert.equal(controllerPlayer.el('stage').dataset.state,'pause');
@@ -624,7 +658,7 @@ test('Crown and lower branch touch targets track all portrait sizes, new poses u
  }
  const screen=canvas(),map=canvas();
  let resize;
- const env={...Trail,...Lens,...Glade,...Habitat,...Walks,mapView,ordinary,more,base,extra,clip,closeSheets,closeFrames,turnSheets,turnFrames,nearFrames,hearthFrames,sillSheets,sillFrames,Image:Picture,matchMedia:()=>({matches:false}),
+ const env={...Trail,...Lens,...Glade,...Habitat,...Walks,mapView,jumpGuide,ordinary,more,base,extra,clip,closeSheets,closeFrames,turnSheets,turnFrames,nearFrames,hearthFrames,sillSheets,sillFrames,Image:Picture,matchMedia:()=>({matches:false}),
    document:{getElementById:id=>id==='game'?screen:map,createElement:canvas},
    innerWidth:960,innerHeight:540,devicePixelRatio:1,addEventListener:(k,cb)=>{if(k==='resize')resize=cb}};
  runInNewContext(code,env);const scene=env.Scene;await scene.ready;

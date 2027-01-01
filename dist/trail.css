@@ -83,6 +83,11 @@ main:has(#sheet:not([hidden])) #tools{display:none}
 #leap{position:relative;overflow:hidden}
 #act,#branch{background:var(--panel);border:var(--line);box-shadow:0 3px 8px #08110459}
 #leap[data-aim="1"]{background:#3d361bea;color:#fff4ce}
+#leap[data-drag="aim"]{border-color:#ffdc84;font-variant-numeric:tabular-nums}
+#leap[data-drag="cancel"]{background:#512116ed;color:#fff0d9;border-color:#ffc4a4;box-shadow:0 3px #973e27}
+#leap[data-drag="cancel"] svg{display:none}
+#act[data-arrow="cancel"]{color:#ffe7c0;border-color:#ffe7c0a6}
+#act[data-arrow="cancel"] svg{width:18px;height:18px}
 #power{position:absolute;bottom:2px;left:8%;width:84%;height:4px;transform:scaleX(0);transform-origin:left center;border-radius:8px;background:#ffe395}
 #touch [data-arrow="left"] svg{transform:rotate(-90deg)}
 #touch [data-arrow="right"] svg{transform:rotate(90deg)}

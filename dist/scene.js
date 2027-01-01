@@ -1,4 +1,5 @@
 'use strict';
+import {jumpGuide} from './jump-guide.js';
 import {carePose} from './reactions.js';
 import {roomMark} from './districts.js';
 import {hike,landscape,orbitGrove} from './paths-canvas.js';
@@ -13,7 +14,7 @@ import {UNDER,OVER,HALF_DECK,STEPS,LINKS,routePoint,elevation,passageAt} from '.
 import {PORCH,DOOR_PATH,curios,owns,bedside,shelf,HOME_RADIUS,HOME_LENGTH,HOME_GATE,homeGap,exits,LOAD,SETTLE,crownPosition,treasure,digging,hammerReach} from './trail.js';
 import {sheets as base,frames as ordinary} from './sammy.js';
 import {sheets as extra,frames as more,clip} from './atlas.js';
-import {GROOM,reactions,attention,plan,dens,hurdles,inDen,branchHeight,reachFor,rung} from './trail.js';
+import {GROOM,reactions,attention,dens,hurdles,inDen,branchHeight,reachFor,rung} from './trail.js';
 const sheets=[...base,...extra,...closeSheets],EXTRA=ordinary.length,LEAPS=EXTRA+more.length;
 const frames=[...ordinary,...more.map(([sheet,...row])=>[sheet+base.length,...row]),...closeFrames.map(([sheet,...row])=>[sheet+base.length+extra.length,...row])];
 import {choice,wantsLog,spanX,spanSlope,offset,WATER,BANK,MERGE,CHANNEL,LOG_START,LOG_END,stops,station,bridgeY} from './trail.js';
@@ -836,18 +837,7 @@ export const Scene=(()=>{
    ctx.restore()
  }
  function aim(s){
-   if(!s.charging)return;
-   const b=plan(s),n=11;
-   ctx.save();
-   for(let j=1;j<n;j++){
-     const v=j/n,z=lerp(b.z,b.toZ,v),p=at(lerp(b.x,b.toX,v)+(s.bridge?spanX(z):0),z,4*b.lift*v*(1-v)+(b.rise||0)*v);
-     ctx.fillStyle='#ffe9ae';ctx.globalAlpha=.54+.33*v;
-     ctx.beginPath();ctx.arc(p.x,p.y,clamp(.026*p.u,1.3*scale,3.8*scale),0,TAU);ctx.fill()
-   }
-   ctx.restore();
-   const q=b.opening?at(b.opening.d.x,b.opening.z,.33):at(b.toX,b.toZ,b.rise||0);
-   if(s.bridge)q.x+=q.u*spanX(b.toZ);
-   landingRing(q.x,q.y,q.u*.43,.96,b.range<.4&&!b.oak)
+   if(s.charging||s.bound?.aimed)jumpGuide(ctx,s,W,H,at,scale)
  }
  function wildProps(o,x,y,u,a){
    if(o.kind==='door'){
@@ -1978,13 +1968,10 @@ export const Scene=(()=>{
      shadow(x,y,w,.29*w,.72);
      stamp(o.pic,x,y+.09*w,w,w*(o.tree?2.83:.79),o.tree?.89:1)
    }
-   if(s.charging){
-     const b=plan(s);
-     ctx.fillStyle='#ffde88';
-     for(let j=1;j<=14;j++){
-       const t=j/14,p=point(lerp(b.z,b.toZ,t),lerp(b.x,b.toX,t));
-       ctx.beginPath();ctx.arc(p.x,p.y-4*u*b.lift*t*(1-t),scale*(j===14?6:2),0,TAU);ctx.fill()
-     }
+   if(s.charging||s.bound?.aimed){
+     jumpGuide(ctx,s,W,H,(x,z,height)=>{
+       const p=point(z,x);p.y-=u*height;return p
+     },scale)
    }
    if(walk){
      const x=lerp(W*(.5-walk.doorRoute.look*.34),hero.x,spread);
