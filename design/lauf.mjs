@@ -120,7 +120,10 @@ function pack(family,count,unit=96){
  const w=2*cx,h=near?Math.ceil(unit*1.6):2*cy;
  const {draw,pixels}=raster({width:w,height:h,cx,cy,size:unit,portrait},2);
  const frames=[],sheets=[],prefix=family==='sill'?'sill':family==='hearth'?'hearth':family==='fast'?'wild-run':near?'focus':portrait?'turn':family==='leap'?'leap':'motion';
- const width=portrait?1950:1370,limit=portrait?1920:1440;
+ // Three seated poses per row keep all twelve hearth frames together,
+ // including the longer ear tufts, on a single page under 2048 px.
+ const width=family==='hearth'?1600:portrait?1950:1370;
+ const limit=family==='hearth'?1984:portrait?1920:1440;
  const data=new Uint8ClampedArray(width*limit*4);
  let x=2,y=2,line=0;
  function flush(){

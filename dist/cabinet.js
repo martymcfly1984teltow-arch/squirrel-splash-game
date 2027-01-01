@@ -243,6 +243,49 @@ function furnishings(m){
    for(const z of [1.32,1.37,2.29])m.ell([x+.124,-.031,z],[.009,.007,.009],0x542a18,M.solid,6)
  }
 }
+// A low oak bough under the paws in the close-up. The projection of
+// the moss stays fixed while the player turns Sammy. It has no pickups
+// or hit targets. Bake once, independently of the player's collection.
+export function portraitPerch(m){
+ const r=random(215);
+ const stem=x=>.058+.096*x+.009*sin(11*x);
+ const point=(x,a,d)=>[x,stem(x)+d*cos(a),.866+d*sin(a)];
+ const radius=(x,a)=>.185+.004*sin(11*a+4*x)+.005*cos(18*a-.8*sin(9*x));
+ m.grid(66,34,(u,v)=>{
+   const x=1.94*u-.97,a=(v-.39)*4.3;
+   const n=unit([-.12+.08*cos(11*x),cos(a),sin(a)]);
+   m.vertex(point(x,a,radius(x,a)),n,[1,.91,.76],v*1.3,1.88*u,M.perch)
+ });
+ // Separate short stems break the contour against the dark coat.
+ for(let k=0;k<710;k++){
+   const x=(r()-.47)*1.12,a=r()*1.37-.47;
+   const y=radius(x,a)-.002,p=point(x,a,y);
+   const base=m.n,n=unit([r()-.5,.8,.28+r()*.6]);
+   const length=.004+r()*.018*(.66+.48*cos(47*x));
+   const width=.001+r()*.003;
+   m.vertex(add(p,X,-width),n,0x293513,-1,0,M.perch);
+   m.vertex(add(p,X,width),n,0x465617,-1,0,M.perch);
+   m.vertex(add(point(x,a,y+length),X,.009*(r()-.5)),n,k%4?0x919338:0xc2b757,-1,1,M.perch);
+   m.tri(base,base+1,base+2)
+ }
+ // One acorn resting on its side. A fitted cap and a short stem.
+ const nut=[.209,.218,1.018],axis=unit([-.76,.43,.27]);
+ const right=unit(cross(axis,Z)),front=unit(cross(right,axis));
+ const cap=add(nut,axis,.026);
+ const fruit=(p,d,c,id)=>{
+   const start=m.n;
+   m.ell(p,d,c,M.perch,20,right,axis,front);
+   for(let j=start;j<m.n;j++)m.v[j*12+9]-=id
+ };
+ fruit(nut,[.037,.053,.037],0xbe6725,3);
+ fruit(cap,[.041,.024,.041],0x773b1c,5);
+ const start=m.n;
+ m.tube([cap,add(cap,axis,.03),add(add(cap,axis,.047),U,.009)],[.006,.0044,.003],0x583119,M.perch,7);
+ for(let j=start;j<m.n;j++)m.v[j*12+9]=-1;
+ // Backdrop at the far clip plane. Draw it last for early depth rejection.
+ m.grid(1,1,(u,v)=>m.vertex([2*u-1,2*v-1,0],Z,0xffffff,u,v,M.grove));
+ return m
+}
 export function cupboard(m,s){
  const r=random(408),p=[-.21,1.57,-1.23],n=visibleNuts(s);
  const amount=curios.filter(o=>owns(s,o)).length;

@@ -2010,9 +2010,9 @@ export const Scene=(()=>{
    const left=turnFrames[floor(t)],right=turnFrames[(floor(t)+1)%count];
    const bound=i=>lerp(left[i],right[i],t%1)/376;
    const full=min(.78*W,.41*H,W*.884/bound(3));
-   const width=lerp(full,min(1.748*W,.862*H),z);
-   const cx=W*.5-width*lerp(bound(5)+bound(3)/2,.119*sin(angle),z);
-   const feet=H*.49+width*lerp(.615,.747,z);
+   const width=lerp(full,min(1.416*W,.655*H),z);
+   const cx=W*.5-width*lerp(bound(5)+bound(3)/2,.061*sin(angle),z);
+   const feet=H*.49+width*lerp(.615,.631,z);
    stamp(spr.moss,W*.53,feet+.558*W,1.56*W,.83*W);
    stamp(spr.fern,.012*W,feet+.24*W,.65*W,.42*W);
    stamp(spr.fern,.97*W,feet+.22*W,.52*W,.31*W);
@@ -2020,6 +2020,16 @@ export const Scene=(()=>{
    offer({kind:'sammy'},cx+.13*width*sin(angle),feet-.63*width,.355*width,.65*width,.75);
    if(s.groom&&GROOM-s.groom>.16)wildPose(s,W*.5,feet,min(width,W*.53)/96,0);
    else turntable(s,cx,feet,width,angle);
+   const close=smooth((z-.52)/.48);
+   if(close>0){
+     // Keep the decorative branch out of the collectible and hit lists.
+     ctx.save();ctx.translate(W*.5,feet-.069*width);ctx.rotate(-.108);
+     stamp(spr.log,0,.33*width,2.1*width,.376*width,close);
+     stamp(spr.moss,0,.124*width,1.37*width,.199*width,close);
+     ctx.translate(.148*width,0);ctx.rotate(-.88);
+     stamp(spr.nut,0,.061*width,.09*width,.113*width,close);
+     ctx.restore()
+   }
    ctx.fillStyle=shade;ctx.fillRect(0,0,W,H)
  }
  // A tilted ground plane follows the same angular coordinate as the

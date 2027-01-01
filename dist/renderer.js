@@ -4,7 +4,7 @@ import {STRIDE,packStatic} from './static-mesh.js';
 import {forest,track,arch} from './forest.js';
 import {WATER,stops,spanX,OVER,dens,bench,homePoint,partCount,smooth} from './trail.js';
 import {Mesh} from './mesh.js';
-import {cupboard,hearth} from './cabinet.js';
+import {cupboard,hearth,portraitPerch} from './cabinet.js';
 import {visible} from './follow.js';
 
 export function renderer(gl,images,terrain=null){
@@ -79,7 +79,7 @@ export function renderer(gl,images,terrain=null){
    return [p[0],p[2],.196,i+side]
  }))));
  const chunks=[],nearby=[],actors=buffer();
- let cabin,key,activeRegion,dome;
+ let cabin,key,activeRegion,dome,perch;
  const parts=[];
  if(terrain?.length){
    for(const {vertices,indices,...section} of terrain){
@@ -158,14 +158,23 @@ export function renderer(gl,images,terrain=null){
      draw(dome);return
    }
    if(frame.room){
+     if(pet.portrait&&pet.zoom>.01){
+       gl.uniform3fv(uniforms.portrait,[1/gl.drawingBufferWidth,1/gl.drawingBufferHeight,pet.zoom]);
+       if(pet.zoom>.36){
+         if(!perch){
+           perch=buffer();
+           upload(perch,portraitPerch(new Mesh(5200)),gl.STATIC_DRAW)
+         }
+         draw(perch);
+         if(pet.zoom>=.984)return
+       }
+     }
      const id=[frame.hearth,pet.album.items,pet.album.gold,pet.album.pantry,pet.found.length,pet.status].join('/');
      if(key!==id){
        cabin??=buffer();
        const room=frame.hearth?hearth(new Mesh(4000),pet,frame.hearth):cupboard(new Mesh(24000),pet);
        upload(cabin,room,gl.STATIC_DRAW);key=id
      }
-     if(pet.portrait&&pet.zoom>.01)
-       gl.uniform3fv(uniforms.portrait,[1/gl.drawingBufferWidth,1/gl.drawingBufferHeight,pet.zoom]);
      if(frame.crop)gl.uniform4fv(roomCrop,frame.crop);
      draw(cabin);
      if(frame.crop)gl.uniform4fv(roomCrop,identity);

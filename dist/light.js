@@ -16,7 +16,7 @@ uniform mat4 vp;
 uniform vec4 bones[${4*MAX_JOINTS}];
 uniform vec4 roomCrop;
 uniform float time;
-uniform vec3 eye, hero;
+uniform vec3 eye, hero, portrait;
 uniform vec4 twig,skyState,pressureBoard;
 out vec3 P,N,C;
 out vec2 uv;
@@ -30,6 +30,10 @@ void main(){
    N=basis*normal;
    kind=kind&63;
  }
+ if(kind==50){
+   gl_Position=vec4(position.xy,portrait.z>=.984?.9999:2.,1.);return;
+ }
+ if(kind==49)P.y-=.53*(1.-smoothstep(.42,.91,portrait.z));
  if(kind==37||kind==38){
    vec2 xy=kind==37?position.xy*roomCrop.xy+roomCrop.zw:position.xy;
    gl_Position=vec4(xy,.9999,1.);return;
@@ -96,6 +100,10 @@ void main(){
    P.xz+=weight*(vec2(.089,.054)*breeze*skyState.w+touch*(P.xz-hero.xz)*.27);
  }
  gl_Position=vp*vec4(P,1.);
+ // Send the cabinet behind the paws as it dissolves. Otherwise old
+ // strands of grass would punch holes into the close-up silhouette.
+ if(portrait.z>.56&&kind!=49)
+   gl_Position.z=mix(gl_Position.z,.99996*gl_Position.w,smoothstep(.56,.933,portrait.z));
  if(skyState.w<0.)gl_Position.xy=gl_Position.xy*roomCrop.xy+gl_Position.w*roomCrop.zw;
 }`;
 export const fragment=`#version 300 es
@@ -129,7 +137,7 @@ const vec3 copper=vec3(${rgb(COPPER).map(v=>v.toFixed(7)).join(',')});
 vec3 coatColour(vec3 sampleRGB){
  float mask=smoothstep(.15,.32,sampleRGB.r-sampleRGB.g);
  vec3 tone=copper*(sampleRGB.r/copper.r);
- return mix(sampleRGB,tone,.74*mask);
+ return mix(sampleRGB,tone,.62*mask);
 }
 // Project a tapered, soft segment down the light ray onto the actual
 // receiving surface. This works on a vertical trunk as well as a trail.
@@ -219,8 +227,11 @@ vec3 portraitRoom(vec3 base){
  vec3 grove=textureLod(forest,at,4.).rgb;
  vec3 trees=textureLod(forest,at,2.4).rgb;
  float light=smoothstep(.35,1.3,screen.x*.56+screen.y);
- vec3 bg=mix(grove,trees,.59)*vec3(.554,.61,.41)*(.55+.55*light);
- bg+=light*light*vec3(.168,.129,.039);
+ vec3 bg=mix(grove,trees,.44)*vec3(.306,.365,.249)*(.46+.62*light);
+ // Low evening light behind the far ear. Keep dark foliage around
+ // the silhouette so the fine copper fringe is visible on small screens.
+ float opening=1.-smoothstep(.0,.44,length((screen-vec2(1.05,.733))*vec2(.72,1.)));
+ bg+=light*light*vec3(.084,.062,.015)+vec3(.414,.289,.121)*opening;
  return mix(base,bg,smoothstep(.12,.98,portrait.z));
 }
 void main(){
@@ -272,7 +283,30 @@ void main(){
  float beam=pow(max(0.,dot(-v,sun)),6.);
  float rain=skyState.x,fog=skyState.y,dusk=skyState.z;
  bool home=skyState.w<0.;
- if(portrait.z>=.984){outColor=vec4(portraitRoom(vec3(0.)),1.);return;}
+ if(kind==50){outColor=vec4(portraitRoom(vec3(0.)),1.);return;}
+ if(kind==49){
+   vec3 tint=C;
+   float light=.51+.47*max(.0,dot(n,normalize(vec3(.57,.84,.21))));
+   if(uv.x>=0.){
+     vec2 st=uv+vec2(.017*sin(uv.y*13.),.0);
+     vec3 timber=texture(bark,st).rgb;
+     float grain=noise(st*vec2(57.,14.));
+     float moss=texture(dirt,st*1.7).g;
+     float growth=smoothstep(.69,.94,n.y+.29*(grain-.31)+.17*noise(st*22.));
+     vec3 wood=timber*vec3(.932,.803,.629)*(.51+.87*grain);
+     vec3 velvet=vec3(.34,.389,.072)*(.186+1.23*moss+.37*noise(st*163.));
+     tint=mix(wood,velvet,growth);
+   }else if(uv.x< -1.5){
+     float shine=pow(max(0.,dot(n,normalize(v+vec3(.47,.67,.39)))),18.);
+     float grooves=noise(uv*vec2(52.,3.));
+     tint=uv.x< -3.5?C*(.5+.95*noise(uv*vec2(21.,8.))):
+        C*(.91+.14*grooves)+shine*vec3(.49,.35,.21);
+   }
+   vec2 front=P.xy-vec2(.209,.218);
+   float contact=uv.x< -1.5?0.:1.-smoothstep(.04,.107,length(front));
+   float shadow=shadeFromSammy(vec3(.41,.84,.34),.75);
+   outColor=vec4(tint*light*shadow*(1.-.49*contact),1.);return;
+ }
  if(landscape.x>=0.&&dist>21.5)discard;
  if(landscape.x>=0.&&(kind<12||kind>18)&&kind!=34&&kind!=35&&kind!=36){
    vec3 ray=normalize(hero-eye);
@@ -678,8 +712,24 @@ void main(){
      // The side and back of the brush share a strip of guard hairs.
      st=vec2(25.,389.)+vec2(188.,411.)*abs(fract(st*vec2(2.,.76))*2.-1.);
    }
-   albedo*=texture(sammyMap,st/1254.).rgb;
-   if(kind==34||kind==36)albedo=coatColour(albedo);
+   vec3 tint=texture(sammyMap,st/1254.).rgb;
+   if(kind==34){
+     // The pads and lower jaw need clean fur under the moving mouth
+     // and whiskers. Use the uninterrupted lower cheek of the texture.
+     float pad=smoothstep(508.,602.,st.x)*smoothstep(558.,603.,st.y);
+     float milk=smoothstep(580.,647.,st.y+.062*(st.x-620.));
+     vec2 fine=vec2(465.,687.)+vec2(.49,.38)*(st-vec2(523.,566.));
+     vec3 cream=texture(sammyMap,fine/1254.).rgb*vec3(.78,.89,1.)+vec3(.285,.247,.199);
+     float lighter=smoothstep(645.,815.,st.x)*smoothstep(569.,614.,st.y);
+     tint=mix(coatColour(tint),mix(copper*vec3(.942,1.,1.),
+           cream,clamp(milk+.56*lighter,0.,1.)),pad);
+   }else if(kind==36){
+     tint=coatColour(tint);
+     // Keep the brush in the same range as the back instead of
+     // baking a second patch of direct sunlight into its top edge.
+     tint*=1.-.19*smoothstep(.57,.98,tint.r);
+   }
+   albedo*=tint;
  }else if(kind==12||kind==18){
    // Comb in skin space. Filter the finest streaks as the animal recedes
    // so that pixels on the face do not flicker during a climb.
@@ -691,21 +741,30 @@ void main(){
      float comb=noise(lay*vec2(67.,8.5))-.5;
      float pass=noise(vec2(93.*lay.x+5.*wave,11.*lay.y+2.*comb))-.5;
      // Multiply by the local variation in actual short guard hairs.
-     vec2 q=1.-abs(fract(lay*vec2(2.4,.74))*2.-1.);
-     vec3 thread=texture(sammyMap,(vec2(625.,350.)+vec2(147.,89.)*q)/1254.).rgb;
-     float fiber=clamp(dot(thread,vec3(.82,.94,.33)),.68,1.46);
-     albedo*=(.848+.171*grain+.102*comb+.127*pass*distanceFade)*(.49+.47*fiber);
+     vec2 q=1.-abs(fract(lay*vec2(1.57,.79))*2.-1.);
+     vec3 thread=texture(sammyMap,(vec2(361.,1014.)+vec2(97.,189.)*q)/1254.).rgb;
+     float fiber=clamp(dot(thread,vec3(1.51,1.37,.79)),.725,1.365);
+     albedo*=(.85+.22*grain+.095*comb+.15*pass*distanceFade)*(.56+.433*fiber);
    }else{
      float fibre=noise(uv*vec2(5.,1.4));
      float glint=smoothstep(.59,.96,uv.y);
-     albedo*=.87+.121*uv.y+.149*fibre;
-     albedo+=vec3(.031,.024,.016)*glint;
+     albedo*=.871+.079*uv.y+.125*fibre;
+     albedo+=vec3(.012,.008,.003)*glint;
    }
  }else if(kind==15){
    vec2 grainUV=vec2(151.,1040.)+vec2(57.,59.)*abs(fract(uv*vec2(1.7,12.))*2.-1.);
    float leather=texture(sammyMap,grainUV/1254.).r;
    albedo*=(.71+.97*leather)*(.87+.22*noise(uv*vec2(56.,95.)));
-   if(uv.y>=2.){
+   if(uv.y<0.){
+     // The satchel flap is the only piece with negative V. Run the
+     // stitching around both corners, a little inside the rolled welt.
+     float across=min(uv.x,1.-uv.x);
+     float edge=min(-uv.y,across);
+     float at=across < -uv.y ? uv.y*12. : uv.x*21.;
+     float line=(1.-smoothstep(.007,.023,abs(edge-.069)))*
+       (1.-smoothstep(.19,.35,abs(fract(at)-.5)));
+     albedo=mix(albedo,vec3(.817,.48,.227),line*.67);
+   }else if(uv.y>=2.){
      float edge=min(uv.x,1.-uv.x);
      float row=1.-smoothstep(.014,.069,abs(edge-.137));
      float stitch=1.-smoothstep(.254,.43,abs(fract(uv.y*82.)-.5));
@@ -752,6 +811,7 @@ void main(){
  lighting*=1.-inside*.35;
  lighting+=mix(vec3(.23,.097,.022),vec3(.048,.08,.105),grotto)*inside*(.55+.45*sin(P.y*.9+P.z));
  float rim=pow(max(0.,1.-abs(dot(n,v))),2.8);
+ bool pelage=hide||kind==12||kind==18;
  vec3 result=albedo*lighting;
  if(animal){
    result=albedo*(vec3(.51,.48,.46)+(.34+.17*key)*(.5+.5*n.y)+lambert*vec3(.46,.395,.26));
@@ -788,7 +848,7 @@ void main(){
      result+=vec3(.079,.067,.053)*velvet*undercoat*(.34+.66*wrap);
      result=mix(result,vec3(dot(result,vec3(.26,.64,.10))),undercoat*.058);
      float translucence=pow(max(0.,dot(-v,sun)),2.);
-     result+=vec3(.315,.245,.164)*rim*lightEdge*(.59+translucence);
+     result+=vec3(.179,.107,.041)*rim*lightEdge*(.49+translucence);
      if(!home){
        float soft=rim*wrap*key*(1.-inside);
        result+=vec3(.24,.113,.029)*soft*(.62+evening);
@@ -802,7 +862,7 @@ void main(){
        float silk=smoothstep(.22,.96,uv.y)*(1.-smoothstep(2.2,6.,dist));
        result*=.936+.039*uv.y;
        result+=vec3(.104,.082,.054)*reflection*silk*lightEdge;
-       result+=vec3(.238,.129,.049)*silk*rim*(.35+translucence)*(.53+key);
+       result+=vec3(.145,.076,.022)*silk*rim*(.3+translucence)*(.51+key);
      }
    }
    if(kind==13||kind==17||kind==15){
@@ -816,7 +876,11 @@ void main(){
        float catchLight=pow(max(0.,dot(reflected,normalize(vec3(-.32,.56,.73)))),124.);
        float fleck=pow(max(0.,dot(reflected,normalize(vec3(.21,.41,.89)))),212.);
        result+=vec3(.92,.98,1.)*(catchLight+.41*fleck)*(1.-inside*.74);
-       result+=vec3(.089,.033,.004)*smoothstep(.06,.32,albedo.r)*(1.-shine);
+       result+=vec3(.079,.029,.004)*smoothstep(.06,.32,albedo.r)*(1.-shine);
+       // A broad sky reflection in the upper iris, plus a tiny
+       // point of window light. Both disappear behind a closing lid.
+       vec2 glimmer=(uv-vec2(607.,489.))/vec2(6.7,5.3);
+       result+=vec3(.87,.968,1.)*exp(-dot(glimmer,glimmer))*(1.-inside*.85);
      }
    }
  }else{
@@ -825,6 +889,16 @@ void main(){
      float spec=pow(max(0.,dot(n,normalize(sun+v))),18.);
      result=albedo*(.72+.35*n.y+.3*lambert)+rim*.23+spec*.74;
    }
+ }
+ if(pelage&&bodyScale>.01){
+   // Contact and reflected light at the collar and under the jaw
+   // use the actual shoulder and skull in the current pose.
+   vec3 toHead=(P-joints[2])/bodyScale;
+   vec3 toChest=(P-joints[1])/bodyScale;
+   float collar=(1.-smoothstep(.165,.348,length(toHead)))*
+                (1.-smoothstep(.13,.317,length(toChest)));
+   float facing=clamp(.24-dot(toHead,n)*4.,0.,1.);
+   result*=1.-.29*collar*(.67+.33*facing);
  }
  if(kind==14)result=albedo;
  if(kind==19)result=albedo*(.84+.29*lambert);
@@ -879,7 +953,21 @@ void main(){
      if(animal){
        float edge=pow(1.-clamp(abs(dot(n,v)),0.,1.),2.)*max(0.,dot(n,normalize(vec3(-.69,.67,-.51))));
        result=(result-glow*.27)*vec3(.979,.953,.929)+albedo*vec3(.046,.068,.084);
-       result+=edge*vec3(.31,.245,.144);
+       result+=edge*vec3(.27,.196,.083);
+       if(pelage){
+         float gold=pow(max(0.,dot(n,normalize(vec3(.64,.62,-.54)))),2.);
+         result=(result-.048)*vec3(1.015,.973,.927);
+         result+=vec3(.49,.307,.107)*gold*(.26+.89*rim);
+         // A warm band of grazing light on the outside of the ears
+         // and on the long hairs of the tail, away from the muzzle.
+         float fuzz=kind==18?.58+.42*uv.y:kind==12?.58:.31;
+         float above=smoothstep(.03,.78,n.y+.31*n.x);
+         float fringe=smoothstep(.42,.93,1.-abs(dot(n,v)));
+         result+=vec3(.559,.295,.071)*above*fringe*fuzz;
+         result*=1.-.119*(1.-smoothstep(-.49,.62,n.x+.38*n.y))*(1.-rim);
+       }
+       if(kind==17)result=mix(result,albedo,.19);
+       if(kind==15)result*=vec3(.773,.713,.656);
      }else{
        result*=mix(vec3(.4,.45,.48),vec3(.81,.8,.69),pool);
      }

@@ -195,7 +195,12 @@ main:not([data-state="title"]) #menuNest{display:none}
 #nestNav button[hidden]+button[hidden]{display:none}
 #nest[data-outside="true"] #nestNav{display:none}
 #nest[data-portrait="true"] #nestStatus:empty{display:none}
-#nest[data-portrait="true"] #zoomSammy{padding:9px 22px;background:#102519dc;color:var(--gold);border:1px solid #ffdc8c91}
+#nest[data-portrait="true"] header{text-align:left;padding-top:var(--top)}
+#nest[data-portrait="true"] #exhibitName{font-size:clamp(1.65rem,min(8.4vw,4.4vh),2.7rem)}
+#nest[data-portrait="true"] #nestNav{position:absolute;top:var(--top);right:var(--edge)}
+#nest[data-portrait="true"] #zoomSammy{padding:9px clamp(10px,4vw,22px);min-height:44px;background:#102519dc;color:var(--gold);border:1px solid #ffdc8c91}
+#nest[data-close-up="true"] #daylight,#nest[data-close-up="true"] #harvest{display:none}
+#nest[data-close-up="true"]{background:linear-gradient(#160c05a6,transparent 19%,transparent 86%,#0a1a1499)}
 #nest[data-outside="true"] #sleep svg{display:none}
 #nest[data-outside="true"]{background:linear-gradient(#0b190bec,transparent 23%,transparent 73%,#09190deb 94%)}
 #nest[data-outside="true"] #nestStatus:empty{display:none}
