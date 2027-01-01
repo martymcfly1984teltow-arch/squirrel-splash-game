@@ -4,9 +4,7 @@ Eigenständiges Waldabenteuer im Hochformat, Stand 1. Januar 2027. Spielbar sind
 
 ## Spielen
 
-**V28** liegt im GitHub-Zweig `sammy-waldlauf`. Zum Ausprobieren starte lokal einen HTTP-Server mit `dist/` als Wurzel und wähle **In den Wald**. Auf dem Startbildschirm und der Kachel erkennst du die Fassung an der roten **V28**.
-
-Die öffentliche [Spieladresse](https://sammy-waldlauf.enthusiastichelix.chatgpt.site/) bleibt vorerst auf **V27**. Auf dem Handy kannst du sie über das Teilen- oder das Browsermenü zum Home-Bildschirm hinzufügen.
+Öffne [Sammy Waldlauf V28](https://sammy-waldlauf.enthusiastichelix.chatgpt.site/?v=28) und wähle **In den Wald**. Auf dem Startbildschirm erkennst du die Fassung an der roten **V28**. Auf dem Handy kannst du das Spiel über das Teilen- oder das Browsermenü zum Home-Bildschirm hinzufügen.
 
 Finde die zehn verschiedenen Waldschätze und kehre zur alten Eiche zurück. Unterwegs kannst du auch die fünf Teile für Sammys Werkbank suchen. Mit **Weitergehen** bleiben alle Funde und der Baufortschritt erhalten. Bei einem bestätigten Neustart liegen Schätze, Werkzeuge, Werkbankteile und die Eicheln aus der Tasche wieder im Wald. Der eingelagerte Vorrat bleibt erhalten.
 
