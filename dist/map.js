@@ -1,3 +1,4 @@
+import {branchMarker,chart,waymarks} from './field-map.js';
 import {curios,owns,tracking,high,crownPosition,spanX,offset,station,HALF_DECK,routePoint,TAU,FORK,JOIN,LENGTH,WATER,MERGE,OVER,STEPS,LINKS,trees,partner,dens,finds} from './trail.js';
 import {bend,gaps,taken} from './districts.js';
 import {homePoint,homeCentre,HOME_LENGTH,HOME_GATE,exits,parts,inForest,bench,basket,SOURCE,SINK,brookAt} from './trail.js';
@@ -58,7 +59,7 @@ export function mapView(map){
    if(mc!==paint)mc.clearRect(px-34,py-34,68,68);
    const dir=s.homeRun?homePoint(marker.z,lane):routePoint(marker.z);
    const clearing=!s.homeRun&&min(marker.z,LENGTH-marker.z)<4;
-   [px,py]=s.homeRun?mapXY(dir):clearing?mapXY(routePoint(marker.z,0,lane)):point(marker.z,s.side,lane);
+   [px,py]=s.homeRun?mapXY(dir):high(s)?branchMarker(s,point):clearing?mapXY(routePoint(marker.z,0,lane)):point(marker.z,s.side,lane);
    mc.save();mc.translate(px,py);
    mc.rotate(Math.atan2(dir.ty,dir.tx)+s.yaw);
    mc.strokeStyle='#122e20';mc.lineWidth=6;mc.fillStyle='#fffef0';mc.beginPath();
@@ -198,5 +199,5 @@ export function mapView(map){
    }
  }
 
- return {radar,clear(){lastMap=terrainKey=''}}
+ return {radar,chart,waymarks,clear(){lastMap=terrainKey=''}}
 }

@@ -64,7 +64,7 @@ test('All 16 climbable oaks have individual crowns. Feet trace the flared and cu
    assert.ok(crown&&crown.m.count>3000);
    for(const k of [0,1,2]){
      const p=limb(t,k);
-     assert.ok(Math.abs(distance([p[0],root[1],p[2]],root)-distance(root,base(T.partner(t)))*T.reachFor(t,k)/T.SPAN)<1e-6)
+     assert.ok(Math.abs(distance([p[0],root[1],p[2]],root)-t.chord*T.reachFor(t,k)/t.span)<1e-6)
    }
    for(const alt of [1,3.8,5.5,9.3,11.9]){
      const s=at(t.z,t.x,{side:t.side,mode:'climb',tree:t.id,alt});
@@ -133,7 +133,7 @@ test('Articulated coat stays finite through grip, release, blink, flight and lan
      check()
    }
    assert.equal(s.tree,T.partner(t));
-   T.action(s,'act',silent);step(s,81);
+   T.action(s,'act',silent);step(s,Math.ceil(135+T.limbLength(s.tree,s.band)*s.tree.chord/s.tree.span*45));
    assert.equal(s.mode,'climb');check()
  }
 });

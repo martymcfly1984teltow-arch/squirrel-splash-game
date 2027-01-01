@@ -230,10 +230,10 @@ export function trailLife(s,dt,emit,finds,tool,onPath){
  const idle=s.still%15;
  s.idleGroom=resting?ease((idle-5.3)*2.5)*ease((7.7-idle)*2.4):Math.max(0,s.idleGroom-dt*6);
  while(s.leaves.length&&s.time-s.leaves[0].at>.59)s.leaves.shift();
- if(ground&&!s.gentle&&s.strike?.at===s.time&&!s.strike.front&&s.speed>1.82&&
+ if(ground&&!s.gentle&&s.strike?.at===s.time&&!s.strike.front&&s.speed>1.62&&
     (s.strike.surface==='earth'||s.strike.surface==='leaves')){
    if(s.leaves.length>=4)s.leaves.shift();
-   s.leaves.push({at:s.time,z:s.z,x:s.x,side:s.side,yaw:s.yaw,power:limit(s.speed/4.2,.42,1)})
+   s.leaves.push({at:s.time,z:s.z,x:s.x,side:s.side,yaw:s.yaw,power:limit(s.speed/4.2,.42,1),wet:s.sky.litterWet||0})
  }
  while(s.traces.length&&s.time-s.traces[0].at>7)s.traces.shift();
  while(s.splashes.length&&s.time-s.splashes[0].at>WAVE_LIFE)s.splashes.shift();

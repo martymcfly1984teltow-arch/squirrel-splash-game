@@ -513,6 +513,7 @@ void main(){
      if(kind==26&&facing<-.19&&along<.48)discard;
      float offAxis=length(cross(P-eye,normalize(line)));
      if(trunk&&facing<-.3&&along<-.18&&offAxis<1.53)discard;
+     if((kind==26||trunk||kind==24)&&facing<-.42&&offAxis<1.46)discard;
      // Keep the silhouettes of ears, face and paws clear when a higher
      // limb crosses the camera line. Leave the support underfoot intact.
      if((trunk||kind==10||kind==11||kind==33||(kind>=23&&kind<=25))&&along<0.&&offAxis<1.54){
@@ -528,7 +529,7 @@ void main(){
    bool footing=(kind==23||kind==24)&&P.y<=shadow.y+.09&&distance(P,shadow.xyz)<1.02;
    if(!footing&&(kind==4||kind==5||kind==21||kind==23||kind==24||kind==25||kind==30)){
      float radius=length(cross(P-eye,normalize(line)));
-     float veil=(1.-smoothstep(.04,.77,along))*(1.-smoothstep(.52,1.07,radius));
+     float veil=(1.-smoothstep(.04,.88,along))*(1.-smoothstep(.66,1.28,radius));
      if((kind==21||kind==30||kind==25)&&P.y>shadow.y+.062)
        veil=max(veil,(1.-smoothstep(.0,.32,along))*(1.-smoothstep(.61,1.43,radius)));
      if(kind==4)veil=max(veil,(1.-smoothstep(.62,1.58,along))*(1.-smoothstep(1.31,2.63,radius)));
@@ -560,7 +561,9 @@ void main(){
      // World coordinates keep the detail continuous over the fork seam.
      vec2 ground=P.xz+P.y*vec2(.21,-.37);
      float fleck=noise(ground*4.3),loam=noise(ground*1.52);
-     float wear=abs(uv.x-.5)+.12*(loam-.5)+.079*(fleck-.5);
+     // The worn centre winds gently within the collision-free corridor.
+     float meander=.046*sin(uv.y*3.1)+.022*sin(uv.y*6.7+.4);
+     float wear=abs(uv.x-.5-meander)+.12*(loam-.5)+.079*(fleck-.5);
      float verge=smoothstep(.266,.448,wear);
      float worn=1.-smoothstep(.056,.297,wear);
      float closeUp=1.-smoothstep(3.,11.,dist);
@@ -796,6 +799,13 @@ void main(){
    float rapid=smoothstep(.79,2.1,2.*C.z);
    float rim=smoothstep(.17,.43,abs(uv.x-.5));
    vec2 current=vec2(st.x,16.*C.x-time-.22*rim);
+   // Small rotating pockets below the uneven lips. Foam turns with the
+   // water on the bank while the centre of the channel keeps its speed.
+   float clock=skyState.w>0.?time:0.;
+   vec2 bend=vec2(abs(st.x-1.3)-.74,fract(st.y*.91)-.5);
+   float pocket=(1.-smoothstep(.11,.51,length(bend)))*smoothstep(.04,.56,C.y);
+   float swirl=1.86*clock+13.*length(bend)+floor(st.y*.91);
+   current+=vec2(cos(swirl)*sign(st.x-1.3),sin(swirl))*.105*pocket;
    float rip=noise(current*vec2(5.,5.2));
    float crest=noise(current*vec2(15.,10.4)+vec2(.15*sin(.7*time+st.y),rip));
    vec3 pulse=surfacePulse(P.xz,1.);
@@ -823,7 +833,8 @@ void main(){
      float mist=noise(run*vec2(57.,39.)+.64*streak);
      float white=smoothstep(.28,.91,.34*eddy+.53*streak+.39*mist+.24*C.y-.23*rim);
      float breakUp=smoothstep(.0,.77,rapid*.63+C.y);
-     foam=mix(foam,white,breakUp*.83)*(.59+.34*mist);
+     float froth=smoothstep(.57,.87,.61*streak+.39*mist+.24*pocket);
+     foam=clamp(mix(foam,white,breakUp*.83)*(.62+.37*mist)+.32*froth*breakUp,0.,1.);
      water=mix(water,vec3(.096,.174,.159)+vec3(.12,.21,.23)*crest,.53*breakUp);
      line=.44*line+.33*breakUp*smoothstep(.65,.91,mist*.63+streak*.37);
    }
@@ -1109,7 +1120,10 @@ void main(){
      float bead=pow(max(0.,dot(n,normalize(sun+v))),38.);
      result=result*(1.-.22*moisture)+vec3(.19,.21,.23)*bead*moisture;
      // Warm backscatter in the soft tips, darker at the hair roots.
-     if(kind==18)result*=.902+.136*uv.y;
+     if(kind==18){
+       result*=.91+.135*uv.y;
+       result+=vec3(.183,.092,.02)*rim*key*uv.y*wrap*(1.-.78*moisture);
+     }
      else result+=vec3(.039,.028,.018)*rim*smoothstep(.1,.76,wrap);
      // Copper guard hairs reflect a narrower strip than the pale chest.
      float undercoat=smoothstep(.03,.31,albedo.r-albedo.b);
@@ -1148,7 +1162,8 @@ void main(){
        result+=vec3(.92,.98,1.)*(catchLight+.41*fleck)*(1.-inside*.74);
        float iris=1.-smoothstep(.64,.94,length((uv-vec2(602.,508.))/vec2(37.,36.)));
        float amber=iris*smoothstep(491.,535.,uv.y)*smoothstep(.064,.31,albedo.r);
-       result+=vec3(.151,.068,.009)*amber*(1.-shine);
+       float spokes=sin(43.*atan(uv.y-508.,uv.x-602.)+length(uv-vec2(602.,508.))*.17);
+       result+=vec3(.189,.087,.013)*amber*(1.-shine)*(.92+.15*spokes);
        // A broad sky reflection in the upper iris, plus a tiny
        // point of window light. Both disappear behind a closing lid.
        vec2 glimmer=(uv-vec2(607.,489.))/vec2(6.7,5.3);
@@ -1286,6 +1301,20 @@ void main(){
  if(kind==1||kind==7||kind==23||kind==3){
    float wet=max(rain,grotto*inside)*smoothstep(.35,.76,noise(P.xz*1.6));
    result=result*(1.-.25*wet)+vec3(.28,.39,.5)*wet*pow(1.-abs(dot(v,n)),2.);
+   if(rain>.09&&kind==1&&inside<.01&&dist<11.&&n.y>.95){
+     // The outline stays fixed to the floor even as the lens turns.
+     float hollow=noise(P.xz*1.36)+.18*noise(P.xz*5.);
+     float pool=smoothstep(.818,.882,hollow)*smoothstep(.09,.72,rain)
+       *(1.-smoothstep(.15,.37,abs(uv.x-.5)))*(1.-smoothstep(8.,11.,dist));
+     if(pool>0.){
+       vec2 cell=P.xz*4.2;
+       float age=fract((skyState.w>0.?time*1.54:0.)+hash(floor(cell)));
+       float radius=length(fract(cell)-.5);
+       float ring=(1.-smoothstep(.01,.058,abs(radius-age*.45)))*(1.-age);
+       vec3 skyLight=textureLod(forest,vec2(.5,.36)+reflect(-v,vec3(0.,1.,0.)).xz*.32,1.8).rgb;
+       result=mix(result,result*.42+skyLight*(.23+.46*pow(1.-abs(v.y),2.))+.18*ring,pool);
+     }
+   }
    if(inside>0.&&grotto>0.&&kind==1){
      // Puddles follow the stone bed, only the glints travel downstream.
      float pool=smoothstep(.42,.71,noise(2.4*P.xz)+.21*noise(P.xz*9.));
@@ -1316,7 +1345,7 @@ void main(){
  // between the trunks. A separate mip keeps those leaves soft in motion.
  if(farStand>0.&&landscape.x<0.&&!home&&hero.y<11.&&abs(v.y)<.64){
    vec2 atlas=treeLine(-v,atan(-v.z,-v.x)*.95492966);
-   vec3 distanceWood=textureLod(forest,atlas,2.1).rgb;
+   vec3 distanceWood=textureLod(forest,atlas,2.1+1.12*farStand).rgb;
    float valley=(1.-smoothstep(4.,11.,hero.y))*(1.-smoothstep(.21,.64,abs(v.y)));
    mist=mix(mist,distanceWood*vec3(.91,.97,.87),valley*farStand*(.56-.21*fog-.16*rain));
  }
@@ -1345,7 +1374,9 @@ void main(){
    float farRay=glade*(.26+.74*veil)*smoothstep(8.7,13.4,dist);
    float glow=(nearRay+.81*farRay)*(.91+.76*fog+.6*beam);
    glow*=(1.-inside)*(1.-.94*rain)*(1.-.62*dusk)*(1.-smoothstep(11.,18.,hero.y));
-   result+=vec3(.288,.224,.103)*glow;
+   float lowMist=(1.-smoothstep(.35,2.7,P.y-shadow.y))*smoothstep(5.,17.,dist);
+   result=mix(result,vec3(.812,.812,.598),lowMist*(.057+.143*fog)*(.31+.69*glade)*(1.-rain));
+   result+=vec3(.329,.255,.112)*glow;
  }
  result*=mix(vec3(1.),vec3(.74,.866,.91),rain*(1.-.82*inside));
  result=mix(result,result*vec3(.81,.573,.546)+vec3(.11,.076,.136)*(.46+haze)+

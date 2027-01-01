@@ -31,11 +31,11 @@ test('Every high-to-low jump commits to the selected neighbour, saves safely and
    assert.equal(T.farSide(s),!!az);assert.deepEqual(s.found,[0]);
    assert.deepEqual(events,['hop','twig']);
    const q=T.crownPosition(s);
-   near(Math.hypot(q.x-p.x,q.z-p.z),T.SPAN-T.reachFor(t,from)-T.reachFor(b,to));
+   near(Math.hypot(q.x-p.x,q.z-p.z),t.span-T.reachFor(t,from)-T.reachFor(b,to));
    const again=T.create(T.snapshot(s));
    assert.equal(again.tree,b);assert.equal(again.band,to);assert.equal(again.alt,s.alt);
    assert.equal(T.passageAt(again).height,again.alt);
-   run(s,24,0,-1);assert.equal(s.mode,'climb');assert.ok(s.alt<again.alt);
+   run(s,Math.ceil(T.limbLength(b,to)*b.chord/b.span*120/2.72)+24,0,-1);assert.equal(s.mode,'climb');assert.ok(s.alt<again.alt);
    count++
  }
  assert.equal(count,96)
@@ -50,8 +50,8 @@ test('Landing and the following recovery use identical camera and paw coordinate
    for(const [w,h,line] of [[320,568,.62],[390,844,.657],[768,1024,.657]])for(const quiet of [true,false]){
      const a=lens(before,w,h,quiet,line),b=lens(s,w,h,quiet,line);
      for(const key of ['cx','cy','unit','angle','alt','pano','tierScale','pawReach'])near(a[key],b[key]);
-     for(const [x,y] of [[0,0],[T.SPAN,12],[T.SPAN-T.reachFor(s.tree,to),s.alt]]){
-       const p=a.project(x,y),q=b.project(T.SPAN-x,y);
+     for(const [x,y] of [[0,0],[t.span,12],[t.span-T.reachFor(s.tree,to),s.alt]]){
+       const p=a.project(x,y),q=b.project(t.span-x,y);
        for(const key of ['x','y','u'])near(p[key],q[key])
      }
    }
@@ -100,7 +100,7 @@ test('Both crossing levels, last old tree, both old tunnels and all previous fin
  };
  for(const [old,z] of [[32,T.UNDER],[95,T.OVER],[99,T.station(114.75)],[112.46,T.station(143.96)],[126,T.LENGTH]])near(reenter(old).z,z);
  for(const t of [T.trees[5],T.trees[11]]){
-   const s=reenter(t.z-30-15.75,{mode:'top',x:t.x,tree:t.id,band:2,alt:12});
+   const s=reenter(t.oldZ-30-15.75,{mode:'top',x:t.x,tree:t.id,band:2,alt:12});
    assert.equal(s.tree,t);assert.equal(s.mode,'top');near(s.z,t.z)
  }
  for(const d of T.dens)assert.equal(reenter([3.85,74.95][d.id]+1,{mode:'den',den:d.id,x:d.x}).den,d);
@@ -108,7 +108,7 @@ test('Both crossing levels, last old tree, both old tunnels and all previous fin
  assert.equal(T.trees.length,16);assert.equal(T.finds.length,42);
  assert.equal(T.finds.filter(o=>o.kind==='gold').length,8);
  assert.equal(T.STEPS.length,5);near(T.elevation(T.LINKS[1]),-.9);near(T.elevation(T.STEPS[0]),10);
- for(const t of T.trees)near(T.elevation(t.z),T.elevation(T.partner(t).z));
+ for(const t of T.trees)assert.ok(Math.abs(T.elevation(t.z)-T.elevation(T.partner(t).z))<.4*t.chord);
  for(let z=0;z<T.LENGTH;z+=.01)assert.ok(Math.abs(T.elevation(z+.01)-T.elevation(z))<.009)
 });
 
@@ -125,6 +125,6 @@ test('Grooming works on a stable perch but never interrupts a landing, climb or 
    T.action(s,'groom',silent);assert.equal(s.groom,0);
    run(s,135);T.action(s,'groom',silent);assert.ok(s.groom);
    run(s,272);assert.equal(s.groom,0);assert.equal(s.alt,8);
-   T.action(s,'groom',silent);T.action(s,'next',silent);assert.equal(s.groom,0);run(s,68);assert.ok(s.alt>8)
+   T.action(s,'groom',silent);T.action(s,'next',silent);assert.equal(s.groom,0);run(s,68+Math.ceil(T.limbLength(s.tree,1)*s.tree.chord/s.tree.span*120/2.72));assert.ok(s.alt>8)
  }
 });

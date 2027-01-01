@@ -98,8 +98,8 @@ test('Stepping off any side of a trunk does not flip Sammy or send the camera th
    const t=T.trees[id];
    const s=at(t.z,t.x,{mode:'top',tree:t.id,side:t.side,band:1,alt:8,azimuth:a*Math.PI/6});
    let f=camera(s,.46);
-   for(let j=0;j<(z?205:95);j++){
-     run(s,2,quiet,j<56?x:0,z);
+   for(let j=0;j<(z?205+Math.ceil(t.chord/2*60/2.72):95);j++){
+     run(s,2,quiet,j<56?x:0,s.tree?z:0);
      const next=camera(s,.46,f,1/60);
      assert.ok(dot(f.body.z,next.body.z)>.94,'unexpected reversal on '+id);
      assert.ok(distance(f.body.origin,next.body.origin)<.265);
@@ -133,8 +133,9 @@ test('Starting a drop at the first possible grip does not reapply the previous f
  T.jumpTo(s,0,quiet);
  for(let i=0;s.mode==='swing'&&i<320;i++)run(s,1);
  T.seekLimb(s,1);
- for(let i=0;T.readyBranch(s)!==1&&i<141;i++)run(s,1);
  assert.ok(s.impact>0);
+ for(let i=0;T.readyBranch(s)!==1&&i<450;i++)run(s,1);
+ assert.equal(T.readyBranch(s),1);
  T.action(s,'drop',quiet);
  assert.equal(s.mode,'drop');
  assert.ok(camera(s,.5).vp.every(Number.isFinite));

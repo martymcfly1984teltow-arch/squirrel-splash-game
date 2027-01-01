@@ -15,9 +15,9 @@ test('All eight crossings lead to the other verge further along the same trail a
   for(const a of T.trees.filter(t=>!t.branch)){
     const b=T.partner(a);
     assert.equal(T.partner(b),a);
-    assert.ok(a.x*b.x<0&&b.z>a.z+2&&b.z<a.z+3.5);
+    assert.ok(a.x*b.x<0&&b.z>=a.z+6&&b.z<=a.z+2*T.HALF_DECK);
     assert.equal(a.side,b.side);
-    close(Math.hypot(a.x-b.x,a.z-b.z),T.SPAN);
+    close(Math.hypot(a.x-b.x,a.z-b.z),a.span);
     for(const k of [0,1,2]){
       const s=at(a,4*(k+1),'top');
       const sign=Math.sign(b.x-a.x);
@@ -68,7 +68,7 @@ test('Selecting a height works above and below, keeps the same trunk and yields 
       assert.equal(a.tree,t);assert.equal(a.perch,1);
       assert.equal(a.turn,0);assert.equal(a.ladder,-1);
       assert.deepEqual(a.found,[0,1]);
-      T.action(a,'jump',silent);T.seekLimb(a,0);step(a,245);
+      T.action(a,'jump',silent);T.seekLimb(a,0);step(a,Math.ceil((a.launch+a.duration)*120)+1);
       assert.equal(a.tree,T.partner(t));assert.equal(a.band,k)
     }
   }
@@ -81,12 +81,12 @@ test('Climbing frames show both trunks and adjacent tiers in portrait, including
     const s=at(t,6,'climb',azimuth);s.camera=camera;
     const r=lens(s,w,h);
     assert.ok(r.unit<=.173*w);
-    const near=r.project(0,6),far=r.project(T.SPAN,6);
+    const near=r.project(0,6),far=r.project(t.span,6);
     assert.ok(Math.abs(near.x-far.x)>.44*w);
     assert.ok(far.x>.09*w&&far.x<.91*w&&far.u<near.u);
     for(const k of [0,1]){
       const y=T.levels[k][s.branch];
-      for(const x of [T.reachFor(t,k),T.SPAN-T.reachFor(T.partner(t),k)]){
+      for(const x of [T.reachFor(t,k),t.span-T.reachFor(T.partner(t),k)]){
         const m=r.project(x,y);
         assert.ok(m.x>w*.12&&m.x<w*.88&&m.y>h*.20&&m.y<h*.72,JSON.stringify({w,h,m,k}))
       }

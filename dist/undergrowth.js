@@ -366,8 +366,9 @@ function scatter(m,s,detail){
    for(let j=0;j<(detail?3:2);j++){
      const v=t/(.37+.083*j),side=j%2?1:-1;
      if(v>=1)continue;
-     const a=e.yaw+side*(.37+.56*cos(e.z)),z=e.z-(.13+v*.39)*cos(a);
-     const q=track(z,e.x+side*(.105+v*.37)-sin(a)*.24,e.side,.014+4*v*(1-v)*(.086+.14*e.power));
+     const drag=1-.56*(e.wet||0),spin=(s.sky.wind||0)*v*v;
+     const a=e.yaw+side*(.37+.56*cos(e.z)+.37*spin),z=e.z-(.13+v*.39*drag)*cos(a);
+     const q=track(z,e.x+side*(.105+v*.37*drag)-sin(a)*.24+.19*spin,e.side,.014+4*v*(1-v)*(.086+.19*e.power)*drag);
      const f=unit([sin(a),sin(v*9+j)*.76,cos(a)]),x=unit(cross(f,U));
      const n=cross(x,f),r=(.061+.021*sin(j+e.z))*(1-T.smooth((v-.82)/.18));
      const c=[0xc58930,0x96602b,0xcb5831][j];

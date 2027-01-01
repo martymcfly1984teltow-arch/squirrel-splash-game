@@ -1,10 +1,10 @@
-# Sammy Waldlauf V26
+# Sammy Waldlauf V27
 
 Eigenständiges Waldabenteuer im Hochformat, Stand 1. Januar 2027. Spielbar sind **Level 0 · Wilde Pfade**, der Kobel, die Eichenrunde und der Aufstieg zur Aussicht. Alle künftigen Waldlauf-Fassungen gehören in den Zweig `sammy-waldlauf`.
 
 ## Spielen
 
-Öffne [Sammy Waldlauf](https://sammy-waldlauf.enthusiastichelix.chatgpt.site/) und wähle **In den Wald**. Auf dem Handy kannst du die Seite über das Teilen- oder das Browsermenü zum Home-Bildschirm hinzufügen. Das neue Symbol zeigt Sammy und die rote Aufschrift **V26**. Ein bereits gespeichertes Symbol für das frühere Gesamtspiel behält seine eigene Adresse.
+Öffne [Sammy Waldlauf](https://sammy-waldlauf.enthusiastichelix.chatgpt.site/) und wähle **In den Wald**. Auf dem Handy kannst du die Seite über das Teilen- oder das Browsermenü zum Home-Bildschirm hinzufügen. Das neue Symbol zeigt Sammy und die rote Aufschrift **V27**. Ein bereits gespeichertes Symbol für das frühere Gesamtspiel behält seine eigene Adresse.
 
 Finde die zehn verschiedenen Waldschätze und kehre zur alten Eiche zurück. Unterwegs kannst du auch die fünf Teile für Sammys Werkbank suchen. Mit **Weitergehen** bleiben alle Funde und der Baufortschritt erhalten. Bei einem bestätigten Neustart liegen Schätze, Werkzeuge, Werkbankteile und die Eicheln aus der Tasche wieder im Wald. Der eingelagerte Vorrat bleibt erhalten.
 
@@ -17,6 +17,7 @@ Finde die zehn verschiedenen Waldschätze und kehre zur alten Eiche zurück. Unt
 | Werkbank bauen | **Mitnehmen**, am Stamm **Ablegen**, zum Schluss **Bauen** | E für die angezeigte Aktion |
 | Springen | Tippen, halten oder von **Springen** nach oben und seitlich ziehen | Leertaste halten, mit den Pfeiltasten zielen und loslassen |
 | Sprung abbrechen | **Abbrechen** antippen oder beim Astsprung zur Bildmitte ziehen und loslassen | Esc oder E |
+| Auf dem Ast laufen | Stick hoch zur Spitze, loslassen zum Anhalten, runter zum Stamm | W und S oder ↑ und ↓ |
 | Zum Nachbarbaum springen | Von **Springen** zur goldenen Höhe ziehen und loslassen oder die Höhe antippen | Leertaste halten und ↓ oder ↑ drücken, alternativ 1, 2 oder 3 |
 | Nächste Asthöhe, hinunter | Angezeigte Aktion wählen | J oder F |
 | Zufällige Reaktion, ducken | Sammy antippen, Stickmitte doppelt antippen | K oder C |
@@ -47,6 +48,15 @@ Der Browser speichert den Weg, die Sammlung und den Abschluss auf diesem Gerät.
 - Wähle **Pause → Spielstand → Sicherung speichern**, um den aktuellen Waldlauf als kleine JSON-Datei zu sichern. Die Sicherung enthält nur Spielwerte.
 - Öffne auf dem Zielgerät **Pause → Spielstand → Datei auswählen**. Vergleiche Tag und Anzahl der Schätze. Erst **Spielstand ersetzen** übernimmt die Daten. Eine laufende Sprung- oder Grabbewegung startet beim letzten sicheren Stand.
 - Sichere bei Bedarf zuerst den Stand des Zielgeräts. Die Daten bleiben lokal. Ton- und Anzeigeeinstellungen gehören zum jeweiligen Gerät.
+
+## Neu in V27
+
+- **An der Holzbrücke** steht links an der ersten Bohle eine Klettereiche. Die nächste steht erst rechts an der letzten Bohle, 16 Meter weiter. Auch auf dem Weg unter der Brücke bleibt die Mitte frei. Das frühere Baumpaar dort steht jetzt an den Moosstufen.
+- **Über dem Weg** liegen drei Asthöhen bei 4, 8 und 12 Metern. Die 16 Klettereichen haben nun mindestens 7,42 Meter Abstand. Laufe selbst zur Astspitze oder tippe auf **Springen** für den Anlauf. Wähle eine niedrigere goldene Zahl, um auf einem tieferen Ast des anderen Baums zu landen. Beim Abstieg läuft Sammy zuerst zum Stamm zurück.
+- **Orientierung** geben geschnitzte Holzschilder mit Meterangaben und kleine Zeichen an den Stämmen. Das Blatt steht für den Farnweg, der Pilz für den Pilzpfad. Öffne die Waldkarte mit einem Tipp auf die kleine Karte oder mit **M**. Gestrichelte Linien zeigen die Astverbindungen. Der rote Punkt folgt Sammy bis zur Landung.
+- **Sammy** hebt die Pfoten über flache Wurzeln, balanciert auf schrägen Ästen und streckt beim Sprung alle vier Beine. Licht fängt sich an den kupferfarbenen Fellspitzen. Schwanz und Schnurrhaare folgen seinen Bewegungen.
+- **Wald und Wasser** zeigen einen ausgetretenen, leicht gewundenen Weg, Pfützen im Regen, vom Wind erfasstes Laub und Lichtstrahlen im Bodennebel. Unter den Felsstufen wirbelt Schaum am Farnufer. Die Kamera folgt etwas tiefer und schwenkt bei weiten Sprüngen zur Seite.
+- **Spielstände** behalten ihre Baumzuordnung und alle Funde. Auch ein Halt mitten auf einem Ast wird gespeichert. Die Axt bleibt ein Fundstück für später.
 
 ## Neu in V26
 
@@ -317,7 +327,7 @@ npm run bench
 | Darstellung ohne WebGL 2 | `dist/scene.js` und die gemeinsam genutzten Animationsseiten |
 | Auslieferungsprüfung, Spieltests und Leistungsmessung | `tests/`, `tests/performance.mjs` |
 
-Für eine neue Kachelnummer gibt es das Originalmotiv in `design/sammy.webp` und den Generator `design/kachel.cjs`. Der Generator benutzt `@napi-rs/canvas` 0.1.100 nur für die Erstellung der Symbole. Mit `node design/kachel.cjs 26` entstehen die V26-Dateien. Bei einer neuen Version Dateinamen, Anzeigen, Manifest, Sicherungsnamen und Prüfungen gemeinsam anpassen. Die Kennung der installierten App sowie die Spielstandschlüssel bleiben versionsübergreifend gleich.
+Für eine neue Kachelnummer gibt es das Originalmotiv in `design/sammy.webp` und den Generator `design/kachel.cjs`. Der Generator benutzt `@napi-rs/canvas` 0.1.100 nur für die Erstellung der Symbole. Mit `node design/kachel.cjs 27` entstehen die V27-Dateien. Bei einer neuen Version Dateinamen, Anzeigen, Manifest, Sicherungsnamen und Prüfungen gemeinsam anpassen. Die Kennung der installierten App sowie die Spielstandschlüssel bleiben versionsübergreifend gleich.
 
 Mit `node design/lauf.mjs` werden die Ansichten für Bewegung, Ruhe und Drehung erzeugt. Für eine einzelne Serie lässt sich `motion`, `fast`, `leap` oder `portrait` als Argument angeben. Mit `node design/reaktionen.mjs` entstehen die Gesten in `dist/wild-4.webp` bis `dist/wild-11.webp`. Die Reihenfolge folgt `reactions` in `dist/reactions.js`. Beide Generatoren verwenden `design/raster.mjs` und dasselbe Zeichenpaket wie die Kachel.
 

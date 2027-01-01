@@ -26,8 +26,10 @@ export function interpolateAxes(from,to,t){
 }
 
 // Column-major projection times inverse rigid camera transform.
-export function matrix(eye,focus,fov,aspect){
- const back=unit(sub(eye,focus)),right=unit(cross(U,back)),up=cross(back,right);
+export function matrix(eye,focus,fov,aspect,roll=0){
+ const back=unit(sub(eye,focus)),level=unit(cross(U,back)),vertical=cross(back,level);
+ const right=roll?level.map((v,i)=>v*Math.cos(roll)+vertical[i]*Math.sin(roll)):level;
+ const up=roll?cross(back,right):vertical;
  const near=.045,far=92,h=1/Math.tan(fov*Math.PI/360),w=h/aspect;
  const a=-(far+near)/(far-near),b=-2*far*near/(far-near),depth=dot(back,eye);
  return [

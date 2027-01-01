@@ -8,6 +8,7 @@ import {camera,project} from './follow.js';
 import {waterHit,stirWater} from './water.js';
 import {renderer} from './renderer.js';
 import {targets,hit,marks} from './targets.js';
+import {track} from './forest.js';
 import {mapView} from './map.js';
 import {clamp,hearthView} from './trail.js';
 
@@ -127,14 +128,16 @@ function createScene(){
      return
    }
    points=targets(s,active,w,h,nearby);
-   marks(ctx,active,w,h,points,s);atmosphere(ctx,s,w,h);map.radar(s)
+   marks(ctx,active,w,h,points,s);
+   map.waymarks(ctx,s,w,h,(x,z,y,side)=>project(active,track(z,x,side,y),w,h));
+   atmosphere(ctx,s,w,h);map.radar(s)
  }
  function burst(p,color){
    if(reduce||!frame)return;
    if(effects.length>=7)effects.shift();
    effects.push({p,time:frame.time,color})
  }
- return {ready,get progress(){return fallback?.progress??progress},frameTime,draw,
+ return {ready,chart:map.chart,get progress(){return fallback?.progress??progress},frameTime,draw,
    get fisherVisible(){
      const o=points.find(t=>t.item.species==='kingfisher');
      if(!o)return false;

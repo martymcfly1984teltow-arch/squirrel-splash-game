@@ -9,7 +9,7 @@ import {brookStation,openWater,droplet,FISH,sampleShoal,floatingLeaves,stirWater
 import {roomLife,atmosphere,thresholdLife} from './habitat.js';
 import {mapView} from './map.js';
 import {meadows,createGlade,flutter,butterfly} from './glade.js';
-import {lens,SPAN,followDrop,chaseLens} from './bough.js';
+import {lens,followDrop,chaseLens} from './bough.js';
 import {sheets as closeSheets,frames as closeFrames} from './jump-poses.js';
 import {sheets as sillSheets,frames as sillFrames} from './threshold.js';
 import {sheets as turnSheets,frames as turnFrames,near as nearFrames,hearth as hearthFrames} from './turn.js';
@@ -27,7 +27,7 @@ export const Scene=(()=>{
  let ctx=canvas.getContext('2d',{alpha:true}),landingLayer=null;
  const img={},spr={},deco=[],dust=[],bursts=[];
  const gestures=Object.keys(reactions);
- const {sin,cos,pow,PI,min,max,floor}=Math,lerp=(a,b,t)=>a+(b-a)*t;
+ const {sin,cos,pow,PI,min,max,floor,abs}=Math,lerp=(a,b,t)=>a+(b-a)*t;
  let seed=35297;
  function random(){seed=(Math.imul(seed,1664525)+1013904223)>>>0;return seed/4294967296}
  let W,H,scale,horizon,unit,D,earth,shade,sun,flare,glow,world,camX,camZ,span,slope,top,focus,shafts;
@@ -466,6 +466,14 @@ export const Scene=(()=>{
    for(let k=0;k<34;k++){
      const z=UNDER-1+random()*11,x=6.9+random()*6;
      deco.push({kind:k%4?'bush':'oak1',x,z,w:k%4?2.45:4.7,ratio:k%4?.81:2.63})
+   }
+   // Clear the bridge on both crossings of the figure eight.
+   const dir=routePoint(OVER);
+   for(let j=deco.length-1;j>=0;j--){
+     const o=deco[j];
+     if(!/^oak[012]$/.test(o.kind))continue;
+     const p=routePoint(o.z,o.side,o.x);
+     if(abs(o.z-OVER)<=HALF_DECK||abs(p.x*dir.tx+p.y*dir.ty)<HALF_DECK+2&&abs(p.y*dir.tx-p.x*dir.ty)<5.4)deco.splice(j,1)
    }
    const ext=deco.slice();
    for(const o of ext){
@@ -1629,7 +1637,7 @@ export const Scene=(()=>{
  // separately, including the moss underneath the paws and the thinner tip.
  function foreshortened(lens,tree,k,other,load,alpha){
    const {project,side}=lens;
-   const r=reachFor(tree,k),y=branchHeight(tree,k),origin=other?SPAN:0,sign=other?-1:1;
+   const r=reachFor(tree,k),y=branchHeight(tree,k),origin=other?tree.span:0,sign=other?-1:1;
    const flex=load+(reduce?0:.013*sin(world.time*1.78+tree.id+2*k)+.009*sin(world.time*3.13+k));
    function edge(v){
      const x=v*(r+.56);
@@ -1699,7 +1707,7 @@ export const Scene=(()=>{
    if(!fade)return;
    const tree=other?partner(s.tree):s.tree;
    const tier=other?rig.dest:s.band;
-   const a=rig.project(other?SPAN-.15:.15,branchHeight(tree,tier)-.18);
+   const a=rig.project(other?tree.span-.15:.15,branchHeight(tree,tier)-.18);
    const side=other?-rig.side:rig.side,u=a.u;
    const w=u*(2.08-.17*tier),tilt=.25+.036*tier;
    const load=b?.t>0?.048*Math.exp(-b.t*11)*cos(31*b.t):.015*rig.load;
@@ -1778,7 +1786,7 @@ export const Scene=(()=>{
  // during a drag, even when the neighbouring oak is on the left.
  function branchGuide(s,goals,rig){
    const j=s.aimBand,other=partner(s.tree),tip=goals[j];
-   const a=reachFor(s.tree,s.band),b=SPAN-reachFor(other,j);
+   const a=reachFor(s.tree,s.band),b=s.tree.span-reachFor(other,j);
    const from=branchHeight(s.tree,s.band),to=branchHeight(other,j);
    const {arc}=flightPlan(s.tree,s.band,j);
    const x=W-42*scale,gold='#ffde88',ink='#362712';
@@ -1826,7 +1834,7 @@ export const Scene=(()=>{
    ctx.fillText((k<s.band?'↓ ':'')+branchHeight(partner(s.tree),k)+' m',x,y+.055*f);ctx.restore();
    offer(selection,x,y,.6*w,.9*sz,.37);
    offer(selection,tip.x,tip.y-.1*tip.u,.64*tip.u,.46*tip.u,.51);
-   const mid=rig.project(SPAN-.46*reachFor(partner(s.tree),k),branchHeight(partner(s.tree),k)-.058);
+   const mid=rig.project(s.tree.span-.46*reachFor(partner(s.tree),k),branchHeight(partner(s.tree),k)-.058);
    offer(selection,mid.x,mid.y,.58*mid.u,.42*mid.u,.41)
  }
  // Blend only the scenery, never two images of Sammy. Once the trail
@@ -1861,7 +1869,7 @@ export const Scene=(()=>{
    const rig=s.transit?followDrop(normal,s,W,H,reduce,floorLine):normal;
    const {side,poseAngle:a,pano,project,unit:u,cx,cy,dt,fly,t,v,p,alt,land,rest,load}=rig;
    if(s.transit?.t>=.9){approachGround(s,rig);return}
-   const trunkPos=project(0,0),neighbor=partner(s.tree),other=project(SPAN,0);
+   const trunkPos=project(0,0),neighbor=partner(s.tree),other=project(s.tree.span,0);
    const root=cy+alt*u*rig.tierScale;
    const radius=lerp(.827-.142*p,.528,v),fade=smooth((p-.313)/.342);
    // Below the crowns we can see the same creek and shafts of sunlight
@@ -1945,7 +1953,7 @@ export const Scene=(()=>{
        landingRing(to.x,to.y,.48*to.u,targetOpacity*.88);
        twinkle(to.x,to.y-.25*to.u,.307*to.u,targetOpacity)
      }
-     branchTarget={x:to.x,y:to.y-to.u*.22,rx:max(.93*to.u,31*scale),ry:max(.82*to.u,28*scale)}
+     branchTarget={x:to.x,y:to.y-to.u*.22,rx:min(max(.93*to.u,31*scale),max(14*scale,abs(to.x-W*.5)*1.5)),ry:max(.82*to.u,28*scale)}
    }
    const lag=delta(s.azimuth,a)*(1-v);
    const f=diving?b.t:t;
@@ -1975,6 +1983,10 @@ export const Scene=(()=>{
      if(!fly&&!rest)offer({kind:'sammy'},px,py-.47*size,.66*size,.64*size,.34);
      if(s.groom&&GROOM-s.groom>.16)wildPose(s,px,py,size/96,0);
      else if(s.groom)listen(s,px,py,size/96,side*1.12,max(s.poise,smooth((GROOM-s.groom)/.16)));
+     else if(s.speed>.04&&!rest&&(!fly||dt<-LOAD)){
+       const yaw=side*(1.12-PI*smooth(s.backing||0));
+       bodyPose(px,py,size,side,0,true,false,'top',0,1,yaw)
+     }
      else if(s.poise>.002&&(!fly||dt<-LOAD))listen(s,px,py,size/96,side*1.12,s.poise);
      else if(rig.chase){
        // The walking atlas also has ten rear-facing airborne poses.
@@ -2485,10 +2497,11 @@ export const Scene=(()=>{
        }
      }
    }
+   map.waymarks(ctx,s,W,H,at);
    atmosphere(ctx,s,W,H);
    map.radar(s)
  }
  let previous=null,lastZone='',turnedAt=-1;
  resize();addEventListener('resize',resize);
- return {ready,get progress(){return complete?100:Math.floor(arrived*74/sources.length+22*baked)},draw,emit,atLog,atBranch,pick,stir,frameTime,reset:()=>{glade.reset();hit.length=wakes.length=0;map.clear();bursts.length=0;world=previous=branchTarget=landingLayer=null;lastZone='';turnedAt=-1}};
+ return {ready,chart:map.chart,get progress(){return complete?100:Math.floor(arrived*74/sources.length+22*baked)},draw,emit,atLog,atBranch,pick,stir,frameTime,reset:()=>{glade.reset();hit.length=wakes.length=0;map.clear();bursts.length=0;world=previous=branchTarget=landingLayer=null;lastZone='';turnedAt=-1}};
 })();

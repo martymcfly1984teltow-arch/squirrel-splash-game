@@ -84,10 +84,10 @@ test('Outer branches vary independently without changing any of the 48 landing s
    assert.deepEqual(before,limb(t,k));
    const stem=trunkAt(t,h);
    approx(stem[0],base(t)[0]);approx(stem[2],base(t)[2]);
-   approx(before[1],stem[1]);
+   approx(before[1],stem[1]+(base(T.partner(t))[1]-base(t)[1])*T.reachFor(t,k)/t.span);
    // The same trail-space span subtends different chords on bends.
    const chord=distance(base(t),base(T.partner(t)));
-   approx(distance(stem,before),chord*T.reachFor(t,k)/T.SPAN);
+   approx(distance(stem,before),chord*T.reachFor(t,k)/t.span);
    landings.push({p:before,closest:Infinity})
  }
  // Independently sample the actual branch mesh at each pad position.

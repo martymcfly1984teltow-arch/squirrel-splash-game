@@ -105,7 +105,7 @@ test('The canvas renderer projects the target in front for the whole flight',()=
    for(const fraction of [0,.16,.51,.84,1]){
      s.elapsed=s.launch+s.duration*fraction;
      const rig=chaseLens(lens(s,390,844),s,390,844);
-     const q=rig.project(T.SPAN-T.reachFor(T.partner(tree),j),4*(j+1));
+     const q=rig.project(tree.span-T.reachFor(T.partner(tree),j),4*(j+1));
      assert.equal(rig.chase,1);
      assert.ok(Math.abs(q.x-rig.cx)<.27*390&&q.depth>=-.00001)
    }

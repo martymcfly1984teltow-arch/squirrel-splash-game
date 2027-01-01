@@ -42,7 +42,7 @@ test('All 384 locomotion poses and 22 sequences of 32 frames fit in their textur
 
 test('Only Level 0 remains. Existing saves are isolated',async()=>{
  const html=await file('index.html');
- assert.match(html,/<title>Sammy Waldlauf V26<\/title>/);
+ assert.match(html,/<title>Sammy Waldlauf V27<\/title>/);
  assert.doesNotMatch(html,/level[123]|id="(?:pace|duck|skills|groom|toMap)"|\.\.\//);
  for(const id of ['drop','leap','branch','power','model'])assert.match(html,new RegExp('id="'+id+'"'));
  for(const name of ['cover.webp','props.webp','woodland.webp','dens.webp','sammy.js','water.wav','canopy.webp','brook.webp','bark.webp','cascade.webp']){
@@ -147,16 +147,17 @@ test('Sixteen trees, three takeoff heights, all sides of each trunk, return jump
  for(const t of Trail.trees)for(const band of [0,1,2]){
    const alt=Trail.branchHeight(t,band);
    const {s,act,run}=trial({...at(t.z,t.x,t.side),tree:t.id,alt,mode:band===2?'top':'climb',band});
+   if(s.perched){run(Math.ceil(Trail.limbLength(t,band)*t.chord/t.span*120/2.72)/120,0,-1);assert.ok(s.inset>0)}
    run(3.6,1);assert.ok(Math.abs(Trail.delta(s.azimuth,0))<1e-6);assert.equal(s.alt,alt);
    run(1.8,-1);assert.ok(Trail.farSide(s));assert.equal(s.alt,alt);
    if(band!==2)assert.equal(Trail.rung(s),band);
    act(band===2?'jump':'branch');times.add(s.duration);run(.3);assert.equal(s.mode,'swing');
    assert.equal(Trail.create(Trail.snapshot(s)).tree.id,t.id);
-   run(1.6);assert.equal(s.mode,'top');assert.equal(s.tree,Trail.partner(t));
+   run(s.launch+s.duration-.29);assert.equal(s.mode,'top');assert.equal(s.tree,Trail.partner(t));
    assert.equal(s.alt,Trail.branchHeight(s.tree,band));assert.ok(s.perched&&s.landed);
    const mid=trial(Trail.snapshot(s));assert.equal(mid.s.mode,'top');assert.equal(mid.s.band,band);
    mid.act('jump');mid.run(1.6);assert.equal(mid.s.tree,t);assert.equal(mid.s.found.length,band===2?1:0);
-   act('act');run(5.2);assert.equal(s.mode,'walk');assert.equal(Trail.near(s)?.id,Trail.partner(t).id)
+   act('act');run(5.2+Trail.limbLength(s.tree,band)*s.tree.chord/s.tree.span/2.72+1);assert.equal(s.mode,'walk');assert.equal(Trail.near(s)?.id,Trail.partner(t).id)
  }
  assert.equal(new Set([...times].map(t=>t.toFixed(5))).size,24)
 });
@@ -297,10 +298,10 @@ test('Controller responds to the new gestures and keys, cancels held jumps and c
  assert.equal(airborne.mode,'swing');
  c.el('supply').onclick();c.frames(9);assert.equal(c.s.mode,'nest');
  assert.equal(airborne.elapsed,moment);
- c.el('leaveNest').onclick();c.frames(61);assert.equal(c.s,airborne);assert.equal(c.s.mode,'top');assert.equal(c.s.band,0);
- c.press('KeyJ');c.press('KeyJ',false);c.frames(142);assert.equal(Trail.readyBranch(c.s),1);
- c.press('Space');c.press('Space',false);c.frames(98);assert.equal(c.s.band,1);assert.equal(c.s.tree.id,0);
- c.press('KeyE');c.press('KeyE',false);c.frames(183);assert.equal(c.s.mode,'walk');
+ c.el('leaveNest').onclick();c.frames(Math.ceil((airborne.launch+airborne.duration-moment)*60)+5);assert.equal(c.s,airborne);assert.equal(c.s.mode,'top');assert.equal(c.s.band,0);
+ c.press('KeyJ');c.press('KeyJ',false);c.frames(230);assert.equal(Trail.readyBranch(c.s),1);
+ c.press('Space');c.press('Space',false);c.frames(149);assert.equal(c.s.band,1);assert.equal(c.s.tree.id,0);
+ c.press('KeyE');c.press('KeyE',false);c.frames(300);assert.equal(c.s.mode,'walk');
  mem.setItem(Trail.SAVE,JSON.stringify(at(Trail.dens[0].end+.1)));
  const gestures=await boot();
  gestures.touch('game',66,51);
@@ -423,7 +424,7 @@ test('Controller responds to the new gestures and keys, cancels held jumps and c
  padAim.axes[1]=0;padView.frames(3);padAim.axes[1]=1;padView.frames(8);assert.equal(padView.s.aimBand,0);
  padAim.buttons[0].pressed=false;padView.frames(186);
  assert.equal(padView.s.tree.id,6);assert.equal(padView.s.alt,4);
- padAim.axes[1]=0;padView.frames(3);padAim.axes[1]=1;padView.frames(16);
+ padAim.axes[1]=0;padView.frames(3);padAim.axes[1]=1;padView.frames(16);assert.ok(padView.s.inset>0);padView.frames(70);
  assert.ok(padView.s.alt<4);
  mem.setItem(Trail.SAVE,JSON.stringify({...at(Trail.axe.z-1.11,0),mode:'den',den:0,denDir:1}));
  const axeView=await boot();
@@ -500,7 +501,7 @@ test('Controller responds to the new gestures and keys, cancels held jumps and c
  }
  // A single finger can shorten or steer an already charged jump. Only the
  // owning pointer can release it, including a move coalesced with pointerup.
- mem.setItem(Trail.SAVE,JSON.stringify(at(120)));
+ mem.setItem(Trail.SAVE,JSON.stringify(at(125)));
  const aim=await boot();
  Object.assign(aim.portraitView,{width:390,height:844});
  const leap=aim.el('leap');
@@ -515,7 +516,7 @@ test('Controller responds to the new gestures and keys, cancels held jumps and c
  slide(280,792);aim.frames(3);assert.equal(leap.dataset.drag,'cancel');
  aim.lift('leap',4);aim.frames(3);
  assert.ok(!aim.s.bound&&!aim.s.dragAim&&!aim.s.charging);
- assert.equal(aim.s.z,120);
+ assert.equal(aim.s.z,125);
  hold();slide(280,687);aim.touch('act',260,730,6);aim.lift('act',6);
  aim.lift('leap',4);aim.frames(3);assert.ok(!aim.s.bound&&!aim.s.charging);
  hold();slide(280,688);leap.onlostpointercapture({pointerId:4});
@@ -902,13 +903,13 @@ test('Crown and lower branch touch targets track all portrait sizes, new poses u
      const lens=Lens.lens(f.s,w,h,false,floorLine);
      assert.equal(scene.pick(lens.cx,lens.cy-lens.unit*.4)?.kind,'sammy');
      for(let k=0;k<=band;k++){
-       const q=lens.project(Trail.SPAN-Trail.reachFor(Trail.partner(t),k),(k+1)*4);
+       const q=lens.project(t.span-Trail.reachFor(Trail.partner(t),k),(k+1)*4);
        const selected=scene.pick(q.x,q.y);
        assert.equal(selected?.kind,'landing',JSON.stringify({w,h,q,band,k,camera,selected}));
        assert.equal(selected.band,k);
        assert.ok(q.y<h*.692&&q.y>h*.25);
        if(k<band){
-         const mid=lens.project(Trail.SPAN-Trail.reachFor(Trail.partner(t),k)*.46,(k+1)*4-.058);
+         const mid=lens.project(t.span-Trail.reachFor(Trail.partner(t),k)*.46,(k+1)*4-.058);
          assert.equal(scene.pick(mid.x,mid.y)?.band,k)
        }
      }
@@ -940,13 +941,13 @@ test('Crown and lower branch touch targets track all portrait sizes, new poses u
      assert.ok(aimed,'Lower branch can be selected at '+w+' x '+h);
      f.act('branch');f.run(.26);scene.draw(f.s,0);
      f.run(.68);scene.draw(f.s,0);
-     f.run(.78);scene.draw(f.s,0);assert.equal(f.s.tree.id,6);
+     f.run(f.s.launch+f.s.duration-.93);scene.draw(f.s,0);assert.equal(f.s.tree.id,6);
    }
    for(const t of Trail.trees)for(const azimuth of [0,Math.PI]){
      const a=trial({...at(t.z,t.x,t.side),tree:t.id,alt:12,azimuth});
      a.run(.44);rendered=0;scene.draw(a.s,0);assert.ok(rendered);
      const dir=Math.sign(Trail.partner(t).x-t.x)*(azimuth?-1:1);
-     const goal=Lens.lens(a.s,w,h).project(Lens.SPAN-Trail.reachFor(Trail.partner(t),2),12);
+     const goal=Lens.lens(a.s,w,h).project(t.span-Trail.reachFor(Trail.partner(t),2),12);
      assert.ok(goal.x>0&&goal.x<w&&goal.y>0&&goal.y<h);
      const offset=goal.x-w/2;assert.equal(Math.sign(offset),dir);
      assert.ok(scene.atBranch(goal.x,goal.y));
@@ -995,9 +996,9 @@ test('Tapping a tree from either approach stops at each branch and jumping has o
      act('next');run(3);
      assert.equal(s.band,k);assert.equal(s.perch,1);assert.equal(s.alt,Trail.branchHeight(t,k));
    }
-   act('jump');run(2);
+   act('jump');run(s.launch+s.duration+.05);
    assert.equal(s.tree,Trail.partner(t));assert.equal(s.found.filter(i=>Trail.finds[i].kind==='gold').length,1);
-   act('act');run(5);assert.equal(s.mode,'walk')
+   act('act');run(5.8+Trail.limbLength(s.tree,s.band)*s.tree.chord/s.tree.span/2.72);assert.equal(s.mode,'walk')
  }
 });
 
@@ -1026,7 +1027,7 @@ test('Branch camera is continuous across the tree swap on all heights, sides and
    for(const [w,h] of [[320,740],[390,844],[768,1024]]){
      const {s,act}=trial({...at(t.z,t.x,t.side),tree:t.id,alt:Trail.branchHeight(t,band),mode:'top',band,azimuth});
      const before=Lens.lens(s,w,h);
-     const target=before.project(Lens.SPAN-before.reach,Trail.branchHeight(Trail.partner(t),band));
+     const target=before.project(t.span-before.reach,Trail.branchHeight(Trail.partner(t),band));
      assert.ok(target.depth>0&&target.x>0&&target.x<w&&target.y>0&&target.y<h);
      assert.ok(target.u<before.unit);
      act('jump');s.elapsed=s.launch;
@@ -1039,8 +1040,8 @@ test('Branch camera is continuous across the tree swap on all heights, sides and
      Trail.step(s,1/120,{x:0,z:0},()=>{});
      const planted=Lens.lens(s,w,h);
      for(const key of ['cx','cy','unit','angle','alt','pano'])assert.ok(Math.abs(planted[key]-atEnd[key])<.001,key);
-     for(const [pos,y] of [[0,0],[Lens.SPAN,s.alt],[Lens.SPAN-Trail.reachFor(s.tree,band),s.alt]]){
-       const a=atEnd.project(pos,y),b=planted.project(Lens.SPAN-pos,y);
+     for(const [pos,y] of [[0,0],[t.span,s.alt],[t.span-Trail.reachFor(s.tree,band),s.alt]]){
+       const a=atEnd.project(pos,y),b=planted.project(t.span-pos,y);
        for(const key of ['x','y','u'])assert.ok(Math.abs(a[key]-b[key])<.002,key)
      }
    }
@@ -1053,7 +1054,7 @@ test('A held up stick cannot accidentally skip the landing. Down still works imm
    f.act('jump');f.run(2.4,0,1);
    assert.equal(f.s.mode,'top');assert.equal(f.s.tree.id,6);
    assert.equal(f.s.alt,Trail.levels[band][1]);
-   f.run(.5,0,-1);assert.equal(f.s.mode,'climb');assert.ok(f.s.alt<Trail.levels[band][1]);
+   f.run(.5,0,-1);assert.ok(f.s.inset>0);f.run(.7,0,-1);assert.equal(f.s.mode,'climb');assert.ok(f.s.alt<Trail.levels[band][1]);
    f.run(5,0,-1);assert.ok(!f.s.tree);
  }
 });
@@ -1199,7 +1200,7 @@ test('Phone artwork has every movement page. All camera options keep the next br
      const f=trial({...at(t.z,t.x,t.side),tree:t.id,alt:Trail.branchHeight(t,band),mode:'top',band});
      f.s.camera=camera;
      const rig=Lens.lens(f.s,w,h);
-     const target=rig.project(Lens.SPAN-rig.reach,Trail.branchHeight(Trail.partner(t),band));
+     const target=rig.project(t.span-rig.reach,Trail.branchHeight(Trail.partner(t),band));
      assert.ok(target.x>0&&target.x<w&&target.y>0&&target.y<h)
    }
  }

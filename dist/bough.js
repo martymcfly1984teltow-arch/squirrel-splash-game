@@ -24,7 +24,9 @@ export function lens(s,w,h,reduce=false,floorLine=.64){
  // Turning around the trunk closes the gap edge-on, so the far tree
  // can pass behind the near trunk without snapping across the screen.
  const spread=mix(smooth((abs(cos(s.azimuth))-.018)/.88),1,v);
- const bearing=Math.atan2(abs(next.x-s.tree.x),abs(next.z-s.tree.z));
+ // Compress the long crossing into the same portrait field of view.
+ const span=s.tree.span,dx=abs(next.x-s.tree.x);
+ const bearing=Math.atan2(dx,Math.sqrt(SPAN**2-dx**2));
  const look=bearing+.093,arrive=look+.145*follow;
  const sweep=look+(.41*follow)*smooth(t/.48)-(.265*follow)*smooth((t-.48)/.52);
  const settled=mix(PI-arrive,look,smooth(land));
@@ -46,7 +48,7 @@ export function lens(s,w,h,reduce=false,floorLine=.64){
  const anchor=clamp(.596-.205*smooth((alt-.6)/11.4)+rise,.34,floorLine-.022);
  const seat=k=>min([.568,.436,.347][k],floorLine-.048);
  const feet=h*mix(anchor,mix(seat(s.band),seat(dest),blend),v);
- const track=mix(0,mix(reach,SPAN-tip,t),v);
+ const track=mix(0,mix(reach-(s.inset||0),span-tip,t),v);
  // Ease ahead of takeoff. Let the body pass through the centre in flight.
  // The view holds the landing area while Sammy turns on the planted paws.
  const lead=(.166-.011*amount)*(1-2*blend)+.027*follow*load*(1-smooth(t/.4));
@@ -58,7 +60,7 @@ export function lens(s,w,h,reduce=false,floorLine=.64){
  const tier=k=>k===2?.704-.096*smooth((.62-floorLine)/.11):k===1?.76:1;
  const tierScale=mix(1,mix(tier(s.band),tier(dest),blend),v);
  function project(l,y){
-   const along=l-track,ahead=along*co;
+   const along=(l-track)*mix(SPAN/span,1,v),ahead=along*co;
    const r=unit*focal/max(2.4,focal+ahead);
    return {x:cx+side*r*along*si*spread*across,
      y:cy+((alt-y)*tierScale-(.29+.117*v)*ahead)*r,u:r,depth:ahead}

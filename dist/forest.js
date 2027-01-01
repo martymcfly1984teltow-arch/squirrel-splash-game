@@ -22,9 +22,9 @@ export function trunkAt(t,y,root=base(t)){
  return add(root,[drift*cos(a)-twist*sin(a),y,drift*sin(a)+twist*cos(a)])
 }
 export const trunkWidth=T.stemWidth;
-export function limb(t,k){
+export function limb(t,k,inset=0){
  const a=base(t),b=base(T.partner(t));
- return add(mix(a,b,T.reachFor(t,k)/T.SPAN),U,T.branchHeight(t,k))
+ return add(mix(a,b,T.limbFraction(t,k,inset)),U,T.branchHeight(t,k))
 }
 export const airPoint=(from,to,arc,t)=>add(mix(from,to,t),U,4*arc*t*(1-t));
 export function cachePoint(o){
@@ -572,7 +572,7 @@ function cushion(m,o,axis,side,n,width,length,depth,c,phase){
 // branch shader. Variation in extension and curvature begins beyond it.
 export function branchGrowth(t,k){
  const r=random(71633+271*t.id+857*k);
- const span=T.reachFor(t,k);
+ const span=T.reachFor(t,k)-(t.span-T.SPAN)/2;
  const vigor=T.clamp((span-.59)/1.22,0,1);
  return {
    length:.37+.84*r()+.37*vigor,
@@ -590,10 +590,11 @@ function bough(m,t,k,p,f,l,r){
  const sign=(t.id+k)%2?-1:1;
  const at=(d,h=0,x=0)=>add(add(add(end,f,d),U,h),l,sign*x);
  const {rise,length:extension,sweep,dip,crotch:widthAtFork,age,forkAngle,reach,snapped}=branchGrowth(t,k);
- const bias=.057+r()*.166;
- const root=trunkAt(t,T.branchHeight(t,k)-rise-.167,p);
- const crotch=add(add(mix(root,end,.29),l,-bias*sign),U,.084);
- const joint=add(add(mix(root,end,.54),l,-bias*.55*sign),U,rise*(.21+.068*age));
+ const bias=.017+r()*.041;
+ // Match the walkable contact line, including the slope between roots.
+ const root=add(p,U,T.branchHeight(t,k)-.312-.032*age);
+ const crotch=add(add(mix(root,end,.29),l,-bias*sign),U,.015);
+ const joint=add(add(mix(root,end,.54),l,-bias*.55*sign),U,.054-.025*age);
  // Preserve a level palm-sized saddle while the outer twigs curl away
  // from the jump corridor. The far tip can point down or toward the light.
  const branch=[root,crotch,joint,at(-.19,-.021),end,at(.216,.009,.014),
@@ -613,6 +614,13 @@ function bough(m,t,k,p,f,l,r){
    }
  }
  m.tube(points,widths,(j,u)=>times(rgb(0xf8e3c2),.85+.11*sin(5*u*TAU+j*.22)+.04*sin(j)),M.bough,16,1.31);
+ // The last ring is the landing surface. Flatten its uppermost ridge
+ // onto the saddle so that the paws meet wood on sloping approaches too.
+ const ring=m.n-(points.length-4)*17;
+ let top=ring;
+ for(let i=ring+1;i<ring+16;i++)if(m.v[i*12+1]>m.v[top*12+1])top=i;
+ m.v.set(contact,top*12);
+ if(top===ring)m.v.set(contact,(ring+16)*12);
  // A split in the wood sweeps out of the landing line. A second, older
  // limb points down the path. Both share the seam at the trunk.
  const width=.43+.53*r()+.227*age+.19*reach;
@@ -957,7 +965,8 @@ function hollow(m,d,r){
 // last approach keeps the climbable oak just beyond the handrail.
 function deckBoard(m,z,j){
  const rng=random(9141+j*19),f=along(z);
- const left=-2.36-.064*rng(),right=2.36+.07*rng()-.79*T.smooth((z-T.OVER-4)/1.15);
+ const left=-2.36-.064*rng()+.79*T.smooth((T.OVER-z-6)/1.83);
+ const right=2.36+.07*rng()-.79*T.smooth((z-T.OVER-6)/1.83);
  const h=.186+.008*rng(),y=.002+rng()*.006;
  const stain=times([1,.95,.87],.8+.28*rng());
  const outline=[[-h,-.196,-.42,-.75],[-h,-.028,-1,0],[-h+.022,y,-.44,.72],[h-.022,y,.44,.72],[h,-.028,1,0],[h,-.196,.42,-.75],[-h,-.196,-.42,-.75]];
@@ -1097,7 +1106,9 @@ function rivulet(m){
      for(let j=tip-9;j<tip-1;j++)m.tri(j,j+1,tip)
    }
    const bank=add(add(p,U,h*.54),b,side*w*.67);
-   if(drop%2===0)fern(m,bank,.31+drop*.034,random(7501+drop));
+   fern(m,bank,.34+drop*.032,random(7501+drop));
+   const frond=add(bank,f,.28+.08*sin(drop));
+   fern(m,frond,.22+.04*(drop%3),random(7149+drop));
    tuft(m,bank,.23,random(9553+drop))
  }
  // Asymmetric moss caps and a few exposed stones break up the surface.
@@ -1150,7 +1161,7 @@ function deck(m,r){
    const rail=[];
    for(let j=0;j<=8;j++){
      const z=OVER-HALF_DECK+2*j;
-     const p=track(z,side*(side>0&&j>=7?1.39:2.17));
+     const p=track(z,side*(side>0&&j===8||side<0&&j===0?1.39:2.17));
      rail.push(add(p,U,.68));
      const lower=T.routePoint(T.UNDER);
      const offset=(p[2]-lower.y)*lower.tx-(p[0]-lower.x)*lower.ty;
@@ -1366,6 +1377,11 @@ export function forest(upload){
    const z=i*7.5;
    section(z+3.75,11,m=>{
      roads(m,z,z+7.5,r);borders(m,z);verge(m,z);flowers(m,z);floorDetail(m,z);
+     for(const root of T.lowRoots)if(root.z>=z&&root.z<z+7.5){
+       const xs=Array.from({length:19},(_,i)=>(i-9)*.237);
+       const wood=xs.map(x=>track(T.rootAt(root,x),x,root.side,-.005-.05*T.smooth((abs(x)-1.78)/.38)));
+       m.tube(wood,xs.map(x=>T.rootWidth(root,x)),0xc4a280,M.root,7,.94)
+     }
      for(const t of T.trees)if(t.z>=z&&t.z<z+7.5)oak(m,t,r,accept)
    })
  }

@@ -117,7 +117,9 @@ test('All perches accept a second tap and still let the player jump or climb imm
    T.action(s,'groom',quiet);assert.equal(s.groom,0);
    const b=onTree(t,k);
    T.action(b,'groom',quiet);advance(b,60);advance(b,1,0,-1);
-   assert.equal(b.groom,0);assert.equal(b.mode,'climb')
+   assert.equal(b.groom,0);assert.ok(b.inset>0);
+   advance(b,Math.ceil(T.limbLength(t,k)*t.chord/t.span*120/2.72)+2,0,-1);
+   assert.equal(b.mode,'climb')
  }
 });
 

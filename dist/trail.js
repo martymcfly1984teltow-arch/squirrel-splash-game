@@ -36,17 +36,20 @@ const barriers=hurdles;
 const previousLevels=[[3.72,3.32],[7.44,8.06],[12,12]];
 export const levels=[[4,4],[8,8],[12,12]];
 export const reaches=[1.55,1.13,.77];
-export const SPAN=4.78;
+export const SPAN=4.78; // V26 spacing, retained for migration and the original leap widths
 // Reach is measured along the diagonal between the two root positions.
 // Grow each landing once. The map, touch targets, lens and jump must agree.
 export const reachFor=(tree,k)=>tree.reach[k];
-export const gapFor=(k,tree,target=k)=>SPAN-reachFor(tree,k)-reachFor(partner(tree),target);
+export const gapFor=(k,tree,target=k)=>tree.span-reachFor(tree,k)-reachFor(partner(tree),target);
 // The horizontal distance also accounts for the banks inside a bend.
 export function landingDistance(tree,k,target=k){
- const b=partner(tree);
- const a0=routePoint(tree.z,tree.side,tree.x),b0=routePoint(b.z,b.side,b.x);
- return Math.hypot(a0.x-b0.x,a0.y-b0.y)*gapFor(k,tree,target)/SPAN
+ return tree.chord*gapFor(k,tree,target)/tree.span
 }
+// Distance back from the tip in trail coordinates. At a tree Sammy
+// clears the bark by 58 cm, including on inside curves of the trail.
+export const limbLength=(t,k)=>Math.max(0,reachFor(t,k)-.58*t.span/t.chord);
+export const limbFraction=(t,k,inset=0)=>(reachFor(t,k)-inset)/t.span;
+export const woodLeft=s=>(s.inset||0)*s.tree.chord/s.tree.span;
 export const branchHeight=(t,k)=>levels[k][t.branch];
 export function rung(s){
  if(s.mode!=='climb'||s.perch>.1)return -1;
@@ -435,7 +438,10 @@ export function passageAt(s){
  if(readyBranch(s)>=0){
    const t=s.tree;
    // The open strip along the path lies clear of hollow trunks and logs.
-   const z=t.z<FORK?Math.min(t.z+1.57,FORK-1.25):t.z+1.57;
+   // A long limb can put the paws several metres past the trunk.
+   // Keep the landing close to the take-off point along the trail.
+   const mark=s.mode==='top'?crownPosition(s).z:t.z;
+   const z=clamp(t.z+1.57,mark-1.57,mark+1.57);
    return {kind:'bough',z,x:0,side:s.side,height:branchHeight(t,readyBranch(s)),label:'Hinunter'}
  }
  if(s.mode!=='walk'||s.intent||s.groom||s.align)return null;
@@ -466,7 +472,11 @@ function startTransit(s,emit,through=false){
  if(!s.tree)s.poise=0;
  s.duck=false;s.dig=null;s.depth=0;s.intent=s.align=null;
  s.dx=link?-s.side:p.kind==='bough'?-Math.sign(s.tree.x):0;s.dz=link?0:direction;
- if(s.tree){s.band=saved.mode==='top'?saved.band:levels.findIndex(level=>level[s.branch]===p.height);s.perched=true}
+ if(s.tree){
+   s.band=saved.mode==='top'?saved.band:levels.findIndex(level=>level[s.branch]===p.height);
+   if(saved.mode!=='top')s.inset=limbLength(s.tree,s.band);
+   s.perched=true
+ }
  emit(link?'stepping':'hop')
 }
 function transit(s,dt,emit,input){
@@ -524,20 +534,26 @@ function transit(s,dt,emit,input){
 // Append oaks in pairs without renumbering the twelve existing trees
 // or the original gold acorns. The two sides of each gap share one find.
 const oldOffset=3.75;
+// First and last station, path side and the V26 landmark. IDs also key
+// the gold acorns and saved grips. No trees on the lower trail at UNDER.
 const pairs=[
- [-1.96,9,0],[-2.04,36.08,0],[-1.95,53,-1],[1.95,56,1],[-1.98,82,0],[2.04,114.75,0],
- [-1.94,93.1,0],[1.99,122.46,0]
-].map(([x,z,side],pair)=>{
- z=station(z);
+ [-1.96,13.2,19.65,0,9], [2.04,168.93,176.79,0,36.08],
+ [-1.95,61.69,68.43,-1,53], [1.95,64.04,76.45,1,56],
+ [-1.98,100.88,108.12,0,82], [-2.04,OVER-HALF_DECK,OVER+HALF_DECK,0,114.75],
+ [-1.94,115.85,123,0,93.1], [1.99,154.17,161.26,0,122.46]
+].map(([x,z,end,side,old],pair)=>{
  const first=pair<6?pair:12+2*(pair-6),second=pair<6?pair+6:first+1;
- const a={x,z,side,id:first,pair,branch:0,kind:'oak'};
- return [a,{...a,x:-x,z:z+Math.sqrt(SPAN*SPAN-4*x*x),id:second,branch:1}]
+ const a=routePoint(z,side,x),b=routePoint(end,side,-x);
+ const span=Math.hypot(end-z,2*x),chord=Math.hypot(b.x-a.x,b.y-a.y);
+ const oldZ=station(old);
+ const trunk={x,z,side,id:first,pair,branch:0,kind:'oak',span,chord,oldZ};
+ return [trunk,{...trunk,x:-x,z:end,id:second,branch:1,oldZ:oldZ+Math.sqrt(SPAN**2-4*x*x)}]
 });
 export const trees=pairs.flat().sort((a,b)=>a.id-b.id);
 for(const t of trees){
  t.reach=reaches.map((length,k)=>{
    const age=.5+.5*Math.sin(1.78*t.id+3.46*k+.62*Math.cos(4.5*t.id-k));
-   return length*(.84+.32*age)+.052*Math.cos((t.id+3)*1.5+k)
+   return (t.span-SPAN)/2+length*(.84+.32*age)+.052*Math.cos((t.id+3)*1.5+k)
  })
 }
 export const partner=t=>pairs[t.pair][1-t.branch];
@@ -551,10 +567,10 @@ export const crossingSide=s=>Math.sign(partner(s.tree).x-s.tree.x)*(farSide(s)?-
 export function crownPosition(s){
  const a=s.tree,b=partner(a),swing=s.mode==='swing';
  const t=swing?clamp((s.elapsed-s.launch)/s.duration,0,1):0;
- const r=reachFor(a,s.band)/SPAN;
- const dest=reachFor(b,swing?s.toBand:s.band)/SPAN;
+ const r=limbFraction(a,s.band,s.inset);
+ const dest=limbFraction(b,swing?s.toBand:s.band);
  const f=smooth(s.perch)*mix(r,1-dest,t);
- return {x:mix(a.x,b.x,f),z:mix(a.z,b.z,f)}
+ return {x:mix(a.x,b.x,f),z:mix(a.z,b.z,f),fraction:f}
 }
 const wrapAngle=a=>Number.isFinite(a)?(a%TAU+TAU)%TAU:0;
 export const finds=[
@@ -795,7 +811,7 @@ export function footing(s){
 function contacts(s,advance){
  if(advance<=0||s.speed<.18||s.charging||s.groom||s.bound||s.flight||s.vault||s.impact||
     s.touchTime<.078||s.mode==='swing'||s.h>0&&!high(s)&&s.mode!=='link')return;
- const bark=high(s),slow=Math.max(s.creep,s.crouch);
+ const bark=s.mode==='climb',slow=Math.max(s.creep,s.crouch);
  const lands=offset=>(s.gait+offset)%1<advance;
  const front=lands(bark?gripPhase(true,-1):padPhase(true,slow));
  if(!front&&!lands(bark?gripPhase(false,-1):padPhase(false,slow)))return;
@@ -865,11 +881,13 @@ export function create(save=null){
  // Resolve moved supports before interpreting a coordinate as a fork.
  const support=Number.isInteger(save.tree)?trees[save.tree]:null;
  if(support&&Number.isFinite(save.alt)){
-   const a=pairs[support.pair][0],deltaZ=support.z-a.z;
+   const a=pairs[support.pair][0],deltaZ=support.oldZ-a.oldZ;
    const oldSpan=support.branch&&Math.abs(save.z-a.z-oldOffset)<.05;
    const shifted=support.pair===1&&(Math.abs(save.z-46-deltaZ)<.05||
      support.branch&&Math.abs(save.z-46-oldOffset)<.05);
-   if(oldSpan||shifted)save={...save,z:support.z}
+   const previous=Math.abs(save.z-support.oldZ)<.05||
+     support.branch&&Math.abs(save.z-a.oldZ-oldOffset)<.05;
+   if(previous||oldSpan||shifted)save={...save,x:support.x,z:support.z,side:support.side}
  }
  for(const k of ['damp','wetPaws','tailBits'])if(Number.isFinite(save[k]))s[k]=clamp(save[k],0,1);
  s.x=save.x;s.z=save.z;s.hammer=save.hammer===true;s.axe=save.axe===true;s.found=save.found.slice();s.round=save.round===true;s.backLoop=save.backLoop===true;s.reverseLap=save.reverseLap===true;
@@ -913,6 +931,8 @@ export function create(save=null){
    s.grip=s.gripTarget=wrapAngle(save.grip);
    s.perched=s.mode==='top'&&save.perched!==false;
    s.perch=s.perched?1:0;
+   if(s.mode==='top')s.inset=!s.perched?limbLength(t,s.band):
+     Number.isFinite(save.inset)?clamp(save.inset,0,limbLength(t,s.band)):0;
    s.landed=save.landed===true;
  }
  return s
@@ -930,7 +950,7 @@ export function snapshot(s){
  const sideHop=!!s.flight?.side;
  return {v:1,album,...(s.banked?{banked:s.banked}:{}),realm:'wild',portals:1,length:LENGTH,hammer:s.hammer,axe:s.axe,paceId:s.paceId,duck:s.duck,den:s.den?.id??null,denDir:s.denDir,crossed:s.crossed,band:s.band,
    x:sideHop?s.flight.edge:s.bound?.x??s.x,z:s.flight?.from??s.bound?.origin??s.bound?.z??s.z,side:s.side,mode:sideHop?'walk':s.mode==='digging'?(s.den?'den':'walk'):s.mode,tree:s.tree?.id??null,
-   alt:s.alt,branch:s.branch,azimuth:s.azimuth,grip:s.grip,perched:s.perched,landed:s.landed,round:s.round,backLoop:!!s.backLoop,reverseLap:!!s.reverseLap,found:s.found.slice(),waterDir:s.waterDir,visited:s.visited,
+   alt:s.alt,inset:s.tree?s.inset:0,branch:s.branch,azimuth:s.azimuth,grip:s.grip,perched:s.perched,landed:s.landed,round:s.round,backLoop:!!s.backLoop,reverseLap:!!s.reverseLap,found:s.found.slice(),waterDir:s.waterDir,visited:s.visited,
    damp:+s.damp.toFixed(3),wetPaws:+s.wetPaws.toFixed(3),tailBits:s.tailBits,
    yaw:s.yaw,...(s.pathDir?{pathDir:heading(s)}:{}),pref:s.pref,bridge:s.bridge&&!sideHop,passed:s.passed}
 }
@@ -1479,7 +1499,7 @@ export function flightPlan(tree,k,target){
  const other=partner(tree),lower=target<k;
  // Each tip follows the slope between the two roots. Use the actual
  // vertical difference between those tips, even on the return jump.
- const grade=(elevation(tree.z)-elevation(other.z))*gapFor(k,tree,target)/SPAN;
+ const grade=(elevation(tree.z)-elevation(other.z))*gapFor(k,tree,target)/tree.span;
  const drop=branchHeight(tree,k)-branchHeight(other,target)+grade;
  // Preserve the rhythm of chained, level return jumps on tight bends.
  const gap=lower?landingDistance(tree,k,target):gapFor(k,tree,target);
@@ -1504,7 +1524,11 @@ function jumpBranch(s,k,emit,target=k){
  // On a direct tap, give Sammy time to look down before pushing off.
  // A held preview already supplied that time and can launch immediately.
  const spot=target<k&&s.perch>=.75?.19*(1-s.sight):0;
- s.launch=LOAD+(1-s.perch)*.48+s.reframe+.157*s.poise+recenter+spot;s.perched=true;
+ if(!s.perch)s.inset=limbLength(s.tree,k);
+ s.homeward=null;
+ // Allow enough time to finish the approach before loading the hind feet.
+ const gather=woodLeft(s)/3.48;
+ s.launch=LOAD+(1-s.perch)*.48+s.reframe+.157*s.poise+recenter+spot+gather;s.perched=true;
  Object.assign(s,flightPlan(s.tree,k,target));
  s.aimBand=null;s.impact=0;s.ladder=-1;s.holdStill=true;s.plant=0;emit('hop')
 }
@@ -1528,6 +1552,7 @@ function changeSupport(s,tree,duration){
 function mount(s,t){
  s.coil=null;s.transfer=null;
  s.groom=0;s.crouch=0;s.duck=false;s.align=null;s.rapid=0;s.ladder=-1;s.intent=null;
+ s.inset=s.backing=0;s.homeward=null;
  s.tree=t;s.branch=t.branch;s.x=t.x;s.z=t.z;s.speed=0;s.vx=s.vz=0;s.turn=0;
  s.rise=s.traverse=s.creep=s.plant=0;s.perch=0;s.perched=false;s.landed=false;s.grip=s.gripTarget=s.azimuth=0
 }
@@ -1548,9 +1573,27 @@ function down(s,emit){
  s.dx=dir;s.dz=0;s.yaw=dir*Math.PI/2;s.spin=0;
  s.tree=null;s.branch=0;s.wait=s.transfer.duration;s.holdStill=false;s.impact=0;s.blend=.36;s.perched=false;s.perch=0;emit('ground')
 }
+// Ground speed along the actual wood, independent of how much a bend
+// stretches or compresses that path in the two-dimensional trail chart.
+function strideOnLimb(s,dt,speed){
+ const t=s.tree,previous=s.inset;
+ s.inset=clamp(previous-speed*dt*t.span/t.chord,0,limbLength(t,s.band));
+ const travel=(previous-s.inset)*t.chord/t.span;
+ s.walk+=Math.abs(travel);s.speed=Math.abs(travel)/dt;
+ // Turn into the final metre before transferring to the bark. The
+ // subsequent orbit can then begin without reversing the body in place.
+ const toRoot=(limbLength(t,s.band)-s.inset)*t.chord/t.span;
+ s.backing=clamp(s.backing+(speed<0?1:-1)*dt*3.1,0,Math.min(1,toRoot/1.12));
+ s.rise*=Math.exp(-dt*12);s.traverse*=Math.exp(-dt*12)
+}
+function toTrunk(s,k){
+ s.homeward=k;s.turn=0;s.ladder=-1;s.holdStill=false;s.groom=0;s.wait=0
+}
 function canopy(s,dt,i,emit){
  if(s.mode==='swing'){
    s.elapsed+=dt;s.perch=clamp(s.perch+dt*2.12,0,1);
+   if(s.elapsed>=s.launch-LOAD)s.inset=0;
+   strideOnLimb(s,dt,s.perch===1?3.48:0);
    if(s.elapsed>=s.launch+s.duration){
      const landing=farSide(s)?Math.PI:0;
      s.arrivalDrop=s.band-s.toBand;
@@ -1578,7 +1621,24 @@ function canopy(s,dt,i,emit){
  if(s.groom){
    if(x||z)lowerPaws(s);else s.groom=Math.max(0,s.groom-dt)
  }
- if(x||z){s.turn=0;s.ladder=-1}
+ if(x||z){s.turn=0;s.ladder=-1;s.homeward=null}
+ if(s.mode==='top'){
+   // An off-centre thumb still runs forward along the limb.
+   if(s.perched&&Math.abs(z)>.65*Math.abs(x))x=0;
+   const returning=s.homeward!=null||!!x||z<0;
+   const nearTrunk=s.inset>=limbLength(s.tree,s.band)-1e-6;
+   if(s.perched&&(!returning||!nearTrunk)){
+     s.perch=Math.min(1,s.perch+dt*1.85);
+     const speed=x||s.homeward!=null?-1:z;
+     strideOnLimb(s,dt,s.perch===1&&!s.impact?speed*(i.sprint?3.8:2.72):0);
+     return
+   }
+   if(s.homeward!=null){
+     const k=s.homeward;s.homeward=null;
+     s.mode='climb';s.perched=s.landed=false;s.turn=k<0||k<s.band?-1:1;s.ladder=k
+   }
+ }
+ s.backing=Math.max(0,s.backing-dt*1.04);
  z=z||s.turn;
  if(s.mode==='top'&&(z<0||z>0&&s.alt<HEIGHT)){s.mode='climb';s.perched=false}
  if(s.mode==='top')z=0;
@@ -1602,7 +1662,7 @@ function canopy(s,dt,i,emit){
  }
  if(s.ladder>=0&&s.turn&&(s.alt-branchHeight(s.tree,s.ladder))*s.turn>=-.00001){
    s.alt=branchHeight(s.tree,s.ladder);
-   s.band=s.ladder;s.ladder=-1;s.turn=0;s.mode='top';s.perched=true;
+   s.band=s.ladder;s.inset=limbLength(s.tree,s.band);s.ladder=-1;s.turn=0;s.mode='top';s.perched=true;
    s.speed=0;s.landed=false;s.impact=0;emit(s.band===2?'crown':'perch')
  }
  // Follow the bark at the pads. Higher on the tapering trunk the same
@@ -1610,7 +1670,7 @@ function canopy(s,dt,i,emit){
  const distance=Math.hypot(travel*(stemWidth((prev+s.alt)/2)+.028),s.alt-prev);
  s.walk+=distance;s.speed=distance/dt;
  if(s.mode==='climb'&&s.alt>=HEIGHT){
-   s.mode='top';s.band=2;s.turn=0;s.perched=!x&&Math.abs(Math.cos(s.azimuth))>.95;
+   s.mode='top';s.band=2;s.inset=limbLength(s.tree,2);s.turn=0;s.perched=!x&&Math.abs(Math.cos(s.azimuth))>.95;
    if(!x)s.speed=0;
    emit('crown')
  }else if(!s.alt)down(s,emit)
@@ -1620,6 +1680,7 @@ function canopy(s,dt,i,emit){
 export function seekLimb(s,k){
  if(!Number.isInteger(k)||k<0||k>=levels.length||s.transit)return;
  if(s.mode==='top'&&s.band!==k){
+   if(s.perched&&s.inset<limbLength(s.tree,s.band)-.001)return toTrunk(s,k);
    s.groom=0;s.mode='climb'
  }
  if(s.mode!=='climb')return;
@@ -1646,7 +1707,11 @@ export function action(s,key,emit,automatic=false){
  if(key==='drop'){startTransit(s,emit);return}
  if(key==='act'&&takeTool(s,reachableTool(s)))return;
  if(!automatic&&key!=='pace'){s.intent=null;s.holdStill=false}
- if(key==='next'){if((s.mode==='top'||s.mode==='climb')&&s.alt<HEIGHT)ascend(s);return}
+ if(key==='next'){
+   if(s.mode==='top'&&s.alt<HEIGHT)seekLimb(s,s.band+1);
+   else if(s.mode==='climb'&&s.alt<HEIGHT)ascend(s);
+   return
+ }
  if(key==='pace'){s.paceId=(s.paceId+1)%3;emit('tempo');return}
  if(key==='groom'||key==='drink'){
    if(canDrink(s))beginDrink(s,emit);
@@ -1662,7 +1727,7 @@ export function action(s,key,emit,automatic=false){
  if(key==='branch'){
    const k=rung(s);
    if(k>=0)jumpBranch(s,k,emit);
-   else if(s.mode==='top'&&s.alt<HEIGHT)ascend(s)
+   else if(s.mode==='top'&&s.alt<HEIGHT)seekLimb(s,s.band+1)
    return
  }
  if(inDen(s)){if(key==='jump')vaultDen(s,emit);else if(key==='act'&&!s.vault){s.duck=s.crawl=!s.crawl;emit('duck')}return}
@@ -1680,6 +1745,7 @@ export function action(s,key,emit,automatic=false){
  if(s.mode==='fork'){choose(s,key==='jump'?1:-1,emit);return}
  if(s.mode==='top'){
    if(key==='jump')jumpBranch(s,s.band,emit);
+   else if(s.perched)toTrunk(s,-1);
    else{s.mode='climb';s.perched=false;s.turn=-1;s.ladder=-1;s.wait=0}
    return
  }
@@ -1852,7 +1918,7 @@ function move(s,dt,i,emit){
    }
    // A reach sideways for the bank oak takes precedence over steering
    // onto the water crossing. Walking straight past its edge stays on foot.
-   const bark=here&&ax>.62&&Math.abs(az)<.41&&trees.some(t=>t.x>s.x&&Math.abs(t.z-s.z)<.81);
+   const bark=here&&s.pref!==1&&ax>.62&&Math.abs(az)<.41&&trees.some(t=>t.x>s.x&&Math.abs(t.z-s.z)<.81);
    if(here&&!bark&&Math.abs(ax)>.34)s.pref=Math.sign(ax);
    if(here&&!bark&&ax>.62&&Math.abs(az)<.4&&s.x>1.02){ax=.12;az=here}
    if(here&&!bark&&s.pref&&az*here>.23){
@@ -1938,6 +2004,7 @@ function move(s,dt,i,emit){
  }
  for(const t of trees){
    if(!onPath(s,t)||s.bound?.oak===t)continue;
+   if(s.pref===1&&az>.4&&t.z<WATER&&t.z>WATER-1)continue;
    const gap=dist(t,s);
    if(!s.duck&&!s.bound&&!s.regrip&&!s.intent&&gap<.74&&
      (Math.abs(ax)>.34||Math.abs(s.x-t.x)<.24)&&(t.x-s.x)*ax+(t.z-s.z)*az>gap*.65){
@@ -1998,7 +2065,7 @@ export function step(s,dt,i,emit){
  else s.depression*=1-blend;
  // After settling at 12 m lift the gaze into the crown. Do not lose the
  // previous angle on the frame a jump, aim or dismount is requested.
- const skyline=s.mode==='top'&&s.band===2&&s.perch>.78&&!s.impact&&!aiming&&!s.turn&&Math.abs(s.traverse)<.04;
+ const skyline=s.mode==='top'&&s.band===2&&s.speed<.05&&s.perch>.78&&!s.impact&&!aiming&&!s.turn&&Math.abs(s.traverse)<.04;
  const view=skyline?1:0;
  s.vista+=(view-s.vista)*(1-Math.exp(-dt*(view?2.45:5.7)));
  s.handoff=Math.max(0,(s.handoff||0)-dt);
@@ -2067,7 +2134,7 @@ export function step(s,dt,i,emit){
  s.drive=mix(s.drive,moving?1:0,1-Math.exp(-dt*19));
  // Secondary motion lives on the physics clock. A short change of pace
  // moves the shoulders first, with the pelvis and brush following later.
- const pace=s.mode==='walk'&&!s.bound?s.speed:s.mode==='climb'?s.speed*.7:0;
+ const pace=(s.mode==='walk'||s.mode==='top'||s.mode==='swing')&&!s.bound?s.speed:s.mode==='climb'?s.speed*.7:0;
  s.coast+=(pace-s.coast)*(1-Math.exp(-dt*6.2));
  const pull=clamp((pace-s.coast)*.36,-1,1);
  s.heaveRate+=((pull-s.heave)*225-20*s.heaveRate)*dt;
@@ -2080,13 +2147,13 @@ export function step(s,dt,i,emit){
  s.rest=clamp(s.rest+(active?-dt*7.9:dt*3.35),0,1);
  // At half stick use a short alternating gait. Hysteresis avoids frequent
  // changes when the thumb hovers on the boundary between walk and bound.
- const striding=s.mode==='walk'||s.mode==='den'||s.mode==='roof'||s.mode==='water';
+ const striding=s.mode==='top'||s.mode==='swing'||s.mode==='walk'||s.mode==='den'||s.mode==='roof'||s.mode==='water';
  const slow=striding&&!s.duck&&!s.h&&s.speed>.04&&s.speed<(s.creep>.5?1.73:1.39)&&Math.abs(s.spin)<2;
  s.creep=clamp(s.creep+(slow?1:-1)*dt*9.5,0,1);
  const sprint=striding&&s.speed>3.32&&!s.bound&&!s.duck;
  s.rapid=clamp(s.rapid+(sprint?1:-1)*dt*8,0,1);
  const terrain=s.mode==='walk'&&!s.bound?1-.081*s.braking-.032*Math.abs(s.bank||0)+.017*Math.sin(s.walk*1.53):1;
- const advance=dist/(high(s)||s.ascent?GRIP_STRIDE:strideLength(Math.max(s.crouch,s.creep),s.rapid)*terrain);
+ const advance=dist/(s.mode==='climb'||s.ascent?GRIP_STRIDE:strideLength(Math.max(s.crouch,s.creep),s.rapid)*terrain);
  s.gait=(s.gait+advance)%1;
  contacts(s,advance);
  const back=high(s)?false:s.mode==='water'?s.waterDir<0:s.pathDir!=null?s.pathDir<0:

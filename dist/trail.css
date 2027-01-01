@@ -326,7 +326,11 @@ main:not([data-state="title"]) #menuNest{display:none}
 #copy .pathButtons button{margin:0;flex:auto;padding:7px 10px;min-height:42px}
 #copy .task{color:#ffdc94;font-size:.95rem;margin:.75em 0;line-height:1.45}
 #copy .task small{display:block;color:#e3efdb;font-size:.9rem}
-#stage[data-state=map] #overview{max-height:23vh;object-fit:contain}
+#stage[data-state=map] #overview{max-height:34vh;object-fit:contain;border:0;border-radius:12px;box-shadow:0 6px 12px #160c0440;cursor:pointer}
+@media (prefers-reduced-motion:no-preference){
+ #stage[data-state=map] #overview{animation:unfold .33s ease-out;transform-origin:top}
+ @keyframes unfold{from{transform:perspective(680px) rotateX(-63deg);opacity:.2}to{transform:none;opacity:1}}
+}
 #stage[data-state=map] #copy{margin:9px 0}
 #stage[data-state=map] #copy .toRing{margin:8px 0 12px}
 #stage[data-state=way] #copy p:not(.task){font-size:.9375rem}

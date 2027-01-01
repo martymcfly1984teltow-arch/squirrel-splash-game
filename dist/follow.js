@@ -111,7 +111,7 @@ export function pose(s){
    const stem=trunkAt(a,max(.35,s.alt),root);
    const attach=add(stem,radial,radius);
    const perch=smooth(s.perch),k=s.band;
-   let branch=limb(a,k),direction=axis;
+   let branch=limb(a,k,s.inset),direction=axis;
    const elapsed=s.mode==='swing'?s.elapsed-s.launch:tr?tr.elapsed-tr.prep:0;
    if(s.mode==='swing'){
      const t=arcTime=clamp(elapsed/s.duration,0,1);
@@ -128,7 +128,7 @@ export function pose(s){
      arcTime=t;
      const takeoff=unit(mix(axis,flat(branch,land),smooth(1+elapsed/T.LOAD)));
      direction=unit(mix(takeoff,f,smooth(t)));
-     branch=mix(branch,land,t*(1+.68*t*(1-t)));branch[1]=land[1]+s.h;
+     branch=mix(branch,land,t*(1+.68*t*(1-t)));branch[1]=land[1]+s.h+(limb(a,k,s.inset)[1]-land[1]-tr.height)*(1-t);
      angle=clamp(s.vy*.09,-.61,.39);air=smooth(t*4.6)*smooth((1-t)*6.2);
      load=sin(PI*smooth(1+elapsed/T.LOAD))
    }
@@ -148,7 +148,7 @@ export function pose(s){
    const flex=clamp(T.reachFor(a,k)/1.18,.74,1.26);
    const bend=(spring-.046*load)*perch*flex;
    const release=elapsed>0?.034*sin(22*elapsed)*Math.exp(-6*elapsed):0;
-   twig=[...limb(a,k),bend+release];
+   twig=[...limb(a,k,s.inset),bend+release];
    branch[1]+=bend;
    origin=mix(attach,branch,perch);
    // Follow the bark around to the crotch instead of cutting through it.
@@ -168,7 +168,16 @@ export function pose(s){
    const heading=Math.atan2(dot(direction,tangential),-dot(direction,radial));
    const grip=s.coil?.grip??s.grip;
    const aim=s.coil?s.coil.heading+T.delta(heading,s.coil.heading):grip+T.delta(heading,grip);
-   z=rotate(tilt,tangential,lerp(grip,aim,perch))
+   z=rotate(tilt,tangential,lerp(grip,aim,perch));
+   if(s.backing&&!impact)z=rotate(z,cross(y,z),PI*smooth(s.backing));
+   // On a slope, roll the contact plane with the branch. Ease back to
+   // the level landing saddle and preserve the original flight pose.
+   if(perch===1&&s.inset>0&&!tr){
+     const incline=Math.atan2(base(b)[1]-root[1],a.chord)*smooth(s.inset/.38)*smooth((T.limbLength(a,k)-s.inset)/.51);
+     const rising=rotate(axis,U,incline);
+     z=add(z,sub(rising,axis),dot(z,axis));
+     y=rotate(U,axis,-incline)
+   }
  }
  const height=s.tree&&tr?min(s.alt,s.h):s.alt;
  const x=unit(cross(z,y)),scale=1+.22*smooth(height/3);
@@ -434,7 +443,7 @@ export function camera(s,aspect,previous=null,dt=0){
  // A small speed-dependent pullback keeps the next stretch of path visible.
  // Use the damped speed, independent of the vertical phase of a bound.
  const pace=s.gentle?0:smooth(lead)*(1-under)*(1-s.openingPose);
- let range=lerp(3.84+.52*lead+.19*pace,2.93,under)*factor*d;
+ let range=lerp(3.84+.52*lead+.31*pace,2.93,under)*factor*d;
  const behind=add(p,look,-range);
  let eye=add(behind,side,lerp(.47,.19,under)+s.sway*.22);
  const heading=cos(PI*reverse),slopeHere=slope(s.z)*heading;
@@ -462,6 +471,9 @@ export function camera(s,aspect,previous=null,dt=0){
  const free=s.mode==='walk'&&!s.bridge&&!s.transfer&&!s.transit&&!s.handoff&&!s.charging?
    manual*(1-under)*(1-overlook)*(1-terrace)*(1-s.openingPose)*heading*heading:0;
  const stride=free*pace;
+ // Drop into a lower chase view only on unobstructed, level ground.
+ const lowView=free*(1-smooth(abs(slopeHere)/.42))*(1-smooth(abs(s.x)/1.67));
+ eye[1]-=lowView*(.24+.07*pace);focus[1]-=.066*lowView;
  if(free){
    const reach=3.14+2.42*pace,z=s.z+heading*reach;
    const target=track(z,s.x*.44,s.side);
@@ -562,7 +574,7 @@ export function camera(s,aspect,previous=null,dt=0){
      // about the runner and return to the chase line before touchdown.
      const diagonal=smooth((leap.toX-leap.x)*heading/1.49);
      const sideRoom=s.side?.69:1;
-     const sweep=.439*sideRoom*free*(1-diagonal)*smooth(((leap.range||0)-1.46)/1.85)*sin(PI*leap.t)**2;
+     const sweep=.524*sideRoom*free*(1-diagonal)*smooth(((leap.range||0)-1.46)/1.85)*sin(PI*leap.t)**2;
      const arc=v=>{
        const offset=sub(v,p);offset[1]=0;
        return add(v,add(times(offset,cos(sweep)-1),cross(offset,U),-sin(sweep)))
@@ -619,7 +631,7 @@ export function camera(s,aspect,previous=null,dt=0){
    const elapsed=swing?s.elapsed-s.launch:drop?drop.elapsed-drop.prep:0;
    const move=swing||drop?smooth(1+elapsed/T.LOAD):0;
    const flight=max(0,body.arcTime),impact=recovery(s);
-   const follow=perched===1?body.z:axis;
+   const follow=perched===1&&(!s.backing||impact>0)?body.z:axis;
    const away=times(follow,-1);
    // Rotate about the trunk when moving up from a climbing hold. Interpolating
    // the two eye positions directly would carry the lens through the trunk.
@@ -640,7 +652,8 @@ export function camera(s,aspect,previous=null,dt=0){
    const tiltTo=drop=>drop<1?lerp(.56,.965,drop):lerp(.965,1.12,drop-1);
    if(s.sight>.001){
      const below=clamp(s.depression/s.sight,0,2);
-     pitch=lerp(pitch,tiltTo(below)+.116*min(1,below),s.sight)
+     const grade=clamp((a[1]-g[1])/t.chord,0,.4);
+     pitch=lerp(pitch,tiltTo(below)+(.116+.29*grade)*min(1,below),s.sight)
    }
    if(swing){
      const fall=s.band-s.toBand;
@@ -749,7 +762,7 @@ export function camera(s,aspect,previous=null,dt=0){
    fov=lerp(fov,54,w)
  }
  // Ease the lens to a stop on the landing surface, independently of
- // the much faster compression of the paws. No camera shake or roll.
+ // the much faster compression of the paws.
  const absorb=(s.touchForce||0)*sin(PI*smooth((s.touchTime??1)/.365))**2;
  eye[1]-=.061*absorb;focus[1]-=.024*absorb;
  // Orbit on the sphere centred at Sammy, preserving the original framing
@@ -857,6 +870,12 @@ export function camera(s,aspect,previous=null,dt=0){
      eye[1]=max(eye[1],floor+.61+.48*verge,(lip+.39+.21*verge-.32*hero[1])/.68)
    }
  }
+ // Avoid cutting through the player when the two tracking directions
+ // oppose each other at the foot of the tree.
+ if(s.tree||s.transfer||previous?.support>0){
+   const arm=sub(eye,focus),length=distance(eye,focus);
+   if(length<2.55)eye=add(focus,unit(arm),2.55)
+ }
  const shadow=[...p,1];
  if(!s.tree&&s.h>0)shadow[1]-=s.h;
  shadow[3]=1/(1+abs(s.h)*1.95);
@@ -866,7 +885,8 @@ export function camera(s,aspect,previous=null,dt=0){
    shadow[3]=1/(1+abs(shadow[1]-p[1])*1.9)
  }
  const {rain,fog,dusk,wind}=s.sky;
- return {vp:matrix(eye,focus,fov,aspect),pan,realign,reverse,followTurn,orbitEye,reaction,bounce,sky:[rain,fog,dusk,wind],support:s.transfer ? .51 : max(0,(previous?.support||0)-dt),onTree:!!s.tree,twig:body.twig,body,eye,hero,shadow,gate,grotto:den.id===1,focus,fov,time:s.time}
+ const roll=lowView*.021*s.bank*smooth(s.speed/2.5);
+ return {vp:matrix(eye,focus,fov,aspect,roll),roll,pan,realign,reverse,followTurn,orbitEye,reaction,bounce,sky:[rain,fog,dusk,wind],support:s.transfer ? .51 : max(0,(previous?.support||0)-dt),onTree:!!s.tree,twig:body.twig,body,eye,hero,shadow,gate,grotto:den.id===1,focus,fov,time:s.time}
 }
 export function project(frame,p,w,h){
  const a=frame.vp,[x,y,z]=p;
