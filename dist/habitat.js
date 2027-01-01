@@ -182,13 +182,14 @@ export function atmosphere(c,s,w,h){
      ellipse(c,((x+1)%1)*w,y*h,u*d*1.72,u*d*1.72,'#f9ffffc9')
    }
  }
- const light=max(night,s.region?.id===0?.81:0,tunnel?.89:0);
+ const dusk=s.region||tunnel?0:(1-exposure)*max(s.sky.dusk||0,night)*(1-.89*s.sky.rain);
+ const light=max(dusk,s.region?.id===0?.81:0,tunnel?.89:0);
  if(light>.025){
    for(let j=1;j<=27;j++){
-     const x=w*((3.87+j*.384+.076*sin(t+j)-.023*s.z)%1);
-     const y=h*(.12+(j*.486%1)*.68+.037*sin(j*3+t*.8));
-     const k=light*(.56+.43*sin(t*2.7+j*3));
-     halo(c,x,y,15*u,'rgba(214,255,41,'+.56*k+')');
+     const x=w*((8.87+j*.384+.076*sin(t+j)-.023*s.z)%1);
+     const y=h*(.23+(j*.486%1)*.54+.037*sin(j*3+t*.8));
+     const k=light*(.08+.91*(.5+.5*sin(t*(1.9+.43*cos(j))+j*3))**3);
+     halo(c,x,y,(9+11*k)*u,'rgba(214,255,89,'+.42*k+')');
      ellipse(c,x,y,1.7*u,1.8*u,'rgba(255,255,156,'+k+')')
    }
  }

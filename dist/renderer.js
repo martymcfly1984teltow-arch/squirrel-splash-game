@@ -2,7 +2,7 @@ import {growRegion,skyDome} from './groves.js';
 import {vertex,fragment,samplers} from './light.js';
 import {STRIDE,packStatic} from './static-mesh.js';
 import {forest,track,arch} from './forest.js';
-import {WATER,BANK,stops,spanX,OVER,dens,bench,homePoint,partCount,smooth} from './trail.js';
+import {WATER,BANK,stops,spanX,OVER,dens,bench,homePoint,partCount,smooth,trees} from './trail.js';
 import {Mesh} from './mesh.js';
 import {cupboard,hearth,portraitPerch} from './cabinet.js';
 import {visible} from './follow.js';
@@ -71,6 +71,11 @@ export function renderer(gl,images,terrain=null){
    gl.bindVertexArray(buf.vao);gl.drawElements(gl.TRIANGLES,buf.count,buf.type,0)
  }
  gl.uniform4fv(roomCrop,identity);
+ // Pond approach, then the pair growing on the two creek banks.
+ gl.uniform3fv(loc('bankOaks[0]'),new Float32Array([0,6,8,9].flatMap(id=>{
+   const o=trees.find(t=>t.id===id);
+   return track(o.z,o.x,o.side)
+ })));
  // Shafts enter at fixed points on each actual vault.
  gl.uniform3fv(loc('skylights[0]'),new Float32Array(dens.flatMap(d=>
    [.23,.58,.805].flatMap((t,i)=>arch(d,d.z+t*(d.end-d.z),i===1?-.43:.28,-.056)))));
@@ -117,10 +122,9 @@ export function renderer(gl,images,terrain=null){
    if(pet&&!frame.room&&!pet.region&&!pet.homeRun&&pet.z>WATER-14&&pet.z<BANK+14){
      gl.uniform4fv(shoal,sampleShoal(pet,fish));
      const {sip,z}=frame.body;
-     if(sip||faceAxis[3]){
-       const a=sip?.pitch||0;
-       faceAxis[0]=z[0]*Math.cos(a);faceAxis[1]=Math.sin(a);faceAxis[2]=z[2]*Math.cos(a);
-       faceAxis[3]=smooth(((sip?.lower||0)-.62)/.38);
+     if(pet.mode==='water'||faceAxis[3]){
+       faceAxis.set(frame.wetHead?.subarray(0,3)||z);
+       faceAxis[3]=pet.mode==='water'?.71+.29*smooth(((sip?.lower||0)-.62)/.38):0;
        gl.uniform4fv(reflectedHead,faceAxis)
      }
    }

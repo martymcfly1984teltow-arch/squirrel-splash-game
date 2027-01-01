@@ -1,5 +1,5 @@
 import * as T from './trail.js';
-import {BROOK_STEPS,brookRows} from './water.js';
+import {BROOK_STEPS,brookRows,lilyPads,frogPad} from './water.js';
 import {house,makeOakFrame} from './homestead.js';
 import {Mesh,MAT as M,add,sub,times,mix,unit,cross,distance,random,U,TAU,rgb} from './mesh.js';
 const {sin,cos,abs,min,max,PI}=Math;
@@ -74,7 +74,7 @@ function rock(m,p,h,r){
 const lanes=T.trees.filter(t=>!t.branch).map(t=>{
  const root=base(t),line=sub(base(T.partner(t)),root);return {root,line}
 });
-function leaves(m,p,h,r){
+function leaves(m,p,h,r,birch=false){
  // Keep the playable columns open even when a tall tree on another
  // section of the figure eight would otherwise grow across them.
  if(h>1.3){
@@ -101,7 +101,8 @@ function leaves(m,p,h,r){
    const angle=a+j*2.39996+.41*lean,side=[cos(angle),0,sin(angle)];
    const o=add(add(p,U,h*(-.36+.142*j-.09*abs(lean))),side,h*(j-1)*.218);
    const tint=mix(rgb([0x748970,0xb2b775,0xf4e7ac][j]),shade,.36);
-   const fan=.92+.19*cos(a*3+lean);
+   const fan=(.92+.19*cos(a*3+lean))*(birch?.79:1);
+   if(birch){tint[0]*=1.07;tint[1]*=1.16;tint[2]*=.84}
    m.card(o,h*(1.16-.11*j+.29*lean)*fan,h*(.72+.29*lean)/fan,angle,[630,674,621,484],M.leaves,
      tint,h*(lean*.89+.35));
    // Break up the top outline with a small offset fan, never a new
@@ -144,7 +145,11 @@ function blossom(m,q,height,r,water=false){
      m.tube([root,tip],[.008,.004],0x758542,0,3);
      for(const side of [-1,1])blade(m,mix(root,tip,.31),times(axis,side),.093,.027,.54,0x829e43)
    }
-   m.ell(tip,[.023,.024,.023],0xffb019,0,4);
+   // The receptacle is hidden below the petals. One open fan replaces
+   // a sphere, leaving the vertex budget for near-field path detail.
+   const center=m.vertex(add(tip,U,.024),U,0xffc333);
+   for(const [x,z] of pebble)m.vertex(add(tip,[x,0,z],.024),unit([x,.32,z]),0xe68c11);
+   for(let i=0;i<5;i++)m.tri(center,center+1+(i+1)%5,center+1+i);
    for(let i=0;i<(water?15:5);i++){
      const a=i*2.39996+.17*j;
      const len=water?.154-i*.005:.057+r()*.024;
@@ -243,10 +248,30 @@ function rim(m,d,z,dir){
 }
 function pondPlants(m){
  const r=random(32842);
+ // One anchor per clump keeps petals, pollen and pads together in a wave.
+ const anchor=(start,p,reed=false)=>{
+   for(let j=start*12;j<m.n*12;j+=12){
+     m.v[j+9]=p[0];m.v[j+10]=p[2];m.v[j+11]=reed?M.sedge:M.lily;
+     if(reed){m.v[j+9]=.5;m.v[j+10]=T.clamp(m.v[j+1]-p[1],0,1)}
+   }
+ };
+ for(const pad of [...lilyPads,frogPad]){
+   const {x,z}=pad;
+   const p=track(z,x,0,-.145),start=m.n;
+   const k=m.vertex(p,U,0x487632);
+   for(let j=0;j<=22;j++){
+     const a=j*.267;
+     const u=m.vertex(add(p,[.217*cos(a),.011+.006*sin(4*a),.201*sin(a)]),U,
+       j%2?0x71a047:0x5c8e46);
+     if(j)m.tri(k,u-1,u)
+   }
+   if(pad!==frogPad)blossom(m,add(p,across(z),-.19),.059,random(342+Math.round(z*61)),true);
+   anchor(start,p)
+ }
  for(let j=0;j<42;j++){
    const z=T.WATER+.47+(T.CHANNEL-1.09)*r(),x=1.67+7.13*r();
-   if(abs(x-T.spanX(z))<1.17)continue;
-   const p=track(z,x,0,-.157);
+   if(abs(x-T.spanX(z))<1.17||lilyPads.some(o=>Math.hypot(z-o.z,x-o.x)<.54))continue;
+   const p=track(z,x,0,-.149),start=m.n;
    for(let i=0;i<3;i++){
      const a=TAU*(i/3+r()*.096),o=add(p,[cos(a),0,sin(a)],.18);
      const size=.119+.09*r(),c=rgb(i%2?0x628d4a:0x406d39);
@@ -257,19 +282,90 @@ function pondPlants(m){
        if(v)m.tri(k,t-1,t)
      }
    }
-   if(j%2===0)blossom(m,p,.036,r,true)
+   if(j%2===0)blossom(m,p,.036,r,true);
+   anchor(start,p)
  }
  for(let i=0;i<42;i++){
    const z=T.WATER+.36+(T.CHANNEL-.59)*r(),x=i%2?8.23+r()*.48:1.55+.28*r();
    if(abs(x-T.spanX(z))<.96)continue;
-   const p=track(z,x,0,-.24);
+   const p=track(z,x,0,-.24),start=m.n;
    for(let j=0;j<8;j++){
      const a=TAU*r();
      blade(m,p,[cos(a),0,sin(a)],.16+.1*r(),.016,1.81+1.16*r(),j%2?0x849b37:0x738a37)
    }
    const head=add(p,[.05,.59+.41*r(),0]);
    m.tube([p,head],[.016,.009],0x7d9445,0,4);
-   m.tube([head,add(head,U,.18)],[.034,.029],0x804324,0,7)
+   m.tube([head,add(head,U,.18)],[.034,.029],0x804324,0,7);
+   anchor(start,p,true)
+ }
+}
+// Follow the local grade at each point, including on the two inner
+// shoulders by the creek. Keep the centre of the trail walkable.
+function floorDetail(m,z0){
+ const r=random(26341+Math.round(z0*421));
+ const dry=(z,sign)=>z>1.3&&z<T.LENGTH-4.3&&abs(z-T.OVER)>T.HALF_DECK+.63&&
+   !(sign>0&&z>T.WATER-.7&&z<T.MERGE+.6)&&!T.LINKS.some(k=>abs(z-k)<1.12);
+ const hues=[0x724524,0xac6f39,0xd39857,0x9a592a,0x7d622a,0xbc8e58];
+ for(const sign of [-1,1]){
+   for(let j=0;j<5;j++){
+     const z=z0+1.5*(j+r());
+     if(!dry(z,sign))continue;
+     const dir=sign*(T.split(z)>3.96&&j%2?-1:1);
+     const shoulder=.38+1.08*r()+.36*T.flare(z);
+     for(let i=0;i<6;i++){
+       const a=TAU*r(),length=.067+.134*r(),width=length*(.34+.31*r());
+       const lane=dir*(shoulder+.5*(r()-.5)),at=z+.74*(r()-.5);
+       const p=track(at,lane,sign,.008+r()*.004);
+       if(byHome(p)||clearings.some(q=>distance(q,p)<.32))continue;
+       const color=rgb(hues[Math.floor(r()*hues.length)]),curl=(r()-.5)*.81;
+       const d=along(at),b=across(at),ca=cos(a),sa=sin(a);
+       const n=unit(add(U,d,(T.elevation(at-.1)-T.elevation(at+.1))*5));
+       // A raised, folded blade. The fragment shader cuts the lobes
+       // and draws the ribs. Wind cannot move these fallen leaves.
+       m.grid(1,2,(u,v)=>{
+         const x=(2*u-1)*length,y=(2*v-1)*width;
+         const dx=x*ca-y*sa,dz=x*sa+y*ca;
+         const q=add(add(p,b,dx),d,dz);
+         q[1]+=T.elevation(at+dz)-T.elevation(at)+abs(y)*(.24+curl*(v-.5));
+         m.vertex(q,unit(add(n,b,.21*(1-2*v))),color,u,v,M.oakLeaf)
+       })
+     }
+   }
+   for(let j=0;j<2;j++){
+     const z=z0+3.75*(j+.21+.58*r());
+     if(!dry(z,sign)||T.flare(z)>.72||T.dens.some(o=>z>o.z-.6&&z<o.end+.6))continue;
+     const dir=sign*(T.split(z)>4&&j?-1:1);
+     const len=1.48+1.36*r(),angle=(r()-.5)*1.44,phase=r()*TAU;
+     const at=(t,fork=0)=>{
+       const u=z+t*angle+.13*sin(phase+9*t)+fork;
+       return track(u,dir*(2.18-t*len+.068*sin(t*16+phase)),sign,
+         -.002+.016*sin(11*t+phase)+.093*(1-T.smooth(t*4))-.054*T.smooth((t-.85)/.15))
+     };
+     if(byHome(at(0),.9)||clearings.some(q=>distance(q,at(.43))<.64))continue;
+     const spine=Array.from({length:8},(_,k)=>at(k/7));
+     m.tube(spine,[.157,.112,.094,.084,.057,.049,.034,.009],0xd0b8a5,M.root,6,.49);
+     const fork=angle>0?-.63:.63;
+     m.tube([spine[2],at(.35,fork*.32),at(.57,fork*.71),at(.64,fork)],
+       [.05,.043,.025,.006],0xb79c82,M.root,4,.34);
+     rock(m,track(z+.36,dir*(.55+.87*r()),sign,-.023),.052+.036*r(),r)
+   }
+   // A windfall lies parallel to the bank with a broken branch and
+   // a visible cut end. Keep it off crossroads and away from finds.
+   const z=z0+3.7;
+   if((Math.floor(z0/7.5)%2?1:-1)!==sign||!dry(z-1.6,sign)||!dry(z+1.6,sign)||
+     T.dens.some(o=>z>o.z-2.1&&z<o.end+2.1)||T.flare(z)>.48)continue;
+   const dir=sign*(z>T.SOURCE&&z<T.SINK?-1:1);
+   const trunk=[-1.68,-.96,-.41,.4,1.52].map((t,k)=>track(z+t,dir*(1.9+.16*t+.08*sin(k*2)),sign,.165+.047*k));
+   if(trunk.some(p=>byHome(p,1)||clearings.some(q=>distance(p,q)<.61)))continue;
+   m.tube(trunk,[.196,.248,.251,.18,.166],0x927c63,M.root,9);
+   for(const i of [0,4]){
+     const end=trunk[i],f=unit(sub(end,trunk[i?3:1])),a=unit(cross(U,f)),b=cross(f,a);
+     const w=i?.162:.19;
+     m.ell(end,[w,w,.018],0xb49164,M.endGrain,6,a,b,f)
+   }
+   const q=add(add(trunk[2],U,.52),across(z),dir*.36);
+   m.tube([trunk[2],add(mix(q,trunk[2],.54),U,.064),q],[.09,.071,.028],0xae906b,M.root,5);
+   fern(m,add(trunk[1],U,-.064),.48,r)
  }
 }
 function roads(m,z0,z1,r){
@@ -397,9 +493,12 @@ function wildTree(m,p,w,h,r){
  const head=add(q,[crown()-.5,.99-.46*broad,crown()-.5],2.42);
  const drift=[crown()-.5,0,crown()-.5];
  const trunk=v=>add(add(mix(p,q,v),drift,sin(v*PI*2.4)*sin(v*PI)*(1.43-.45*broad)),[.47,.0,.21],exposure*v*v);
+ const birch=w<.49&&sin(1.37*p[0]+p[2])>.16;
  const wood=[0xb7b895,0xb5ab94,0x959c89,0xcfbf9d][Math.floor(crown()*4)];
+ const trunkMat=birch?M.birch:M.bark;
+ const sprayLeaves=(o,size,rng)=>leaves(m,o,size,rng,birch);
  m.tube([add(p,U,-5),p,add(p,U,1),trunk(.18),trunk(.32),trunk(.46),trunk(.6),trunk(.79),q,head],
-   [w*1.3,w*1.51,w*1.07,w*.93,w*.84,w*.78,w*.73,w*.54,w*.32,.019],wood,M.bark,10);
+   [w*1.3,w*1.51,w*1.07,w*.93,w*.84,w*.78,w*.73,w*.54,w*.32,.019],wood,trunkMat,birch?7:9);
  // Buttresses on older trees sink into the slope on the downhill side.
  if(broad>.29)for(let k=0;k<4;k++){
    const a=1.571*k+exposure,d=[cos(a),0,sin(a)];
@@ -407,23 +506,23 @@ function wildTree(m,p,w,h,r){
    const end=add(add(add(p,d,(2.27+.36*sin(k))*w),U,-.16),cross(U,d),exposure*.24);
    m.tube([add(p,U,.89),q,end],[w*.48,w*.32,.017],wood,M.bark,5)
  }
- leaves(m,head,3.14+.92*broad+crown()*1.27,crown);
+ sprayLeaves(head,3.14+.92*broad+crown()*1.27,crown);
  const leader=add(q,[crown()-.5,.29-.16*broad,crown()-.5],2.9+1.53*broad);
  m.tube([trunk(.79),add(mix(q,leader,.37),U,-.21),leader],
-   [w*.43,w*.189,.013],0xb0a588,M.bark,7);
- leaves(m,leader,2.52,crown);
+   [w*.43,w*.189,.013],0xb0a588,trunkMat,6);
+ sprayLeaves(leader,2.52,crown);
  for(let j=0;j<3;j++){
    const a=j*2.31+r()+exposure,dir=[cos(a),.93-.54*broad+.78*r(),sin(a)];
-   const o=trunk(.312+.146*j+.047*sin(3.2*p[0]+j*4.1)),b=add(o,dir,(1.31+r()*2.27)*(.79+.4*broad));
+   const o=trunk(.312+.146*j+.047*sin(3.2*p[0]+j*4.1)),b=add(o,dir,(1.31+r()*2.27)*(birch?.63:.79+.4*broad));
    const fork=add(add(mix(o,b,.54),U,-.18-.48*crown()),cross(dir,U),crown()*.74-.37);
-   m.tube([o,add(mix(o,fork,.47),U,-.13),fork,b],[w*.54,w*.42,w*.32,.034],0xa7ab98,M.bark,6);
+   m.tube([o,add(mix(o,fork,.47),U,-.13),fork,b],[w*.54,w*.42,w*.32,.034],0xa7ab98,trunkMat,5);
    const second=add(add(mix(fork,b,.72),cross(dir,U),.81+.47*broad),U,.21+.38*exposure);
    m.tube([fork,add(mix(fork,second,.61),U,-.3),second],[w*.27,w*.15,.009],0xc0b29c,M.bark,5);
-   leaves(m,second,1.88,crown);
-   leaves(m,b,2.52+r()*2.86,r);
+   sprayLeaves(second,1.88,crown);
+   sprayLeaves(b,2.52+r()*2.86,r);
    const elbow=add(add(fork,cross(dir,U),-.68-crown()),U,.49+crown());
    m.tube([fork,add(mix(fork,elbow,.65),dir,.23),elbow],[w*.215,w*.098,.011],wood,M.bark,4);
-   leaves(m,elbow,1.26+crown(),crown);
+   sprayLeaves(elbow,1.26+crown(),crown);
    if(j===0&&broad>.36)spray(m,elbow,unit(add(dir,U,-.39)),.73,random(631+Math.floor(h*107)))
  }
  if(m!==spare)(m.crowns??=[]).push({first,end:m.n,root:p[1]+1,height:h+1})
@@ -598,7 +697,7 @@ function oak(m,t,r,accept){
    const length=.91+.69*r(),hook=form()-.5;
    const o=add(add(p,d,.48),U,.44),join=add(add(p,d,.66),U,.156),end=add(add(p,d,length),U,-.052);
    m.tube([add(p,U,.72+.45*form()),o,join,add(mix(join,end,.51),side,.23*hook),end],
-     [.204,.164+.071*form(),.14,.079,.011],0xd5b996,M.bark,7);
+     [.204,.164+.071*form(),.14,.079,.011],0xd5b996,M.root,7);
    if(j%2)m.tube([join,add(mix(join,end,.38),side,.19),add(end,side,.42)],[.09,.067,.009],0xc2b291,M.bark,5)
  }
  // Moss clings to one damp face and thins towards the crown. The
@@ -959,9 +1058,48 @@ function rivulet(m){
  m.grid(6,BROOK_STEPS,(u,v,i,j)=>{
    const {center,normal,side,width,travel,foam,speed}=rows[j];
    const p=add(center,side,(u*2-1)*(width+.31));
+   // Let each lip spill first at a different point. Keep the centre
+   // and the shore fixed, including the samples used by floating leaves.
+   const spray=T.smooth((speed-1.08)/1.23);
+   p[1]+=.096*spray*sin(u*TAU)*(sin(3.9*v*length)+.32*sin(u*17));
    // Keep all three channels inside the high-precision half-float range.
    m.vertex(p,normal,[travel/16,foam,speed/2],u,v*length,M.rill)
  });
+ // Tilted, broken shelves interrupt the straight edges of the falls.
+ // The smaller overhangs face into the flow, leaving a clear channel.
+ const ledge=random(18611);
+ let drop=0;
+ for(let i=1;i<rows.length;i++){
+   const row=rows[i];
+   if(row.speed<2||rows[i-1].speed>=2)continue;
+   const side=++drop%2?1:-1;
+   const f=along(row.z),b=row.side;
+   const w=.34+.29*ledge(),h=.24+.21*ledge(),d=.33+.24*ledge();
+   const p=add(add(row.center,b,side*(row.width+.09-.15*ledge())),U,-.16);
+   const points=Array.from({length:8},(_,j)=>{
+     const a=j*TAU/8+.17*ledge();
+     return [(1-.21*ledge())*cos(a),(1-.18*ledge())*sin(a),.89+.18*ledge()]
+   });
+   for(const cap of [false,true]){
+     if(cap&&drop%3===0)continue;
+     const ink=cap?0x526928:drop%2?0x64645b:0x454738;
+     const rings=cap?[[.68,.64,.31],[.59,.96,.52],[.081,1.08,1]]:
+       [[.73,-1,-.28],[1,.09,.04],[.82,.64,.52],[.19,.94,1]];
+     const material=cap?M.moss:M.stone;
+     m.grid(8,rings.length-1,(u,v,j,k)=>{
+       const [x,z,r]=points[j%8],[span,lift,up]=rings[k];
+       const q=add(add(p,b,x*span*w),f,z*span*d);
+       q[1]+=h*(lift*r-.31*z*span+.13*side*x*span);
+       const n=unit(add(add([0,up,0],b,x*(1-up)),f,z*(1-up)+.23));
+       m.vertex(q,n,ink,u,v,material)
+     });
+     const tip=m.vertex(add(p,U,h*(cap?1.11:.96)),U,ink,.5,1,material);
+     for(let j=tip-9;j<tip-1;j++)m.tri(j,j+1,tip)
+   }
+   const bank=add(add(p,U,h*.54),b,side*w*.67);
+   if(drop%2===0)fern(m,bank,.31+drop*.034,random(7501+drop));
+   tuft(m,bank,.23,random(9553+drop))
+ }
  // Asymmetric moss caps and a few exposed stones break up the surface.
  for(let i=0;i<34;i++){
    const z=T.SOURCE+(i+.35)*length/34;
@@ -983,8 +1121,17 @@ function rivulet(m){
      }
    }
    if(i%3===0){
-     const p=track(z,x+width*(r()-.5),0,y-T.elevation(z)-.053);
-     m.ell(p,[.173,.132,.178],0x9d9378,M.stone,6)
+     const rift=r()-.5;
+     if(z>T.station(59)){
+       // A wet outcrop on a fall is rooted in the bank. Only pool
+       // stones should stand alone in the middle of the water.
+       const sign=i%2?1:-1;
+       const p=track(z,x+sign*(width*.77+.15*rift),0,y-T.elevation(z)-.11);
+       m.ell(p,[.46,.242,.319],0x615e52,M.stone,7,across(z),U,along(z))
+     }else{
+       const p=track(z,x+width*rift,0,y-T.elevation(z)-.053);
+       m.ell(p,[.173,.132,.178],0x9d9378,M.stone,6)
+     }
    }
  }
 }
@@ -1218,7 +1365,7 @@ export function forest(upload){
  for(let i=0;i*7.5<T.LENGTH;i++){
    const z=i*7.5;
    section(z+3.75,11,m=>{
-     roads(m,z,z+7.5,r);borders(m,z);verge(m,z);flowers(m,z);
+     roads(m,z,z+7.5,r);borders(m,z);verge(m,z);flowers(m,z);floorDetail(m,z);
      for(const t of T.trees)if(t.z>=z&&t.z<z+7.5)oak(m,t,r,accept)
    })
  }

@@ -127,7 +127,38 @@ export function field(){
   aimBand:null,sight:0,depression:0,traces:[],splashes:[],rings:[],trailStep:0,scent:null,scentSide:0,sniffing:0,listen:0,
   idleGroom:0,callAt:3.72,damp:0,wetPaws:0,tailBits:0,shakeAt:-10,shakeDue:false,leaves:[]}
 }
+// A brief, non-blocking glance at a new cabinet item. The eyes lead
+// the head, then the lens follows. A missed item does not keep zooming
+// in and out while the player stands beside it.
+function noticeFind(s,onPath){
+ const free=s.mode==='walk'&&!s.gentle&&!s.photo&&!s.homeRun&&!s.region&&!s.bridge&&
+   !s.openingPose&&!s.bound&&!s.charging&&!s.h&&!s.groom&&!s.transit&&!s.duck;
+ if(!free){s.notice=null;return}
+ if(s.notice){
+   const o=s.notice.item;
+   if(owns(s,o)||!onPath(s,o)||Math.hypot(s.x-o.x,s.z-o.z)>4.4)s.notice=null
+ }
+ if(!s.notice){
+   const dir=s.reverse>.5?-1:1;
+   for(const o of curios){
+     const dz=(o.z-s.z)*dir;
+     if(dz<.16||dz>3.32||!onPath(s,o)||owns(s,o)||Math.hypot(s.x-o.x,dz)>3.52)continue;
+     s.notice={item:o,at:s.time,bearing:0};break
+   }
+ }
+ const look=s.notice;
+ if(!look)return;
+ const t=s.time-look.at,dx=look.item.x-s.x,dz=look.item.z-s.z;
+ const ahead=dz*Math.cos(s.yaw)+dx*Math.sin(s.yaw);
+ const side=dx*Math.cos(s.yaw)-dz*Math.sin(s.yaw);
+ const gate=ease((ahead+.24)/.76)*ease((1.68-t)/.56);
+ look.bearing=limit(Math.atan2(side,Math.max(.43,ahead)),-.84,.84);
+ look.eyes=gate*ease(t/.094);
+ look.head=gate*ease((t-.05)/.21);
+ look.lens=gate*ease((t-.14)/.37)*ease((1.56-t)/.65)
+}
 export function trailLife(s,dt,emit,finds,tool,onPath){
+ noticeFind(s,onPath);
  const o=s.orbit;
  if(s.aimBand!=null||s.groom||s.intent||s.flight||s.vault||s.bound||s.charging||s.transit||s.mode==='swing'||s.mode==='digging'||s.mode==='fork')turnBack(s);
  o.hold=Math.max(0,o.hold-dt*(s.speed>.2?3:1));

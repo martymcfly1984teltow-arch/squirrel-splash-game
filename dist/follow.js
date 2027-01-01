@@ -557,16 +557,17 @@ export function camera(s,aspect,previous=null,dt=0){
      const landing=track(goal,T.spanX(goal),0,T.bridgeY(goal-T.WATER)+.42);
      focus=mix(focus,landing,.13*ease)
      focus=add(focus,side,-.52*ease)
-   }else if(free&&!leap.oak&&!leap.opening&&!s.side){
+   }else if(free&&!leap.oak&&!leap.opening){
      // A shallow arc reveals the extended paws on a long leap. Rotate
      // about the runner and return to the chase line before touchdown.
      const diagonal=smooth((leap.toX-leap.x)*heading/1.49);
-     const sweep=.294*free*(1-diagonal)*smooth(((leap.range||0)-1.46)/1.85)*sin(PI*leap.t)**2;
+     const sideRoom=s.side?.69:1;
+     const sweep=.439*sideRoom*free*(1-diagonal)*smooth(((leap.range||0)-1.46)/1.85)*sin(PI*leap.t)**2;
      const arc=v=>{
        const offset=sub(v,p);offset[1]=0;
        return add(v,add(times(offset,cos(sweep)-1),cross(offset,U),-sin(sweep)))
      };
-     eye=arc(eye);focus=add(arc(focus),side,-1.62*sweep-.081*ease)
+     eye=arc(eye);focus=add(arc(focus),side,-1.21*sweep-.081*ease)
    }
  }
  if(vistaDeck){
@@ -671,7 +672,7 @@ export function camera(s,aspect,previous=null,dt=0){
    // Pull back during the crouch and ease in over the second half.
    // Avoid coupling the camera to the very fast wrist extension.
    const room=swing?smooth((elapsed+.23)/(.23+.15*s.duration))*smooth((1-flight)/.39):0;
-   const range=(4.02+.094*tier-.126*move*(1-landing)+.24*arc+.21*sweep+.78*room+.39*vista*(1-move))*clamp(.46/aspect,.96,1.22)*lerp(1,d,.56);
+   const range=(4.02+.094*tier-.126*move*(1-landing)+.24*arc+.21*sweep+.78*room+(.39+.38*manual)*vista*(1-move))*clamp(.46/aspect,.96,1.22)*lerp(1,d,.56);
    const lensUp=rotate(U,radial,-pitch);
    // Shift just enough to separate the lowest perch from Sammy's
    // silhouette. Centre the lens again before his paws leave the wood.
@@ -723,8 +724,19 @@ export function camera(s,aspect,previous=null,dt=0){
      eye=add(add(p,rotate(radial,lateral,yaw),radius),U,lerp(v[1],1.42,reaction));
      focus=mix(focus,add(add(p,U,.694),follow,-.139),reaction)
    }
-   fov=59+1.65*arc+1.26*sweep+(s.gentle?0:1.55*vista*(1-move)*(1-reaction));
+   fov=59+1.65*arc+1.26*sweep+3.75*manual*vista*(1-move)*(1-reaction);
    tether=perched
+ }
+ // Glance into the path, retaining both Sammy and the find in portrait.
+ // Releasing this weight restores the normal heading without touching
+ // the user's orbit or changing the direction of their next input.
+ if(free&&s.notice?.lens&&!s.bound&&!s.lensZoom){
+   const {item,lens}=s.notice;
+   const w=free*lens;
+   const prize=track(item.z,item.x,item.side,.24);
+   focus=mix(focus,prize,.246*w);
+   eye=mix(eye,hero,.097*w);
+   fov-=3.9*w
  }
  // At the edge of a stone look across the water, leaving the muzzle
  // and its reflection together in frame. A manual orbit has priority.
@@ -733,7 +745,7 @@ export function camera(s,aspect,previous=null,dt=0){
    const a=sub(eye,p),azimuth=Math.atan2(dot(a,side),-dot(a,look));
    const orbit=rotate(look,side,PI-lerp(azimuth,-1.082*body.sip.dir,w));
    eye=add(add(p,orbit,lerp(Math.hypot(a[0],a[2]),max(3.41,1.96/aspect),w)),U,lerp(a[1],1.51,w));
-   focus=mix(focus,add(add(p,U,.178),body.z,-.047),w);
+   focus=mix(focus,add(add(p,U,.178+.229*(1-body.sip.lower)),body.z,-.047),w);
    fov=lerp(fov,54,w)
  }
  // Ease the lens to a stop on the landing surface, independently of
@@ -831,6 +843,18 @@ export function camera(s,aspect,previous=null,dt=0){
    if(excess>0){
      const correction=half*excess*excess/(excess+.14);
      focus=add(focus,right,Math.sign(dx)*distance(eye,focus)*correction*crossing)
+   }
+ }
+ // The extra pullback for a long jump can put the lens inside an
+ // uphill bank. Use the actual eye after orbit and damping. Sample
+ // the grade under the sightline as well as right below the camera.
+ if(!s.tree&&s.mode==='walk'&&!s.bridge&&!s.transit&&!s.handoff){
+   const offset=sub(eye,p),run=dot(offset,f);
+   if(abs(run)>1.5){
+     const verge=smooth((abs(dot(offset,right)+s.x)-1.77)/1.07);
+     const floor=T.elevation(s.z+run);
+     const lip=T.elevation(s.z+.68*run);
+     eye[1]=max(eye[1],floor+.61+.48*verge,(lip+.39+.21*verge-.32*hero[1])/.68)
    }
  }
  const shadow=[...p,1];

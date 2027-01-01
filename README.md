@@ -1,10 +1,10 @@
-# Sammy Waldlauf V25
+# Sammy Waldlauf V26
 
 Eigenständiges Waldabenteuer im Hochformat, Stand 1. Januar 2027. Spielbar sind **Level 0 · Wilde Pfade**, der Kobel, die Eichenrunde und der Aufstieg zur Aussicht. Alle künftigen Waldlauf-Fassungen gehören in den Zweig `sammy-waldlauf`.
 
 ## Spielen
 
-Öffne [Sammy Waldlauf](https://sammy-waldlauf.enthusiastichelix.chatgpt.site/) und wähle **In den Wald**. Auf dem Handy kannst du die Seite über das Teilen- oder das Browsermenü zum Home-Bildschirm hinzufügen. Das neue Symbol zeigt Sammy und die rote Aufschrift **V25**. Ein bereits gespeichertes Symbol für das frühere Gesamtspiel behält seine eigene Adresse.
+Öffne [Sammy Waldlauf](https://sammy-waldlauf.enthusiastichelix.chatgpt.site/) und wähle **In den Wald**. Auf dem Handy kannst du die Seite über das Teilen- oder das Browsermenü zum Home-Bildschirm hinzufügen. Das neue Symbol zeigt Sammy und die rote Aufschrift **V26**. Ein bereits gespeichertes Symbol für das frühere Gesamtspiel behält seine eigene Adresse.
 
 Finde die zehn verschiedenen Waldschätze und kehre zur alten Eiche zurück. Unterwegs kannst du auch die fünf Teile für Sammys Werkbank suchen. Mit **Weitergehen** bleiben alle Funde und der Baufortschritt erhalten. Bei einem bestätigten Neustart liegen Schätze, Werkzeuge, Werkbankteile und die Eicheln aus der Tasche wieder im Wald. Der eingelagerte Vorrat bleibt erhalten.
 
@@ -47,6 +47,16 @@ Der Browser speichert den Weg, die Sammlung und den Abschluss auf diesem Gerät.
 - Wähle **Pause → Spielstand → Sicherung speichern**, um den aktuellen Waldlauf als kleine JSON-Datei zu sichern. Die Sicherung enthält nur Spielwerte.
 - Öffne auf dem Zielgerät **Pause → Spielstand → Datei auswählen**. Vergleiche Tag und Anzahl der Schätze. Erst **Spielstand ersetzen** übernimmt die Daten. Eine laufende Sprung- oder Grabbewegung startet beim letzten sicheren Stand.
 - Sichere bei Bedarf zuerst den Stand des Zielgeräts. Die Daten bleiben lokal. Ton- und Anzeigeeinstellungen gehören zum jeweiligen Gerät.
+
+## Neu in V26
+
+- **Waldweg** – Zwischen Farnweg und Pilzpfad führt der Weg am Bach entlang. Achte auf die abgetretene Erde in der Mitte, auf gefaltete Eichenblätter, Kies und verzweigte Wurzeln. Moosige Stämme liegen seitlich vom Weg. Die neuen Details lassen alle bisherigen Laufwege frei.
+- **Sammy** – In der Nahansicht siehst du die feinen Haarspitzen, den buschigeren Schwanz und kleine Krallen. Im Stand heben sich Brust und Bauch leicht versetzt. Beim Anlaufen und Landen federt Sammy weicher ab. Bei einem neuen Waldschatz wandern zuerst die Augen zum Fund, dann folgt der Kopf.
+- **Wasser** – Im Bach und im Teich bricht sich das Licht auf den Kieseln. Die Spiegelung im Teich folgt Sammys Kopf. Die Wasserpflanzen schaukeln, und Libellen landen auf Seerosenblättern. Halte auf einem der drei Moossteine an und tippe Sammy an. Nach dem dritten Schluck schüttelt er die Tropfen von der Nase. Bewegung beendet die Trinkpause.
+- **Licht und Waldleben** – Zwischen Eichen und hellen Birken wechseln schattige Abschnitte mit Lichtungen. Gras weicht vor den Pfoten zurück. Im Sonnenlicht schweben Pollen. In der Dämmerung leuchten Glühwürmchen.
+- **Kamera** – Bei einem weiten Sprung schwenkt die Kamera leicht zur Seite, bei einem neuen Fund kommt sie kurz näher. Danach folgt sie Sammy wieder von hinten. Zweige und Farne geben den Blick frei. Oben auf der Klettereiche öffnet sich die Aussicht über die Baumkronen. Mit einer Wischbewegung übernimmst du den Blickwinkel.
+
+Die volle Fellbewegung, Lichtbrechung und Kamerafahrt sind in der 3D-Ansicht mit WebGL 2 sichtbar. Ohne WebGL 2 zeichnet die vereinfachte Ansicht unter anderem Wurzeln, Kiesel, Seerosen und Wassertropfen. Bei reduzierter Bewegung entfallen die zusätzlichen Kameraschwenks und das Abschütteln. Die Axt bleibt ein Fundstück für später.
 
 ## Neu in V25
 
@@ -307,7 +317,7 @@ npm run bench
 | Darstellung ohne WebGL 2 | `dist/scene.js` und die gemeinsam genutzten Animationsseiten |
 | Auslieferungsprüfung, Spieltests und Leistungsmessung | `tests/`, `tests/performance.mjs` |
 
-Für eine neue Kachelnummer gibt es das Originalmotiv in `design/sammy.webp` und den Generator `design/kachel.cjs`. Der Generator benutzt `@napi-rs/canvas` 0.1.100 nur für die Erstellung der Symbole. Mit `node design/kachel.cjs 25` entstehen die V25-Dateien. Bei einer neuen Version Dateinamen, Anzeigen, Manifest, Sicherungsnamen und Prüfungen gemeinsam anpassen. Die Kennung der installierten App sowie die Spielstandschlüssel bleiben versionsübergreifend gleich.
+Für eine neue Kachelnummer gibt es das Originalmotiv in `design/sammy.webp` und den Generator `design/kachel.cjs`. Der Generator benutzt `@napi-rs/canvas` 0.1.100 nur für die Erstellung der Symbole. Mit `node design/kachel.cjs 26` entstehen die V26-Dateien. Bei einer neuen Version Dateinamen, Anzeigen, Manifest, Sicherungsnamen und Prüfungen gemeinsam anpassen. Die Kennung der installierten App sowie die Spielstandschlüssel bleiben versionsübergreifend gleich.
 
 Mit `node design/lauf.mjs` werden die Ansichten für Bewegung, Ruhe und Drehung erzeugt. Für eine einzelne Serie lässt sich `motion`, `fast`, `leap` oder `portrait` als Argument angeben. Mit `node design/reaktionen.mjs` entstehen die Gesten in `dist/wild-4.webp` bis `dist/wild-11.webp`. Die Reihenfolge folgt `reactions` in `dist/reactions.js`. Beide Generatoren verwenden `design/raster.mjs` und dasselbe Zeichenpaket wie die Kachel.
 

@@ -189,7 +189,8 @@ export function meadow(s,p){
 export function moving(m,s,frame,detail=true,effects=[]){
  const pick=[],p=frame.body.origin,time=s.time;
  const shade=frame.joints=s.exhibit?null:new Float32Array(27);
- const animal=visitors=>sammy(m,frame.hearth?{...s,atHearth:true}:s,frame.body,detail,shade,visitors);
+ const head=frame.wetHead=s.mode==='water'?new Float32Array(6):null;
+ const animal=visitors=>sammy(m,frame.hearth?{...s,atHearth:true}:s,frame.body,detail,shade,visitors,head);
  if(frame.porch){
    cacheBasket(m,s,frame);
    worksite(m,s,frame);
@@ -273,7 +274,7 @@ export function moving(m,s,frame,detail=true,effects=[]){
  }
  // Fixed nine-metre cells keep pollen in place as Sammy crosses an
  // invisible boundary. In the evening glow-worms pulse above the ferns.
- const night=s.sky.dusk*(1-.83*s.sky.rain);
+ const night=Math.max(s.sky.dusk,s.sky.night)*(1-.83*s.sky.rain);
  const clock=s.gentle?0:time,cell=Math.floor(s.z/9);
  for(let c=cell-1;c<=cell+1;c++){
    const rng=random(83831+c*5727);
@@ -282,13 +283,14 @@ export function moving(m,s,frame,detail=true,effects=[]){
      if(abs(s.z-z)>8)continue;
      const glow=j%3===0?night:0;
      const wave=clock*.87+seed*TAU;
-     const y=(seed*5+clock*.094)%5;
-     const alt=y*(1-glow)+glow*(.86+.62*seed+.24*sin(wave*1.41));
-     const q=track(z,lane+.33*sin(wave)+glow*.23*cos(2*wave),s.side,alt+.058*cos(wave*1.5));
+     const y=(seed*5+clock*.097)%5;
+     const alt=y*(1-glow)+glow*(.62+.49*seed+.21*sin(wave*1.41));
+     const wind=s.sky.wind*(1-glow)*.38;
+     const q=track(z+.14*sin(.7*wave),lane+(.22+wind)*sin(wave)+glow*.23*cos(2*wave),s.side,alt+.058*cos(wave*1.5));
      if(outside(frame.vp,q,dustBox)||distance(p,q)>8||distance(frame.eye,q)<1.17)continue;
      const pulse=glow*(.25+.75*(.5+.5*sin(wave*2.7))**2);
-     const h=.003+size*.009+.014*pulse;
-     m.ell(q,[h,1.25*h,h],glow>.25?0xecff8a:0xffecae,M.light,4)
+     const h=(.004+size*.009)*(1-.81*night)*(1-.79*s.sky.rain)+.019*pulse;
+     m.ell(q,[h,1.25*h,h],glow>.25?0xecff8a:0xffefb8,glow>.25?M.light:M.pollen,4)
    }
  }
  for(const effect of effects){

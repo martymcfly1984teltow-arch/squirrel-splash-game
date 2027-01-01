@@ -1,6 +1,32 @@
 import * as T from './trail.js';
 import {U,add,sub,cross,dot,unit} from './mesh.js';
 
+// Each resting place is a real pad, outside the take-off and drinking
+// lanes. Its centre is shared by the plant, flying insect and 2D view.
+export const lilyPads=[[4.02,4.24],[8.46,6.21],[11.52,4.14],[13.62,8.06]]
+ .map(([d,x],i)=>({x,z:T.WATER+d,phase:i+17}));
+export const frogPad={x:7.13,z:T.WATER+10.16};
+export function padPose(s,pad,phase,shy=0){
+ const o=T.routePoint(pad.z,0,pad.x);
+ const t=s.gentle?0:s.time;
+ const wave=3.4*t-4*o.x+2.7*o.y;
+ const age=(t+phase*2.37)%7.6;
+ const rest=T.smooth((age-2.8)/.93)*T.smooth((6.29-age)/.77)*(1-shy);
+ return {rest,dx:s.gentle?0:.021*Math.sin(wave*.37),dz:s.gentle?0:.016*Math.cos(wave*.37),
+   height:-.145+(s.gentle?0:(.005+.008*s.sky.rain)*Math.sin(wave))}
+}
+// Three alternating sprays follow the last lap. Keep individual droplets
+// on short ballistic arcs, entirely separate from the pond impulses.
+export function muzzleDrop(s,i){
+ if(!s.drink||s.gentle||s.mode!=='water')return null;
+ const t=s.drink.time-2.945-.097*(i%3)-.009*Math.floor(i/3);
+ if(t<0||t>=.294)return null;
+ const sign=i%3===1?-1:1;
+ const size=(.011+.005*Math.cos(4*i)**2)*(1-T.smooth((t-.186)/.108));
+ return {x:sign*(.019+t*(.87+.62*Math.sin(5.2*i)**2)),y:t*(.63+.73*Math.sin(7*i)-4.905*t),
+   z:t*(.22+.41*Math.cos(3.77*i)),size}
+}
+
 // Travel time along the centre of the creek. Conserving phase across
 // rows lets a streak accelerate over a drop and slow again in the pool.
 export const BROOK_STEPS=Math.ceil((T.SINK-T.SOURCE)*8);

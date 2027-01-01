@@ -1012,7 +1012,7 @@ export function waterContact(f){
 }
 // Turn towards the open pool on either crossing. The stone, the save
 // position and the direction for the next hop stay exactly where they are.
-const moss=stops.slice(3,-1),laps=[1.21,1.76,2.31],drinkLength=3.54;
+const moss=stops.slice(3,-1),laps=[1.21,1.76,2.31],drinkLength=3.98;
 export const canDrink=s=>s.status==='play'&&s.mode==='water'&&!s.flight&&!s.wait&&!s.speed&&!s.pace&&
  !s.transit&&!s.drink&&!s.lifting&&moss.some(d=>Math.abs(s.z-WATER-d)<1e-6);
 function beginDrink(s,emit){
@@ -1025,18 +1025,20 @@ export function drinkPose(s){
  if(s.mode!=='water')return null;
  if(s.lifting){
    const {pose,until}=s.lifting,k=smooth((until-s.time)/.18);
-   return {...pose,move:pose.move*k,lower:pose.lower*k*k,lap:pose.lap*k,swallow:pose.swallow*k,view:pose.view*k}
+   return {...pose,move:pose.move*k,lower:pose.lower*k*k,lap:pose.lap*k,swallow:pose.swallow*k,
+     shake:pose.shake*k,view:pose.view*k}
  }
  if(!s.drink)return null;
  const t=s.drink.time,out=drinkLength-t;
- const move=smooth(t/.89)*smooth(out/.88),lower=smooth((t-.24)/.78)*smooth((out-.38)/.69);
+ const move=smooth(t/.89)*smooth(out/.88),lower=smooth((t-.24)/.78)*smooth((3.16-t)/.69);
  let lap=0,swallow=0;
  for(const beat of laps){
    lap+=smooth(1-Math.abs(t-beat)/.208);
    swallow+=smooth(1-Math.abs(t-beat-.255)/.223)
  }
- return {move,lower,lap,swallow,dir:s.drink.dir,yaw:s.drink.yaw,pitch:-.936-.076*lap+.13*swallow,
-   view:smooth(t/1.04)*smooth(out/1.015)}
+ const shake=s.gentle?0:smooth((t-2.81)/.13)*smooth((3.43-t)/.25)*Math.sin(34*(t-2.81));
+ return {move,lower,lap,swallow,shake,dir:s.drink.dir,yaw:s.drink.yaw,pitch:-.936-.076*lap+.13*swallow,
+   view:smooth(t/1.04)*smooth(out/.86)}
 }
 function stopDrinking(s){
  if(!s.drink)return;
@@ -1786,6 +1788,9 @@ function move(s,dt,i,emit){
    s.alt=clamp(s.alt+climbDistance(s.gait,dz*dt*(i.sprint?3.62:2.38)*transport),.24,12);
    s.rise=clamp((s.alt-start)/dt,-1,1);
    s.speed=Math.abs(s.alt-start)/dt;s.walk+=s.speed*dt;s.groom=0;
+   // Stop the opening sweep at the user's chosen angle during a pan.
+   if(!s.gentle&&!s.photo&&!s.orbit.hold&&!s.orbit.pan&&!s.orbit.tilt)
+     s.summitView=clamp((s.summitView||0)+(s.alt===12?dt/2.3:-dt*1.63),0,1);
    if(s.alt===12&&start<12)emit('lookout');
    return
  }

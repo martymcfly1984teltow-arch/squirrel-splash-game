@@ -1,6 +1,6 @@
 import * as T from './trail.js';
-import {droplet,floatingLeaves} from './water.js';
-import {MAT as M,U,add,sub,unit,times,cross,distance,TAU,random} from './mesh.js';
+import {droplet,floatingLeaves,lilyPads,frogPad,padPose,muzzleDrop} from './water.js';
+import {MAT as M,U,add,sub,unit,times,cross,distance,TAU,random,mix} from './mesh.js';
 import {track,along,across,limb,homeTrack,arch,trunkAt,trunkWidth} from './forest.js';
 import {miniature} from './cabinet.js';
 import {kingfisher} from './kingfisher.js';
@@ -96,8 +96,38 @@ function drift(m,s){
    })
  })
 }
-function spray(m,s){
+function spray(m,s,frame){
  if(s.gentle)return;
+ if(s.drink&&s.drink.time>2.93&&frame.wetHead){
+   const {x,z}=frame.body,muzzle=frame.wetHead.subarray(3);
+   for(let j=0;j<12;j++){
+     const bead=muzzleDrop(s,j);
+     if(!bead)continue;
+     const p=add(add(add(muzzle,x,bead.x),U,bead.y),z,bead.z);
+     const r=bead.size;
+     m.ell(p,[1.34*r,r,r],j%2?0x9cdde9:0xe9ffff,M.gloss,5,x,U,z);
+     m.ell(add(p,U,.64*r),[.77*r,.52*r,.61*r],0xf3ffff,M.light,4,x,U,z)
+   }
+ }
+ // Strike on the damp log, wet soil or after a landing. The four
+ // contact joints are also used by the shadow and reflection passes.
+ const last=s.splashes.at(-1),arrival=last?s.time-last.at:1;
+ const age=arrival<.21?arrival:s.time-(s.strike?.at??-1);
+ if(frame.joints&&s.wetPaws>.14&&age>=0&&age<.21&&!s.flight&&!s.bound&&!s.drink){
+   const front=arrival<.21||s.strike.front;
+   for(const side of [-1,1]){
+     const i=(side<0?15:21)+(front?3:0),q=frame.joints.subarray(i,i+3);
+     for(let j=0;j<4;j++){
+       const t=age-j*.012;
+       if(t<0)continue;
+       const y=t*(.72+.29*sin(j*2.7+side)-4.905*t);
+       if(y<=0)continue;
+       const r=(.007+.006*s.wetPaws)*Math.min(1,36*y);
+       const p=add(add(add(q,frame.body.x,side*(.04+.57*t)),U,y),frame.body.z,t*(.23*j-.71));
+       m.ell(p,[r,1.34*r,r],0xd4f8ff,M.gloss,4)
+     }
+   }
+ }
  for(const e of s.splashes){
    const age=s.time-e.at;
    if(age>.71||e.bank)continue;
@@ -112,14 +142,14 @@ function spray(m,s){
 // Ground animals live at fixed places. A flight or hop starts before
 // contact with the player. A nearby tap can also startle them.
 const colonies=[
- ['beetle',1.8,.61],['bird',10.34,.33],['frog',17.2,1.08],['frog',23.16,4.92],
+ ['beetle',1.8,.61],['bird',10.34,.33],['frog',17.2,1.08],['frog',frogPad.z,frogPad.x,0,frogPad],
  ['bird',27.8,-1.47],['beetle',36.5,-.57],['bird',42,1,-1],['beetle',55,.76,-1],
  ['bird',61,-.58,1],['frog',66.35,.96,1],['bird',83.7,-.54],['beetle',97.8,.94],
  ['bird',106.2,-1.5],['frog',113.2,1.08],['beetle',122.6,-.64],['bird',139.4,.48],
- ['beetle',153.47,.65],['dragonfly',18.8,2.14],['dragonfly',21.6,5.04],['dragonfly',24.3,2.16],['dragonfly',25.8,7.36],
+ ['beetle',153.47,.65],...lilyPads.map(pad=>['dragonfly',pad.z,pad.x,0,pad]),
  ['mouse',12.88,1.05],['hedgehog',28.63,-1.19],['mouse',57.4,-.78,1],
  ['hedgehog',90,1.12],['mouse',142.6,-.87],['hedgehog',149.5,-1.05]
-].map(([species,z,x,side=0],id)=>({kind:'wildlife',species,z:T.station(z),x,side,id}));
+].map(([species,z,x,side=0,pad],id)=>({kind:'wildlife',species,z:pad?z:T.station(z),x,side,id,pad}));
 const roamingBounds={
  hedgehog:[.83,.64,.83],mouse:[1.65,.5,1.65],bird:[2.41,2.52,2.41],frog:[1.18,.92,1.18],
  dragonfly:[1.19,1.79,1.19],beetle:[.75,.25,.75]
@@ -175,9 +205,14 @@ function wildlife(m,s,frame,pick){
        for(const leg of [-1,1])dot(j*.049,.009,.067*leg+j*leg*.028*run,.018,.015,.037,0xdf9376)
      }
    }else if(species==='dragonfly'){
-     const dart=T.smooth((sin(t*1.65)+.62)/1.21);
-     const wing=.52*sin(t*39),lift=.64+sin(2.4*t)*.107+.71*shy;
-     pos=add(add(add(dest,lane,.46*dart),fwd,.51*sin(t*1.1)),U,lift);
+     const clock=s.gentle?o.id:t,pose=padPose(s,o,o.pad.phase,shy);
+     const dart=T.smooth((sin(clock*1.65)+.62)/1.21);
+     const wing=.52*sin(clock*39)*(1-pose.rest),lift=.56+sin(2.4*clock)*.107+.71*shy;
+     const hover=add(add(add(dest,lane,.49*dart-.19),fwd,.51*sin(clock*1.1)),U,lift);
+     pos=mix(hover,[dest[0]+pose.dx,pose.height+.039,dest[2]+pose.dz],pose.rest);
+     if(pose.rest>.17)for(const h of [-1,1])for(const w of [-.038,.029]){
+       m.tube([q(h*.011,0,w),q(h*.047,-.034,w-.008)],[.0033,.0021],0x243b2b,0,3)
+     }
      dot(0,0,0,.026,.026,.087,0x18a5ab,8,M.gloss);
      for(let i=0;i<6;i++)dot(0,.01,-.076-.032*i,.013,.013,.022,i%2?0x085d7f:0x50c4e5);
      for(const side of [-1,1]){
@@ -213,7 +248,10 @@ function wildlife(m,s,frame,pick){
      }
    }else if(species==='frog'){
      const jump=(t*.34)%1,air=sin(Math.PI*T.smooth((jump-.26)*2))**2;
-     pos=add(add(dest,f,.23*sin(t*.71)+shy*.46),U,.009+.23*air+.41*sin(Math.PI*shy));
+     if(o.pad){
+       const pad=padPose(s,o,0);
+       pos=[dest[0]+pad.dx,pad.height+.007+(s.gentle?0:.13*air),dest[2]+pad.dz]
+     }else pos=add(add(dest,f,.23*sin(t*.71)+shy*.46),U,.009+.23*air+.41*sin(Math.PI*shy));
      dot(0,.066,0,.095,.07,.131,0x739336,9);
      dot(0,.071,.074,.102,.069,.083,0x91ae43,9);
      dot(0,.038,.079,.077,.034,.073,0xe1db8c);
@@ -412,7 +450,7 @@ export function outdoors(m,s,frame,detail,pick){
  if(T.tracking(s))guideLights(m,s,frame);
  if(T.inDen(s)){passageLife(m,s,detail);return}
  if(!T.high(s)){
-   pawprints(m,s);drift(m,s);spray(m,s);scatter(m,s,detail);wildlife(m,s,frame,pick);woodpeckers(m,s,frame,pick);
+   pawprints(m,s);drift(m,s);spray(m,s,frame);scatter(m,s,detail);wildlife(m,s,frame,pick);woodpeckers(m,s,frame,pick);
    const age=s.time-s.shakeAt;
    if(age>=0&&age<.83&&!s.gentle)for(let k=0;k<(detail?36:14);k++){
      const t=age-k*.011;

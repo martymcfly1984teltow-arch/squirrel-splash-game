@@ -5,7 +5,7 @@ import {carePose} from './reactions.js';
 import {roomMark} from './districts.js';
 import {hike,landscape,orbitGrove,woodBundle,workDrawing,basketDrawing,buildCloseup,valley} from './paths-canvas.js';
 import {bench,basket,parts,inForest,cargo,brookAt,SOURCE,SINK,canDrink,drinkPose} from './trail.js';
-import {brookStation,openWater,droplet,FISH,sampleShoal,floatingLeaves,stirWater} from './water.js';
+import {brookStation,openWater,droplet,FISH,sampleShoal,floatingLeaves,stirWater,lilyPads,padPose,muzzleDrop} from './water.js';
 import {roomLife,atmosphere,thresholdLife} from './habitat.js';
 import {mapView} from './map.js';
 import {meadows,createGlade,flutter,butterfly} from './glade.js';
@@ -377,11 +377,39 @@ export const Scene=(()=>{
      g.beginPath();g.moveTo(-r*1.6,0);g.quadraticCurveTo(0,-r*1.29,r*1.41,.4);g.quadraticCurveTo(r*.21,r,-r*1.6,0);g.fill();
      g.fillStyle='#3023086e';g.fillRect(-r*1.48,-.3,2.4*r,.83);g.restore()
    }
+   // Paint once per terrain tile, leaving the worn centre open. Vary
+   // both the taper and the side of the main root and its offshoot.
+   for(let j=0;j<9;j++){
+     g.save();g.translate(j%2?560:0,91+j*(rows-182)/8+21*sin(j*3.1));
+     g.scale((j%2?-1:1)*(.78+.36*cos(j*2.7)),j%3?-1:1);
+     g.lineCap='round';
+     for(const branch of [1,0]){
+       const x=branch?98:12,y=branch?3:-21,tip=branch?-41:48;
+       for(const [w,dy,col] of [[15,5,'#20170c8a'],[11,1,'#482f1d'],[7,0,'#805d3c'],[2,-2,'#d9b786']]){
+         g.lineWidth=w*(branch?.48:1);
+         g.strokeStyle=col;g.beginPath();g.moveTo(x,y+dy);
+         g.bezierCurveTo(78,dy+19,144,dy-12,182,dy+tip*.69);g.stroke();
+         g.lineWidth*=.42;g.beginPath();g.moveTo(182,dy+tip*.69);
+         g.quadraticCurveTo(206,tip,235,tip+dy*.39);g.stroke()
+       }
+     }
+     for(let k=0;k<23;k++){
+       g.fillStyle=k%3?'#5c712b99':'#94a843cc';g.beginPath();
+       g.ellipse(32+2.7*k,-9+.61*k+6*sin(3*k),5+3*sin(k),4,0,0,TAU);g.fill()
+     }
+     g.restore()
+   }
    river=surface(280,rows);
    const b=river.getContext('2d');
    for(let j=0;j<6;j++){
      b.save();b.translate(0,(j+j%2)*288);b.scale(1,j%2?-1:1);
      b.drawImage(img.brook,544,520,535,413,0,0,280,289);b.restore()
+   }
+   for(let j=0;j<680;j++){
+     const x=140+132*sin(j*1.912),y=8+((j*971.33)%(rows-16)),r=3+4*sin(7*j)**2;
+     b.fillStyle=j%3?'#414c3f91':'#97785699';
+     b.beginPath();b.ellipse(x,y,r*1.36,r,.42,0,TAU);b.fill();
+     b.fillStyle='#ffeca55c';b.beginPath();b.ellipse(x+1,y-r*.41,r*.75,r*.34,.42,0,TAU);b.fill()
    }
    const fade=b.createLinearGradient(0,0,280,0);
    for(const [p,a] of [[0,'#0e201300'],[.08,'#10231a'],[.9,'#122819'],[1,'#152c1800']])fade.addColorStop(p,a);
@@ -469,7 +497,8 @@ export const Scene=(()=>{
    span=H*foot-horizon;
    unit*=(1-.086*focusJump-.076*stones)*(1+(s.camera||0)*(1-.64*pond)*(1-.38*junction));
    const glimpse=smooth((z-SOURCE+4)/6)*smooth((SINK+4-z)/6);
-   unit*=1-.14*glimpse;
+   const notice=reduce||s.photo||s.lensZoom?0:s.notice?.lens||0;
+   unit*=(1-.14*glimpse)*(1+.082*notice);
    D=span/(unit*.47);top=horizon+span*D/(D+32);
    const crossing=s.mode==='link'?s.transit:null;
    const lane=crossing?s.side*(1-2*smooth(crossing.t)):s.side;
@@ -480,6 +509,7 @@ export const Scene=(()=>{
    slope=follow*.115+viewDir*((road(z+9*viewDir)-road(z))/10+lane*(split(z+6*viewDir)-split(z))/8);
    camX-=glimpse*lane*.79;slope-=viewDir*glimpse*lane*.19;
    camX+=viewDir*(.21*stones+.16*focusJump);
+   if(notice)camX+=.18*notice*(s.notice.item.x-s.x);
    if(s.bridge){
      // Look across the log when there is room, then follow the far bank.
      slope+=spanSlope(z)*smooth((z-WATER)/1.9)*.73-.21*stones
@@ -663,6 +693,27 @@ export const Scene=(()=>{
      ctx.fill();ctx.restore()
    }
    drift(false);
+   for(const pad of lilyPads){
+     const d=depthTo(pad.z);
+     if(d< -2.7||d>11)continue;
+     const shy=smooth((2.21-Math.hypot(s.z-pad.z,offset(s)+s.x-pad.x))/1.77);
+     const p=padPose(s,pad,pad.phase,shy),a=at(pad.x+p.dx,pad.z+p.dz,p.height+.164,0);
+     const air=1-p.rest,t=reduce?pad.phase:s.time+pad.phase;
+     ctx.save();ctx.translate(a.x,a.y);ctx.scale(a.u,a.u);ctx.globalAlpha=smooth((11-d)/3);
+     const oval=(x,y,w,h,tilt,col)=>{
+       ctx.fillStyle=col;ctx.beginPath();ctx.ellipse(x,y,w,h,tilt,0,TAU);ctx.fill()
+     };
+     oval(0,0,.224,.087,0,'#284622');oval(0,-.015,.217,.082,0,'#72983c');
+     for(let j=-2;j<=2;j++)oval(-.15+.026*j,-.08+.007*j*j,.028,.074,j*.56,'#fff6dc');
+     oval(-.15,-.062,.035,.02,0,'#ffb82b');
+     ctx.translate(air*.35*sin(1.7*t),-.047-air*(.63+.1*sin(t*2.4)+.41*shy));
+     for(const side of [-1,1])for(const w of [-1,1]){
+       const angle=.29*w+.31*air*sin(28*t);
+       oval(side*.086,-.086*sin(angle),.1,.017,-angle*side,'#d8ffffca')
+     }
+     oval(0,0,.019,.13,.28,'#0e838c');oval(.016,-.069,.029,.035,0,'#55e4d7');
+     ctx.restore()
+   }
    if(!reduce){
      for(const w of s.rings)if(!w.brook)ripple(at(w.x,w.z,0,0),s.time-w.at,w.sip?.69:1);
      ctx.save();ctx.fillStyle='#ddfffd';
@@ -858,14 +909,23 @@ export const Scene=(()=>{
    const sip=drinkPose(world);
    if(sip){
      const look=viewDir*sin(sip.yaw)<0?-1:1;
-     const a=sip.move,tilt=sip.lower*(.49+.12*sip.lap-.083*sip.swallow);
+     const a=sip.move,tilt=sip.lower*(.49+.12*sip.lap-.083*sip.swallow)+.063*sip.shake;
      const edge=at(spanX(world.z)+.94*sin(sip.yaw),world.z+.94*cos(sip.yaw),0,0);
      const yaw=lerp(heading,look*1.57,a);
      ctx.save();ctx.translate(lerp(x,edge.x-look*.625*u,a),lerp(y,edge.y-.04*u,a));
      ctx.rotate(look*tilt);
      if(a<1)bodyPose(0,0,u,dx,dz,false,false,mode,phase,1-a,yaw);
      if(a>0)pose(1704+(Math.round(yaw*10/PI)+20)%20,0,0,u/98,a);
-     ctx.globalAlpha=1;pack(world,0,0,u,yaw);ctx.restore();return
+     ctx.globalAlpha=1;pack(world,0,0,u,yaw);
+     if(!reduce&&world.drink?.time>2.93){
+       ctx.fillStyle='#deffff';
+       for(let j=0;j<12;j++){
+         const bead=muzzleDrop(world,j);
+         if(!bead)continue;
+         ctx.beginPath();ctx.arc(look*(.63+bead.x+bead.z)*u,-(.44+bead.y)*u,u*bead.size,0,TAU);ctx.fill()
+       }
+     }
+     ctx.restore();return
    }
    bodyPose(x,y,u,dx,dz,moving,air,mode,phase,opacity,heading);
    if(opacity>.5)pack(world,x,y,u,heading??world.yaw)

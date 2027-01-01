@@ -49,15 +49,16 @@ export function oakCamera(s,aspect,tree){
  // Rise past the fork before turning back across the valley. Keep the
  // horizon in the upper third, with Sammy and the mossy ledge below it.
  const summit=ease((s.alt-10.38)/1.62);
- const a=-.64+2.64*ease((s.alt-9.56)/2.44)+s.orbit.pan;
+ const reveal=s.gentle?0:top*ease(s.summitView||0);
+ const a=-.64+2.64*ease((s.alt-9.56)/2.44)+s.orbit.pan+.226*reveal;
  const d=add(times(right,cos(a)),front,-sin(a));
- const radius=(3.9+.69*summit)*(1-(s.camera||0))*clip(.46/aspect,.91,1.2);
+ const radius=(3.9+.69*summit+.54*reveal)*(1-(s.camera||0))*clip(.46/aspect,.91,1.2);
  const offset=add(times(right,.26*(1-summit)),cross(U,d),-.28*summit);
- const lift=.31+.845*summit;
+ const lift=.31+.845*summit+.119*reveal;
  const focus=add(add(root,offset),U,lift);
- const pitch=blend(-.21,1.04,summit)+s.orbit.tilt*(1.78+1.38*summit);
+ const pitch=blend(-.21,1.04,summit)+s.orbit.tilt*(1.78+1.38*summit)+.45*reveal;
  const eye=add(add(root,d,radius),U,lift+pitch);
- const frame=setup(s,aspect,body,eye,focus,57+4*summit,[...root,top]);
+ const frame=setup(s,aspect,body,eye,focus,57+4*summit+3.8*reveal,[...root,top]);
  frame.ascent=true;frame.summit=summit;return frame
 }
 export function lensView(frame,s,aspect){
