@@ -41,7 +41,7 @@ test('All 384 locomotion poses and 22 sequences of 32 frames fit in their textur
 
 test('Only Level 0 remains. Existing saves are isolated',async()=>{
  const html=await file('index.html');
- assert.match(html,/<title>Sammy Waldlauf V21<\/title>/);
+ assert.match(html,/<title>Sammy Waldlauf V22<\/title>/);
  assert.doesNotMatch(html,/level[123]|id="(?:pace|duck|skills|groom|toMap)"|\.\.\//);
  for(const id of ['drop','leap','branch','power','model'])assert.match(html,new RegExp('id="'+id+'"'));
  for(const name of ['cover.webp','props.webp','woodland.webp','dens.webp','sammy.js','water.wav','canopy.webp','brook.webp','bark.webp','cascade.webp']){
@@ -456,6 +456,35 @@ test('Controller responds to the new gestures and keys, cancels held jumps and c
  rotation.portraitView.left=310;
  rotation.touch('game',355,30);rotation.lift('game');
  assert.equal(rotation.stirs.length,1);
+ // One gesture selects a new forward direction across every input device.
+ for(const device of ['stick','keys','pad']){
+   mem.setItem(Trail.SAVE,JSON.stringify(at(120)));
+   const b=await boot(),pad={mapping:'standard',connected:true,index:0,buttons:[],axes:[0,0]};
+   if(device==='pad')b.pads.push(pad);
+   const move=dir=>{
+     if(device==='pad')pad.axes[1]=-dir;
+     else if(device==='stick'){
+       if(dir)b.touch('stick',50,50-dir*37);
+       else b.lift('stick')
+     }else{
+       b.press('ArrowDown',dir<0);b.press('KeyW',dir>0)
+     }
+   };
+   move(-1);b.frames(66);
+   assert.equal(Trail.heading(b.s),-1,device);
+   const back=b.s.z;assert.ok(back<119,device);
+   move(0);b.frames(14);move(1);b.frames(44);
+   assert.ok(b.s.z<back-.72,device);
+   move(0);b.frames(14);move(-1);b.frames(49);
+   assert.equal(Trail.heading(b.s),1,device);assert.ok(b.s.vz>1,device)
+ }
+ for(const [key,side] of [['ArrowLeft',1],['KeyD',-1]]){
+   mem.setItem(Trail.SAVE,JSON.stringify({...at(Trail.JOIN),mode:'fork',yaw:Math.PI}));
+   const b=await boot();
+   assert.equal(b.el('what').textContent,'Pilzpfad');
+   assert.equal(b.el('leapText').textContent,'Farnweg');
+   b.press(key);b.frames(2);assert.equal(b.s.side,side)
+ }
  // A single finger can shorten or steer an already charged jump. Only the
  // owning pointer can release it, including a move coalesced with pointerup.
  mem.setItem(Trail.SAVE,JSON.stringify(at(120)));
@@ -782,7 +811,8 @@ test('Crown and lower branch touch targets track all portrait sizes, new poses u
  // texture is available for the long deck and the two side crossings.
  for(const z of [Trail.OVER-7,Trail.OVER,Trail.OVER+7,...Trail.LINKS]){
    const f=trial(at(z,0,z<Trail.JOIN?1:0));
-   scene.reset();scene.draw(f.s,0)
+   scene.reset();scene.draw(f.s,0);
+   f.s.reverse=1;f.s.yaw=Math.PI;scene.draw(f.s,0)
  }
  const awake=Trail.visitor(Trail.create());
  const homeRoute=Trail.aroundHome(Trail.create());

@@ -325,7 +325,10 @@ function courtyardCamera(s,aspect,previous,dt){
  const door=1-smooth((abs(T.homeGap(s.z,T.HOME_GATE))-.58)/2.86);
  const show=door*(1-.82*s.drive);
  const pan=clamp(s.orbit.pan,-1,1);
- const bend=1.124+.31*show+.04*s.lead;
+ // On the move follow the tangent of the oak circuit. At the door,
+ // bench and basket the wider view still frames the interaction.
+ const running=smooth((s.drive-.04)/.92)*smooth(abs(s.dz)*1.6);
+ const bend=lerp(1.124+.31*show+.04*s.lead,.19,running);
  const yaw=clamp(lerp(bend,PI-bend,smooth(s.reverse))+pan,-.04,PI+.04);
  const direction=rotate(along,inward,yaw);
  const radius=(4.64+.36*s.lead+1.49*show)*(1-(s.camera||0))*clamp(.467/aspect,.89,1.28);
@@ -392,7 +395,10 @@ export function camera(s,aspect,previous=null,dt=0){
  const body=pose(s),p=body.origin,lead=s.lead;
  const f=along(s.z),right=across(s.z),d=1-(s.camera||0);
  const reverse=smooth(s.reverse);
- const look=rotate(f,right,PI*reverse);
+ // Follow the slanting trunk and the bend back under the bridge.
+ // The tangent rotates with the camera on the return trip as well.
+ const rail=s.bridge?Math.atan(T.spanSlope(s.z)):0;
+ const look=rotate(f,right,PI*reverse+rail);
  const side=unit(cross(look,U));
  const hero=add(p,body.y,.39*body.scale);
  const den=T.dens.reduce((a,b)=>abs(s.z-a.z)<abs(s.z-b.z)?a:b);
@@ -441,15 +447,14 @@ export function camera(s,aspect,previous=null,dt=0){
    // shoulders before looking down the newly selected route.
    const heading=cos(PI*reverse);
    focus=mix(focus,target,.49*smooth(heading*s.waterDir));
-   eye=add(eye,side,-.84*heading);eye[1]+=.42
+   eye=add(eye,side,-.28);eye[1]+=.42
  }else if(s.bridge){
    // Follow the bend under the wooden bridge. Aim down the shared path
    // as soon as the next two metres reach the junction, in either direction.
    const heading=cos(PI*reverse),ahead=s.z+heading*2.35;
    const turn=smooth((s.z-T.BANK)/1.54)*smooth((T.MERGE-s.z)/2.05);
    const target=track(ahead,T.spanX(ahead)+s.x*.38,0,.62);
-   focus=mix(focus,target,.58*turn);
-   eye=add(eye,side,-1.34*turn*heading*T.spanSlope(s.z))
+   focus=mix(focus,target,.32*turn)
  }
  if(s.mode==='roof'||overlook){
    const preserve=s.mode==='roof'?1:overlook;
@@ -463,7 +468,8 @@ export function camera(s,aspect,previous=null,dt=0){
    const z=s.z-range*cos(PI*reverse);
    const through=smooth((z-den.z+1.28)/1.35)*smooth((den.end+1.24-z)/1.32);
    if(through>0){
-     const safe=track(z,clamp(s.x*.57+.11-1.11*sin(PI*reverse),-1.08,.78),0,1.12);
+     const sweep=s.x<-.28?1:-1;
+     const safe=track(z,clamp(s.x*.57+.11+sweep*1.35*sin(PI*reverse),-1.16,1.16),0,1.12);
      eye=mix(eye,safe,through*.94*(1-overlook))
    }
  }
@@ -660,7 +666,7 @@ export function camera(s,aspect,previous=null,dt=0){
    }
  }
  if(s.charging)({eye,focus}=frameLanding(s,aspect,eye,focus,fov,hero));
- let realign=false;
+ let realign=false,followTurn=false,orbitEye=null;
  if(previous&&dt>0){
    const rate=s.handoff?6.3:s.tree?lerp(7.5,lerp(13.4,19.5,smooth((body.air||0)+s.sight+body.pivot)),tether):s.transit||s.vault?13:work?9:11;
    const blend=1-Math.exp(-dt*rate);
@@ -669,7 +675,31 @@ export function camera(s,aspect,previous=null,dt=0){
    const carriage=s.tree?lerp(.38,.69,tether):s.transit?.kind==='cross'?.93:.49;
    const delta=times(sub(p,previous.body.origin),previous.onTree!==!!s.tree?0:carriage);
    const start=add(previous.eye,delta),from=add(previous.focus,delta);
-   if(s.handoff||s.transfer||previous.support>0||(s.tree&&previous.onTree&&(tether<1||body.pivot>0||reaction||previous.reaction))||abs(pan)>.02||abs(previous.pan||0)>.02||previous.realign){
+   const changing=!s.tree&&!previous.onTree&&!s.handoff&&
+     (abs((previous.reverse??reverse)-reverse)>.0001||previous.followTurn);
+   if(changing){
+     // Keep the lens on an arc about Sammy, not a chord through the
+     // tail. Limit angular speed even if a phone omits several frames.
+     const a=sub(previous.orbitEye?add(previous.orbitEye,delta):start,hero),b=sub(eye,hero);
+     const yaw=Math.atan2(a[2],a[0]),diff=T.delta(Math.atan2(b[2],b[0]),yaw);
+     const turn=yaw+clamp(diff*blend,-7.2*dt,7.2*dt);
+     const r=lerp(Math.hypot(a[0],a[2]),Math.hypot(b[0],b[2]),blend);
+     eye=add(hero,[r*cos(turn),lerp(a[1],b[1],blend),r*sin(turn)]);
+     focus=mix(mix(from,focus,blend),hero,.38*smooth(abs(diff)/1.4));
+     // Limit the actual lens, not the underlying arc. Otherwise smoothing
+     // can carry the lens through the bark halfway around a narrow hollow.
+     const z=s.z+dot(sub(eye,p),f);
+     const lining=smooth((z-den.z+1.24)/1.16)*smooth((den.end+1.24-z)/1.16)*(1-overlook);
+     if(lining&&s.mode!=='roof'){
+       orbitEye=eye;
+       const local=sub(eye,track(z));
+       eye=mix(eye,track(z,clamp(dot(local,across(z)),-1.23,1.23),0,clamp(local[1],.82,1.13)),lining);
+       const close=lining*smooth((3.1-distance(eye,hero))/1.68);
+       focus=mix(focus,hero,close);
+       fov+=close*(94-fov)
+     }
+     followTurn=abs(diff)>.11
+   }else if(s.handoff||s.transfer||previous.support>0||(s.tree&&previous.onTree&&(tether<1||body.pivot>0||reaction||previous.reaction))||abs(pan)>.02||abs(previous.pan||0)>.02||previous.realign){
      // Orbit the focus when the two eye directions oppose one another.
      // A straight interpolation would pass through Sammy on dismount.
      // Aim at the shoulders until the orbit has caught up with a player
@@ -702,7 +732,7 @@ export function camera(s,aspect,previous=null,dt=0){
    shadow[3]=1/(1+abs(shadow[1]-p[1])*1.9)
  }
  const {rain,fog,dusk,wind}=s.sky;
- return {vp:matrix(eye,focus,fov,aspect),pan,realign,reaction,sky:[rain,fog,dusk,wind],support:s.transfer ? .51 : max(0,(previous?.support||0)-dt),onTree:!!s.tree,twig:body.twig,body,eye,hero,shadow,gate,grotto:den.id===1,focus,fov,time:s.time}
+ return {vp:matrix(eye,focus,fov,aspect),pan,realign,reverse,followTurn,orbitEye,reaction,sky:[rain,fog,dusk,wind],support:s.transfer ? .51 : max(0,(previous?.support||0)-dt),onTree:!!s.tree,twig:body.twig,body,eye,hero,shadow,gate,grotto:den.id===1,focus,fov,time:s.time}
 }
 export function project(frame,p,w,h){
  const a=frame.vp,[x,y,z]=p;

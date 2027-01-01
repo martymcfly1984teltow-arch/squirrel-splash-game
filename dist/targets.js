@@ -96,7 +96,7 @@ export function targets(s,frame,w,h,nearby){
      }else offer(down,{kind:'down'},'↓',22,4,true)
    }
  }else{
-   const dir=s.reverse>.5?-1:1;
+   const dir=T.heading(s);
    function digTarget(p,o){
      if(s.intent?.obj===o||s.groom||s.charging)return;
      // Keep a thumb-sized choice above the soil when the body covers it.

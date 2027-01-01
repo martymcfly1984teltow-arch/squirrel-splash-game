@@ -2,7 +2,7 @@ import {regions,stepRegion,tripPlan,slippery,spanAt,gaps} from './districts.js';
 import {BUILD_TIME,cues,mark} from './assembly.js';
 export {BUILD_TIME,buildLabel,buildView} from './assembly.js';
 export * from './districts.js';
-import {field,archive,sky,trailLife,owns,curios,splash,tracking,parts,cargo,inForest,ALL_PARTS,pocket} from './seasons.js';
+import {field,archive,sky,trailLife,owns,curios,splash,tracking,parts,cargo,inForest,ALL_PARTS,pocket,turnBack} from './seasons.js';
 import {react,repertoire,lowerPaws,RELEASE} from './reactions.js';
 import {LENGTH,LEGACY_LENGTH,OVER,UNDER,HALF_DECK,WATER,BANK,MERGE,CHANNEL,LOG_START,LOG_END,spans,dens,station} from './course.js';
 export * from './course.js';
@@ -189,12 +189,13 @@ export const clearing=s=>!!s.homeRun&&!s.region&&!s.ascent&&Math.abs(homeGap(s.z
 // on the inner edge of the loop a held diagonal keeps running past it.
 export const atDoor=(s,input)=>!!s.homeRun&&!s.region&&!s.ascent&&s.status==='play'&&s.mode==='walk'&&
  !s.bound&&!s.charging&&!s.h&&!s.transit&&!s.seekDoor&&!(s.doorGrace>0)&&Math.abs(homeGap(s.z,HOME_GATE))<.87&&s.x>1.49&&
- Math.abs(input.z)<.29&&input.x*(s.reverse>.5?-1:1)>.57;
+ Math.abs(input.z)<.29&&input.x*heading(s)>.57;
 export const intoCircle=s=>polar(routePoint(s.z,0,s.x));
 export const intoForest=s=>projectTrail(homePoint(s.z,s.x));
 function carry(s,n,at,from,to){
  const d=delta(Math.atan2(from.ty,from.tx),Math.atan2(to.ty,to.tx));
  const c=Math.cos(d),a=Math.sin(d);
+ n.pathDir=s.pathDir;n.pullAction=s.pullAction;
  for(const key of ['walk','time','gait','drive','still','creep','coast','rapid','lead','sway','damp','plume','plumeSpeed',
    'braking','anticipate','bank','bankRate','bagSwing','bagVelocity','heave','heaveRate','touchTime','touchForce','compression','wetPaws','tailBits',
    'shakeAt','shakeDue','listen','callAt','poise','rest','reverse','spin','speed','steer','duck','crouch','sky','album','camera','gentle'])
@@ -241,8 +242,40 @@ export function guideHome(s,target){
  s.walkToStart=false;s.reachedDoor=false;s.duck=false;
  return true
 }
-// Up/down retain their map direction. Steering follows the visible left
-// and right edges, including when moving clockwise with the camera turned.
+// The selected direction is discrete. Never use the interpolated angle of
+// the camera to decide if a held stick should turn the player again.
+export const heading=s=>s.mode==='water'?s.waterDir:s.pathDir??(s.reverse>.5?-1:1);
+export function navigate(s,dt,input,emit){
+ if(s.status!=='play')return s;
+ const water=s.mode==='water';
+ const axis=water&&Math.abs(input.z)<.16&&Math.abs(input.x)>.26?input.x:input.z;
+ if(axis>-.1)s.pullAction=null;
+ if(s.ascent||s.region||high(s)||s.mode==='drop'||s.assembly||s.mode==='digging'){
+   // Down on a trunk means descend. Do not spend the same press on
+   // another turn when the feet reach the path.
+   if(axis<-.2)s.pullAction='busy';
+   return travel(s,dt,input,emit)
+ }
+ if((s.seekDoor||s.headToTrail||s.walkToStart||s.intent)&&Math.hypot(input.x,input.z)<=.15){
+   s.pathDir=undefined;
+   return travel(s,dt,input,emit)
+ }
+ let dir=heading(s);
+ const pulling=axis<-.24&&(water||-axis>=Math.abs(input.x)*.5);
+ if(pulling&&!s.pullAction&&!s.bound&&!s.flight&&!s.vault&&!s.transit&&!s.dragAim){
+   dir=-dir;s.pullAction='turn';
+   turnBack(s);s.wishUntil=0;s.laneStart=null;
+   s.dx=0;s.dz=dir;
+   if(water){s.waterDir=dir;s.pace=0;s.wait=Math.max(.135,s.wait)}
+   emit('turnAround')
+ }
+ s.pathDir=dir;
+ const forward=axis<0?(s.pullAction==='turn'?-axis:0):axis;
+ const z=forward*dir,x=water?0:input.x;
+ return travel(s,dt,z===input.z&&x===input.x?input:{...input,z,x},emit)
+}
+// Travel takes a route coordinate for z. Guided walks already supply
+// their own world-space x, while manual steering follows the new view.
 export function travel(s,dt,input,emit){
  if(s.doorGrace>0)s.doorGrace-=dt;
  let steer=false;
@@ -275,7 +308,7 @@ export function travel(s,dt,input,emit){
      else{input={z:s.walkToStart,x:-.72*smooth(s.x/.93)};steer=true}
    }
  }
- const reverse=input.z<-.16||Math.abs(input.z)<=.16&&s.reverse>.5;
+ const reverse=s.pathDir!=null?s.pathDir<0:input.z<-.16||Math.abs(input.z)<=.16&&s.reverse>.5;
  const mirror=!steer&&reverse&&!s.region&&!s.ascent&&['walk','den','roof','fork'].includes(s.mode);
  const i=mirror?{...input,x:-input.x}:input;
  // A sustained reach into the mouth of a crosswalk commits the crossing.
@@ -350,6 +383,7 @@ export function doorStep(p,dt,i,emit=()=>{}){
  if(!r.fromRing){
    const back=r.back>.5;
    s.reverse=r.back;s.yaw=r.back*Math.PI;s.dz=back?-1:1;s.dx=0;
+   s.pathDir=undefined;s.pullAction=null;
    s.vz=s.dz*p.speed
  }
  return {destination:r.destination,ring:s}
@@ -421,7 +455,7 @@ function startTransit(s,emit,through=false){
  const lift=p.kind==='bough'?.48:.45;
  const duration=link?distance/4.55:Math.sqrt(2*lift/12.6)+Math.sqrt(2*(lift+p.height)/12.6);
  const saved=snapshot(s);
- const direction=!s.tree&&(s.vz<-.1||s.vz<.1&&s.reverse>.5)?-1:1;
+ const direction=s.pathDir??(!s.tree&&(s.vz<-.1||s.vz<.1&&s.reverse>.5)?-1:1);
  s.transit={...p,saved,duration,lift,direction,through,perch:s.perch,impact:s.impact,
    prep:link?0:p.kind==='bough'?LOAD+.4*(1-s.perch)+Math.min(s.impact,.31)+.157*s.poise:.16,
    elapsed:0,t:0,land:0,distance,origin:s.side*split(s.z)+s.x};
@@ -474,7 +508,7 @@ function transit(s,dt,emit,input){
  }
  s.x=p.x;s.z=p.z;s.side=p.side;s.mode='walk';s.transit=null;s.tree=null;
  s.speed=s.spin=s.shift=s.vx=s.vz=s.dx=0;s.dz=p.direction;
- if(p.kind==='bough'){s.reverse=s.yaw=0}
+ if(p.kind==='bough'){s.reverse=+(p.direction<0);s.yaw=Math.PI*s.reverse}
  if(p.kind==='link')s.linkFree=s.time+.5;
  s.perched=s.landed=false;s.perch=s.alt=s.branch=0;s.gait=.32;s.regrip=.56;
  s.rest=.14;s.wait=.053;s.pref=0;s.bridge=false;s.h=s.vy=0;
@@ -611,7 +645,7 @@ function assemble(s,dt,emit){
 // One pass per search. When Sammy turns around, look back down the trail
 // as well, so previously missed finds remain discoverable on the way home.
 export function closestFind(s){
- const dir=s.reverse>.55?-1:1;
+ const dir=heading(s);
  let best=null,dist2=Infinity;
  for(const o of finds){
    const dz=o.z-s.z;
@@ -697,10 +731,10 @@ export function guide(s){
  if(kind==='link'&&Math.abs(dz)<=1.46)label='Jetzt über den Steg';
  else if(kind==='fork'&&s.mode==='fork')label=fork+' wählen';
  else if(kind==='find'&&meters<2.8){
-   label=Math.abs(dx)<.43?'Ganz nah':dx<0?'Links am Weg':'Rechts am Weg'
+   label=Math.abs(dx)<.43?'Ganz nah':dx*heading(s)<0?'Links am Weg':'Rechts am Weg'
  }
  const atJunction=Math.abs(dz)<.5||(kind==='link'&&Math.abs(dz)<=1.46);
- const dir=atJunction?'':direction<0?'↓ ':'↑ ';
+ const dir=atJunction?'':direction*heading(s)<0?'↓ ':'↑ ';
  const text=dir+(label||'Waldschatz')+(!atJunction&&meters>1.45&&s.mode!=='fork'?' · '+Math.ceil(meters)+' m':'');
  return {item,kind,x,z,side,dz,dx,meters,direction,text}
 }
@@ -778,6 +812,18 @@ function createBase(){
    waterDir:1,pace:0,blend:0,bridge:false,pref:0,passed:false,shift:0,
    vx:0,vz:0,yaw:0,spin:0,reverse:0,drive:0,rest:1,gait:.5,steer:0}
 }
+// A sideways pose, a dig or a half-finished turn is not the route heading.
+// Older saves contain only the pose and still use the original inference.
+function restoreHeading(s,p){
+ if(p.pathDir!==1&&p.pathDir!==-1)return s;
+ s.pathDir=p.pathDir;
+ s.reverse=+(s.pathDir<0);
+ if(p.tree==null&&s.dz*s.pathDir<-.2){
+   s.yaw=s.reverse*Math.PI;s.dz=s.pathDir;s.dx=0
+ }
+ if(s.pathDir<0)s.openingPose=0;
+ return s
+}
 export function create(save=null){
  if(save?.outing){
    const {outing:p,...main}=save,run=create(main);
@@ -799,8 +845,8 @@ export function create(save=null){
    const {homeWalk:p,...main}=save,run=create(main);
    if(!Number.isFinite(p.z)||p.z<0||p.z>=HOME_LENGTH||!Number.isFinite(p.x)||p.x>HOME_LIMIT||p.x< -outerLimit(p.z))return run;
    const yaw=Number.isFinite(p.yaw)?p.yaw:0;
-   return Object.assign(aroundHome(run),{x:p.x,z:p.z,yaw,dx:Math.sin(yaw),dz:Math.cos(yaw),
-     reverse:+(Math.cos(yaw)<-.2),homeDistance:Number.isFinite(p.distance)?p.distance%HOME_LENGTH:0})
+   return restoreHeading(Object.assign(aroundHome(run),{x:p.x,z:p.z,yaw,dx:Math.sin(yaw),dz:Math.cos(yaw),
+     reverse:+(Math.cos(yaw)<-.2),homeDistance:Number.isFinite(p.distance)?p.distance%HOME_LENGTH:0}),p)
  }
  const s=createBase();
  if(save?.length===LEGACY_LENGTH){
@@ -831,6 +877,7 @@ export function create(save=null){
  s.visited=(save.visited|0)&3;
  s.yaw=Number.isFinite(save.yaw)?save.yaw:0;
  s.dx=Math.sin(s.yaw);s.dz=Math.cos(s.yaw);s.reverse=s.dz<-.2?1:0;
+ restoreHeading(s,save);
  s.pref=[1,-1].includes(save.pref)?save.pref:0;s.passed=!!save.passed;
  s.bridge=!!save.bridge&&s.z>=WATER&&s.z<=MERGE;
  if(s.z>FORK&&s.z<JOIN&&!s.side){s.z=FORK;s.mode='fork';s.entry=1}
@@ -872,7 +919,7 @@ export function snapshot(s){
  if(s.region||s.ascent)return {...snapshot(s.homeRun),album:{...s.album},paceId:s.paceId,
    outing:s.ascent?{oak:true,alt:s.alt}:{id:s.region.id,z:s.bound?.toZ??s.z,x:s.bound?.toX??s.x,secret:s.secret,yaw:s.yaw}};
  if(s.homeRun)return {...snapshot(s.homeRun),album:{...s.album},paceId:s.paceId,
-   damp:s.damp,wetPaws:s.wetPaws,tailBits:s.tailBits,homeWalk:{z:s.z,x:s.x,yaw:s.yaw,distance:s.homeDistance}};
+   damp:s.damp,wetPaws:s.wetPaws,tailBits:s.tailBits,homeWalk:{z:s.z,x:s.x,yaw:s.yaw,...(s.pathDir?{pathDir:s.pathDir}:{}),distance:s.homeDistance}};
  const album={...s.album};
  if(s.vault?.saved||s.transit){
    const saved=s.vault?.saved||s.transit.saved;
@@ -883,7 +930,7 @@ export function snapshot(s){
    x:sideHop?s.flight.edge:s.bound?.x??s.x,z:s.flight?.from??s.bound?.origin??s.bound?.z??s.z,side:s.side,mode:sideHop?'walk':s.mode==='digging'?(s.den?'den':'walk'):s.mode,tree:s.tree?.id??null,
    alt:s.alt,branch:s.branch,azimuth:s.azimuth,grip:s.grip,perched:s.perched,landed:s.landed,round:s.round,backLoop:!!s.backLoop,reverseLap:!!s.reverseLap,found:s.found.slice(),waterDir:s.waterDir,visited:s.visited,
    damp:+s.damp.toFixed(3),wetPaws:+s.wetPaws.toFixed(3),tailBits:s.tailBits,
-   yaw:s.yaw,pref:s.pref,bridge:s.bridge&&!sideHop,passed:s.passed}
+   yaw:s.yaw,...(s.pathDir?{pathDir:heading(s)}:{}),pref:s.pref,bridge:s.bridge&&!sideHop,passed:s.passed}
 }
 export function load(storage){
  try{
@@ -905,7 +952,7 @@ export function reachableTool(s){
  if(s.status!=='play'||s.mode!=='den'||!s.den||s.vault||s.h)return null;
  const o=denTools[s.den.id];
  if(!o||s[o.kind])return null;
- const ahead=(o.z-s.z)*(s.reverse>.5?-1:1);
+ const ahead=(o.z-s.z)*heading(s);
  return ahead>=-.53&&ahead<=3.64||Math.abs(o.z-s.z)<1.17?o:null
 }
 export const hammerReach=s=>reachableTool(s)===treasure;
@@ -929,6 +976,7 @@ export function choose(s,side,emit){
  s.z+=s.entry*.02;s.dx=0;s.dz=s.entry;s.wait=.04;emit('choice')
 }
 function stepOff(s,dir,emit){
+ if(s.pathDir!=null)s.pathDir=dir;
  s.z=dir===1?BANK+.03:WATER-.03;s.mode='walk';s.bridge=dir>0;s.pref=0;s.x=dir>0?0:1.27;s.passed=dir>0||s.passed;
  s.dz=dir;s.dx=0;s.speed=Math.min(1.37,speeds[s.paceId]);s.pace=0;s.h=0;s.wait=0;s.vz=dir*s.speed;s.vx=0;s.blend=.4;emit('shore')
 }
@@ -1276,7 +1324,7 @@ function coverGates(s,ox,oz,emit){
 export function pointTo(s,obj,emit){
  if(s.homeRun)return false;
  if(!obj||s.mode!=='walk'||s.bound||s.charging||s.status!=='play'||s.bridge||!onPath(s,obj))return false;
- if(Math.abs(obj.z-s.z)>10.25||(obj.z-s.z)*(s.reverse>.5?-1:1)<-1.6||
+ if(Math.abs(obj.z-s.z)>10.25||(obj.z-s.z)*heading(s)<-1.6||
     (!s.side&&((s.z<FORK&&obj.z>=FORK)||(s.z>JOIN&&obj.z<=JOIN))))return false;
  if(obj.kind==='door'||obj.kind==='roof'){
    const d=dens[obj.den];
@@ -1611,7 +1659,7 @@ function dig(s,dt,i,emit){
    if(s.elapsed<DIG_TIME)return
  }
  s.dig=null;s.depth=0;s.mode=s.den?'den':'walk';
- if(s.den){s.dx=0;s.dz=s.reverse>.5?-1:1}
+ if(s.den){s.dx=0;s.dz=heading(s)}
  if(cancel){emit('stopDig');return}
  if(denTools.includes(o)){
    if(!s[o.kind]){s[o.kind]=true;s[o.kind+'Time']=s.time;emit(o.kind)}
@@ -1962,7 +2010,8 @@ export function step(s,dt,i,emit){
  const advance=dist/(high(s)||s.ascent?GRIP_STRIDE:strideLength(Math.max(s.crouch,s.creep),s.rapid)*terrain);
  s.gait=(s.gait+advance)%1;
  contacts(s,advance);
- const back=s.mode==='digging'?s.reverse>.5:high(s)?false:s.mode==='water'?s.waterDir<0:s.dz<-.23?true:s.dz>.23?false:s.reverse>.5;
+ const back=high(s)?false:s.mode==='water'?s.waterDir<0:s.pathDir!=null?s.pathDir<0:
+   s.mode==='digging'?s.reverse>.5:s.dz<-.23?true:s.dz>.23?false:s.reverse>.5;
  s.reverse=mix(s.reverse,back?1:0,1-Math.exp(-dt*4.85));
  // Finish a guided move before emitting nearby animal and scent events.
  if(s.status==='play'&&(!automatic||s.transit))trailLife(s,dt,emit,finds,denTools[s.den?.id],onPath)
