@@ -16,19 +16,19 @@ base.openingPose=0;
 function leap(s,pose,i){
  let yaw=PI*.5,pitch=0;
  if(i<18){
-   s.mode='swing';pose.arcTime=0;
+   s.mode='swing';s.elapsed=i/17*.34;s.launch=.34;pose.arcTime=0;
    pose.load=sin(PI*smooth(i/17));
  }else if(i<60||i>=114&&i<178||i>=274){
    const drop=i>=114&&i<178;
    const t=drop?(i-114)/63:i>=274?(i-274)/55:(i-18)/41;
-   s.mode='swing';pose.arcTime=t;
+   s.mode='swing';s.launch=0;s.elapsed=t*.84;pose.arcTime=t;
    pose.air=smooth(t*7.9)*smooth((1-t)*7.1);
    const v=drop?.29-1.42*t:i>=274?.28-1.19*t:.63-1.26*t;
    pose.angle=pose.air*max(-.88,min(.6,v));
    if(drop)yaw*=1-.56*smooth(t);
    s.time+=t*.84
  }else if(i<82){
-   const t=(i-60)/21,turn=smooth((t-.18)/.81);
+   const t=(i-60)/21,turn=smooth((t*SETTLE-.081)/(SETTLE-.081));
    s.mode='top';s.impact=SETTLE*(1-t);s.time+=t*SETTLE;
    pose.pivot=sin(turn*PI);yaw+=turn*PI
  }else if(i<114){
@@ -125,8 +125,8 @@ function pack(family,count,unit=96){
  const frames=[],sheets=[],prefix=family==='sill'?'sill':family==='hearth'?'hearth':family==='fast'?'wild-run':near?'focus':portrait?'turn':family==='leap'?'leap':'motion';
  // Three seated poses per row keep all twelve hearth frames together,
  // including the longer ear tufts, on a single page under 2048 px.
- const width=family==='hearth'?1600:portrait?1950:1370;
- const limit=family==='hearth'?1984:portrait?1920:1440;
+ const width=family==='hearth'?1624:portrait?1950:1370;
+ const limit=family==='hearth'?2020:portrait?1920:1440;
  const data=new Uint8ClampedArray(width*limit*4);
  let x=2,y=2,line=0;
  function flush(){

@@ -385,9 +385,10 @@ function roads(m,z0,z1,r){
  const density=z0<T.SINK+1&&z1>T.SOURCE-1?3.2:2.12;
  const pavement=(lo,hi)=>m.grid(36,Math.ceil((hi-lo)*density),(u,v,i)=>{
    const z=lo+v*(hi-lo),split=T.split(z),water=z>=T.WATER&&z<T.BANK;
-   const bridge=abs(z-T.OVER)<T.HALF_DECK+.2,x=(u*2-1)*((bridge?2.54:6.35)+split);
+   const shoulder=T.smooth((abs(z-T.OVER)-T.HALF_DECK)/3.48);
+   const x=(u*2-1)*(2.54+3.81*shoulder+split);
    const lane=abs(x)-split,widen=1.02*T.flare(z),margin=max(0,abs(lane)-1.77-widen);
-   const verge=bridge?0:T.smooth(margin/1.53)*(.28+.19*sin(z*1.95+x*1.15)+.15*sin(x*3.1+z*.91));
+   const verge=shoulder*T.smooth(margin/1.67)*(.26+.139*sin(z*1.61+x*.95)+.11*sin(x*2.7+z*.85));
    let lift=verge-max(0,abs(x)-split-4.3)*1.58;
    if(z>T.SOURCE-1&&z<T.SINK+1&&abs(x)<4){
      const stream=T.brookAt(T.clamp(z,T.SOURCE,T.SINK));
@@ -402,7 +403,7 @@ function roads(m,z0,z1,r){
      const inlet=T.smooth((z-T.BANK)/3.3)*T.smooth((T.UNDER+6.6-z)/2.13);
      lift-=inlet*T.smooth((x-2.65)/.81)*1.06
    }
-   if(i===0||i===36)lift=bridge?-.39:-4.3;
+   if(i===0||i===36)lift=-.39-3.91*shoulder;
    const p=track(z,x,0,lift),f=along(z);
    if(x>1.3&&byHome(p,1.35)){
      // Sink the old verge into the clearing. Preserve both the last
@@ -566,14 +567,15 @@ function spray(m,p,dir,h,r){
 // irregular perimeter uses fewer vertices than a floating sphere.
 function cushion(m,o,axis,side,n,width,length,depth,c,phase){
  const center=m.vertex(add(o,n,depth),n,times(c,1.16),.5,.5,M.lichen);
- for(let i=0;i<10;i++){
-   const a=i*TAU/10,v=sin(a),u=cos(a),r=.95+.148*cos(a*3+phase)+.087*sin(a*4-phase);
+ const segments=width<.055?6:8;
+ for(let i=0;i<segments;i++){
+   const a=i*TAU/segments,v=sin(a),u=cos(a),r=.95+.148*cos(a*3+phase)+.087*sin(a*4-phase);
    const edge=add(add(o,side,width*u*r),axis,length*v*r);
    const normal=unit(add(add(n,side,u*.8),axis,v*.45));
    m.vertex(add(edge,n,-depth*.23),normal,times(c,.72+.096*v),.5+.5*u,.5+.5*v,M.lichen);
    if(i)m.tri(center,center+i,center+i+1)
  }
- m.tri(center,center+10,center+1)
+ m.tri(center,center+segments,center+1)
 }
 // The level saddle is shared by the collision model, the lens and the
 // branch shader. Variation in extension and curvature begins beyond it.
@@ -593,7 +595,7 @@ export function branchGrowth(t,k){
  }
 }
 function bough(m,t,k,p,f,l,r){
- const contact=limb(t,k),end=add(contact,U,-.167);
+ const contact=limb(t,k),tip=T.tipRadius(t,k),end=add(contact,U,-tip);
  const sign=(t.id+k)%2?-1:1;
  const at=(d,h=0,x=0)=>add(add(add(end,f,d),U,h),l,sign*x);
  const {rise,length:extension,sweep,dip,age,forkAngle,reach,snapped}=branchGrowth(t,k);
@@ -602,10 +604,10 @@ function bough(m,t,k,p,f,l,r){
  const [root,crotch,joint]=rings.map(r=>r.center);
  // Preserve a level palm-sized saddle while the outer twigs curl away
  // from the jump corridor. The far tip can point down or toward the light.
- const branch=[root,crotch,joint,at(-.19,-.021),end,at(.216,.009,.014),
+ const branch=[root,crotch,joint,at(-.19,-.017),end,at(.216,.009,.014),
    at(.288+extension*.129,-.047,.096),at(.316+extension*.254,-.162+dip*.23,sweep*.39),
    at(.32+extension*.44,-.243+dip*.73,sweep*.71),at(.24+extension*.617,-.188+dip,sweep)];
- const radius=[...rings.map(r=>r.radius),.184,.167,.147,.102,.069,.032,.006];
+ const radius=[...rings.map(r=>r.radius),tip+.017,tip,tip*.88,.102,.069,.032,.006];
  // Raised collars flow into the trunk like the folded bark at a fork.
  const collar=add(mix(root,crotch,.72),U,-collarLift);
  m.tube([add(root,U,-.204),root,collar,mix(crotch,joint,.56)],
@@ -630,15 +632,23 @@ function bough(m,t,k,p,f,l,r){
  // limb points down the path. Both share the seam at the trunk.
  const width=.43+.53*r()+.227*age+.19*reach;
  const fork=at(.052,-.111,-.456*width),outer=at(.31,-.159-.12*dip,-.86*width);
- m.tube([joint,at(-.163,-.09,-.24),fork,at(.18,-.087,-.68*width),outer,at(.49,-.13+dip,-1.07*width)],
-   [.15,.113,.087,.055,.033,.004],0xe9d5a5,M.bough,9);
+ // A low elbow grows out sideways, then reaches back toward the light.
+ // Keep its shoots to the outside of the open gap over the bridge.
+ const seat=add(mix(joint,fork,.47),U,-.084*age);
+ const crook=at(.123+.119*sweep,-.214+.12*dip,-.665*width);
+ const crown=at(.32+.13*forkAngle,.19*rise+.29*dip,-1.19*width);
+ m.tube([joint,seat,fork,crook,outer,at(.382,-.094+.11*dip,-1.04*width),crown],
+   [.145,.116,.087,.061,.041,.021,.004],0xe9d5a5,M.bough,9);
  const spine=unit(add(times(f,-1),l,(.26+r()*.81+.33*forkAngle)*sign));
  const back=add(add(root,spine,.89+reach*.78+r()*1.24),U,-.86+1.58*r());
  m.tube([root,add(mix(root,back,.3),U,.24),add(mix(root,back,.66),U,.27),back,add(add(back,spine,.77),U,.52)],
    [.255,.206,.158,.092,.008],0xc7c9a5,M.bough,10);
  leaves(m,add(add(back,spine,.91),U,.65),1.69,r);
- const stub=add(add(outer,l,-.38*sign),U,.52+r()*.47);
- m.tube([outer,add(mix(outer,stub,.54),f,.136),stub],[.037,.019,.004],0xdbcb97,M.bough,6);
+ const stub=add(add(outer,l,-(.18+.21*forkAngle)*sign),U,.39+.3*rise+r()*.34);
+ const knuckle=add(mix(outer,stub,.49),f,.089+.081*age);
+ const short=add(add(knuckle,f,-.19-.24*sweep),U,.29*rise);
+ m.tube([outer,knuckle,stub],[.037,.019,.004],0xdbcb97,M.bough,6);
+ m.tube([knuckle,add(mix(knuckle,short,.42),l,-.059*sign),short],[.017,.012,.002],0xbc9b71,M.bough,5);
  spray(m,stub,unit(add(times(l,-sign),f,.5)),.41,r);
  const laterals=random(52861+39*t.id+738*k);
  // Secondary wood grows away from the contact and turns up at the tip.
@@ -666,6 +676,17 @@ function bough(m,t,k,p,f,l,r){
  for(const [where,dir,len] of [[branch[7],.78,.41],[branch[8],.59,.48],[fork,-1.14,.47],[outer,-.56,.54],[back,1.4,.58]]){
    spray(m,where,unit(add(times(f,dir>0?.59:-.38),l,dir*sign)),len,r)
  }
+ // Small colonies wrap over the shaded shoulder beside the fork. Use a
+ // separate seed so extra pads do not move the leaves of the next oak.
+ const moss=random(1201+53*t.id+139*k);
+ for(let j=0;j<7;j++){
+   const u=.18+.104*j+.063*moss(),a=sign*(.57+.48*moss()+.37*sin(5.8*u));
+   const axis=unit(sub(joint,crotch)),across=unit(cross(axis,U));
+   const n=add(times(cross(across,axis),cos(a)),across,sin(a));
+   const o=add(mix(crotch,joint,u),n,.293-.051*u);
+   const dye=rgb([0x75852b,0x829534,0x567322,0xa2ad41][j%4]);
+   cushion(m,o,axis,unit(cross(axis,n)),n,.042+.038*moss(),.085+.091*moss(),.017+.014*moss(),dye,a)
+ }
  // Cushion moss and broken strips of lichen on the damp, upper surface.
  for(let j=0;j<21;j++){
    const i=1+Math.floor(r()*6),u=r(),a=(r()-.5)*2.12;
@@ -676,7 +697,7 @@ function bough(m,t,k,p,f,l,r){
    const len=.052+.118*r(),depth=.024+r()*.026;
    const tint=rgb([0xc3c47d,0x718433,0x92a93a,0x7d9137][j%4]);
    cushion(m,o,axis,across,n,min(.072,.61*w),len,depth,tint,j);
-   if(j%4===0)for(let q=0;q<7;q++){
+   if(j%4===0)for(let q=0;q<5;q++){
      const v=add(add(add(o,across,.062*(r()-.5)),axis,len*(r()-.5)),n,depth*.61),b=m.n;
      m.vertex(add(v,l,-.007),U,0x5c6421,0,0,M.lichen);
      m.vertex(add(v,l,.007),U,0x83862c,1,0,M.lichen);

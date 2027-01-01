@@ -1,10 +1,10 @@
-# Sammy Waldlauf V29
+# Sammy Waldlauf V30
 
 Eigenständiges Waldabenteuer im Hochformat, Stand 1. Januar 2027. Spielbar sind **Level 0 · Wilde Pfade**, der Kobel, die Eichenrunde und der Aufstieg zur Aussicht. Alle künftigen Waldlauf-Fassungen gehören in den Zweig `sammy-waldlauf`.
 
 ## Spielen
 
-Öffne [Sammy Waldlauf V29](https://sammy-waldlauf.enthusiastichelix.chatgpt.site/?v=29) und wähle **In den Wald**. Auf dem Startbildschirm erkennst du die Fassung an der roten **V29**. Auf dem Handy kannst du das Spiel über das Teilen- oder das Browsermenü zum Home-Bildschirm hinzufügen.
+Öffne [Sammy Waldlauf V30](https://sammy-waldlauf.enthusiastichelix.chatgpt.site/?v=30) und wähle **In den Wald**. Auf dem Startbildschirm erkennst du die Fassung an der roten **V30**. Auf dem Handy kannst du das Spiel über das Teilen- oder das Browsermenü zum Home-Bildschirm hinzufügen.
 
 Finde die zehn verschiedenen Waldschätze und kehre zur alten Eiche zurück. Unterwegs kannst du auch die fünf Teile für Sammys Werkbank suchen. Mit **Weitergehen** bleiben alle Funde und der Baufortschritt erhalten. Bei einem bestätigten Neustart liegen Schätze, Werkzeuge, Werkbankteile und die Eicheln aus der Tasche wieder im Wald. Der eingelagerte Vorrat bleibt erhalten.
 
@@ -50,6 +50,14 @@ Der Browser speichert den Weg, die Sammlung und den Abschluss auf diesem Gerät.
 - Wähle **Pause → Spielstand → Sicherung speichern**, um den aktuellen Waldlauf als kleine JSON-Datei zu sichern. Die Sicherung enthält nur Spielwerte.
 - Öffne auf dem Zielgerät **Pause → Spielstand → Datei auswählen**. Vergleiche Tag und Anzahl der Schätze. Erst **Spielstand ersetzen** übernimmt die Daten. Eine laufende Sprung- oder Grabbewegung startet beim letzten sicheren Stand.
 - Sichere bei Bedarf zuerst den Stand des Zielgeräts. Die Daten bleiben lokal. Ton- und Anzeigeeinstellungen gehören zum jeweiligen Gerät.
+
+## Neu in V30
+
+- **Sammys Fell** – Unter **Sammy drehen → Nahansicht** siehst du die feineren Wangen, geschwungenen Ohrbüschel und warmen Lichtkanten. Die kurzen Haare an den Armen folgen dem Ellenbogen. Der buschige Schwanz schwingt nach dem Aufsetzen noch aus. Auch die Drehansicht und die Sprungbilder für Geräte ohne WebGL wurden neu gerendert.
+- **Pfoten** – Auf einem dicken Ast klettert Sammy mit kürzeren Schritten zur Seite und unter den Ast. Jede Pfote passt sich in der 3D-Ansicht der Rundung an ihrer eigenen Stelle an. Oben und unten bremst Sammy sanft.
+- **Astsprünge** – Sammy stößt sich mit den Hinterbeinen ab, streckt sich im Flug und fängt die Landung zuerst mit den Vorderpfoten ab. Die dünneren oberen Äste federn stärker nach.
+- **Kamera** – Bei längeren Sprüngen schwenkt die Kamera etwas zur Seite und zeigt mehr von Sammys Körper. Vor der Landung richtet sie sich wieder auf den Ast aus. Bei reduzierter Bewegung entfällt der zusätzliche Schwenk.
+- **Waldweg** – Die Hänge laufen weicher aus und die Ufer an der Holzbrücke werden allmählich breiter. An den Astgabeln wachsen gebogene Seitentriebe und kleine Moospolster. Die freie Sprunglücke über der Brücke und die vier Moosstufen bleiben erhalten.
 
 ## Neu in V29
 
@@ -344,7 +352,7 @@ npm run bench
 | Darstellung ohne WebGL 2 | `dist/scene.js` und die gemeinsam genutzten Animationsseiten |
 | Auslieferungsprüfung, Spieltests und Leistungsmessung | `tests/`, `tests/performance.mjs` |
 
-Für eine neue Kachelnummer gibt es das Originalmotiv in `design/sammy.webp` und den Generator `design/kachel.cjs`. Der Generator benutzt `@napi-rs/canvas` 0.1.100 nur für die Erstellung der Symbole. Mit `node design/kachel.cjs 29` entstehen die V29-Dateien. Bei einer neuen Version Dateinamen, Anzeigen, Manifest, Sicherungsnamen und Prüfungen gemeinsam anpassen. Die Kennung der installierten App sowie die Spielstandschlüssel bleiben versionsübergreifend gleich.
+Für eine neue Kachelnummer gibt es das Originalmotiv in `design/sammy.webp` und den Generator `design/kachel.cjs`. Der Generator benutzt `@napi-rs/canvas` 0.1.100 nur für die Erstellung der Symbole. Mit `node design/kachel.cjs 30` entstehen die V30-Dateien. Bei einer neuen Version Dateinamen, Anzeigen, Manifest, Sicherungsnamen und Prüfungen gemeinsam anpassen. Die Kennung der installierten App sowie die Spielstandschlüssel bleiben versionsübergreifend gleich.
 
 Mit `node design/lauf.mjs` werden die Ansichten für Bewegung, Ruhe und Drehung erzeugt. Für eine einzelne Serie lässt sich `motion`, `fast`, `leap` oder `portrait` als Argument angeben. Mit `node design/reaktionen.mjs` entstehen die Gesten in `dist/wild-4.webp` bis `dist/wild-11.webp`. Die Reihenfolge folgt `reactions` in `dist/reactions.js`. Beide Generatoren verwenden `design/raster.mjs` und dasselbe Zeichenpaket wie die Kachel.
 

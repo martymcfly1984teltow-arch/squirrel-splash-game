@@ -13,7 +13,7 @@ const samples=material.getImageData(0,0,size,size).data;
 const copper=colour(COPPER),coatSamples=samples.slice();
 for(let i=0;i<samples.length;i+=4){
  const t=Math.max(0,Math.min(1,((samples[i]-samples[i+1])/255-.15)/.17));
- const weight=.62*t*t*(3-2*t);
+ const weight=.46*t*t*(3-2*t);
  for(let c=1;c<3;c++)
    coatSamples[i+c]=samples[i+c]+weight*(samples[i]*copper[c]/copper[0]-samples[i+c])
 }
@@ -80,6 +80,7 @@ function draw(model){
    const rim=hair?max(0,.76*nx+.53*ny-.26*nz)**3:0;
    const ao=.69+.31*min(1,max(0,src[k+1]*4.3));
    const tip=mat===MAT.hair?src[k+10]:0;
+   const fringe=hair?ramp(.15,.93,1-Math.abs(nz))*ramp(-.74,.23,ny)*(.25+.69*tip):0;
    const light=mat===MAT.eye?1.09:mapped?ao*(.846+.247*diff+.074*ny+.24*rim):mat===MAT.light?1:
      hair?ao*(.733+.325*diff+.073*ny+.197*rim+.043*tip):ao*(.65+.54*diff+.125*ny+.28*rim);
    const spec=max(0,-.26*nx+.27*ny+.92*nz);
@@ -87,7 +88,7 @@ function draw(model){
      mat===MAT.gold?146*spec**10:mat===MAT.leather?42*spec**12:hair?13*spec**6:0;
    for(let c=0;c<3;c++){
      const value=src[k+6+c]*light*(c===0?269:c===1?252:240)+shine+
-       rim*(1+.38*tip)*(c===0?121:c===1?72:29);
+       (rim*(1+.38*tip)+fringe)*(c===0?121:c===1?72:29);
      vx[j+3+c]=mapped||mat===MAT.eye||value<218?value:218+37*(value-218)/(value-181)
    }
  }
@@ -126,11 +127,13 @@ function draw(model){
          const grain=s*(mat===MAT.hair?12:934)+4*Math.sin(f*13)+f*17;
          if(mat===MAT.fur){
            // Use the short foreleg grain from the 3D shader.
-           const px=361+floor(97*Math.abs(((s*1.57)%1)*2-1));
-           const py=1014+floor(189*Math.abs(((f*.79)%1)*2-1));
+           const lay=s+.015*Math.sin(f*6.28+s*12.566)+.0037*Math.sin(43.98*s-6*f);
+           const px=326+floor(53.5*(1+Math.sin(12.566*lay)));
+           const py=954+floor(93*(1+Math.sin(3.8*f)));
            const k=(px+size*py)*4;
-           const pattern=(1.51*samples[k]+1.37*samples[k+1]+.79*samples[k+2])/255;
-           fibre=.865*(.56+.433*Math.max(.725,Math.min(1.365,pattern)))
+           const pattern=(1.38*samples[k]+1.12*samples[k+1]+.73*samples[k+2])/255;
+           const fine=Math.sin(320.44*lay+2.7*Math.sin(f*15+11*s));
+           fibre=.842*(.39+.534*Math.max(.59,Math.min(1.35,pattern)))+.076*fine
          }else if(mat===MAT.leather){
            const px=151+floor(57*Math.abs(((s*1.7)%1)*2-1));
            const py=1040+floor(59*Math.abs((f*12-floor(f*12))*2-1));

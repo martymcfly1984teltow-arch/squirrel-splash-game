@@ -84,7 +84,7 @@ export function lens(s,w,h,reduce=false,floorLine=.64){
  const facing=mix(.93,-1.12,smooth((recovery-.25)/.75));
  const angle=v<1?side*yaw:rest>0?-side*facing:side*liftYaw;
  return {side,poseAngle,pano,project,unit,cx,cy,dt,fly,u,t,v,alt,p:alt/HEIGHT,
-   reach,height,angle,land,rest,recovery,load,track,yaw,spread,fall,tierScale,dest,
+   reach,height,angle,land,rest,recovery,load,track,yaw,spread,fall,tierScale,dest,reduce,
    pawReach:mix(reach,tip,blend)}
 }
 
@@ -125,6 +125,7 @@ export function chaseLens(rig,s,w,h){
  const cx=mix(rig.cx,w*.465,weight),cy=mix(rig.cy,h*.661,weight);
  const fall=outbound?s.band-rig.dest:s.arrivalDrop||0;
  const down=fall===2?1.12:fall===1?.93:.54;
+ const shoulder=outbound&&!rig.reduce?.21+.134*smooth(rig.t/.48)*smooth((1-rig.t)/.54):.21;
  const altitude=rig.alt+rig.height;
  const project=(x,y)=>{
    const flat=(x-rig.track)*direction,rise=y-altitude;
@@ -132,7 +133,7 @@ export function chaseLens(rig,s,w,h){
    const ratio=unit*4.8/max(1.7,4.8+depth);
    const from=rig.project(x,y);
    return {
-     x:mix(from.x,w*.465+flat*ratio*.21,weight),
+     x:mix(from.x,w*.465+flat*ratio*shoulder,weight),
      y:mix(from.y,h*.661-(rise*cos(down)+flat*sin(down))*ratio,weight),
      u:mix(from.u,ratio,weight),depth:mix(from.depth,depth,weight)
    }

@@ -50,6 +50,9 @@ export function landingDistance(tree,k,target=k){
 export const limbLength=(t,k)=>Math.max(0,reachFor(t,k)-.58*t.span/t.chord);
 export const limbFraction=(t,k,inset=0)=>(reachFor(t,k)-inset)/t.span;
 export const woodLeft=s=>(s.inset||0)*s.tree.chord/s.tree.span;
+// The older lower limbs have thicker tips. Keep the same landing height
+// and the same centre of the trail as the upper, more flexible shoots.
+export const tipRadius=(t,k)=>.189-.022*k+.004*Math.sin(2.4*t.id+.77*k);
 // Cross-section of the walkable wood in metres. The same rings are
 // used to build the bark and to place the paws around its circumference.
 export function woodRadius(t,k,inset){
@@ -58,8 +61,9 @@ export function woodRadius(t,k,inset){
  const u=1-left/length;
  if(u<.29)return mix(.332,.29,u/.29);
  if(u<.54)return mix(.29,.239,(u-.29)/.25);
- if(left>.19)return mix(.184,.239,(left-.19)/(.46*length-.19));
- return mix(.167,.184,left/.19)
+ const tip=tipRadius(t,k),lip=tip+.017;
+ if(left>.19)return mix(lip,.239,(left-.19)/(.46*length-.19));
+ return mix(tip,lip,left/.19)
 }
 // Leave space for the shoulders next to the trunk and for a flat
 // take-off at the narrow end. The inner margin is used to turn upright.
@@ -444,11 +448,19 @@ const hills=[
  [117.35,132.5,4]
 ].map(([lo,hi,rise])=>[station(lo),station(hi),rise]);
 hills.push([station(103),OVER-HALF_DECK,3.8]);
+// Round both joins to level ground. The central grade and all crossing
+// heights stay fixed while the slope and curvature vanish at the ends.
+function hillside(u){
+ if(u<=0||u>=1)return u<=0?0:1;
+ const a=Math.min(u,1-u);
+ const rise=smooth(a)*(1-Math.max(0,1-a/.135)**3);
+ return u<.5?rise:1-rise
+}
 export function elevation(z){
  z=(z%LENGTH+LENGTH)%LENGTH;
  let y=0;
- for(const [lo,hi,rise] of hills)y+=rise*smooth((z-lo)/(hi-lo));
- for(const edge of STEPS)y-=2*smooth((z-edge)/3.45);
+ for(const [lo,hi,rise] of hills)y+=rise*hillside((z-lo)/(hi-lo));
+ for(const edge of STEPS)y-=2*hillside((z-edge)/3.45);
  return y
 }
 export function passageAt(s){
@@ -1537,14 +1549,19 @@ export function flightPlan(tree,k,target){
  const down=(drop+4*arc)/duration;
  return {duration,arc,landingForce:clamp((down-3)/12,0,1)}
 }
+export function branchFlex(t,k){
+ const length=limbLength(t,k)*t.chord/t.span;
+ return (.97+.15*smooth((length-1.6)/5.5))*(.167/tipRadius(t,k))**1.58
+}
 // The front pads catch first, then the hind feet add their weight. Both
 // renderers use the same damped response, including a queued return.
 export function branchSpring(s){
  if(!s.impact)return 0;
  const t=SETTLE-s.impact-.022,force=s.catchForce||0;
  if(t<=0)return 0;
- const pulse=x=>x<=0?0:Math.sin(20*x)*Math.exp(-5.4*x)*smooth(x/.04);
- return -(.091+.077*force)*(.83*pulse(t)+.36*pulse(t-.077-.036*force))*smooth(s.impact/.18)
+ const flex=branchFlex(s.tree,s.band),rate=1/Math.sqrt(flex);
+ const pulse=x=>x<=0?0:Math.sin(20*rate*x)*Math.exp(-5.4*rate*x)*smooth(x/.05);
+ return -flex*(.091+.077*force)*(.83*pulse(t)+.36*pulse(t-.077-.036*force))*smooth(s.impact/.18)
 }
 export const runningUp=s=>s.mode==='swing'&&s.perch===1&&s.inset>0&&s.elapsed<s.launch-LOAD;
 const APPROACH_SPEED=3.48;
@@ -1661,7 +1678,16 @@ function walkAround(s,x,z,dt,sprint){
  if(s.wrap&&z&&room<=.32){
    rollOnWood(s,Math.sign(s.wrap)*Math.max(0,Math.abs(s.wrap)-turn),dt);
  }else if(x){
-   const next=clamp(s.wrap+x*dt*3.35,-Math.PI,Math.PI);
+   // Ramp into a steady traverse, then brake before hanging upside
+   // down. Invert the ramp to resume from a saved angle at any FPS.
+   const ramp=.152,total=1+ramp,progress=Math.abs(s.wrap)/Math.PI;
+   const edge=Math.min(progress,1-progress);
+   const phase=edge<ramp*.5?Math.sqrt(2*ramp*edge):edge+ramp*.5;
+   const start=Math.sign(s.wrap)*(progress>.5?total-phase:phase);
+   const u=clamp(start+x*dt*total/.935,-total,total);
+   const t=Math.min(Math.abs(u),total-Math.abs(u));
+   const distance=t<ramp?.5*t*t/ramp:t-ramp*.5;
+   const next=Math.sign(u)*Math.PI*(Math.abs(u)>total*.5?1-distance:distance);
    if(s.wrap&&s.wrap*next<=0)s.topStop=Math.sign(x);
    rollOnWood(s,s.wrap*next<0?0:next,dt);
  }else{
@@ -2265,7 +2291,10 @@ export function step(s,dt,i,emit){
  const sprint=striding&&s.speed>3.32&&!s.bound&&!s.duck;
  s.rapid=clamp(s.rapid+(sprint?1:-1)*dt*8,0,1);
  const terrain=s.mode==='walk'&&!s.bound?1-.081*s.braking-.032*Math.abs(s.bank||0)+.017*Math.sin(s.walk*1.53):1;
- const advance=dist/(s.mode==='climb'||s.ascent?GRIP_STRIDE:strideLength(Math.max(s.crouch,s.creep),s.rapid)*terrain);
+ const stride=s.mode==='climb'||s.ascent?GRIP_STRIDE:strideLength(Math.max(s.crouch,s.creep),s.rapid)*terrain;
+ // Smaller steps across the grain keep two diagonal pads planted.
+ const transverse=high(s)?smooth(Math.abs(s.sideStep||0)*2):0;
+ const advance=dist/mix(stride,.397,transverse);
  s.gait=(s.gait+advance)%1;
  contacts(s,advance);
  const back=high(s)?false:s.mode==='water'?s.waterDir<0:s.pathDir!=null?s.pathDir<0:

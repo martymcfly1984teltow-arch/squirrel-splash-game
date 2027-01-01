@@ -11,7 +11,7 @@ const flat=(a,b)=>{const d=sub(b,a);d[1]=0;return unit(d)};
 // Smooth a velocity corner over a short exposure. The lens accelerates a
 // moment before lift-off, tracks the true parabola and coasts into contact.
 function dolly(s){
- const radius=.245,flying=s.mode==='swing'&&!s.impact;
+ const radius=.318,flying=s.mode==='swing'&&!s.impact;
  // A new drop can start before the last turn has finished. Its band
  // already names the new launch point, not the previous landing.
  if(!flying&&(s.transit||s.impact<=T.SETTLE-radius))return [0,0,0];
@@ -132,7 +132,9 @@ export function pose(s){
    }
    const impact=s.impact;
    if(impact>0){
-     const turn=smooth((T.SETTLE-impact-.132)/(T.SETTLE-.132));
+     // Keep the first beat for the wrist plant. Begin the turn with
+     // the haunches, spreading the rotation over the full recovery.
+     const turn=smooth((T.SETTLE-impact-.081)/(T.SETTLE-.081));
      pivot=sin(PI*turn);
      direction=rotate(times(axis,-1),cameraSide,turn*PI)
    }
@@ -141,9 +143,9 @@ export function pose(s){
    // At first contact the pad is still at its unloaded height. Transfer
    // weight to the wood only once the paw is planted.
    const spring=T.branchSpring(s);
-   const flex=.94+.24*smooth((T.limbLength(a,k)*a.chord/a.span-1.6)/5.5);
-   const bend=(spring-.046*load)*perch*flex;
-   const release=elapsed>0?.034*sin(22*elapsed)*Math.exp(-6*elapsed):0;
+   const flex=T.branchFlex(a,k);
+   const bend=(spring-.046*load*flex)*perch;
+   const release=elapsed>0?.034*flex*sin(22*elapsed/Math.sqrt(flex))*Math.exp(-6*elapsed):0;
    twig=[...limb(a,k,s.inset),bend+release];
    branch[1]+=bend;
    origin=mix(attach,branch,perch);
@@ -636,6 +638,10 @@ export function camera(s,aspect,previous=null,dt=0){
    const elapsed=swing?s.elapsed-s.launch:drop?drop.elapsed-drop.prep:0;
    const move=swing||drop?smooth(1+elapsed/T.LOAD):0;
    const flight=max(0,body.arcTime),impact=s.impact;
+   // Follow a broader arc on long crossings. Carry the turn through
+   // mid-flight and ease it out before the wrists reach the next limb.
+   const sideArc=swing&&!s.gentle?smooth(flight/.48)*smooth((1-flight)/.54)*
+     (.46+.54*smooth((s.duration-.61)/.41)):0;
    const follow=perched===1&&(!s.backing||impact>0)?body.z:axis;
    const away=times(follow,-1);
    // Rotate about the trunk when moving up from a climbing hold. Interpolating
@@ -653,7 +659,7 @@ export function camera(s,aspect,previous=null,dt=0){
    const wrap=s.wrap||0,freeView=1-smooth(s.sight);
    const underside=(.5-.5*cos(wrap))*freeView;
    const flank=smooth(abs(wrap)/1.61)*freeView;
-   const sideView=sin(.645*wrap)*freeView*(s.gentle?.72:1.07);
+   const sideView=sin(.59*wrap)*freeView*(s.gentle?.69:1.016);
    const radial=rotate(out,crosswise,yaw*orbit-sideView);
    const lateral=cross(U,radial);
    const vista=smooth(s.vista||0);
@@ -678,7 +684,7 @@ export function camera(s,aspect,previous=null,dt=0){
      // Otherwise the camera looks back up, then down a second time.
      const held=fall?s.sight*(1-diving):0;
      pitch=lerp(pitch,steep+.116*held+diving*(fall?.12:.07),move);
-     if(!s.gentle)pitch-=move*.039*(1-held)*(sin(PI*min(1,flight*2))**2)
+     pitch-=sideArc*(fall?.076:.157)*(1-held)
    }
    if(impact>0){
      const angle=s.arrivalDrop===2?1.24:s.arrivalDrop===1?1.085:.63;
@@ -697,7 +703,7 @@ export function camera(s,aspect,previous=null,dt=0){
    const arc=sin(PI*flight)**2;
    // The long arc opens just off the shoulder, then recentres before
    // first contact. The horizontal bearing always follows the landing.
-   const sweep=swing&&!s.gentle?smooth((s.duration-.68)/.25)*arc:0;
+   const sweep=sideArc;
    // Pull back during the crouch and ease in over the second half.
    // Avoid coupling the camera to the very fast wrist extension.
    const room=swing?smooth((elapsed+.23)/(.23+.15*s.duration))*smooth((1-flight)/.39):0;
@@ -707,7 +713,9 @@ export function camera(s,aspect,previous=null,dt=0){
    // Shift just enough to separate the lowest perch from Sammy's
    // silhouette. Centre the lens again before his paws leave the wood.
    const peek=min(1,s.depression||0)*(1-move);
-   const shoulder=(min(.97+.21*sweep,range*cos(pitch)*(.29+.056*sweep))*(1-.48*body.pivot)+(.45+.49*(d-1))*peek*(1-.94*approach))*(1-flank);
+   const width=range*cos(pitch);
+   const offset=lerp(min(.97,.29*width),width*.371,sweep);
+   const shoulder=(offset*(1-.48*body.pivot)+(.45+.49*(d-1))*peek*(1-.94*approach))*(1-flank);
    const chase=add(add(hero,rotate(radial,U,pitch),range),lateral,shoulder);
    // Ease the line of sight toward the selected landing before launch.
    const aim=swing?lerp(s.sight,1,move)*(1-landing):s.sight;
@@ -757,7 +765,7 @@ export function camera(s,aspect,previous=null,dt=0){
    const coast=dolly(s);
    // The lens rides the smoothed arc. The paws still follow every
    // centimetre of the spring, without transferring it to the horizon.
-   coast[1]-=T.branchSpring(s)*(.94+.24*smooth((T.limbLength(t,s.band)*t.chord/t.span-1.6)/5.5));
+   coast[1]-=T.branchSpring(s);
    eye=add(eye,coast,.97);focus=add(focus,coast,.73);
    carrier=add(p,coast);
    // View the paws from the open side of the bough. Keep the real
@@ -823,7 +831,8 @@ export function camera(s,aspect,previous=null,dt=0){
    ({eye,focus}=frameLanding(s,aspect,eye,focus,fov,hero));
  let realign=false,followTurn=false,orbitEye=null;
  if(previous&&dt>0){
-   const rate=s.handoff?6.3:s.tree?lerp(7.5,lerp(13.4,19.5,smooth((body.air||0)+s.sight+body.pivot)),tether):s.transit||s.vault?13:work?9:11;
+   const tracking=lerp(12.1,17.4,smooth((body.air||0)+s.sight+body.pivot));
+   const rate=s.handoff?6.3:s.tree?lerp(7.5,tracking,tether):s.transit||s.vault?13:work?9:11;
    const blend=1-Math.exp(-dt*rate);
    // Carry platform motion into both endpoints. That keeps the framing
    // stable on a long descent while still damping changes of perspective.

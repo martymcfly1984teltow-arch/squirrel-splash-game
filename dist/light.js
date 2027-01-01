@@ -249,7 +249,25 @@ const vec3 copper=vec3(${rgb(COPPER).map(v=>v.toFixed(7)).join(',')});
 vec3 coatColour(vec3 sampleRGB){
  float mask=smoothstep(.15,.32,sampleRGB.r-sampleRGB.g);
  vec3 tone=copper*(sampleRGB.r/copper.r);
- return mix(sampleRGB,tone,.62*mask);
+ return mix(sampleRGB,tone,.46*mask);
+}
+// One fine tapered filament per cell in the direction of growth. Offset
+// the ends of adjacent fibres, with a bright edge beside a dark root.
+// The footprint is measured before fract so close-ups keep the tiny
+// gaps and distant coats merge smoothly into their base colour.
+float filaments(vec2 p){
+ float footprint=fwidth(p.x);
+ float visible=1.-smoothstep(.31,1.05,footprint);
+ p.y+=hash(vec2(floor(p.x),19.));
+ float seed=hash(floor(p));
+ vec2 q=fract(p);
+ float t=q.y*(1.-q.y)*4.;
+ float x=q.x-.5-(seed-.5)*(.29+.29*t);
+ float w=.044+.11*(1.-q.y);
+ float edge=min(.35,.028+.49*footprint);
+ float gold=1.-smoothstep(w-edge,w+edge,abs(x));
+ float shade=1.-smoothstep(.12,.39,abs(x+.175));
+ return t*visible*((.59+.73*seed)*gold-.51*shade);
 }
 // Project a tapered, soft segment down the light ray onto the actual
 // receiving surface. This works on a vertical trunk as well as a trail.
@@ -705,7 +723,9 @@ void main(){
    if(kind==23||kind==26){
      float slope=smoothstep(.08,.72,n.y);
      float shadeSide=smoothstep(.12,.79,-n.z*.65-n.x*.45)*(1.-smoothstep(6.,15.,P.y));
-     float moss=smoothstep(.411,.657,noise(P.xz*4.2+P.y)*.65+noise(P.xz*11.)*.35)*max(slope,.614*shadeSide);
+     float dampSide=noise(P.xz*2.6+P.y*.73);
+     float moss=smoothstep(.38,.66,noise(P.xz*4.2+P.y)*.47+noise(P.xz*11.)*.29+.24*dampSide)
+       *max(slope,(kind==23?.81:.614)*shadeSide);
      b=mix(b,vec3(.385,.45,.153)*(.46+b.g*1.1),moss*.87);
      b*=.79+.62*texture(bark,uv*vec2(3.2,2.)).r;
      float lichens=smoothstep(.57,.74,noise(P.xz*5.+P.y*.87)+.24*(noise(uv*39.)-.56));
@@ -727,9 +747,11 @@ void main(){
    albedo+=vec3(.154,.161,.048)*smoothstep(.49,.81,cells)*max(n.y,0.)*fibre;
    lambert=.36+.43*abs(dot(n,sun));
  }else if(kind==24){
-   float spots=noise(P.xz*56.+P.y);
-   albedo*=.65+.55*spots;
-   albedo=mix(albedo,vec3(.663,.738,.518),.43*smoothstep(.58,.78,spots));
+   vec2 tuft=P.xz+vec2(.31,-.68)*P.y;
+   float spots=noise(tuft*52.);
+   float velvet=noise(tuft*119.);
+   albedo*=.57+.49*spots+.243*velvet;
+   albedo=mix(albedo,vec3(.703,.765,.361),.39*smoothstep(.55,.78,.62*spots+.38*velvet));
    rough=.23;
  }else if(kind==25){
    float vein=1.-smoothstep(.0,.105,uv.x);
@@ -1001,15 +1023,24 @@ void main(){
      float lighter=smoothstep(645.,815.,st.x)*smoothstep(569.,614.,st.y);
      tint=mix(coatColour(tint),mix(copper*vec3(.942,1.,1.),
            cream,clamp(milk+.56*lighter,0.,1.)),pad);
+     // Direction changes from the crown to the cheekbone. Follow the
+     // pad around the eye and sweep outwards below the whiskers.
+     float cheek=smoothstep(530.,610.,st.y);
+     vec2 crown=vec2(st.x-.45*st.y,st.y);
+     vec2 fan=vec2(st.y+.29*st.x+.00057*sq(st.x-560.),st.x);
+     float nap=mix(filaments(crown/vec2(4.5,31.)),filaments(fan/vec2(4.2,46.)),cheek);
+     tint+=vec3(.147,.104,.065)*nap;
    }else if(kind==36){
      tint=coatColour(tint);
      // A broad S-shaped parting carries fine strands out to the curl.
      // The seam repeats after a full turn around the tail.
-     float swirl=uv.x+.037*sin(5.8*uv.y)+.009*sin(43.9823*uv.x-6.*uv.y);
+     float swirl=uv.x+.027*sin(6.6*uv.y)+.008*sin(43.9823*uv.x-6.*uv.y);
      float clump=noise(vec2(38.*swirl,6.*uv.y))-.5;
      vec2 strands=vec2(164.*swirl+2.7*clump,14.*uv.y);
      float detail=1.-smoothstep(.52,1.49,fwidth(strands.x));
-     tint*=1.+.179*clump+.248*detail*(noise(strands)-.5);
+     float fleck=filaments(strands*vec2(.55,.53))+.64*filaments(strands+vec2(.32,5.));
+     tint*=.95+.247*clump+.29*detail*(noise(strands)-.5);
+     tint+=vec3(.24,.119,.047)*fleck;
      // Keep the brush in the same range as the back instead of
      // baking a second patch of direct sunlight into its top edge.
      tint*=1.-.19*smoothstep(.57,.98,tint.r);
@@ -1020,25 +1051,27 @@ void main(){
    // so that pixels on the face do not flicker during a climb.
    if(kind==12){
      float wave=noise(uv*vec2(16.,4.))-.5;
-     vec2 lay=vec2(uv.x+.019*wave+.009*sin(uv.y*6.28),uv.y);
+     vec2 lay=vec2(uv.x+.024*wave+.015*sin(uv.y*6.28+uv.x*12.566),uv.y);
      float distanceFade=1.-smoothstep(.72,2.1,fwidth(lay.x)*181.);
      float grain=(noise(lay*vec2(181.,15.))-.5)*distanceFade;
      float comb=noise(lay*vec2(67.,8.5))-.5;
      float pass=noise(vec2(93.*lay.x+5.*wave,11.*lay.y+2.*comb))-.5;
      // Multiply by the local variation in actual short guard hairs.
-     vec2 q=1.-abs(fract(lay*vec2(1.57,.79)+vec2(.042*wave,.049*comb))*2.-1.);
-     vec3 thread=texture(sammyMap,(vec2(361.,1014.)+vec2(97.,189.)*q)/1254.).rgb;
-     float fiber=clamp(dot(thread,vec3(1.51,1.37,.79)),.725,1.365);
+     vec2 q=.5+.5*sin(lay*vec2(12.566,3.8)+vec2(.19*wave,.126*comb));
+     vec3 thread=texture(sammyMap,(vec2(326.,954.)+vec2(107.,186.)*q)/1254.).rgb;
+     float fiber=clamp(dot(thread,vec3(1.38,1.12,.73)),.59,1.35);
+     vec2 tuft=vec2(lay.x*51.+.79*comb,lay.y*4.6);
+     float fine=filaments(tuft)+.69*filaments(tuft*vec2(1.79,1.35)+vec2(.53,2.7));
      // The darker valleys and narrow sunlit edges follow the same
      // lock, even as the arm bends. Fade subpixel strands first.
      float broad=1.-smoothstep(.74,2.4,fwidth(lay.x)*67.);
-     float nap=.84+.317*grain+.227*comb*broad+.21*pass*distanceFade;
-     albedo*=nap*(.674+.338*fiber);
-     albedo+=vec3(.065,.033,.014)*max(0.,comb+grain)*broad;
+     float nap=.825+.28*grain+.179*comb*broad+.17*pass*distanceFade;
+     albedo*=nap*(.39+.534*fiber)+.334*fine;
+     albedo+=vec3(.118,.068,.035)*max(0.,fine+.5*comb)*broad;
    }else{
      float fibre=noise(uv*vec2(5.,1.4));
      float glint=smoothstep(.49,.94,uv.y);
-     albedo*=.905+.047*uv.y+.104*fibre;
+     albedo*=.847+.063*uv.y+.126*fibre;
      albedo+=vec3(.012,.008,.003)*glint;
    }
  }else if(kind==15){
@@ -1165,7 +1198,10 @@ void main(){
        result+=vec3(.104,.082,.054)*reflection*silk*lightEdge;
        float warm=(.47+translucence)*(.62+key)*(1.-.7*moisture)*(1.-.6*inside);
        result+=vec3(.434,.287,.113)*silk*rim*warm;
-       result+=vec3(.071,.034,.008)*silk*wrap*(1.-inside);
+       result+=vec3(.073,.041,.013)*silk*wrap*(1.-inside);
+       float glancing=smoothstep(.33,.96,1.-abs(dot(n,v)));
+       float glimmer=.5+.5*dot(n,normalize(vec3(.71,.55,-.41)));
+       result+=vec3(.49,.307,.106)*silk*glancing*glimmer*(.41+.6*key)*(1.-moisture);
      }
    }
    if(kind==13||kind==17||kind==15){
@@ -1269,7 +1305,17 @@ void main(){
          float fuzz=kind==18?.58+.42*uv.y:kind==12?.58:.31;
          float above=smoothstep(.03,.78,n.y+.31*n.x);
          float fringe=smoothstep(.42,.93,1.-abs(dot(n,v)));
-         result+=vec3(.559,.295,.071)*above*fringe*fuzz;
+         result+=vec3(.695,.405,.116)*above*fringe*fuzz;
+         float guard=kind==18?smoothstep(.09,.89,uv.y):.0;
+         float shine=smoothstep(-.2,.88,n.x+.54*n.y);
+         result+=vec3(.518,.338,.142)*guard*shine*(.22+.78*fringe);
+         // Light through the two outer layers of the coat, also on the
+         // far side of the brush where a single hard rim would clip.
+         float down=1.-smoothstep(-.23,.74,-n.y);
+         float mantle=smoothstep(.13,.96,1.-abs(dot(n,v)));
+         result+=vec3(.71,.445,.152)*down*mantle*(.19+.57*guard);
+         result+=vec3(.234,.158,.061)*guard*smoothstep(.17,.95,n.y);
+         result*=mix(vec3(1.),vec3(.976,.901,.87),smoothstep(.15,.43,albedo.r-albedo.b)*(1.-fringe));
          result*=1.-.119*(1.-smoothstep(-.49,.62,n.x+.38*n.y))*(1.-rim);
        }
        if(kind==17)result=mix(result,albedo,.19);
