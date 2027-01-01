@@ -94,9 +94,12 @@ function draw(model){
  }
  // Orthographic z-buffer. Supersample the tufts, eyelids and whiskers
  // before resolving a frame with transparent surroundings.
- for(let i=0;i<model.count;i+=3){
+ // In portraits, draw all skin sections before the outer layer. A long
+ // tip often overlaps the next tail ring in the index buffer.
+ for(let pass=0;pass<(clip.portrait?2:1);pass++)for(let i=0;i<model.count;i+=3){
    const a=model.i[i]*6,b=model.i[i+1]*6,c=model.i[i+2]*6;
    const kind=src[a*2+11],sample=kind===MAT.cheek||kind===MAT.coat||kind===MAT.plume||kind===MAT.eye;
+   if(clip.portrait&&(kind===MAT.hair)!==(pass===1))continue;
    const x0=vx[a],y0=vx[a+1],x1=vx[b],y1=vx[b+1],x2=vx[c],y2=vx[c+1];
    const dx1=x1-x0,dy1=y1-y0,dx2=x2-x0,dy2=y2-y0;
    const d=dx1*dy2-dx2*dy1;if(Math.abs(d)<.00001)continue;
@@ -107,18 +110,41 @@ function draw(model){
      if(v<0||u<0||u+v>1)continue;
      const t=1-v-u,z=t*vx[a+2]+v*vx[b+2]+u*vx[c+2],p=y*W+x;
      if(depth[p]>=z)continue;
+     const below=depth[p];
+     let strand=1;
+     if(kind===MAT.hair&&src[a*2+9]>1.5){
+       // Match the narrow, uneven gaps and the individual tapered ends
+       // of a wisp in light.js, before writing any depth.
+       const h=t*src[a*2+9]+v*src[b*2+9]+u*src[c*2+9]-2.5;
+       const f=t*src[a*2+10]+v*src[b*2+10]+u*src[c*2+10];
+       if(clip.portrait){
+         const q=7*h+.48*Math.sin(4.1*f+4*h)+.41*f,lane=floor(q+.5);
+         const curve=.15*Math.sin(lane*18.15+4*f);
+         const edge=(.205-.128*f+.035*Math.sin(lane*13.7))*
+           (1-ramp(.41,.94,f+.42*Math.abs(h)+.16*Math.sin(8*lane)));
+         if(Math.abs(q-lane+curve)>=edge)continue;
+         strand=.965+.119*Math.cos(19.2*lane)
+       }else if(Math.abs(h)>.096*(1-.71*f))continue
+     }
      depth[p]=z;
      if(sample){
-       const idx=pigment(t*src[a*2+9]+v*src[b*2+9]+u*src[c*2+9],
-         t*src[a*2+10]+v*src[b*2+10]+u*src[c*2+10],kind);
+       const su=t*src[a*2+9]+v*src[b*2+9]+u*src[c*2+9];
+       const sv=t*src[a*2+10]+v*src[b*2+10]+u*src[c*2+10];
+       const idx=pigment(su,sv,kind);
        const map=kind===MAT.cheek||kind===MAT.plume?coatSamples:kind===MAT.eye?eyes:samples;
+       let sheen=1;
+       if(clip.portrait&&kind===MAT.plume){
+         const sweep=su+.027*Math.sin(6.6*sv)+.01*Math.sin(43.9823*su-6*sv+.7*Math.sin(12*sv));
+         const lay=1030.44*sweep+3.1*Math.sin(138.23*su+14*sv)+1.4*Math.sin(17*sv);
+         sheen=.97+.049*Math.sin(lay)+.053*Math.sin(lay*1.713+7*sv)+.058*Math.sin(lay*.226+12*sv)
+       }
        for(let k=3;k<6;k++){
-         const value=(t*vx[a+k]+v*vx[b+k]+u*vx[c+k])*map[idx+k-3]/255;
+         const value=sheen*(t*vx[a+k]+v*vx[b+k]+u*vx[c+k])*map[idx+k-3]/255;
          rgb[p*4+k-3]=value<218?value:218+37*(value-218)/(value-181)
        }
        rgb[p*4+3]=255;continue
      }
-     let fibre=1;
+     let fibre=strand;
      if(clip.portrait){
        const mat=src[a*2+11];
        if(mat===MAT.fur||mat===MAT.hair||mat===MAT.leather){
@@ -132,8 +158,11 @@ function draw(model){
            const py=954+floor(93*(1+Math.sin(3.8*f)));
            const k=(px+size*py)*4;
            const pattern=(1.38*samples[k]+1.12*samples[k+1]+.73*samples[k+2])/255;
-           const fine=Math.sin(320.44*lay+2.7*Math.sin(f*15+11*s));
-           fibre=.842*(.39+.534*Math.max(.59,Math.min(1.35,pattern)))+.076*fine
+           const lock=433.54*lay+2.7*Math.sin(f*15+11*s);
+           const fine=.066*Math.sin(lock)+.055*Math.cos(1.807*lock+4.4*f);
+           const pale=ramp(.48,.82,src[a*2+8]);
+           const tone=.858*(.43+.496*max(.59,min(1.35,pattern)))+fine;
+           fibre=tone+(.91-tone)*pale*.56
          }else if(mat===MAT.leather){
            const px=151+floor(57*Math.abs(((s*1.7)%1)*2-1));
            const py=1040+floor(59*Math.abs((f*12-floor(f*12))*2-1));
@@ -144,7 +173,13 @@ function draw(model){
          if(mat===MAT.leather&&f>2&&Math.abs(Math.min(s,1-s)-.15)<.043&&(f*82)%1<.61)fibre+=.69
        }
      }
-     for(let k=3;k<6;k++)rgb[p*4+k-3]=fibre*(t*vx[a+k]+v*vx[b+k]+u*vx[c+k]);
+     // Close guard hairs let some of the underlying fur show through.
+     // Never blend across the silhouette or onto a different body part.
+     const transmit=kind===MAT.hair&&z-below<.124?.46:0;
+     for(let k=3;k<6;k++){
+       const value=fibre*(t*vx[a+k]+v*vx[b+k]+u*vx[c+k]);
+       rgb[p*4+k-3]=value+(rgb[p*4+k-3]-value)*transmit
+     }
      rgb[p*4+3]=255
    }
  }

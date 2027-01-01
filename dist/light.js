@@ -142,7 +142,8 @@ void main(){
    float ripple=sin(8.9*time+7.*dot(P-hero,furWind.xyz)+3.*P.y);
    vec3 drift=vec3(.0057,.0022,.0038)*max(0.,skyState.w)*flutter;
    vec3 drag=furWind.xyz-.51*N*dot(furWind.xyz,N);
-   P+=guard*furWind.w*(drift-(.012+.004*ripple)*drag+.0018*ripple*N);
+   float buoyancy=uv.x>1.5?.7:1.;
+   P+=guard*buoyancy*furWind.w*(drift-(.012+.004*ripple)*drag+.0018*ripple*N);
  }
  if(kind==30){
    vec3 delta=P-hero+vec3(0.,.27,0.);
@@ -1029,18 +1030,20 @@ void main(){
      vec2 crown=vec2(st.x-.45*st.y,st.y);
      vec2 fan=vec2(st.y+.29*st.x+.00057*sq(st.x-560.),st.x);
      float nap=mix(filaments(crown/vec2(4.5,31.)),filaments(fan/vec2(4.2,46.)),cheek);
-     tint+=vec3(.147,.104,.065)*nap;
+     float down=filaments(mix(crown,fan,cheek)/vec2(2.56,23.)+vec2(.43,1.71));
+     tint+=(vec3(.131,.096,.065)*nap+vec3(.091,.071,.047)*down);
    }else if(kind==36){
      tint=coatColour(tint);
      // A broad S-shaped parting carries fine strands out to the curl.
      // The seam repeats after a full turn around the tail.
-     float swirl=uv.x+.027*sin(6.6*uv.y)+.008*sin(43.9823*uv.x-6.*uv.y);
+     float swirl=uv.x+.027*sin(6.6*uv.y)+.010*sin(43.9823*uv.x-6.*uv.y+.7*sin(12.*uv.y));
      float clump=noise(vec2(38.*swirl,6.*uv.y))-.5;
      vec2 strands=vec2(164.*swirl+2.7*clump,14.*uv.y);
      float detail=1.-smoothstep(.52,1.49,fwidth(strands.x));
      float fleck=filaments(strands*vec2(.55,.53))+.64*filaments(strands+vec2(.32,5.));
-     tint*=.95+.247*clump+.29*detail*(noise(strands)-.5);
-     tint+=vec3(.24,.119,.047)*fleck;
+     vec2 fine=vec2(287.*swirl+2.9*clump+1.6*sin(17.*uv.y+37.7*uv.x),uv.y*19.);
+     tint*=.946+.224*clump+.22*detail*(noise(strands)-.5);
+     tint+=vec3(.183,.089,.036)*fleck+vec3(.139,.086,.041)*filaments(fine);
      // Keep the brush in the same range as the back instead of
      // baking a second patch of direct sunlight into its top edge.
      tint*=1.-.19*smoothstep(.57,.98,tint.r);
@@ -1060,15 +1063,33 @@ void main(){
      vec2 q=.5+.5*sin(lay*vec2(12.566,3.8)+vec2(.19*wave,.126*comb));
      vec3 thread=texture(sammyMap,(vec2(326.,954.)+vec2(107.,186.)*q)/1254.).rgb;
      float fiber=clamp(dot(thread,vec3(1.38,1.12,.73)),.59,1.35);
-     vec2 tuft=vec2(lay.x*51.+.79*comb,lay.y*4.6);
+     vec2 tuft=vec2(lay.x*69.+.79*comb+.31*sin(11.*uv.y+44.*uv.x),lay.y*6.4);
      float fine=filaments(tuft)+.69*filaments(tuft*vec2(1.79,1.35)+vec2(.53,2.7));
      // The darker valleys and narrow sunlit edges follow the same
      // lock, even as the arm bends. Fade subpixel strands first.
      float broad=1.-smoothstep(.74,2.4,fwidth(lay.x)*67.);
-     float nap=.825+.28*grain+.179*comb*broad+.17*pass*distanceFade;
-     albedo*=nap*(.39+.534*fiber)+.334*fine;
-     albedo+=vec3(.118,.068,.035)*max(0.,fine+.5*comb)*broad;
+     float nap=.858+.239*grain+.153*comb*broad+.145*pass*distanceFade;
+     float pale=smoothstep(.48,.82,albedo.b);
+     float soft=1.-.56*pale;
+     albedo*=mix(.91,nap*(.43+.496*fiber),soft)+.225*fine*soft;
+     albedo+=vec3(.133,.091,.054)*max(0.,fine+.5*comb)*broad;
    }else{
+     if(uv.x>1.5){
+       // Each tapered ribbon carries several fine, bowed hairs. Below
+       // pixel size, merge them into a single, narrower guard hair.
+       float x=uv.x-2.5,y=uv.y;
+       float footprint=fwidth(x);
+       float fine=1.-smoothstep(.055,.185,footprint);
+       float q=7.*x+.48*sin(4.1*y+4.*x)+.41*y;
+       float lane=floor(q+.5);
+       float curve=.15*sin(lane*18.15+4.*y);
+       float edge=(.205-.128*y+.035*sin(lane*13.7))*
+         (1.-smoothstep(.41,.94,y+.42*abs(x)+.16*sin(8.*lane)));
+       float hair=abs(q-lane+curve)-edge;
+       float guard=abs(x)-.096*(1.-.71*y);
+       if(mix(guard,hair*.143,fine)>=0.)discard;
+       albedo*=.965+.119*cos(19.2*lane);
+     }
      float fibre=noise(uv*vec2(5.,1.4));
      float glint=smoothstep(.49,.94,uv.y);
      albedo*=.847+.063*uv.y+.126*fibre;
@@ -1197,11 +1218,11 @@ void main(){
        result*=.936+.039*uv.y;
        result+=vec3(.104,.082,.054)*reflection*silk*lightEdge;
        float warm=(.47+translucence)*(.62+key)*(1.-.7*moisture)*(1.-.6*inside);
-       result+=vec3(.434,.287,.113)*silk*rim*warm;
+       result+=vec3(.371,.236,.102)*silk*rim*warm;
        result+=vec3(.073,.041,.013)*silk*wrap*(1.-inside);
        float glancing=smoothstep(.33,.96,1.-abs(dot(n,v)));
        float glimmer=.5+.5*dot(n,normalize(vec3(.71,.55,-.41)));
-       result+=vec3(.49,.307,.106)*silk*glancing*glimmer*(.41+.6*key)*(1.-moisture);
+       result+=vec3(.429,.281,.123)*silk*glancing*glimmer*(.41+.6*key)*(1.-moisture);
      }
    }
    if(kind==13||kind==17||kind==15){

@@ -1,5 +1,6 @@
 import {branchMarker,chart,waymarks} from './field-map.js';
-import {curios,owns,tracking,high,crownPosition,spanX,offset,station,HALF_DECK,routePoint,TAU,FORK,JOIN,LENGTH,WATER,MERGE,OVER,STEPS,LINKS,trees,partner,dens,finds} from './trail.js';
+import {mapTarget,targetLane,targetPoint} from './trail.js';
+import {curios,owns,high,crownPosition,spanX,offset,station,HALF_DECK,routePoint,TAU,FORK,JOIN,LENGTH,WATER,MERGE,OVER,STEPS,LINKS,trees,partner,dens,finds} from './trail.js';
 import {bend,gaps,taken} from './districts.js';
 import {homePoint,homeCentre,HOME_LENGTH,HOME_GATE,exits,parts,inForest,bench,basket,SOURCE,SINK,brookAt} from './trail.js';
 const {min,max,PI}=Math,lerp=(a,b,t)=>a+(b-a)*t;
@@ -52,7 +53,7 @@ export function mapView(map){
    const marker=high(s)?crownPosition(s):s;
    const lane=s.bridge?offset(s)*.53+s.x+s.shift:marker.x;
    const run=s.homeRun||s;
-   const terrain=[!!s.homeRun,Math.floor(run.z),run.side,s.visited,s.found.length,s.album?.items,s.album?.tracked,s.album?.cargo,s.album?.delivered].join('|');
+   const terrain=[!!s.homeRun,Math.floor(run.z),run.side,s.visited,s.found.length,s.album?.items,s.album?.tracked,s.album?.marker,s.album?.cargo,s.album?.delivered].join('|');
    const key=[terrain,Math.round(marker.z*4),s.bridge,Math.round(lane*4),Math.round(s.yaw*21),s.reverse>.5].join('|');
    if(lastMap===key)return;lastMap=key;
    if(terrainKey!==terrain||mc===paint){drawTerrain(paint,run);terrainKey=terrain}
@@ -189,13 +190,13 @@ export function mapView(map){
      mc.fillStyle='#351909';mc.fillText(String(o.id+1),...point(o.z,o.side,o.x))
    }
    mc.restore();
-   const find=tracking(s);
+   const find=targetPoint(s,mapTarget(s));
    if(find){
-     const [x,y]=point(find.z,find.side,find.x);
+     const [x,y]=point(find.z,targetLane(find),find.x);
      mc.beginPath();mc.arc(x,y,21,0,TAU);
      mc.strokeStyle='#073834';mc.lineWidth=11;mc.stroke();
      mc.strokeStyle='#86fff6';mc.lineWidth=6;mc.stroke();
-     dot(find.z,find.side,10,'#b1fffc',find.x)
+     dot(find.z,targetLane(find),10,'#b1fffc',find.x)
    }
  }
 

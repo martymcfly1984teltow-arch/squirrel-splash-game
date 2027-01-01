@@ -4,7 +4,7 @@ import {digIcon} from './badges.js';
 import {carePose} from './reactions.js';
 import {roomMark} from './districts.js';
 import {hike,landscape,orbitGrove,woodBundle,workDrawing,basketDrawing,buildCloseup,valley} from './paths-canvas.js';
-import {bench,basket,parts,inForest,cargo,brookAt,SOURCE,SINK,canDrink,drinkPose} from './trail.js';
+import {bench,basket,parts,inForest,cargo,brookAt,SOURCE,SINK,canDrink,drinkPose,mapTarget,trailLights} from './trail.js';
 import {brookStation,openWater,droplet,FISH,sampleShoal,floatingLeaves,stirWater,lilyPads,padPose,muzzleDrop} from './water.js';
 import {roomLife,atmosphere,thresholdLife} from './habitat.js';
 import {mapView} from './map.js';
@@ -1482,6 +1482,12 @@ export const Scene=(()=>{
    for(let j=viewDir>0?lo:lo-1;j>=0&&j<deco.length&&depthTo(deco[j].z)>=-D*.57;j+=viewDir)paint(deco[j]);
    if(arrival)return at(s.x,s.z);
    crossing(s);guide(s);pathTarget(s);
+   if(mapTarget(s))trailLights(s,(z,x,h,r)=>{
+     if(depthTo(z)<-.68||Math.hypot(s.z-z,s.x-x)<.4)return;
+     const q=at(x,z,h),size=clamp(r*q.u,.86*scale,3.8*scale);
+     ctx.beginPath();ctx.arc(q.x,q.y,size*2.75,0,TAU);ctx.fillStyle='#53ffe337';ctx.fill();
+     ctx.beginPath();ctx.arc(q.x,q.y,size,0,TAU);ctx.fillStyle='#bcfff2';ctx.fill()
+   });
    const f=s.flight;
    const level=s.mode!=='water'?0:f?lerp(f.side?0:bridgeY(f.from-WATER),bridgeY(f.to-WATER),f.t):bridgeY(s.z-WATER);
    const p=at(s.x+offset(s)+s.shift,s.z,level),active=near(s),atPatch=s.mode==='digging';

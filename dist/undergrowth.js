@@ -26,28 +26,12 @@ export function discoveries(m,s,frame,pick){
 // A small group of pale guide lights moves along the path itself. It
 // never travels through a fork, the middle of the pond or a hollow wall.
 function guideLights(m,s,frame){
- const path=T.guide(s);
- if(!path||s.bound||s.groom||s.drink||s.intent||s.charging||s.transit||s.vault||!['walk','den','water','roof','fork'].includes(s.mode))return;
- const {dz,dx,meters,kind,item}=path;
- const length=Math.min(5.4,meters);
- const time=s.time;
- for(let j=0;j<7;j++){
-   const a=(time*.36+j/7)%1;
-   const lane=a*length/Math.max(.001,meters);
-   const z=s.z+lane*dz;
-   const water=s.bridge&&z>=T.WATER&&z<T.MERGE;
-   const span=s.bridge&&z>=T.WATER&&z<=T.BANK;
-   const dk=kind==='find'&&Math.abs(item.z-z)<3;
-   const edge=dk?T.smooth(1-Math.abs(item.z-z)/3):0;
-   const x=water?T.spanX(z):s.x*(1-a)+edge*a*(s.x+dx);
-   const roof=s.mode==='roof'&&s.den&&z>=s.den.z&&z<s.den.end;
-   const lift=roof?T.roofHeight(x):span?T.bridgeY(z-T.WATER):0;
-   const p=track(z,x+.079*sin(time*2.7+j*2.4),s.side,lift+.31+.061*sin(2*time+18*a));
-   if(distance(p,frame.hero)<.44||distance(p,frame.eye)<1.17)continue;
-   const r=.024*(.17+.83*sin(Math.PI*a));
+ T.trailLights(s,(z,x,h,r)=>{
+   const p=track(z,x,s.side,h);
+   if(distance(p,frame.hero)<.44||distance(p,frame.eye)<1.17)return;
    m.ell(p,[r,r*1.25,r],0x8fffe9,M.light,6);
    m.ell(add(p,U,.046),[.007,.011,.007],0xffffda,M.light,4)
- }
+ })
 }
 export function pawprints(m,s){
  for(const {at,x,z,side,paw,yaw,ring,log,bank,deck,wet} of s.traces){
@@ -448,7 +432,7 @@ function shakenLeaves(m,s,detail){
  }
 }
 export function outdoors(m,s,frame,detail,pick){
- if(T.tracking(s))guideLights(m,s,frame);
+ if(T.mapTarget(s))guideLights(m,s,frame);
  if(T.inDen(s)){passageLife(m,s,detail);return}
  if(!T.high(s)){
    pawprints(m,s);drift(m,s);spray(m,s,frame);scatter(m,s,detail);wildlife(m,s,frame,pick);woodpeckers(m,s,frame,pick);

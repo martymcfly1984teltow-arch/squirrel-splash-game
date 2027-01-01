@@ -106,7 +106,53 @@ export function branchMarker(s,project){
  const from=project(a.z,a.side,a.x),to=project(b.z,b.side,b.x);
  return from.map((x,i)=>x+(to[i]-x)*u)
 }
-export function chart(c,s){
+// Distances here are in the original 720 × 438 ink coordinates. A
+// leader joins displaced numbers back to the exact surveyed position.
+function pinLayout(page,sammy){
+ const placed=[];
+ const reserved=[[22,24,237,67],[453,22,619,56],[164,186,329,258],
+   [336,105,477,147],[468,187,634,222],[35,287,145,320],[252,337,337,370]];
+ for(const row of page.all){
+   const o=row.item;
+   const at=point(o.z,T.targetLane(o),o.x);
+   if(o.kind==='gold'){
+     const t=T.partner(o),p=point(t.z,t.side,t.x);
+     at[0]=(at[0]+p[0])/2;at[1]=(at[1]+p[1])/2
+   }
+   let best=Infinity,location;
+   for(let d=0;d<151&&d<best;d+=8)for(let i=0;i<(d?24:1);i++){
+     const a=i*PI/12,x=at[0]+d*sin(a),y=at[1]+d*cos(a);
+     if(x<38||x>682||y<38||y>354)continue;
+     if(Math.hypot(sammy[0]-x,sammy[1]-y)<39)continue;
+     if(placed.some(p=>Math.hypot(p.x-x,p.y-y)<44))continue;
+     const crowded=reserved.some(([l,t,r,b])=>x>l-16&&x<r+16&&y>t-16&&y<b+16);
+     const cost=d+(crowded?86:0);
+     if(cost<best){best=cost;location={x,y}}
+   }
+   placed.push({...location,at,row})
+ }
+ return placed.filter(p=>page.rows.includes(p.row))
+}
+function markers(c,page,sammy){
+ const pins=pinLayout(page,sammy);
+ for(const {x,y,at} of pins)if(Math.hypot(x-at[0],y-at[1])>9){
+   line(c,[at,[x,y]],paper,6);line(c,[at,[x,y]],ink,2.7);spot(c,...at,4,ink)
+ }
+ for(const {x,y,row} of pins){
+   const selected=row===page.selected;
+   const color=row.done?'#43613c':selected?'#923018':'#124e4a';
+   if(selected)spot(c,x,y,23,'#ffe79d',ink,2.5);
+   spot(c,x,y,18,color,'#fff2c7',2);
+   c.font='700 23px DM,sans-serif';c.fillStyle='#fffae5';c.fillText(String(row.number),x,y+1);
+   if(row.done){
+     spot(c,x+12,y-13,8.6,'#edffd2',moss,2);
+     line(c,[[x+8,y-13],[x+11,y-10],[x+16,y-16]],moss,2.8)
+   }
+   if(row.active)spot(c,x-12,y-13,6,'#69fffa','#155153',2)
+ }
+ return pins
+}
+export function chart(c,s,page){
  c.save();c.scale(c.canvas.width/720,c.canvas.height/438);
  c.lineJoin=c.lineCap='round';c.textAlign='center';c.textBaseline='middle';
  const wash=c.createRadialGradient(350,175,38,355,210,429);
@@ -170,18 +216,21 @@ export function chart(c,s){
  }
  motif(c,0,...xy(T.homeCentre),23);
  const run=s.homeRun||s;
- for(const o of T.finds)if(!run.found.includes(o.id)&&o.kind!=='gold'){
-   const [x,y]=point(o.z,o.side,o.x);
-   if(o.kind==='dig')line(c,[[x,y-6],[x+6,y],[x,y+6],[x-6,y]],ink,2,'#d56d44');
-   else spot(c,x,y,4.6,gold,ink)
+ const interactive=page&&page.group!==4;
+ if(!interactive){
+   for(const o of T.finds)if(!run.found.includes(o.id)&&o.kind!=='gold'){
+     const [x,y]=point(o.z,o.side,o.x);
+     if(o.kind==='dig')line(c,[[x,y-6],[x+6,y],[x,y+6],[x-6,y]],ink,2,'#d56d44');
+     else spot(c,x,y,4.6,gold,ink)
+   }
+   for(const o of T.curios)if(!T.owns(s,o))spot(c,...point(o.z,o.side,o.x),6,'#91e7e5','#184649');
+   for(const part of T.parts)if(T.inForest(s,part)){
+     const [x,y]=point(part.z,part.side,part.x);
+     spot(c,x,y,12,'#fcce78',ink);c.fillStyle=ink;c.font='bold 19px DM,sans-serif';c.fillText(String(part.id+1),x,y)
+   }
+   const tracked=T.targetPoint(run,T.mapTarget(s));
+   if(tracked)spot(c,...point(tracked.z,T.targetLane(tracked),tracked.x),14,'#0000','#117983',4);
  }
- for(const o of T.curios)if(!T.owns(s,o))spot(c,...point(o.z,o.side,o.x),6,'#91e7e5','#184649');
- for(const part of T.parts)if(T.inForest(s,part)){
-   const [x,y]=point(part.z,part.side,part.x);
-   spot(c,x,y,12,'#fcce78',ink);c.fillStyle=ink;c.font='bold 19px DM,sans-serif';c.fillText(String(part.id+1),x,y)
- }
- const tracked=T.tracking(s);
- if(tracked)spot(c,...point(tracked.z,tracked.side,tracked.x),14,'#0000','#117983',4);
  label('Wilde Pfade',138,53,35,moss);
  label('Teich',295,356,23,'#285d61');
  label('Holzbrücke',407,120,20);
@@ -194,10 +243,13 @@ export function chart(c,s){
  label('Vorplatz',252,223,25);
  const p=s.homeRun?xy(T.homePoint(s.z,s.x)):T.high(s)?branchMarker(s,point):
    point(s.z,s.side,s.x+(s.bridge?.61*T.offset(s)+s.shift:0));
+ const pins=interactive?markers(c,page,p):[];
  spot(c,...p,13,'#fff9de',ink,3);spot(c,...p,7.5,'#cc4820');
  line(c,[[44,379],[677,379]],'#76552f84',1.3);
- for(const [x,color,title] of [[45,'#cc4820','Sammy'],[195,'#507439','Kletterbaum'],[422,'#91e7e5','Schatz'],[563,gold,'Eichel']]){
+ const legend=interactive?[[44,'#cc4820','Sammy'],[191,'#124e4a','Offen'],[322,'#923018','Auswahl'],[503,'#43613c','Gefunden']]:
+  [[45,'#cc4820','Sammy'],[195,'#507439','Kletterbaum'],[422,'#91e7e5','Schatz'],[563,gold,'Eichel']];
+ for(const [x,color,title] of legend){
    spot(c,x,399,7,color,ink);c.font='700 22px DM,sans-serif';c.fillStyle=ink;c.textAlign='left';c.fillText(title,x+15,400)
  }
- c.restore()
+ c.restore();return pins
 }

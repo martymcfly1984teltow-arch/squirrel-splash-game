@@ -1,4 +1,5 @@
 import {test} from 'node:test';
+import * as Atlas from '../dist/field-guide.js';
 import assert from 'node:assert/strict';
 import {readFile,stat} from 'node:fs/promises';
 import {runInNewContext} from 'node:vm';
@@ -42,7 +43,7 @@ test('All 384 locomotion poses and 22 sequences of 32 frames fit in their textur
 
 test('Only Level 0 remains. Existing saves are isolated',async()=>{
  const html=await file('index.html');
- assert.match(html,/<title>Sammy Waldlauf V30<\/title>/);
+ assert.match(html,/<title>Sammy Waldlauf V31<\/title>/);
  assert.doesNotMatch(html,/level[123]|id="(?:pace|duck|skills|groom|toMap)"|\.\.\//);
  for(const id of ['drop','leap','branch','power','model'])assert.match(html,new RegExp('id="'+id+'"'));
  for(const name of ['cover.webp','props.webp','woodland.webp','dens.webp','sammy.js','water.wav','canopy.webp','brook.webp','bark.webp','cascade.webp']){
@@ -187,7 +188,7 @@ test('Controller responds to the new gestures and keys, cancels held jumps and c
       stir:o=>{if(o.kind!=='meadow')return false;stirs.push(o);return true}
    };
    el('stage').dataset.spatial='true';
-   runInNewContext(controller,{Trail,Backup,...Controls,Scene,navigator:{getGamepads:()=>pads},innerWidth:100,innerHeight:216,createForestProgress,forestStorage:()=>mem,matchMedia:q=>({matches:!q.includes('reduced-motion')||reduced}),
+   runInNewContext(controller,{Trail,Backup,Atlas,...Controls,Scene,navigator:{getGamepads:()=>pads},innerWidth:100,innerHeight:216,createForestProgress,forestStorage:()=>mem,matchMedia:q=>({matches:!q.includes('reduced-motion')||reduced}),
      document:{getElementById:el,addEventListener},window:{addEventListener,portraitView},requestAnimationFrame:cb=>raf=cb,history:{replaceState(){}},location:{hash:link,pathname:'/',search:'',replace:p=>routes.push(p)}});
    await Promise.resolve();
    const frames=n=>{for(let i=0;i<n;i++)raf(clock+=1000/60)};
@@ -201,6 +202,7 @@ test('Controller responds to the new gestures and keys, cancels held jumps and c
 
  // The new right-hand orbit must not steal a left thumb. A cancelled
  // orbit or a visit home must never start the object under that finger.
+ const data=(key,value)=>({target:{closest:q=>q==='[data-'+key+']'?{dataset:{[key]:String(value)}}:null}});
  const demo=await boot();
  assert.equal(demo.el('score').textContent,'0/10');
  demo.touch('act',0,0);demo.lift('act');demo.frames(3);
@@ -236,8 +238,22 @@ test('Controller responds to the new gestures and keys, cancels held jumps and c
  find(0);demo.frames(3);assert.equal(demo.s,old);
  assert.equal(Trail.tracking(old),Trail.curios[0]);
  assert.equal(Trail.readNest(mem).tracked,0);
- demo.el('compass').onclick();assert.match(demo.el('copy').innerHTML,/Spur beenden/);find(0);
+ demo.el('compass').onclick();assert.match(demo.el('copy').innerHTML,/Spur beenden/);
+ demo.el('copy').onclick(data('follow',1));
  demo.frames(4);assert.equal(Trail.tracking(old),null);
+ demo.el('pause').onclick();demo.el('openMap').onclick();
+ assert.match(demo.el('mapTabs').innerHTML,/Schätze.*Eicheln.*Gold.*Bauen.*Wege/);
+ demo.el('closeMap').onclick();assert.equal(demo.el('stage').dataset.state,'pause');
+ demo.press('KeyM');demo.press('KeyM',false);
+ demo.el('mapTabs').onclick(data('page',3));
+ demo.el('copy').onclick(data('missing','toggle'));
+ demo.el('copy').onclick(data('pin',7));assert.match(demo.el('copy').innerHTML,/Hammer/);
+ demo.el('copy').onclick(data('follow',7));demo.frames(3);
+ assert.equal(Trail.mapTarget(old),Trail.treasure);
+ assert.equal(Trail.readNest(mem).marker,'hammer');
+ demo.el('compass').onclick();assert.match(demo.el('copy').innerHTML,/data-follow="7">Spur beenden/);
+ demo.el('copy').onclick(data('follow',7));demo.frames(3);
+ assert.equal(Trail.mapTarget(old),null);
  old.album.items=9;demo.el('supply').onclick();demo.frames(3);demo.el('album').onclick();find(0);
  demo.frames(3);assert.equal(demo.s.exhibit,Trail.curios[0]);
  const angle=demo.s.turntable;
@@ -288,6 +304,7 @@ test('Controller responds to the new gestures and keys, cancels held jumps and c
  assert.equal(s.charge,Trail.CHARGE);lift('leap',2);assert.ok(s.bound.range>3,JSON.stringify(s.bound));
  frames(72);lift('stick');assert.ok(!s.bound);
  el('compass').onclick();assert.equal(el('stage').dataset.state,'map');
+ el('mapTabs').onclick(data('page',4));
  assert.match(el('copy').innerHTML,/Wegprofil/);assert.match(el('copy').innerHTML,/187,5 m/);
  assert.doesNotMatch(el('copy').innerHTML,/NaN|undefined/);el('resume').onclick();frames(3);
  mem.setItem(Trail.SAVE,JSON.stringify(at(Trail.trees[0].z,-1.23)));
@@ -684,6 +701,7 @@ test('Controller responds to the new gestures and keys, cancels held jumps and c
  assert.ok(visit.s.photo.yaw!==0&&visit.s.lensZoom>0);assert.equal(visit.s.time,frozenTime);
  visit.press('Escape');visit.frames(4);assert.ok(!visit.s.photo);assert.equal(visit.s.lensZoom,0);
  visit.el('compass').onclick();visit.frames(4);
+ visit.el('mapTabs').onclick(data('page',4));
  assert.doesNotMatch(visit.el('copy').innerHTML,/data-trip="[0-9]"|Pilzwald|Winterwald|Wasserfalltal|Baumwipfelwald/);
  route('0');assert.equal(visit.el('stage').dataset.state,'map');
  route('tree');visit.frames(4);
@@ -720,6 +738,7 @@ test('Controller responds to the new gestures and keys, cancels held jumps and c
  assert.equal(build.el('what').textContent,'Zum Wald');act();
  assert.equal(build.s.z,firstPart.z);assert.equal(build.s.album.built,true);
  build.el('compass').onclick();build.frames(4);
+ build.el('mapTabs').onclick(data('page',4));
  assert.match(build.el('copy').innerHTML,/Zur Werkbank/);
  assert.match(build.el('copy').innerHTML,/Bau noch mal ansehen/);
  build.el('copy').onclick({target:{closest:q=>q==='[data-trip]'?{dataset:{trip:'replay'}}:null}});
@@ -749,6 +768,7 @@ test('Controller responds to the new gestures and keys, cancels held jumps and c
  saved.press('KeyE');saved.press('KeyE',false);saved.frames(4);
  assert.equal(saved.s.z,63);assert.equal(saved.s.side,-1);
  saved.el('compass').onclick();saved.frames(4);
+ saved.el('mapTabs').onclick(data('page',4));
  assert.match(saved.el('copy').innerHTML,/Vorplatz/);assert.match(saved.el('copy').innerHTML,/22 im Korb/);
  const map=saved.el('overview');map.width=720;map.height=342;
  map.onclick({clientX:35,clientY:52});saved.frames(5);

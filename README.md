@@ -1,10 +1,10 @@
-# Sammy Waldlauf V30
+# Sammy Waldlauf V31
 
 Eigenständiges Waldabenteuer im Hochformat, Stand 1. Januar 2027. Spielbar sind **Level 0 · Wilde Pfade**, der Kobel, die Eichenrunde und der Aufstieg zur Aussicht. Alle künftigen Waldlauf-Fassungen gehören in den Zweig `sammy-waldlauf`.
 
 ## Spielen
 
-Öffne [Sammy Waldlauf V30](https://sammy-waldlauf.enthusiastichelix.chatgpt.site/?v=30) und wähle **In den Wald**. Auf dem Startbildschirm erkennst du die Fassung an der roten **V30**. Auf dem Handy kannst du das Spiel über das Teilen- oder das Browsermenü zum Home-Bildschirm hinzufügen.
+Öffne [Sammy Waldlauf V31](https://sammy-waldlauf.enthusiastichelix.chatgpt.site/?v=31) und wähle **In den Wald**. Auf dem Startbildschirm erkennst du die Fassung an der roten **V31**. Auf dem Handy kannst du das Spiel über das Teilen- oder das Browsermenü zum Home-Bildschirm hinzufügen.
 
 Finde die zehn verschiedenen Waldschätze und kehre zur alten Eiche zurück. Unterwegs kannst du auch die fünf Teile für Sammys Werkbank suchen. Mit **Weitergehen** bleiben alle Funde und der Baufortschritt erhalten. Bei einem bestätigten Neustart liegen Schätze, Werkzeuge, Werkbankteile und die Eicheln aus der Tasche wieder im Wald. Der eingelagerte Vorrat bleibt erhalten.
 
@@ -25,7 +25,8 @@ Finde die zehn verschiedenen Waldschätze und kehre zur alten Eiche zurück. Unt
 | Zufällige Reaktion, ducken | Sammy antippen, Stickmitte doppelt antippen | K oder C |
 | Auf einem Moosstein trinken | Anhalten und Sammy antippen | K |
 | Nach Hause | **Zuhause** oben links oder die Tür der alten Eiche antippen | H |
-| Karte oder Pause | Karte oder Pause antippen | M oder P |
+| Waldkarte auf- und zuklappen | **Karte** unter der kleinen Karte, dann **×** | M |
+| Pause | Pause antippen | P |
 
 ### Sammys Zuhause
 
@@ -50,6 +51,14 @@ Der Browser speichert den Weg, die Sammlung und den Abschluss auf diesem Gerät.
 - Wähle **Pause → Spielstand → Sicherung speichern**, um den aktuellen Waldlauf als kleine JSON-Datei zu sichern. Die Sicherung enthält nur Spielwerte.
 - Öffne auf dem Zielgerät **Pause → Spielstand → Datei auswählen**. Vergleiche Tag und Anzahl der Schätze. Erst **Spielstand ersetzen** übernimmt die Daten. Eine laufende Sprung- oder Grabbewegung startet beim letzten sicheren Stand.
 - Sichere bei Bedarf zuerst den Stand des Zielgeräts. Die Daten bleiben lokal. Ton- und Anzeigeeinstellungen gehören zum jeweiligen Gerät.
+
+## Neu in V31
+
+- **Sammys Fell** – Schau unter **Sammy drehen → Nahansicht** auf die feinen Härchen an den Ohren, an den hellen Wangen und oben am Schwanz. Die Büschel biegen sich mit dem Körper. Geräte ohne WebGL zeigen die neuen Ansichten auch beim Laufen, Springen und Klettern.
+- **Bewegung** – Sammy verlagert sein Gewicht von Pfote zu Pfote und streckt vor dem Aufsetzen die Zehen aus. Der Kopf bleibt beim Laufen ruhiger. Nach einem Sprung federn die Ohren und die Schwanzspitze etwas später nach als die Vorderpfoten.
+- **Waldkarte** – Tippe im Spiel auf **Karte** oder drücke **M**. Die Zeit steht still, während du die Karte liest. Auf den vier Fundseiten siehst du die zehn Waldschätze, 34 Eicheln, acht goldene Eicheln und unter **Bauen** die fünf Werkbankteile sowie Axt und Hammer. Die Meter zählen ab dem Start. Bei einer goldenen Eichel sind beide Kletterbäume angegeben.
+- **Spur folgen** – Wähle eine Nummer auf der Karte oder in der Liste. Mit **Nur offene** siehst du die fehlenden Funde. Die Nummern bleiben dabei gleich. Wähle **Spur folgen** und lenke Sammy entlang der Lichtpunkte. Das Ziel bleibt beim Speichern erhalten. Die Spur endet beim Einsammeln oder mit **Spur beenden** auf der Karte.
+- **Wege** – Hier findest du das Wegprofil, die Kletterbäume und Stege, den Rundweg um die alte Eiche, den Vorplatz und den Stand der Werkbank.
 
 ## Neu in V30
 
@@ -352,7 +361,7 @@ npm run bench
 | Darstellung ohne WebGL 2 | `dist/scene.js` und die gemeinsam genutzten Animationsseiten |
 | Auslieferungsprüfung, Spieltests und Leistungsmessung | `tests/`, `tests/performance.mjs` |
 
-Für eine neue Kachelnummer gibt es das Originalmotiv in `design/sammy.webp` und den Generator `design/kachel.cjs`. Der Generator benutzt `@napi-rs/canvas` 0.1.100 nur für die Erstellung der Symbole. Mit `node design/kachel.cjs 30` entstehen die V30-Dateien. Bei einer neuen Version Dateinamen, Anzeigen, Manifest, Sicherungsnamen und Prüfungen gemeinsam anpassen. Die Kennung der installierten App sowie die Spielstandschlüssel bleiben versionsübergreifend gleich.
+Für eine neue Kachelnummer gibt es das Originalmotiv in `design/sammy.webp` und den Generator `design/kachel.cjs`. Der Generator benutzt `@napi-rs/canvas` 0.1.100 nur für die Erstellung der Symbole. Mit `node design/kachel.cjs 31` entstehen die V31-Dateien. Bei einer neuen Version Dateinamen, Anzeigen, Manifest, Sicherungsnamen und Prüfungen gemeinsam anpassen. Die Kennung der installierten App sowie die Spielstandschlüssel bleiben versionsübergreifend gleich.
 
 Mit `node design/lauf.mjs` werden die Ansichten für Bewegung, Ruhe und Drehung erzeugt. Für eine einzelne Serie lässt sich `motion`, `fast`, `leap` oder `portrait` als Argument angeben. Mit `node design/reaktionen.mjs` entstehen die Gesten in `dist/wild-4.webp` bis `dist/wild-11.webp`. Die Reihenfolge folgt `reactions` in `dist/reactions.js`. Beide Generatoren verwenden `design/raster.mjs` und dasselbe Zeichenpaket wie die Kachel.
 

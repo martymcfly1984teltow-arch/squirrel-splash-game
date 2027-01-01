@@ -2,7 +2,7 @@ import {regions,stepRegion,tripPlan,slippery,spanAt,gaps} from './districts.js';
 import {BUILD_TIME,cues,mark} from './assembly.js';
 export {BUILD_TIME,buildLabel,buildView} from './assembly.js';
 export * from './districts.js';
-import {field,archive,sky,trailLife,owns,curios,splash,tracking,parts,cargo,inForest,ALL_PARTS,pocket,turnBack} from './seasons.js';
+import {field,archive,sky,trailLife,owns,curios,splash,tracking,traceItem,parts,cargo,inForest,ALL_PARTS,pocket,turnBack} from './seasons.js';
 import {react,repertoire,lowerPaws,RELEASE} from './reactions.js';
 import {LENGTH,LEGACY_LENGTH,OVER,UNDER,HALF_DECK,WATER,BANK,MERGE,CHANNEL,LOG_START,LOG_END,spans,stops,dens,station} from './course.js';
 export * from './course.js';
@@ -658,6 +658,7 @@ function work(s,emit){
    s.album.pantry+=amount;
    s.pour={at:s.time,amount};emit('store',amount)
  }else if(key==='take'){
+   if(mapTarget(s)===part)delete s.album.marker;
    s.album.cargo=part.id+1;emit('pickup',part)
  }else if(key==='deposit'){
    s.album.delivered=(s.album.delivered||0)|part.bit;
@@ -758,11 +759,45 @@ export function nearestTreasure(s){
  }
  return best
 }
+// A single saved pin drives the chart, HUD, radar and trail lights.
+// Treasure IDs still address the original cabinet slots independently.
+const markers=new Map([...finds.map(o=>['nut'+o.id,o]),...parts.map(o=>['part'+o.id,o]),
+ ...denTools.map(o=>[o.kind,o])]);
+export function hasFind(s,item){
+ const run=s.homeRun||s;
+ if(item.kind==='curio')return owns(s,item);
+ if(item.kind==='part')return !inForest(s,item);
+ if(denTools.includes(item))return !!run[item.kind];
+ return run.found.includes(item.id)
+}
+export function mapTarget(s){
+ const item=markers.get(s.album?.marker);
+ return item&&!hasFind(s,item)?item:tracking(s)
+}
+export function markFind(s,item){
+ const stop=mapTarget(s)===item;
+ if(item?.kind==='curio'&&curios[item.id]===item)return traceItem(s,item.id);
+ const key=[...markers].find(([,o])=>item===o)?.[0];
+ if(!key||hasFind(s,item))return mapTarget(s);
+ s.album.tracked=null;
+ if(stop)delete s.album.marker;
+ else s.album.marker=key;
+ return mapTarget(s)
+}
+export function targetLane(item){
+ // The tools use side for the wall inside the tunnel, not the fork.
+ return item.den==null?item.side||0:0
+}
+export function targetPoint(s,item){
+ if(item?.kind!=='gold')return item;
+ const other=partner(item);
+ return Math.abs(s.z-other.z)<Math.abs(s.z-item.z)?other:item
+}
 export function guide(s){
  if(s.homeRun)return null;
- const item=tracking(s);
+ const item=mapTarget(s);
  if(!item||s.status!=='play')return null;
- let {x,z,side}=item;
+ let {x,z}=targetPoint(s,item),side=targetLane(item);
  const fork=side<0?'Farnweg':'Pilzpfad';
  let label='',kind='find';
  if(s.mode==='water'||s.bridge){
@@ -772,7 +807,7 @@ export function guide(s){
    z=bank?WATER-.29:MERGE+.29;x=0;side=0;
    kind='bank';label=bank?'Zum ersten Ufer':'Zum Ende des Teichpfads'
  }else if(side&&s.side&&s.side!==side){
-   const cost=edge=>Math.abs(s.z-edge)+Math.abs(edge-item.z);
+   const cost=edge=>Math.abs(s.z-edge)+Math.abs(edge-z);
    z=LINKS.reduce((a,b)=>cost(a)<cost(b)||(cost(a)===cost(b)&&Math.abs(s.z-a)<Math.abs(s.z-b))?a:b);
    x=0;side=s.side;kind='link';label='Steg zum '+fork
  }else if(side&&!s.side){
@@ -789,8 +824,35 @@ export function guide(s){
  }
  const atJunction=Math.abs(dz)<.5||(kind==='link'&&Math.abs(dz)<=1.46);
  const dir=atJunction?'':direction*heading(s)<0?'↓ ':'↑ ';
- const text=dir+(label||'Waldschatz')+(!atJunction&&meters>1.45&&s.mode!=='fork'?' · '+Math.ceil(meters)+' m':'');
+ const name=item.kind==='curio'?'Waldschatz':item.kind==='part'?item.name:
+   item.kind==='gold'?'Goldene Eichel':item.kind==='axe'?'Axt':item.kind==='hammer'?'Hammer':'Eichel';
+ if(kind==='find'&&meters<3.6){
+   if(item.kind==='gold')label='Auf 12 m zum Nachbarbaum springen';
+   if(item.kind==='high')label='Über das Hindernis springen';
+   if(item.den!=null)label=!s.den?'In den Stamm laufen':item.kind==='secret'?'Durch den Stamm laufen':'Im Stamm graben'
+ }
+ const text=dir+(label||name)+(!atJunction&&meters>1.45&&s.mode!=='fork'?' · '+Math.ceil(meters)+' m':'');
  return {item,kind,x,z,side,dz,dx,meters,direction,text}
+}
+// Both displays follow the same metre marks as the heading hint.
+// The lights stop at a fork or a crossing until Sammy picks the path.
+export function trailLights(s,draw){
+ const path=guide(s);
+ if(!path||s.bound||s.groom||s.drink||s.intent||s.charging||s.transit||s.vault||
+    !['walk','den','water','roof','fork'].includes(s.mode))return;
+ const {dz,dx,meters,kind}=path,length=Math.min(5.4,meters);
+ const time=s.gentle?0:s.time;
+ for(let j=0;j<7;j++){
+   const a=(time*.36+j/7)%1;
+   const z=s.z+a*length/Math.max(.001,meters)*dz;
+   const water=s.bridge&&z>=WATER&&z<MERGE;
+   const edge=kind==='find'?smooth(1-Math.abs(path.z-z)/3):0;
+   const x=water?spanX(z):s.x*(1-a)+edge*a*(s.x+dx);
+   const roof=s.mode==='roof'&&s.den&&z>=s.den.z&&z<s.den.end;
+   const lift=roof?roofHeight(x):water&&z<=BANK?bridgeY(z-WATER):0;
+   draw(z,x+.079*Math.sin(time*2.7+j*2.4),lift+.31+.061*Math.sin(2*time+18*a),
+     .024*(.17+.83*Math.sin(Math.PI*a)))
+ }
 }
 // The shore is always passable. The log starts to the right of the main trail.
 // The other bank rejoins the trail behind the pond. Both openings work in reverse.
@@ -1026,6 +1088,7 @@ export function takeTool(s,o){
 }
 function collect(s,o,emit){
  if(o&&!s.found.includes(o.id)){
+   if(mapTarget(s)===o)delete s.album.marker;
    s.found.push(o.id);if(o.kind==='gold')s.album.gold|=1<<o.tree;
    emit(o.kind,o)
  }
@@ -1935,13 +1998,16 @@ function dig(s,dt,i,emit){
  if(s.den){s.dx=0;s.dz=heading(s)}
  if(cancel){emit('stopDig');return}
  if(denTools.includes(o)){
-   if(!s[o.kind]){s[o.kind]=true;s[o.kind+'Time']=s.time;emit(o.kind)}
+   if(!s[o.kind]){
+     if(mapTarget(s)===o)delete s.album.marker;
+     s[o.kind]=true;s[o.kind+'Time']=s.time;emit(o.kind)
+   }
  }else collect(s,o,emit)
 }
 function fork(s,dir,emit){
- const target=tracking(s);
+ const target=mapTarget(s);
  const preferred=s.wishUntil>s.time?s.wish:0;
- s.side=preferred||(Math.abs(s.x)>.35?Math.sign(s.x):target?.side||dir);
+ s.side=preferred||(Math.abs(s.x)>.35?Math.sign(s.x):target&&targetLane(target)||dir);
  s.wish=0;s.wishUntil=0;s.visited|=s.side===1?2:1;
  s.entry=dir;s.laneStart=s.z;s.align=null;s.mode='walk';
  emit('choice')

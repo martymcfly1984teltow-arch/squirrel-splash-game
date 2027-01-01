@@ -36,6 +36,7 @@ export function tracking(s){
 }
 export function traceItem(s,id){
  const item=curios[id];
+ delete s.album.marker;
  s.album.tracked=item&&!owns(s,item)&&s.album.tracked!==id?item.id:null;
  return tracking(s)
 }
@@ -62,7 +63,8 @@ export function archive(input={}){
  const id=safe.tracked;
  const tracked=Number.isInteger(id)&&id>=0&&id<curios.length&&!(items&(1<<id))?id:null;
  const delivered=integer(safe.delivered,ALL_PARTS),load=integer(safe.cargo,parts.length);
- return {...(delivered?{delivered}:{}),
+ const marker=tracked==null&&typeof safe.marker==='string'&&/^(part[0-4]|axe|hammer|nut\d{1,3})$/.test(safe.marker)?safe.marker:null;
+ return {...(marker?{marker}:{}),...(delivered?{delivered}:{}),
    ...(load&&!(parts[load-1].bit&delivered)?{cargo:load}:{}),
    ...(delivered===ALL_PARTS&&safe.built===true?{built:true}:{}),
    ...(safe.gems?{gems:integer(safe.gems,1048575)}:{}),

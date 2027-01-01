@@ -4,17 +4,17 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,user-scalable=no">
 <meta name="theme-color" content="#13261b">
-<title>Sammy Waldlauf V30</title>
+<title>Sammy Waldlauf V31</title>
 <meta name="description" content="Finde mit Sammy zehn Waldschätze, trage fünf Teile zur alten Eiche und baue deine Werkbank mit dem Hammer.">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
-<meta name="apple-mobile-web-app-title" content="Sammy V30">
-<meta property="og:title" content="Sammy Waldlauf V30">
-<meta property="og:image" content="https://sammy-waldlauf.enthusiastichelix.chatgpt.site/icons/sammy-v30-512.png">
+<meta name="apple-mobile-web-app-title" content="Sammy V31">
+<meta property="og:title" content="Sammy Waldlauf V31">
+<meta property="og:image" content="https://sammy-waldlauf.enthusiastichelix.chatgpt.site/icons/sammy-v31-512.png">
 <link rel="manifest" href="./manifest.webmanifest">
-<link rel="apple-touch-icon" sizes="180x180" href="./icons/sammy-v30-180.png">
-<link rel="icon" type="image/png" sizes="32x32" href="./icons/sammy-v30-32.png">
+<link rel="apple-touch-icon" sizes="180x180" href="./icons/sammy-v31-180.png">
+<link rel="icon" type="image/png" sizes="32x32" href="./icons/sammy-v31-32.png">
 <link rel="preload" href="./assets/abendlicht.jpeg" as="image">
 <link rel="stylesheet" href="trail.css">
 <link rel="stylesheet" href="./portrait-mode.css">
@@ -62,7 +62,7 @@
       </div>
     </div>
   </div>
-  <span id="version" aria-label="Version 30">V30</span>
+  <span id="version" aria-label="Version 31">V31</span>
   <button id="menuNest" type="button" title="Sammys Zuhause öffnen (H)"><svg aria-hidden="true"><use href="#oakHome"/></svg>Zuhause</button>
   <div id="tools">
     <button id="sound" class="circle" aria-label="Ton einschalten" title="Ton einschalten"><svg><use href="#mute"/></svg></button>
@@ -71,7 +71,7 @@
   </div>
   <div id="hud">
     <button id="supply" type="button" class="chip" title="Sammys Zuhause öffnen (H)"><svg aria-hidden="true"><use href="#oakHome"/></svg><span>Zuhause<strong id="score">0/10</strong></span></button>
-    <button id="compass" aria-label="Übersichtskarte und Legende öffnen" title="Übersichtskarte"><canvas id="radar" width="720" height="342"></canvas><canvas id="needle" width="720" height="342" aria-hidden="true"></canvas></button>
+    <button id="compass" aria-label="Waldkarte aufklappen" aria-haspopup="dialog" aria-expanded="false" title="Waldkarte (M)"><span class="miniMap"><canvas id="radar" width="720" height="342"></canvas><canvas id="needle" width="720" height="342" aria-hidden="true"></canvas></span><span class="mapToggle">Karte <svg aria-hidden="true" viewBox="0 0 24 24"><path d="m6 9 6 6 6-6"/></svg></span></button>
   </div>
   <div id="location"><span id="treeDial" hidden aria-hidden="true"></span><span id="zone"></span></div>
   <button id="waypost" hidden>Wegweiser</button>
@@ -126,10 +126,13 @@
   <div id="sheet" hidden>
     <section role="dialog" aria-modal="true" aria-labelledby="heading">
       <div id="overline"></div><h2 id="heading"></h2>
-      <canvas id="overview" aria-label="Waldkarte mit Sammy und allen Kletterbäumen. Vorplatz antippen, um nach Hause zu laufen." width="1440" height="876" hidden></canvas><div id="copy"></div>
+      <button type="button" id="closeMap" aria-label="Karte zuklappen" hidden><svg aria-hidden="true"><use href="#cancel"/></svg></button>
+      <div id="mapTabs" role="group" aria-label="Fundorte und Wege" hidden></div>
+      <canvas id="overview" aria-label="Sammys Waldkarte. Nummern antippen oder in der Liste auswählen. Vorplatz antippen, um nach Hause zu laufen." width="1440" height="876" hidden></canvas><div id="copy"></div>
       <div id="viewOptions" hidden><button id="distance" type="button" class="viewChoice">Kamera · Folgen</button>
       <button id="backup" class="viewChoice" type="button">Spielstand</button>
       <button id="weather" class="viewChoice" type="button">Wetter</button>
+      <button id="openMap" type="button" class="viewChoice">Waldkarte aufklappen</button>
       <button id="atlas" type="button" class="viewChoice">Wegweiser</button>
       <button id="photo" class="viewChoice" type="button">Fotomodus</button>
       <button id="overlay" type="button" class="viewChoice" aria-pressed="false">Anzeige · Normal</button></div>
