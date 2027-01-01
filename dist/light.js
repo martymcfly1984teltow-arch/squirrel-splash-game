@@ -1,7 +1,11 @@
 import {interior} from './hearth.js';
+import {MAX_JOINTS,COPPER,rgb} from './mesh.js';
+import {regions} from './districts.js';
 // WebGL 2, all textures are local. UV origin is at the top of the file.
 export const textures=['./assets/trail.webp','bark.webp','props.webp','./assets/trees.webp',
  'treasures.webp','canopy.webp','./assets/forest.webp','brook.webp','./assets/sammy.jpeg',interior,'./assets/reviere.webp','./assets/waldrand.webp'];
+// The final two samplers are exclusive to the four side trails.
+export const levelTextures=regions.some(r=>r.open)?textures:textures.slice(0,-2);
 export const vertex=`#version 300 es
 precision highp float;
 layout(location=0) in vec3 position;
@@ -9,6 +13,7 @@ layout(location=1) in vec3 normal;
 layout(location=2) in vec3 color;
 layout(location=3) in vec3 uvType;
 uniform mat4 vp;
+uniform vec4 bones[${4*MAX_JOINTS}];
 uniform vec4 roomCrop;
 uniform float time;
 uniform vec3 eye, hero;
@@ -18,6 +23,13 @@ out vec2 uv;
 flat out int kind;
 void main(){
  P=position;N=normal;C=color;uv=uvType.xy;kind=int(uvType.z+.5);
+ if(kind>=64){
+   int b=4*((kind>>6)-1);
+   mat3 basis=mat3(bones[b].xyz,bones[b+1].xyz,bones[b+2].xyz);
+   P=bones[b+3].xyz+basis*(position*bones[b+3].w);
+   N=basis*normal;
+   kind=kind&63;
+ }
  if(kind==37||kind==38){
    vec2 xy=kind==37?position.xy*roomCrop.xy+roomCrop.zw:position.xy;
    gl_Position=vec4(xy,.9999,1.);return;
@@ -111,6 +123,14 @@ float noise(vec2 p){
  return mix(mix(hash(a),hash(a+vec2(1,0)),f.x),mix(hash(a+vec2(0,1)),hash(a+1.),f.x),f.y);
 }
 float sq(float a){return a*a;}
+// Preserve the brightness variation of the photo while matching the
+// copper fibres of the mapped head and tail to the procedural body.
+const vec3 copper=vec3(${rgb(COPPER).map(v=>v.toFixed(7)).join(',')});
+vec3 coatColour(vec3 sampleRGB){
+ float mask=smoothstep(.15,.32,sampleRGB.r-sampleRGB.g);
+ vec3 tone=copper*(sampleRGB.r/copper.r);
+ return mix(sampleRGB,tone,.74*mask);
+}
 // Project a tapered, soft segment down the light ray onto the actual
 // receiving surface. This works on a vertical trunk as well as a trail.
 float penumbra(vec3 a,vec3 b,vec3 light,float width){
@@ -659,6 +679,7 @@ void main(){
      st=vec2(25.,389.)+vec2(188.,411.)*abs(fract(st*vec2(2.,.76))*2.-1.);
    }
    albedo*=texture(sammyMap,st/1254.).rgb;
+   if(kind==34||kind==36)albedo=coatColour(albedo);
  }else if(kind==12||kind==18){
    // Comb in skin space. Filter the finest streaks as the animal recedes
    // so that pixels on the face do not flicker during a climb.
@@ -672,8 +693,8 @@ void main(){
      // Multiply by the local variation in actual short guard hairs.
      vec2 q=1.-abs(fract(lay*vec2(2.4,.74))*2.-1.);
      vec3 thread=texture(sammyMap,(vec2(625.,350.)+vec2(147.,89.)*q)/1254.).rgb;
-     float fiber=clamp(dot(thread,vec3(.82,.94,.33)),.65,1.52);
-     albedo*=(.88+.113*grain+.104*comb+.073*pass*distanceFade)*(.32+.68*fiber);
+     float fiber=clamp(dot(thread,vec3(.82,.94,.33)),.68,1.46);
+     albedo*=(.848+.171*grain+.102*comb+.127*pass*distanceFade)*(.49+.47*fiber);
    }else{
      float fibre=noise(uv*vec2(5.,1.4));
      float glint=smoothstep(.59,.96,uv.y);
@@ -750,7 +771,9 @@ void main(){
      // the grazing edge of individual guard hairs.
      float sheen=pow(max(0.,dot(n,normalize(sun+v))),9.);
      float wrap=.5+.5*dot(n,sun);
-     result*=vec3(.94,.926,.924)*(.797+.227*wrap);
+     float fill=.82+.135*n.y+.195*lambert+.061*key;
+     result=mix(result,albedo*(fill-.21*inside),.51);
+     result*=mix(vec3(1.),vec3(.93,.862,.84),smoothstep(.15,.43,albedo.r-albedo.b));
      // Water darkens the roots and concentrates highlights at the tips.
      float moisture=damp*(.67+.33*max(0.,n.y));
      float bead=pow(max(0.,dot(n,normalize(sun+v))),38.);
@@ -779,7 +802,7 @@ void main(){
        float silk=smoothstep(.22,.96,uv.y)*(1.-smoothstep(2.2,6.,dist));
        result*=.936+.039*uv.y;
        result+=vec3(.104,.082,.054)*reflection*silk*lightEdge;
-       result+=vec3(.37,.191,.043)*silk*rim*(.35+translucence)*(.53+key);
+       result+=vec3(.238,.129,.049)*silk*rim*(.35+translucence)*(.53+key);
      }
    }
    if(kind==13||kind==17||kind==15){
@@ -842,7 +865,7 @@ void main(){
      result+=vec3(.264,.209,.093)*sunlit*(.24+.76*leaves)*(1.-wake);
    }
    if(kind==11)result*=.72+.28*smoothstep(.35,2.15,P.y);
-   if(kind==12||kind==18)result*=vec3(.86,.91,.94);
+   if(kind==12||kind==18)result*=vec3(.983,.985,1.01);
    if(kind==14)result=albedo;
    result=mix(result,result*vec3(.65,.55,.55)+glow*.86+vec3(.079,.039,.012)*rim,wake);
    // Window light follows the shelf edge. For a close-up, shade the

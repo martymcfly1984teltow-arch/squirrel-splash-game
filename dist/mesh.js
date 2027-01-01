@@ -1,12 +1,13 @@
 // Interleaved position, unit normal, pigment, UV and surface type. The same
 // triangle format is used for static forest sections and the articulated rig.
 export const U=[0,1,0], X=[1,0,0], Z=[0,0,1], TAU=Math.PI*2;
+export const COPPER=0xc25c24;
 export const add=(a,b,t=1)=>[a[0]+t*b[0],a[1]+t*b[1],a[2]+t*b[2]],
  sub=(a,b)=>add(a,b,-1), times=(a,t)=>[a[0]*t,a[1]*t,a[2]*t],
  mix=(a,b,t)=>[a[0]+(b[0]-a[0])*t,a[1]+(b[1]-a[1])*t,a[2]+(b[2]-a[2])*t],
  dot=(a,b)=>a[0]*b[0]+a[1]*b[1]+a[2]*b[2],
  cross=(a,b)=>[a[1]*b[2]-a[2]*b[1],a[2]*b[0]-a[0]*b[2],a[0]*b[1]-a[1]*b[0]],
- unit=a=>times(a,1/(Math.sqrt(dot(a,a))||1)), distance=(a,b)=>Math.sqrt(dot(sub(a,b),sub(a,b))),
+ unit=a=>times(a,1/(Math.sqrt(dot(a,a))||1)), distance=(a,b)=>Math.sqrt((a[0]-b[0])**2+(a[1]-b[1])**2+(a[2]-b[2])**2),
  axes=(x,y,z,a,b,c)=>[x[0]*a+y[0]*b+z[0]*c,x[1]*a+y[1]*b+z[1]*c,x[2]*a+y[2]*b+z[2]*c];
 export function random(seed){
  return ()=>((seed=(Math.imul(seed,1664525)+1013904223)>>>0)/4294967296)
@@ -24,6 +25,18 @@ export const MAT={solid:0,trail:1,bark:2,moss:3,leaves:4,plants:5,litter:6,stone
 // Share each unit sphere across the eyes, paws, loose earth and pollen.
 // Only the local transform and the inverse scale for normals vary per frame.
 const templates=new Map();
+const rings=new Map();
+function ring(k){
+ if(!rings.has(k)){
+   const points=[];
+   for(let i=0;i<=k;i++){
+     const u=i/k,ang=u*TAU;
+     points.push({u,ang,c:Math.cos(ang),s:Math.sin(ang)})
+   }
+   rings.set(k,points)
+ }
+ return rings.get(k)
+}
 function sphere(k){
  if(!templates.has(k)){
    const points=[],rows=Math.max(4,k>>1);
@@ -46,6 +59,8 @@ export class Mesh{
  clear(){this.n=this.count=0;return this}
  vertices(){return this.v.subarray(0,this.n*12)}
  triangles(){return this.i.subarray(0,this.count)}
+ // The offline sprite baker and geometry tests use this CPU transform.
+ joint(src,origin,x,y,z,scale){this.place(src,origin,x,y,z,scale)}
  // The parts that do not deform (skull, cheek fur, etc.) are groomed
  // once in bind space. Copy into the current batch without point arrays.
  place(src,origin,x,y,z,scale){
@@ -63,7 +78,8 @@ export class Mesh{
        dst[k+v]=origin[v]+x[v]*a+y[v]*b+z[v]*c;
        dst[k+v+3]=x[v]*p[j+3]+y[v]*p[j+4]+z[v]*p[j+5]
      }
-     for(let v=6;v<12;v++)dst[k+v]=p[j+v]
+     dst[k+6]=p[j+6];dst[k+7]=p[j+7];dst[k+8]=p[j+8];
+     dst[k+9]=p[j+9];dst[k+10]=p[j+10];dst[k+11]=p[j+11]
    }
    for(let j=0;j<src.count;j++)this.i[this.count+j]=start+src.i[j];
    this.count+=src.count;this.n+=src.n
@@ -109,6 +125,8 @@ export class Mesh{
    const last=points.length-1;
    const woody=m===MAT.bark||m===MAT.oak||m===MAT.bough;
    const phase=points[0][0]*2.33+points[0][2]*.74;
+   const circle=ring(k),point=[0,0,0],normal=[0,0,0];
+   const pigment=typeof c==='function'?null:rgb(c);
    for(let j=0;j<=last;j++){
      const a=points[Math.max(0,j-1)],p=points[j],b=points[Math.min(last,j+1)],f=unit(sub(b,a));
      if(j)along+=distance(p,a);
@@ -116,18 +134,25 @@ export class Mesh{
      const y=unit(cross(f,axis)),x=axis=cross(y,f);
      const slope=(r[Math.max(0,j-1)]-r[Math.min(last,j+1)])/(distance(a,b)||1);
      for(let i=0;i<=k;i++){
-       const u=i/k,ang=u*TAU,g=add(times(x,Math.cos(ang)),y,Math.sin(ang));
+       const {u,ang,c:cos,s:sin}=circle[i];
        // Follow the grain through the whole limb, including the seam.
        // Tangential slopes on the flutes keep side-light off the hollows.
-       let width=r[j],normal=add(g,f,slope);
+       let width=r[j],tilt=0;
        if(woody){
          const a=ang*3+phase+along*.48,b=ang*5-phase-along*.66;
          const amp=m===MAT.oak?.021:.033;
          width*=1+amp*(1.34*Math.cos(a)+Math.sin(b));
-         const tangent=cross(f,g);
-         normal=add(normal,tangent,amp*(4.02*Math.sin(a)-5*Math.cos(b)))
+         tilt=amp*(4.02*Math.sin(a)-5*Math.cos(b))
        }
-       const t=this.vertex(add(p,g,width),unit(normal),typeof c==='function'?c(j,u):c,u*repeat,along*.52,m);
+       // f cross g equals the quarter-turn of the same unit circle.
+       for(let v=0;v<3;v++){
+         const g=x[v]*cos+y[v]*sin;
+         point[v]=p[v]+g*width;
+         normal[v]=g+f[v]*slope+tilt*(y[v]*cos-x[v]*sin)
+       }
+       const inv=1/(Math.sqrt(dot(normal,normal))||1);
+       normal[0]*=inv;normal[1]*=inv;normal[2]*=inv;
+       const t=this.vertex(point,normal,pigment??c(j,u),u*repeat,m===MAT.fur?j/last:along*.52,m);
        if(i&&j)this.quad(t-k-2,t-k-1,t,t-1)
      }
    }
@@ -139,5 +164,33 @@ export class Mesh{
    const n=m===MAT.leaves?unit(cross(across,sub(top,p))):unit(add(U,cross(U,across),.32));
    const [x,y,width,height]=rect;
    this.grid(1,1,(u,v)=>this.vertex(add(v?top:p,across,(u-.5)*w),n,c,(x+u*width)/1254,(y+(1-v)*height)/1254,m))
+ }
+}
+
+// Keep the bind-space coat on the GPU. A frame needs one basis and origin
+// per group, even when thousands of hairs move with that joint. The material
+// tag in uvType.z reserves its low six bits for MAT (values 0..48).
+export const MAX_JOINTS=40;
+export class ActorMesh extends Mesh{
+ parts=[];
+ bones=new Float32Array(16*MAX_JOINTS);
+ clear(){this.used=0;return super.clear()}
+ joint(src,origin,x,y,z,scale){
+   if(this.used===MAX_JOINTS)return this.place(src,origin,x,y,z,scale);
+   const slot=this.used++,i=slot*16,b=this.bones;
+   this.parts[slot]=src;
+   b.set(x,i);b.set(y,i+4);b.set(z,i+8);b.set(origin,i+12);b[i+15]=scale
+ }
+ // Concatenate once per detail preset, retaining full precision for the
+ // face UVs. No forest or moving-object vertex uses an encoded tag.
+ bindPose(){
+   const parts=this.parts.slice(0,this.used);
+   const mesh=new Mesh(parts.reduce((n,part)=>n+part.n,0));
+   for(let j=0;j<parts.length;j++){
+     const start=mesh.n*12;
+     mesh.place(parts[j],[0,0,0],X,U,Z,1);
+     for(let k=start+11;k<mesh.n*12;k+=12)mesh.v[k]+=(j+1)*64
+   }
+   return mesh
  }
 }

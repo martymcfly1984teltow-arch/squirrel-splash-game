@@ -1,6 +1,6 @@
 // Software z-buffer for the 3D squirrel's Canvas projections. Offline only.
 import {createRequire} from 'node:module';
-import {MAT} from '../dist/mesh.js';
+import {MAT,COPPER,rgb as colour} from '../dist/mesh.js';
 const {createCanvas,loadImage}=createRequire(import.meta.url)('@napi-rs/canvas');
 // Sample the same reference material as the live WebGL shader. The
 // standalone Canvas game receives only finished views of the moving rig.
@@ -8,6 +8,15 @@ const source=await loadImage('dist/assets/sammy.jpeg');
 const size=source.width,material=createCanvas(size,size).getContext('2d');
 material.drawImage(source,0,0);
 const samples=material.getImageData(0,0,size,size).data;
+// Match the mapped fur in the live shader. Never recolour the pupils,
+// inner ears, pale throat or the leather trim.
+const copper=colour(COPPER),coatSamples=samples.slice();
+for(let i=0;i<samples.length;i+=4){
+ const t=Math.max(0,Math.min(1,((samples[i]-samples[i+1])/255-.15)/.17));
+ const weight=.74*t*t*(3-2*t);
+ for(let c=1;c<3;c++)
+   coatSamples[i+c]=samples[i+c]+weight*(samples[i]*copper[c]/copper[0]-samples[i+c])
+}
 function pigment(x,y,kind){
  if(kind===MAT.cheek){
    const dx=x-593,dy=y-510;
@@ -43,7 +52,8 @@ function draw(model){
    const rim=hair?max(0,.76*nx+.53*ny-.26*nz)**3:0;
    const ao=.69+.31*min(1,max(0,src[k+1]*4.3));
    const tip=mat===MAT.hair?src[k+10]:0;
-   const light=mat===MAT.eye?1.09:mapped?ao*(.846+.247*diff+.074*ny+.24*rim):mat===MAT.light?1:ao*(.65+.54*diff+.125*ny+.28*rim+.075*tip);
+   const light=mat===MAT.eye?1.09:mapped?ao*(.846+.247*diff+.074*ny+.24*rim):mat===MAT.light?1:
+     hair?ao*(.759+.34*diff+.08*ny+.243*rim+.066*tip):ao*(.65+.54*diff+.125*ny+.28*rim);
    const spec=max(0,-.26*nx+.27*ny+.92*nz);
    const shine=mat===MAT.gloss?77*spec**32:mat===MAT.eye?23*spec**27:
      mat===MAT.gold?146*spec**10:mat===MAT.leather?42*spec**12:hair?13*spec**6:0;
@@ -72,8 +82,9 @@ function draw(model){
      if(sample){
        const idx=pigment(t*src[a*2+9]+v*src[b*2+9]+u*src[c*2+9],
          t*src[a*2+10]+v*src[b*2+10]+u*src[c*2+10],kind);
+       const map=kind===MAT.cheek||kind===MAT.plume?coatSamples:samples;
        for(let k=3;k<6;k++){
-         const value=(t*vx[a+k]+v*vx[b+k]+u*vx[c+k])*samples[idx+k-3]/255;
+         const value=(t*vx[a+k]+v*vx[b+k]+u*vx[c+k])*map[idx+k-3]/255;
          rgb[p*4+k-3]=value<218?value:218+37*(value-218)/(value-181)
        }
        rgb[p*4+3]=255;continue

@@ -1,6 +1,6 @@
-import {Mesh,MAT as M,U,X,Z,add,sub,cross,unit,times,random,TAU} from './mesh.js';
-import {groundAt,ridge,bridges,spanAt,gaps,pathWidth,lowLogs,taken} from './districts.js';
-const {sin,cos,min,max,abs,PI}=Math;
+import {Mesh,MAT as M,U,X,Z,add,sub,cross,unit,random,TAU} from './mesh.js';
+import {groundAt,spanAt,gaps,pathWidth,lowLogs,taken} from './districts.js';
+const {sin,cos,max,abs,PI}=Math;
 const SKY=38,FROST=39,ICE=40,PLUME=41,SPOTS=42;
 export function skyDome(m){
  m.grid(1,1,(u,v)=>m.vertex([2*u-1,2*v-1,0],Z,0xffffff,u,1-v,SKY))
@@ -28,7 +28,6 @@ function fir(m,p,h){
 function walk(m,r,start,end,secret){
  const tree=r.id===2,water=r.id===1,winter=r.id===3;
  const rand=random(13131+start*441+r.id),base=(z,x,h=0)=>groundAt(r,z,x,secret,h);
- const dir=z=>unit(sub(base(z+.08,0),base(z-.08,0)));
  const pos=z=>pathWidth(r,z,secret);
  const terrain=(z,x,v)=>{
    const w=pos(z),outside=max(0,abs(x)-w);

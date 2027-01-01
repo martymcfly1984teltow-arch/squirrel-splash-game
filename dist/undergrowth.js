@@ -1,5 +1,5 @@
 import * as T from './trail.js';
-import {MAT as M,U,X,Z,add,sub,unit,times,cross,distance,TAU,mix,random} from './mesh.js';
+import {MAT as M,U,add,sub,unit,times,cross,distance,TAU,random} from './mesh.js';
 import {track,along,across,limb,homeTrack,arch,trunkAt,trunkWidth} from './forest.js';
 import {miniature} from './cabinet.js';
 import {kingfisher} from './kingfisher.js';

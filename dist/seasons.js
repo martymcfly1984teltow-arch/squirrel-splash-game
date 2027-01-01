@@ -250,7 +250,14 @@ export function visit(s,pet,dt){
      pet.outside=pet.entering=false;pet.poise=1;pet.fade=0
    }
  }else if(pet.fade>0)pet.fade=Math.max(0,pet.fade-dt*3.65);
- if((pet.exhibit||pet.portrait&&!pet.closeUp)&&pet.time>=pet.spinAt)pet.turntable+=dt*(pet.portrait?.33:.48);
+ if(pet.exhibit&&pet.time>=pet.spinAt)pet.turntable+=dt*.48;
+ if(pet.portrait){
+   // Start with a glance and a small weight shift. Manual rotation,
+   // close-up and reduced motion always have priority.
+   const auto=!pet.closeUp&&!pet.gentle&&pet.time>=pet.spinAt;
+   pet.turnWeight=auto?ease((pet.time-pet.spinAt)/.49):0;
+   if(auto)pet.turntable+=dt*pet.turnWeight*(.858-.095*Math.cos(pet.turntable*2))
+ }
  pet.groom=Math.max(0,pet.groom-dt);
  if(pet.exhibit||pet.outside||pet.portrait)return false;
  const free=pet.groom||pet.drive>.04||pet.roomTarget;

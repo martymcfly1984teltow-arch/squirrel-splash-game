@@ -7,7 +7,7 @@ import {createForestProgress,forestStorage} from './progress.js';
  const nodes=Object.create(null),$=id=>nodes[id]??=document.getElementById(id);
  const viewport=window.portraitView;
  const blocked=()=>viewport?.blocked||document.hidden;
- let previousSave,progress=-1,nextHud=0,loadLabel=-1;
+ let previousSave,previousBook,progress=-1,nextHud=0,loadLabel=-1;
  const stage=$('stage'),sheet=$('sheet'),tools=$('tools');
  const storage=forestStorage();
  let campaign=createForestProgress(storage),candidate=null;
@@ -29,7 +29,9 @@ import {createForestProgress,forestStorage} from './progress.js';
  }
  const keepBook=()=>{
    book=Trail.remember(state);
-   try{storage?.setItem(Trail.NEST,JSON.stringify(book))}catch{}
+   const encoded=JSON.stringify(book);
+   if(encoded===previousBook)return;
+   try{storage?.setItem(Trail.NEST,encoded);previousBook=encoded}catch{}
  };
  try{
    keepsake ||= storage?.getItem(Trail.HAMMER)==='found';
@@ -346,7 +348,7 @@ import {createForestProgress,forestStorage} from './progress.js';
    if(pet.portrait){
      $('nestTitle').hidden=true;$('exhibitName').hidden=false;
      $('nest').dataset.inspect='false';$('sleep').hidden=$('sleep').disabled=false;
-     setText('daylight','Waldlauf · V19');setText('exhibitName','Sammy');
+     setText('daylight','Waldlauf · V20');setText('exhibitName','Sammy');
      setText('harvest','Zum Drehen wischen · Sammy antippen');
      setText('night','Überraschung');setText('leaveNest','Zurück');
      setText('nestStatus','');
@@ -677,7 +679,7 @@ import {createForestProgress,forestStorage} from './progress.js';
  function backupInfo(message=''){
    candidate=null;
    const note=message?'<p role="alert">'+message+'</p>':'';
-   dialog('backup','Sammy Waldlauf · V19','Spielstand',
+   dialog('backup','Sammy Waldlauf · V20','Spielstand',
      note+'<p>Tag '+book.day+' · '+Trail.collection(state).length+' von '+total+' Waldschätzen</p>'+
      '<p>Eine Sicherung enthält deinen Weg, den Kobel, den Wintervorrat und deine Funde. Sie bleibt auf deinem Gerät.</p>','Zur Pause')
  }
@@ -709,7 +711,7 @@ import {createForestProgress,forestStorage} from './progress.js';
    try{Backup.commit(storage,candidate)}
    catch{backupInfo('Laden fehlgeschlagen. Prüfe den freien Speicher im Browser.');return}
    save=candidate.checkpoint;book=candidate.album;keepsake=candidate.hammer;hasAxe=save.axe;
-   previousSave=undefined;candidate=null;campaign=createForestProgress(storage);home()
+   previousSave=previousBook=undefined;candidate=null;campaign=createForestProgress(storage);home()
  };
  function resume(){
    if(blocked())return;
@@ -759,7 +761,7 @@ import {createForestProgress,forestStorage} from './progress.js';
    catch{
      $('copy').textContent='Der Neustart konnte nicht gespeichert werden. Prüfe den freien Speicher und versuche es erneut.';return
    }
-   keepsake=hasAxe=false;previousSave=undefined;candidate=pet=null;
+   keepsake=hasAxe=false;previousSave=previousBook=undefined;candidate=pet=null;
    save=fresh.checkpoint;book=fresh.album;state=null;start();write()
  };
  $('pause').onclick=pause;$('compass').onclick=overview;
@@ -1640,7 +1642,10 @@ import {createForestProgress,forestStorage} from './progress.js';
    if(mode==='play'&&audio?.state!=='running')unlock()
  },{once:true,capture:true});
  window.addEventListener('pageshow',e=>{
-   if(e.persisted){enabled=get()==='on';soundUI();ambience();if(mode==='title'){previousSave=undefined;save=Trail.load(storage);book=Trail.readNest(storage);home()}}
+   if(e.persisted){
+     enabled=get()==='on';soundUI();ambience();previousSave=previousBook=undefined;
+     if(mode==='title'){save=Trail.load(storage);book=Trail.readNest(storage);home()}
+   }
  });
  window.addEventListener('pagehide',pause);window.addEventListener('blur',pause);
  window.addEventListener('resize',()=>{redraw=true});
@@ -1744,7 +1749,7 @@ import {createForestProgress,forestStorage} from './progress.js';
    if(requested==='nest')visit(true);else if(requested==='way'){start();wayfinder()}else start()
  }
  Scene.ready.then(()=>{loaded=true;$('model').hidden=false;if(requested&&!blocked())openRequest()}).catch(()=>{
-   requested=false;error=true;dialog('error','Sammy Waldlauf · V19','Wald nicht geladen','<p>Ein Bild fehlt. Prüfe deine Verbindung und lade das Spiel erneut.</p>','Neu laden')
+   requested=false;error=true;dialog('error','Sammy Waldlauf · V20','Wald nicht geladen','<p>Ein Bild fehlt. Prüfe deine Verbindung und lade das Spiel erneut.</p>','Neu laden')
  });
  home();
  if(['#spielen','#zuhause','#wegweiser'].includes(location.hash)){

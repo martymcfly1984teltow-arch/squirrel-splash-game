@@ -41,7 +41,7 @@ test('All 384 locomotion poses and 22 sequences of 32 frames fit in their textur
 
 test('Only Level 0 remains. Existing saves are isolated',async()=>{
  const html=await file('index.html');
- assert.match(html,/<title>Sammy Waldlauf V19<\/title>/);
+ assert.match(html,/<title>Sammy Waldlauf V20<\/title>/);
  assert.doesNotMatch(html,/level[123]|id="(?:pace|duck|skills|groom|toMap)"|\.\.\//);
  for(const id of ['drop','leap','branch','power','model'])assert.match(html,new RegExp('id="'+id+'"'));
  for(const name of ['cover.webp','props.webp','woodland.webp','dens.webp','sammy.js','water.wav','canopy.webp','brook.webp','bark.webp','cascade.webp']){
@@ -740,12 +740,13 @@ test('Crown and lower branch touch targets track all portrait sizes, new poses u
  const code=(await file('scene.js')).replace(/^import .*$/gm,'').replace('export const Scene','globalThis.Scene');
  const size=new Map([...base,...extra,...closeSheets,...turnSheets,...sillSheets].map(([name,w,h])=>[name,[w,h]]));
  let rendered=0,poses=0;
- const loaded=[],reactionPages=new Set(more.slice(clip.start).map(([id])=>extra[id][0]));
+ const loaded=[],requested=new Set(),reactionPages=new Set(more.slice(clip.start).map(([id])=>extra[id][0]));
  class Picture{
    set src(v){
      this.name=v;
      [this.width,this.height]=size.get(v)||[1254,1254];
      this.complete=true;this.naturalWidth=this.width;
+     requested.add(v);
      if(reactionPages.has(v))loaded.push(v);
      this.onload?.()
    }
@@ -773,6 +774,10 @@ test('Crown and lower branch touch targets track all portrait sizes, new poses u
    innerWidth:960,innerHeight:540,devicePixelRatio:1,addEventListener:(k,cb)=>{if(k==='resize')resize=cb}};
  runInNewContext(code,env);const scene=env.Scene;await scene.ready;
  assert.deepEqual(loaded,[]);
+ assert.ok(!requested.has('./assets/waldrand.webp'));
+ assert.ok(closeSheets.every(([name])=>!requested.has(name)));
+ assert.ok(extra.every(([name])=>!requested.has(name)));
+ assert.ok(base.filter(([name])=>requested.has(name)).length<=16);
  // The bark source has been released by this point. Only the baked
  // texture is available for the long deck and the two side crossings.
  for(const z of [Trail.OVER-7,Trail.OVER,Trail.OVER+7,...Trail.LINKS]){

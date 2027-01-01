@@ -13,14 +13,14 @@ import {sheets as closeSheets,frames as closeFrames} from './jump-poses.js';
 import {sheets as sillSheets,frames as sillFrames} from './threshold.js';
 import {sheets as turnSheets,frames as turnFrames,near as nearFrames,hearth as hearthFrames} from './turn.js';
 import {UNDER,OVER,HALF_DECK,STEPS,LINKS,routePoint,elevation,passageAt} from './trail.js';
-import {PORCH,DOOR_PATH,curios,owns,bedside,shelf,HOME_RADIUS,HOME_LENGTH,HOME_GATE,homeGap,exits,LOAD,SETTLE,crownPosition,denTools,digging,reachableTool} from './trail.js';
+import {PORCH,DOOR_PATH,curios,owns,bedside,shelf,HOME_RADIUS,HOME_LENGTH,HOME_GATE,homeGap,exits,LOAD,SETTLE,denTools,digging,reachableTool} from './trail.js';
 import {sheets as base,frames as ordinary} from './sammy.js';
 import {sheets as extra,frames as more,clip} from './atlas.js';
 import {GROOM,reactions,attention,dens,hurdles,inDen,branchHeight,reachFor,rung,flightPlan,bandRow} from './trail.js';
 const sheets=[...base,...extra,...closeSheets],EXTRA=ordinary.length,LEAPS=EXTRA+more.length;
 const frames=[...ordinary,...more.map(([sheet,...row])=>[sheet+base.length,...row]),...closeFrames.map(([sheet,...row])=>[sheet+base.length+extra.length,...row])];
 import {choice,wantsLog,spanX,spanSlope,offset,WATER,BANK,MERGE,CHANNEL,LOG_START,LOG_END,stops,station,bridgeY} from './trail.js';
-import {clamp,smooth,split,trees,partner,finds,near,LENGTH,HEIGHT,FORK,JOIN,high,TAU,FLIGHT,delta,farSide} from './trail.js';
+import {clamp,smooth,split,trees,partner,finds,near,LENGTH,FORK,JOIN,high,TAU,delta,farSide} from './trail.js';
 export const Scene=(()=>{
  const canvas=document.getElementById('game');
  let ctx=canvas.getContext('2d',{alpha:true}),landingLayer=null;
@@ -91,8 +91,10 @@ export const Scene=(()=>{
  function bake(){
    slice('oak0','trees',1,20,208,347,true);slice('oak1','trees',212,20,211,344,true);
    slice('oak2','trees',424,20,205,344,true);slice('fern','trees',0,407,209,196);
-   slice('spruce','waldrand',1,1,313,312);slice('snow','waldrand',316,1,313,280);
-   slice('mooncap','waldrand',1,316,313,313);slice('hare','waldrand',316,316,313,301);
+   if(img.waldrand){
+     slice('spruce','waldrand',1,1,313,312);slice('snow','waldrand',316,1,313,280);
+     slice('mooncap','waldrand',1,316,313,313);slice('hare','waldrand',316,316,313,301)
+   }
    slice('roots','trees',1,211,208,156,true);
    slice('moss','trees',210,410,202,192);slice('bush','trees',421,398,208,206);
    slice('log','items',13,9,604,181);slice('rock','items',12,440,341,169);
@@ -118,8 +120,9 @@ export const Scene=(()=>{
      ['toadstools',21,429,344,382],['snail',425,524,404,217],['filix',835,433,414,373],
      ['slate',13,899,400,302],['bonnet',430,867,388,360],['pebbles',835,901,403,285]
    ])take(key,'treasures',x,y,w,h);
-   bakeOak();bakeTrail();
+   bakeOak();const tiles=bakeTrail();
    for(let i=0;i<80;i++)dust.push({x:random(),y:random(),r:random(),a:random()*PI*2});
+   return tiles
  }
  function stamp(pic,x,y,w,h,opacity=1){
    if(opacity<=0||x+w*.5<0||x-w*.5>W||y<0||y-h>H)return;
@@ -158,7 +161,6 @@ export const Scene=(()=>{
  // The fallback has hundreds of reaction frames. Fetch only the current
  // sheet and retain at most one neighbour for repeated taps. A slow or
  // missing sheet leaves Sammy looking at the player, never invisible.
- const reactionSheets=new Set(more.slice(clip.start).map(([i])=>extra[i][0]));
  const recent=new Map();
  function gesturePage(s){
    const index=clip.start+clip.steps*max(0,gestures.indexOf(s.gesture?.id));
@@ -177,8 +179,37 @@ export const Scene=(()=>{
    recent.set(key,a);
    return a.complete&&a.naturalWidth>0
  }
- const sources=['reviere','waldrand','kobel','regal','wohneiche','hinterseite','rundweg','forest','trail','trees','items','props','brook','canopy','bark','dens','woodland','cascade','treasures',...sheets.map(v=>v[0]).filter(key=>!reactionSheets.has(key))];
- let arrived=0;
+ // Keep the walk, idle and one full turn in mid-air resident. The optional
+ // pages are several MB each when decoded. Limit those independently of
+ // the portraits and reactions, which have their own tiny working sets.
+ const resident=new Set();
+ for(let i=0;i<ordinary.length;i++){
+   if(i<24*40||i>=1944||i>=28*40&&i<29*40||i===1440)resident.add(base[ordinary[i][0]][0])
+ }
+ const poses=new Set();
+ function requestPose(n){
+   const key=sheets[frames[n][0]][0];
+   if(resident.has(key))return img[key];
+   poses.delete(key);poses.add(key);
+   if(poses.size>8){
+     const oldest=poses.values().next().value;
+     poses.delete(oldest);delete img[oldest]
+   }
+   if(!img[key]){
+     const page=img[key]=new Image();
+     page.decoding='async';
+     page.onload=()=>{
+       page.onload=null;
+       if(img[key]===page&&world?.photo)draw(world,world.time)
+     };
+     page.src=key
+   }
+   const page=img[key];
+   return page.complete&&page.naturalWidth?page:null
+ }
+ const sources=['reviere','kobel','regal','wohneiche','hinterseite','rundweg','forest','trail','trees','items','props','brook','canopy','bark','dens','woodland','cascade','treasures',...resident];
+ if(exits.some(e=>e.destination.open))sources.push('waldrand');
+ let arrived=0,baked=0,complete=false;
  sources.push('axe.svg');
  const ready=Promise.all(sources.map(key=>new Promise((resolve,reject)=>{
    const i=img[key]=new Image();
@@ -187,7 +218,7 @@ export const Scene=(()=>{
    i.onerror=()=>reject(new Error(key));
    i.src=key.endsWith('.webp')||key.endsWith('.svg')?key:(['reviere','waldrand','forest','trail','trees','items','kobel','regal','wohneiche','hinterseite','rundweg'].includes(key)?'./assets/':'')+key+'.webp'
  }))).then(async()=>{
-   bake();
+   await bake();
    // These sheets have been sliced into reusable sprites. Keep only the slices.
    for(const name of ['trees','items','woodland','props','bark','treasures','waldrand'])delete img[name];
    // Freeze the composed terrain pages so each draw samples pixels only.
@@ -199,6 +230,7 @@ export const Scene=(()=>{
        try{terrain[i]=await createImageBitmap(page);page.width=page.height=1}catch{}
      }
    }
+   complete=true
  });
  const wrap=z=>(z%LENGTH+LENGTH)%LENGTH;
  // Sample the continuous track once, then use its local tangent instead of
@@ -236,7 +268,7 @@ export const Scene=(()=>{
  const terrain=[],texels=light?36:48,block=stride*texels;
  // Composite the repeating banks and paths just once. The perspective pass
  // then needs only one source strip for every output band, even at a junction.
- function buildTerrain(){
+ async function buildTerrain(){
    for(let page=0;page<pages;page++){
      const tile=surface(32*texels,block+1),c=tile.getContext('2d');
      c.drawImage(turf,0,0,tile.width,block+1);
@@ -270,7 +302,12 @@ export const Scene=(()=>{
        c.drawImage(river,0,v,280,max(n,.05),x+lerp(off-1.42,1.71+.1*sin(margin*3),wide)*u,y,(2.84+5.73*wide)*u,dy)
      }
      }
-     terrain.push(tile)
+     terrain.push(tile);
+     baked=(page+1)/pages;
+     // Yield between tiles on older phones so progress, taps and a
+     // change of orientation don't wait for the full loop to be painted.
+     if(page+1<pages&&typeof setTimeout==='function')
+       await new Promise(resolve=>setTimeout(resolve,0))
    }
    for(const tile of [turf,earth,river]){tile.width=1;tile.height=1}
    turf=earth=river=null
@@ -395,7 +432,7 @@ export const Scene=(()=>{
      if(o.z<36)deco.push({...o,z:o.z+LENGTH});
      if(o.z>LENGTH-5)deco.push({...o,z:o.z-LENGTH})
    }
-   deco.sort((a,b)=>b.z-a.z);buildTerrain()
+   deco.sort((a,b)=>b.z-a.z);return buildTerrain()
  }
  function camera(s){
    const z=s.z;
@@ -647,6 +684,16 @@ export const Scene=(()=>{
  // All angles of the same articulated pose use the same contact point.
  function pose(n,x,y,u,alpha=1){
    if(alpha<.005)return;
+   // The page can still be decoding on a slow connection. Keep a pose
+   // with the right heading and contact point, including on a trunk.
+   if((n<EXTRA+clip.start||n>=LEAPS)&&!requestPose(n)){
+     if(n>=LEAPS)n=n-LEAPS>=202&&n-LEAPS<250?1440:28*40+10;
+     else if(n>=EXTRA)n=40*Math.floor((n-EXTRA)%192/16)+Math.round((n-EXTRA)%16*2.5)%40;
+     else if(n>=1704)n=40*Math.floor((n-1704)/20)+2*((n-1704)%20);
+     else if(n>=1632&&n<1648)n=8*40+10;
+     else if(n>=1440)n=1440;
+     else n=(n>=1360?8:28)*40+n%40
+   }
    const [page,l,t,w,h,dx,dy]=frames[n];
    const [key,sw,sh]=sheets[page],a=img[key],k=a.width/sw,m=a.height/sh;
    ctx.globalAlpha=alpha;ctx.drawImage(a,l*k,t*m,w*k,h*m,x+dx*u,y+dy*u,w*u,h*u);
@@ -2296,6 +2343,16 @@ export const Scene=(()=>{
  }
  function draw(s,time){
    if(!s){ctx.clearRect(0,0,W,H);if(glow)pollen(time);return}
+   if(s.charging||s.bound||s.flight){
+     for(let i=24*40;i<34*40;i+=40)requestPose(i)
+   }
+   if(s.mode==='climb'||s.transit?.kind==='bough'){
+     requestPose(LEAPS+202);requestPose(LEAPS+226);
+     for(let i=1440;i<1632;i+=48)requestPose(i)
+   }
+   if(s.mode==='water'||s.z>WATER-5&&s.z<WATER){
+     requestPose(LEAPS+82);requestPose(LEAPS+113)
+   }
    if(s.mode==='roof')s={...s,mode:'walk',den:null,h:Math.max(0,s.vault?.roof?s.h:2.44+s.h)};
    if(!s.photo&&s.lensZoom&&!s.homeRun)s={...s,camera:clamp((s.camera||0)+s.lensZoom*.68,-.31,.68)};
    world=s;hit.length=0;
@@ -2347,5 +2404,5 @@ export const Scene=(()=>{
  }
  let previous=null,lastZone='';
  resize();addEventListener('resize',resize);
- return {ready,get progress(){return Math.floor(arrived*96/sources.length)},draw,emit,atLog,atBranch,pick,stir,frameTime,reset:()=>{glade.reset();hit.length=wakes.length=0;map.clear();bursts.length=0;world=previous=branchTarget=landingLayer=null;lastZone=''}};
+ return {ready,get progress(){return complete?100:Math.floor(arrived*74/sources.length+22*baked)},draw,emit,atLog,atBranch,pick,stir,frameTime,reset:()=>{glade.reset();hit.length=wakes.length=0;map.clear();bursts.length=0;world=previous=branchTarget=landingLayer=null;lastZone=''}};
 })();

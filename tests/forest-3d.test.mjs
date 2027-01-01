@@ -7,7 +7,7 @@ import {Mesh,distance,dot} from '../dist/mesh.js';
 import {targets,hit} from '../dist/targets.js';
 import {moving} from '../dist/moving.js';
 import {renderer} from '../dist/renderer.js';
-import {textures} from '../dist/light.js';
+import {textures,levelTextures} from '../dist/light.js';
 const at=(z,x=0,data={})=>T.create({v:1,realm:'wild',z,x,found:[],...data});
 const silent=()=>{};
 function tick(s,z=0,x=0,steps=1){
@@ -180,7 +180,8 @@ test('The actual level entry mounts the WebGL canvas behind the touch surface an
  }
  const {Scene}=await import('../dist/forest3d.js?test');
  Scene.reset();await Scene.ready;
- assert.deepEqual(requests,textures);assert.equal(stage.dataset.spatial,'true');
+ assert.deepEqual(requests,levelTextures);assert.equal(stage.dataset.spatial,'true');
+ assert.deepEqual(requests,textures.slice(0,10));
  assert.deepEqual(layers,[surface]);
  const s=T.create();
  Scene.draw(s,0);
@@ -205,7 +206,7 @@ test('The actual level entry mounts the WebGL canvas behind the touch surface an
  const inside=T.visitor(s);
  const before=glCalls.length;
  Scene.draw(inside,0);
- assert.equal(glCalls.length-before,2,'Only the nest and its resident are drawn');
+ assert.equal(glCalls.length-before,3,'Only the nest, the live rig and its cached coat are drawn');
  const anchor=targets(s,camera(s,.46),390,844,[]).find(o=>o.label==='Hinein');
  assert.equal(Scene.pick(anchor.x,anchor.y)?.kind,'sammy','The resident replaces the outdoor doorway target');
  inside.nap=.01;Scene.draw(inside,0);

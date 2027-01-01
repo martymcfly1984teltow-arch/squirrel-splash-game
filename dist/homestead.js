@@ -1,6 +1,6 @@
-import {Mesh,MAT as M,add,sub,times,mix,rgb,U,cross,unit,random,TAU} from './mesh.js';
+import {Mesh,MAT as M,add,times,U,cross,unit,random,TAU} from './mesh.js';
 import {smooth} from './trail.js';
-const {sin,cos,abs,max,min}=Math;
+const {sin,cos,max}=Math;
 
 // The branch tips, sill, paw contacts and lens all share the tree's local frame.
 // Positive Z faces the footpath. The trunk itself bends inward at the entrance.

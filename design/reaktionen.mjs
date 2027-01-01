@@ -9,9 +9,9 @@ import {visitor,create} from '../dist/trail.js';
 import {GROOM,reactions} from '../dist/reactions.js';
 import {clip} from '../dist/atlas.js';
 const {createCanvas}=createRequire(import.meta.url)('@napi-rs/canvas');
-const {width:w,height:h,cx,cy,cols,rows,steps}=clip;
+const {width:w,height:h,cols,rows,steps}=clip;
 const mesh=new Mesh(52000),{draw,depth,scale,W,H}=raster(clip);
-const {cos,sin,min,floor,ceil}=Math;
+const {cos,sin,floor,ceil}=Math;
 const s=visitor(create());
 const sheet=createCanvas(w*cols,h*rows),out=sheet.getContext('2d');
 out.imageSmoothingQuality='high';
@@ -43,13 +43,13 @@ if(process.argv[2]==='--inspect'){
    out.drawImage(image,(index%cols)*w,floor(index/cols)*h,w,h);
    if(++index===cols*rows){
      const key='dist/wild-'+(4+page++)+'.webp';
-     writeFileSync(key,sheet.toBuffer('image/webp',86));
+     writeFileSync(key,sheet.toBuffer('image/webp',82));
      index=0;out.clearRect(0,0,sheet.width,sheet.height)
    }
  }
  if(index){
    const last=createCanvas(w*cols,ceil(index/cols)*h);
    last.getContext('2d').drawImage(sheet,0,0);
-   writeFileSync('dist/wild-'+(4+page)+'.webp',last.toBuffer('image/webp',86))
+   writeFileSync('dist/wild-'+(4+page)+'.webp',last.toBuffer('image/webp',82))
  }
 }

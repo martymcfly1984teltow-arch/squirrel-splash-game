@@ -7,7 +7,7 @@ import {Mesh} from './mesh.js';
 import {cupboard,hearth} from './cabinet.js';
 import {visible} from './follow.js';
 
-export function renderer(gl,images){
+export function renderer(gl,images,terrain=null){
  const program=gl.createProgram();
  function attach(type,code){
    const shader=gl.createShader(type);
@@ -23,6 +23,7 @@ export function renderer(gl,images){
  const uniforms=Object.fromEntries(['vp','eye','hero','shadow','gate','grotto','time','twig','skyState','damp','bodyScale','portrait','landscape','pressureBoard','opening'].map(name=>[name,loc(name)]));
  const joints=loc('joints[0]'),workLight=loc('workLight'),shop=homePoint(bench.z,bench.x);
  const roomCrop=loc('roomCrop'),identity=[1,1,0,0];
+ const bones=loc('bones[0]'),coats=new Map();
  images.forEach((image,i)=>{
    const target=gl.TEXTURE_2D;
    gl.activeTexture(gl.TEXTURE0+i);gl.bindTexture(target,gl.createTexture());
@@ -80,7 +81,17 @@ export function renderer(gl,images){
  const chunks=[],nearby=[],actors=buffer();
  let cabin,key,activeRegion,dome;
  const parts=[];
- forest(({m,...section})=>{
+ if(terrain?.length){
+   for(const {vertices,indices,...section} of terrain){
+     const buf=buffer(true);
+     gl.bufferData(gl.ARRAY_BUFFER,vertices,gl.STATIC_DRAW);
+     gl.bufferData(gl.ELEMENT_ARRAY_BUFFER,indices,gl.STATIC_DRAW);
+     buf.type=indices instanceof Uint16Array?gl.UNSIGNED_SHORT:gl.UNSIGNED_INT;
+     buf.count=indices.length;
+     chunks.push({...section,buf,depth:0})
+   }
+   terrain.length=0
+ }else forest(({m,...section})=>{
    const buf=buffer(true);upload(buf,m,gl.STATIC_DRAW);chunks.push({...section,buf,depth:0})
  });
  gl.enable(gl.DEPTH_TEST);
@@ -113,7 +124,19 @@ export function renderer(gl,images){
    gl.uniform4fv(uniforms.landscape,r?[r.id,Math.min(.73,.86*gl.drawingBufferWidth/gl.drawingBufferHeight),
      .116*Math.sin(pet.z*.14+(pet.photo?.yaw||0)+pet.orbit.pan),0]:[-1,0,0,frame.summit||0]);
    gl.uniform4fv(uniforms.opening,[0,0,0,0]);
-   upload(actors,m,gl.STREAM_DRAW);draw(actors);
+   if(m.used){
+     // The first tail band identifies the detail preset. Validate the rest
+     // so a change of costume cannot reuse a mismatched vertex layout.
+     const first=m.parts[0];
+     let coat=coats.get(first);
+     if(!coat||coat.parts.length!==m.used||coat.parts.some((p,i)=>p!==m.parts[i])){
+       coat={buf:coat?.buf||buffer(),parts:m.parts.slice(0,m.used)};
+       upload(coat.buf,m.bindPose(),gl.STATIC_DRAW);coats.set(first,coat)
+     }
+     gl.uniform4fv(bones,m.bones);
+     draw(coat.buf)
+   }
+   if(m.count){upload(actors,m,gl.STREAM_DRAW);draw(actors)}
    if(frame.portal){
      const {root,front}=frame.portal;
      gl.uniform4fv(uniforms.opening,[root[0],root[2],front[0],front[2]])

@@ -506,7 +506,7 @@ for(const t of trees){
  })
 }
 export const partner=t=>pairs[t.pair][1-t.branch];
-export const TAU=2*Math.PI,FLIGHT=.86;
+export const TAU=2*Math.PI;
 // Jump from the nearer side of the crown. Looking in from the back swaps
 // screen-left and screen-right, but the pair and the landing stay the same.
 export const farSide=s=>Math.cos(s.azimuth)<0;

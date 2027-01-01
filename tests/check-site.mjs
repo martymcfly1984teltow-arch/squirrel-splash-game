@@ -3,7 +3,7 @@ import {readFile,readdir,stat} from 'node:fs/promises';
 import {fileURLToPath} from 'node:url';
 import {join,normalize} from 'node:path';
 import {spawnSync} from 'node:child_process';
-import {textures} from '../dist/light.js';
+import {textures,levelTextures} from '../dist/light.js';
 import {sheets as base} from '../dist/sammy.js';
 import {sheets as wild} from '../dist/atlas.js';
 import {sheets as leap} from '../dist/jump-poses.js';
@@ -29,6 +29,7 @@ async function inspect(input,group=normal){
    assert.equal(check.status,0,check.stderr);
    for(const [,url] of src.matchAll(/\b(?:from\s+|fetch\()['"]([^'"]+)['"]/g))await inspect(url,group);
    for(const [,url] of src.matchAll(/\bimport\(['"]([^'"]+)['"]/g))await inspect(url,extra);
+   for(const [,url] of src.matchAll(/new Worker\(new URL\(['"]([^'"]+)['"]/g))await inspect(url,group);
  }else if(path.endsWith('.html')){
    for(const [,url] of src.matchAll(/(?:href|src)="(?!#)([^"]+)"/g))await inspect(url,group);
  }else if(path.endsWith('.css')){
@@ -37,7 +38,7 @@ async function inspect(input,group=normal){
    const manifest=JSON.parse(src);
    assert.equal(manifest.display,'standalone');assert.equal(manifest.orientation,'portrait');
    for(const k of ['id','start_url','scope'])assert.equal(manifest[k],'./');
-   assert.equal(manifest.name,'Sammy Waldlauf V19');
+   assert.equal(manifest.name,'Sammy Waldlauf V20');
    assert.equal(manifest.shortcuts[0].url,'./#zuhause');
    for(const action of manifest.shortcuts)for(const icon of action.icons)await inspect(icon.src,group);
    assert.deepEqual(manifest.icons.map(i=>i.purpose),['any','any','maskable']);
@@ -45,29 +46,29 @@ async function inspect(input,group=normal){
  }
 }
 await inspect('index.html');
-for(const t of textures)await inspect(t);
+for(const t of textures)await inspect(t,levelTextures.includes(t)?normal:extra);
 for(const [name] of [...base,...wild,...leap,...turn,...sill])await inspect(name,extra);
 for(const [name] of [...base,...wild,...leap,...turn,...sill]){
- if(!/^(motion|wild-run|leap|turn|focus|hearth)-/.test(name))continue;
+ if(!/^(motion|wild-run|leap|turn|focus|hearth|sill)-/.test(name))continue;
  const tag=createHash('sha256').update(await readFile(join(dir,name))).digest('hex').slice(0,12);
  assert.ok(name.endsWith('-'+tag+'.webp'),'Stale motion sheet '+name)
 }
 for(const path of ['assets/items.webp','assets/wohneiche.webp','assets/hinterseite.webp','assets/regal.webp','assets/rundweg.webp','woodland.webp','dens.webp','cascade.webp'])await inspect(path,extra);
-for(const file of files.keys()){
- assert.ok(normal.has(file)||extra.has(file)||file.endsWith('.txt'),'Unused file '+file);
-}
+for(const license of ['LICENSE','OFL-DMSans','OFL-Fraunces'])await inspect('assets/'+license+'.txt',extra);
+for(const file of files.keys())assert.ok(normal.has(file)||extra.has(file),'Unused file '+file);
 const html=await content('index.html');
 const ids=[...html.matchAll(/\bid="([^"]+)"/g)].map(m=>m[1]);
 assert.equal(ids.length,new Set(ids).size);
-assert.match(html,/apple-touch-icon".*sammy-v19-180\.png/);
-assert.match(html,/apple-mobile-web-app-title" content="Sammy V19"/);
-assert.match(html,/id="version".*>V19</);
+assert.match(html,/apple-touch-icon".*sammy-v20-180\.png/);
+assert.match(html,/apple-mobile-web-app-title" content="Sammy V20"/);
+assert.match(html,/id="version".*>V20</);
 for(const [,id] of (await content('game.js')).matchAll(/\$\('([^']+)'\)/g))assert.ok(ids.includes(id),id);
 for(const [,id] of html.matchAll(/<use href="#(.*?)"/g))assert.ok(ids.includes(id),id);
 for(const size of [32,180,192,512,'maskable']){
- const p=await readFile(join(dir,'icons/sammy-v19-'+size+'.png'));
+ const p=await readFile(join(dir,'icons/sammy-v20-'+size+'.png'));
  const n=size==='maskable'?512:size;assert.equal(p.readUInt32BE(16),n);assert.equal(p.readUInt32BE(20),n)
 }
 for(const [name] of [...base,...wild,...leap,...turn,...sill])assert.ok(!normal.has(name),'3D cannot depend on '+name);
 const bytes=names=>[...names].reduce((n,k)=>n+files.get(k),0);
-console.log({files:files.size,allBytes:bytes(files.keys()),webGLWithIconsAndAudio:bytes(normal),fallbackOnly:bytes([...extra].filter(n=>!normal.has(n)))});
+console.log({files:files.size,allBytes:bytes(files.keys()),webGLWithIconsAndAudio:bytes(normal),
+  texturesAtStart:bytes(levelTextures.map(t=>normalize(t))),otherAssets:bytes([...extra].filter(n=>!normal.has(n)))});

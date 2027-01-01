@@ -1,6 +1,6 @@
 import {movingGrove} from './groves.js';
 import * as T from './trail.js';
-import {MAT as M,add,sub,times,mix,U,unit,cross,random,TAU,distance} from './mesh.js';
+import {MAT as M,add,times,mix,U,unit,cross,random,TAU,distance} from './mesh.js';
 import {doorPanel} from './homestead.js';
 import {track,along,across,cachePoint,toolPoint,capPoint,homeTree,nectar} from './forest.js';
 import {collectionView,dust,hearth} from './cabinet.js';

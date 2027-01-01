@@ -4,7 +4,7 @@ import {createRequire} from 'node:module';
 import {writeFileSync} from 'node:fs';
 import {HOME_WIDTH,HOME_RADIUS,exits,smooth,TAU} from '../dist/trail.js';
 const {createCanvas,loadImage}=createRequire(import.meta.url)('@napi-rs/canvas');
-const {sin,cos,hypot,atan2,abs,min,max}=Math;
+const {sin,cos,hypot,atan2,abs}=Math;
 const N=1392,w=1024,metres=11;
 const ground=createCanvas(N,N),ctx=ground.getContext('2d'),out=ctx.createImageData(N,N);
 const c=createCanvas(w,w).getContext('2d');

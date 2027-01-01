@@ -128,7 +128,7 @@ function pack(family,count,unit=96){
    const paper=createCanvas(width,height),ctx=paper.getContext('2d');
    const bitmap=ctx.createImageData(width,height);bitmap.data.set(data.subarray(0,width*height*4));
    ctx.putImageData(bitmap,0,0);
-   let quality=near?94:89,encoded;
+   let quality=near?94:portrait?89:82,encoded;
    do{encoded=paper.toBuffer('image/webp',quality);quality-=4}while(encoded.length>=798000&&quality>=69);
    if(encoded.length>=800000)throw Error('Oversized page '+prefix+' '+sheets.length);
    // A change in one pose can repack an entire page. Never let a browser

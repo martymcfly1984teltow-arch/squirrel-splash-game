@@ -16,7 +16,6 @@ export const regions=[
 export const taken=(s,p)=>!!(s.album.gems&p.bit);
 export const tally=(s,r=s.region)=>r.finds.filter(p=>taken(s,p)).length;
 export const secretOffset=z=>-4.9*ease((z-11)/8)*ease((33-z)/8);
-export const inFork=z=>z>=11&&z<=33;
 export const secretGate=s=>s.region&&!s.bound&&!s.charging&&(abs(s.z-11)<2.05||abs(s.z-33)<2.05);
 export const bridges=[[7,17],[36,49],[56,65]];
 export const gaps=[[9,10.7],[38,40.5],[58,61],[71,73.75]];

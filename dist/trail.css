@@ -1,7 +1,7 @@
-@font-face{font-family:Fraunces;src:url(./assets/head.ttf);font-weight:700;font-display:swap}
-@font-face{font-family:Fraunces;src:url(./assets/italic.ttf);font-weight:700;font-style:italic;font-display:swap}
-@font-face{font-family:DM;src:url(./assets/regular.ttf);font-weight:400;font-display:swap}
-@font-face{font-family:DM;src:url(./assets/ui.ttf);font-weight:700;font-display:swap}
+@font-face{font-family:Fraunces;src:url(./assets/head.woff2);font-weight:700;font-display:swap}
+@font-face{font-family:Fraunces;src:url(./assets/italic.woff2);font-weight:700;font-style:italic;font-display:swap}
+@font-face{font-family:DM;src:url(./assets/regular.woff2);font-weight:400;font-display:swap}
+@font-face{font-family:DM;src:url(./assets/ui.woff2);font-weight:700;font-display:swap}
 :root{
  color-scheme:dark;--cream:#fff8e4;--gold:#ffda8b;--panel:#10281eeb;--line:1px solid #fff4bf72;
  --top:max(12px,env(safe-area-inset-top));--edge:max(12px,calc(var(--vw)*4),env(safe-area-inset-left),env(safe-area-inset-right));

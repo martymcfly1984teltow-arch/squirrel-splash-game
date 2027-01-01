@@ -1,6 +1,6 @@
 import {renderingBudget} from './quality.js';
-import {Mesh,U,add} from './mesh.js';
-import {textures} from './light.js';
+import {ActorMesh,U,add} from './mesh.js';
+import {levelTextures} from './light.js';
 import {moving} from './moving.js';
 import {atmosphere,roomLife,thresholdLife} from './habitat.js';
 import {lensView} from './expedition.js';
@@ -9,6 +9,30 @@ import {renderer} from './renderer.js';
 import {targets,hit,marks} from './targets.js';
 import {mapView} from './map.js';
 import {clamp,hearthView} from './trail.js';
+
+// Workers may be disabled in embedded browsers. The renderer can build
+// the same terrain locally on failure or after a graphics context reset.
+function prepareTerrain(report){
+ let finish;
+ const ready=new Promise(resolve=>{
+   if(typeof Worker!=='function')return resolve(null);
+   let worker;
+   try{worker=new Worker(new URL('./forest-worker.js',import.meta.url),{type:'module'})}
+   catch{return resolve(null)}
+   const sections=[];
+   const timer=setTimeout(()=>finish(null),15000);
+   finish=result=>{
+     clearTimeout(timer);worker.terminate();finish=null;resolve(result)
+   };
+   worker.onmessage=({data})=>{
+     if(!finish)return;
+     if(data===null)return finish(sections);
+     sections.push(data);report(sections.length)
+   };
+   worker.onerror=worker.onmessageerror=()=>finish?.(null)
+ });
+ return {ready,cancel:()=>finish?.(null)}
+}
 
 function createScene(){
  const canvas=document.getElementById('game'),surface=document.createElement('canvas');
@@ -22,27 +46,35 @@ function createScene(){
  const ctx=canvas.getContext('2d',{alpha:true}),map=mapView(document.getElementById('radar'));
  const compact=(navigator.deviceMemory||8)<=4;
  const reduce=matchMedia('(prefers-reduced-motion: reduce)').matches;
- const actors=new Mesh(compact?34000:56000);
+ const actors=new ActorMesh(compact?24576:36864);
  const quality=renderingBudget(compact),{ceiling}=quality;
  let render,frame=null,points=[],effects=[],lastPick,previous=0,images,current;
  surface.id='glForest';surface.setAttribute('aria-hidden','true');
  canvas.before(surface);
- const ready=Promise.all(textures.map(path=>new Promise((resolve,reject)=>{
+ let loaded=0,sections=0,lost=false;
+ const update=()=>{progress=Math.floor(72*loaded/levelTextures.length+Math.min(24,sections*.46))};
+ const terrain=prepareTerrain(n=>{sections=n;update()});
+ const pictures=Promise.all(levelTextures.map(path=>new Promise((resolve,reject)=>{
    const image=new Image();
    image.decoding='async';
-   image.onload=()=>{image.onload=image.onerror=null;progress+=10;resolve(image)};image.onerror=reject;image.src=path
- }))).then(data=>{
-   images=data;render=renderer(gl,data);progress=100;
+   image.onload=()=>{image.onload=image.onerror=null;loaded++;update();resolve(image)};image.onerror=reject;image.src=path
+ })));
+ const ready=Promise.all([pictures,terrain.ready]).then(([data,sections])=>{
+   images=data;
+   if(!lost)render=renderer(gl,data,sections);
+   progress=100;
    document.getElementById('stage').dataset.spatial='true'
  }).catch(error=>{
    console.warn('3D-Wald nicht verfügbar',error);
-   images=null;surface.remove();return legacy()
+   terrain.cancel();images=null;surface.remove();return legacy()
  });
  surface.addEventListener('webglcontextlost',event=>{
-   event.preventDefault();render=null;
+   event.preventDefault();lost=true;render=null;
    if(document.getElementById('stage').dataset.state==='play')document.getElementById('pause').click()
  });
  surface.addEventListener('webglcontextrestored',()=>{
+   lost=false;
+   if(!images)return;
    render=renderer(gl,images);frame=null;
    if(current)draw(current)
  });

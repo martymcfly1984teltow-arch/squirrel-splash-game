@@ -1,9 +1,9 @@
-// Rebuild the install icons with node design/kachel.cjs 19. Only for artwork updates.
+// Rebuild the install icons with node design/kachel.cjs 20. Only for artwork updates.
 const {createCanvas,loadImage,GlobalFonts}=require('@napi-rs/canvas')
 const fs=require('node:fs')
-const version=process.argv[2]||'19'
+const version=process.argv[2]||'20'
 if(!/^[0-9]{2}$/.test(version)) throw Error('Bitte zweistellige Version verwenden')
-GlobalFonts.registerFromPath('dist/assets/ui.ttf','DM')
+GlobalFonts.registerFromPath('dist/assets/ui.woff2','DM')
 async function build(){
  const art=await loadImage('design/sammy.webp')
  for(const size of [32,180,192,512,'maskable']){

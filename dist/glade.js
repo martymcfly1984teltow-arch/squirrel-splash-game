@@ -1,7 +1,7 @@
 // A pool of small glades. All timings are in game seconds, so insects and
 // foliage stop when the player opens the map. No per-frame timers or DOM.
 import {clamp,smooth,TAU,station} from './trail.js';
-const {sin,cos,abs,min,max}=Math;
+const {sin,cos,max}=Math;
 export const meadows=[
  [-1.22,1.94],[1.94,3.04],[-1.88,7.59],[.98,12.82],[-1.67,16.3],
  [.99,20.36],[-1.4,26.86],[1.55,32.8],[-1.16,38.17],[-1.71,43.6,-1],
