@@ -32,7 +32,7 @@ import {createForestProgress,forestStorage} from './progress.js';
  let last=0,wall=0,nextDrip=0,stepClock=0,expiry=0,notice='',acc=0,redraw=true,nextSave=0;
  const keys=new Set(),stick=$('stick'),knob=$('knob'),act=$('act');
  let finger=null,lastStickTap=-1,held=null,chargingId=null,ax=0,az=0,pad=readPad(null),padIndex=null;
- let audio=null,bus,wind,noise,creek,grove,foliage,nextWater=0,enabled=get()==='on';
+ let audio=null,bus,wind,noise,creek,creekPan,grove,foliage,nextWater=0,enabled=get()==='on';
  function tone(freq,end,duration,vol,delay=0,wave='sine'){
    if(!enabled||!audio||audio.state!=='running')return;
    const o=audio.createOscillator(),gain=audio.createGain(),t=audio.currentTime+delay;
@@ -67,6 +67,13 @@ import {createForestProgress,forestStorage} from './progress.js';
      rustle(.025*pressure,.032,.126,3240*variation);
      if(surface==='cave')rustle(.013*pressure,.091,.18,1370)
    }
+   if(!front&&surface==='wood'&&state.mode==='walk'&&!state.homeRun&&Math.abs(state.z-Trail.OVER)<Trail.HALF_DECK){
+     const board=Math.floor((state.z-Trail.OVER+Trail.HALF_DECK)/.4);
+     if(landing||board%3===1){
+       tone(127*variation,79,.24,.009*pressure,.026,'triangle');
+       rustle(.022*pressure,.044,.21,310*variation)
+     }
+   }
    if(landing)rustle(.047,.031,.18,455)
  }
  function ambience(){
@@ -79,7 +86,13 @@ import {createForestProgress,forestStorage} from './progress.js';
      foliage.frequency.setTargetAtTime(mode==='nest'?920:den?den.id===0?1140:2210:14900,audio.currentTime,.17)
    }
    const vol=mode!=='play'||!state?0:state.region?(state.region.id===1?1.32:.035):Trail.high(state)?.02:(state.mode==='den'&&state.den.id===1)?.85:state.mode==='water'?1.46:Math.max(.06,1.08-Math.abs((Trail.BANK+Trail.WATER)*.5-state.z)*.05);
-   if(creek)creek.gain.setTargetAtTime(vol,audio.currentTime,.34)
+   const over=state&&!state.homeRun&&!state.region&&Math.abs(state.z-Trail.OVER)<Trail.HALF_DECK;
+   if(creek)creek.gain.setTargetAtTime(over&&mode==='play'?.31:vol,audio.currentTime,.34);
+   if(creekPan){
+     const near=state&&!state.homeRun&&!state.region&&state.z>Trail.WATER-9&&state.z<Trail.MERGE+4;
+     const pan=near?(state.bridge?.13:.49)*Math.cos(state.yaw+state.orbit.pan):0;
+     creekPan.pan.setTargetAtTime(pan,audio.currentTime,.22)
+   }
  }
  function unlock(){
    if(!enabled)return;
@@ -101,7 +114,11 @@ import {createForestProgress,forestStorage} from './progress.js';
        }).catch(()=>{});
        if(typeof fetch==='function')fetch('./water.wav').then(r=>r.arrayBuffer()).then(buf=>audio.decodeAudioData(buf)).then(decoded=>{
          const water=audio.createBufferSource();water.loop=true;water.buffer=decoded;
-         creek=audio.createGain();creek.gain.value=0;water.connect(creek);creek.connect(bus);water.start();ambience()
+         creek=audio.createGain();creek.gain.value=0;water.connect(creek);
+         if(audio.createStereoPanner){
+           creekPan=audio.createStereoPanner();creek.connect(creekPan);creekPan.connect(bus)
+         }else creek.connect(bus);
+         water.start();ambience()
        }).catch(()=>{})
      }
      if(audio.state==='suspended')audio.resume().catch(()=>{});
@@ -307,7 +324,7 @@ import {createForestProgress,forestStorage} from './progress.js';
    if(pet.portrait){
      $('nestTitle').hidden=true;$('exhibitName').hidden=false;
      $('nest').dataset.inspect='false';$('sleep').hidden=$('sleep').disabled=false;
-     setText('daylight','Waldlauf · V11');setText('exhibitName','Sammy');
+     setText('daylight','Waldlauf · V12');setText('exhibitName','Sammy');
      setText('harvest','Zum Drehen wischen · Sammy antippen');
      setText('night','Überraschung');setText('leaveNest','Zurück');
      setText('nestStatus','');
@@ -411,7 +428,8 @@ import {createForestProgress,forestStorage} from './progress.js';
      const found=Trail.collection(state);
      showPiece(found[(found.indexOf(pet.exhibit)+1)%found.length]);return
    }
-   pet.groom=0;pet.roomTarget=null;pet.drive=pet.speed=0;pet.nap=.001;nestInfo('Sammy kuschelt sich ins Moos.');
+   pet.groom=0;pet.gesture=pet.releasePose=pet.roomTarget=null;pet.drive=pet.speed=0;pet.poise=1;
+   pet.nap=.001;nestInfo('Sammy kuschelt sich in sein Bett.');
    tone(523,440,.64,.04);tone(392,329,.82,.04,.45);tone(330,261,1.3,.04,1.06);
    $('leaveNest').focus({preventScroll:true})
  };
@@ -525,7 +543,7 @@ import {createForestProgress,forestStorage} from './progress.js';
  function backupInfo(message=''){
    candidate=null;
    const note=message?'<p role="alert">'+message+'</p>':'';
-   dialog('backup','Sammy Waldlauf · V11','Spielstand',
+   dialog('backup','Sammy Waldlauf · V12','Spielstand',
      note+'<p>Tag '+book.day+' · '+Trail.collection(state).length+' von '+total+' Waldschätzen</p>'+
      '<p>Eine Sicherung enthält deinen Weg, den Kobel, den Wintervorrat und deine Funde. Sie bleibt auf deinem Gerät.</p>','Zur Pause')
  }
@@ -638,13 +656,17 @@ import {createForestProgress,forestStorage} from './progress.js';
     case 'stopDig':expiry=0;break;
     case 'hop':case 'jump':{
      if(state.transit)clear();
-     const delay=state.mode==='swing'?state.launch:state.transit?.prep||0;
+     const delay=state.mode==='swing'?state.launch:state.flight?.hold||state.transit?.prep||0;
      if(delay)rustle(.055,0,.18,557);
      rustle(.07,delay,.22,945);rustle(.039,delay+.045,.106,1914);expiry=0;
      break
     }
     case 'land':case 'stone':
-     Scene.emit(k);footSound(Trail.footing(state),false,true);break;
+     Scene.emit(k);footSound(Trail.footing(state),false,true);
+     if(k==='stone'&&state.mode==='water'){
+       rustle(.037,.013,.126,2690);tone(485,853,.08,.008,.055)
+     }
+     break;
     case 'bark':rustle(.06,0,.24);tone(194,392,.32,.034);ambience();expiry=0;break;
     case 'twig':rustle(.09,0,.28,780);rustle(.04,.165,.22,1270);tone(116,71,.124,.026);write();ambience();expiry=0;break;
     case 'blocked':say('Hier geht es seitlich vorbei',1.25);break;
@@ -1342,7 +1364,8 @@ import {createForestProgress,forestStorage} from './progress.js';
      if((state.mode==='den'&&state.den.id===1)&&state.time>=nextDrip){
        const note=475+Math.random()*165;
        tone(note,note*2.35,.107,.013);
-       tone(note*1.18,note*1.8,.26,.004,.08);
+       tone(note*1.18,note*1.8,.21,.004,.08);
+       tone(note*.98,note*1.65,.24,.0026,.192);
        nextDrip=state.time+.93+Math.random()*1.34
      }
      if(state.strike?.at>before){
@@ -1369,7 +1392,7 @@ import {createForestProgress,forestStorage} from './progress.js';
    if(requested==='nest')visit(true);else if(requested==='way'){start();wayfinder()}else start()
  }
  Scene.ready.then(()=>{loaded=true;$('model').hidden=false;if(requested&&!blocked())openRequest()}).catch(()=>{
-   requested=false;error=true;dialog('error','Sammy Waldlauf · V11','Wald nicht geladen','<p>Ein Bild fehlt. Prüfe deine Verbindung und lade das Spiel erneut.</p>','Neu laden')
+   requested=false;error=true;dialog('error','Sammy Waldlauf · V12','Wald nicht geladen','<p>Ein Bild fehlt. Prüfe deine Verbindung und lade das Spiel erneut.</p>','Neu laden')
  });
  home();
  if(['#spielen','#zuhause','#wegweiser'].includes(location.hash)){

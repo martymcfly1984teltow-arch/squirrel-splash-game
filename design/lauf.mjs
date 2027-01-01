@@ -55,7 +55,7 @@ function frame(index,family){
    Object.assign(s,visitor(base),{atHearth:true,time:1.55+index*.17});
    pose.blink=index===6?1:0;
    if(index>6)s.sleep=(index-6)/5;
-   yaw=PI-.53-.043*sin(index*.88)-.35*s.sleep
+   yaw=index>6?PI-1.09:PI-.53-.043*sin(index*.88)
  }else if(family==='portrait'||family==='detail'){
    Object.assign(s,visitor(base),{portrait:true,time:1.65});
    if(family==='detail'){
@@ -158,11 +158,20 @@ function pack(family,count,unit=96){
  if(portrait)return {sheets,frames};
  return 'export const sheets='+JSON.stringify(sheets)+';\nexport const frames=[\n'+frames.map(row=>JSON.stringify(row)).join(',\n')+'\n];\n'
 }
-if(!process.argv[2]||process.argv[2]==='portrait'){
- const turn=pack('portrait',64,376),focus=pack('detail',3,680),home=pack('hearth',12,400);
- const near=focus.frames.map(([page,...rest])=>[page+turn.sheets.length,...rest]);
- const hearth=home.frames.map(([page,...rest])=>[page+turn.sheets.length+focus.sheets.length,...rest]);
- const data={sheets:[...turn.sheets,...focus.sheets,...home.sheets],frames:turn.frames,near,hearth};
+if(!process.argv[2]||['portrait','hearth'].includes(process.argv[2])){
+ let sheets,frames,near;
+ if(process.argv[2]==='hearth'){
+   const old=await import('../dist/turn.js');
+   sheets=old.sheets.filter(([name])=>!name.startsWith('hearth-'));
+   frames=old.frames;near=old.near
+ }else{
+   const turn=pack('portrait',64,376),focus=pack('detail',3,680);
+   sheets=[...turn.sheets,...focus.sheets];frames=turn.frames;
+   near=focus.frames.map(([page,...rest])=>[page+turn.sheets.length,...rest])
+ }
+ const home=pack('hearth',12,400);
+ const hearth=home.frames.map(([page,...rest])=>[page+sheets.length,...rest]);
+ const data={sheets:[...sheets,...home.sheets],frames,near,hearth};
  writeFileSync('dist/turn.js',Object.entries(data).map(([k,value])=>'export const '+k+'=[\n'+
    value.map(r=>JSON.stringify(r)).join(',\n')+'\n];\n').join(''))
 }

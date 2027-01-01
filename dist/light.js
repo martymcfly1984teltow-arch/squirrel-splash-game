@@ -9,6 +9,7 @@ layout(location=1) in vec3 normal;
 layout(location=2) in vec3 color;
 layout(location=3) in vec3 uvType;
 uniform mat4 vp;
+uniform vec4 roomCrop;
 uniform float time;
 uniform vec3 eye, hero;
 uniform vec4 twig,skyState;
@@ -17,8 +18,18 @@ out vec2 uv;
 flat out int kind;
 void main(){
  P=position;N=normal;C=color;uv=uvType.xy;kind=int(uvType.z+.5);
- if(kind==37||kind==38){gl_Position=vec4(position.xy,.9999,1.);return;}
+ if(kind==37||kind==38){
+   vec2 xy=kind==37?position.xy*roomCrop.xy+roomCrop.zw:position.xy;
+   gl_Position=vec4(xy,.9999,1.);return;
+ }
  if(kind==9)P+=eye;
+ if(kind==44){
+   // Share the load across one plank. Boards at the previous landing
+   // spring back as pressure leaves their centre.
+   float edge=1.-smoothstep(.2,2.19,abs(uv.x));
+   float nearPad=1.-smoothstep(.14,1.04,distance(P,hero));
+   P.y-=.036*edge*nearPad;
+ }
  // The leaves outside the round window pivot at their stems. Parallax
  // comes from the actual branches between the sill and the panorama.
  if(kind==32){
@@ -61,6 +72,7 @@ void main(){
    P.xz+=weight*(vec2(.089,.054)*breeze*skyState.w+touch*(P.xz-hero.xz)*.27);
  }
  gl_Position=vp*vec4(P,1.);
+ if(skyState.w<0.)gl_Position.xy=gl_Position.xy*roomCrop.xy+gl_Position.w*roomCrop.zw;
 }`;
 export const fragment=`#version 300 es
 precision highp float;
@@ -71,7 +83,8 @@ flat in int kind;
 uniform sampler2D dirt,bark,leaves,plants,litter,horizon,forest,brook,sammyMap,hearth,panorama,edges;
 uniform vec4 landscape;
 uniform vec3 eye,hero;
-uniform vec4 shadow,gate,twig,skyState;
+uniform vec4 shadow,gate,twig,skyState,roomCrop;
+uniform vec4 stones[5];
 uniform vec3 joints[9];
 uniform vec3 portrait;
 uniform float damp,bodyScale,grotto;
@@ -168,9 +181,10 @@ void main(){
    vec3 room=texture(hearth,uv).rgb;
    vec2 glow=(uv-vec2(.676,.213))*vec2(1.,1.78);
    float night=clamp(-1.-skyState.w,0.,1.);
-   room*=mix(vec3(1.),vec3(.17,.21,.33),night);
+   room*=mix(vec3(1.),vec3(.56,.51,.55),night);
    room+=vec3(1.,.51,.12)*(.045+.03*sin(time*2.7)+.21*night)*exp(-45.*dot(glow,glow));
-   vec2 shade=(vec2(P.x*.5+.5,1.-uv.y)-vec2(.425,.329))*vec2(4.5,35.);
+   vec2 screen=(P.xy*roomCrop.xy+roomCrop.zw)*vec2(.5,-.5)+.5;
+   vec2 shade=(screen-gate.xy)/max(vec2(.001),gate.zw)*vec2(2.74,16.);
    room*=1.-.56*exp(-dot(shade,shade));
    outColor=vec4(room,1.);return;
  }
@@ -287,7 +301,7 @@ void main(){
      if(k<1.&&hash(floor(gl_FragCoord.xy))>smoothstep(.55,1.,k))discard;
    }
  }
- float inside=landscape.x>=0.?0.:tunnel(P);
+ float inside=home||landscape.x>=0.?0.:tunnel(P);
  float lambert=max(0.,dot(n,sun));
  vec3 albedo=C;
  float rough=.0;
@@ -307,6 +321,24 @@ void main(){
    }
    if(kind==3)albedo*=landscape.x==2.?1.08:1.83;
    rough=.18;
+ }else if(kind==44){
+   float id=floor(uv.y+.5),v=uv.y-id;
+   vec2 wood=vec2(uv.x,uv.y*3.);
+   float grain=noise(wood*vec2(1.3,4.3)+id);
+   float thread=v+.012*grain+.008*sin(3.2*uv.x+id);
+   float ridge=sin(328.*thread+3.5*grain);
+   float knot=abs(length(vec2(uv.x*.44-.78*sin(5.1*id),v+.07*cos(id)))-.047);
+   float checks=1.-smoothstep(.001,.007,abs(thread-.12*sin(id*3.1)));
+   float crack=checks*smoothstep(1.32,2.12,abs(uv.x)+.33*grain);
+   float seam=smoothstep(.136,.194,abs(v));
+   vec3 timber=texture(bark,vec2(uv.y*1.6,uv.x*.163)).rgb;
+   albedo*=vec3(.69,.466,.268)*(.61+grain*.36+timber.g*.58+.078*ridge);
+   albedo*=1.-.52*crack-.35*seam-.36*exp(-knot*135.);
+   float moss=smoothstep(1.51,2.36,abs(uv.x)+grain*.29);
+   albedo=mix(albedo,vec3(.257,.34,.087)*(.56+.87*grain),moss*.87);
+   float nail=length(vec2(abs(uv.x)-1.29,v-.061));
+   albedo=mix(albedo,vec3(.15,.095,.051)+.37*smoothstep(.011,.026,nail),1.-smoothstep(.021,.028,nail));
+   lambert*=.92+.08*grain;
  }else if(kind==2||kind==10||kind==11||kind==23||kind==26||kind==33){
    vec3 b=texture(bark,uv).rgb;
    if(kind==26||kind==23||kind==2){
@@ -447,6 +479,16 @@ void main(){
      float wavelet=sin(106.*ring)*exp(-1250.*ring*ring);
      wave+=rain*(1.-smoothstep(5.,10.,dist))*.17*d/max(radius,.001)*wavelet*(1.-age);
    }
+   bool brookNear=P.y<-.09&&landscape.x<0.&&dist<13.;
+   if(brookNear){
+     for(int i=0;i<5;i++){
+       vec2 delta=P.xz-stones[i].xy;
+       float radius=length(delta);
+       float edge=radius-stones[i].z;
+       float swell=sin(edge*29.-time*4.2+stones[i].w)*exp(-3.1*abs(edge));
+       wave+=delta/max(.03,radius)*.068*swell*(1.-smoothstep(8.,13.,dist));
+     }
+   }
    vec3 refl=reflect(-v,normalize(vec3(wave.x,1.,wave.y)));
    vec3 bank=texture(forest,vec2(.5+refl.x*.39,.41-.33*refl.y+wave.x)).rgb;
    vec2 q=uv+wave*.07;
@@ -454,6 +496,25 @@ void main(){
    pool*=.87+.28*noise(flow*vec2(1.7,3.9)+vec2(.31,-.34)*time);
    float fresnel=pow(1.-clamp(v.y,0.,1.),2.);
    vec3 deep=mix(pool,vec3(.079,.266,.253),.66);
+   // A shoal follows small ovals in the streambed, below the reflection.
+   // The flank catches the sunlight as the tail changes direction.
+   if(brookNear&&dist<9.){
+     vec2 water=uv*vec2(7.94,16.)+wave*.48;
+     for(int i=0;i<4;i++){
+       float k=float(i),a=time*(.47+.034*k)+1.2*k;
+       vec2 d=water-vec2(2.44+.5*k+1.53*cos(a),5.9+1.83*k+1.27*sin(a));
+       if(dot(d,d)>.068)continue;
+       vec2 axis=normalize(vec2(-1.53*sin(a),1.27*cos(a)));
+       vec2 f=vec2(dot(d,axis),dot(d,vec2(-axis.y,axis.x)));
+       float wag=sin(time*10.+k+15.*f.x);
+       f.y+=.043*wag*smoothstep(.0,.21,-f.x);
+       float body=length((f-vec2(.02,0.))*vec2(6.7,21.));
+       float tail=max(abs(f.x+.158)*21.,abs(f.y)*18.+(f.x+.2)*10.);
+       float silhouette=1.-smoothstep(.76,1.08,min(body,tail));
+       deep=mix(deep,vec3(.115,.157,.085)+vec3(.44,.221,.053)*max(.0,.7*wag+.28),
+                .87*silhouette*(1.-smoothstep(6.,9.,dist)));
+     }
+   }
    albedo*=mix(deep,bank*vec3(.68,.77,.84),.21+.53*fresnel);
    albedo+=vec3(.82,.86,.75)*smoothstep(.72,.93,.6*chop+.4*roll)*(.34+.68*fresnel);
    lambert=.81;
@@ -514,6 +575,13 @@ void main(){
  float lace=noise(projected*8.23-2.*swaying);
  float sunspot=smoothstep(.316,.749,canopy*.58+.26*noise(projected*2.7+swaying)+.16*mix(canopy,lace,fineShadow));
  sunspot=mix(sunspot,.53+.47*sunspot,smoothstep(10.,17.,P.y));
+ // Slivers of sunlight pass through the board gaps onto the lower path.
+ if(!home&&landscape.x<0.&&P.y<3.96&&length(P.xz)<10.){
+   vec2 local=mat2(-.79542,.60606,-.60606,-.79542)*(P.xz+(4.-P.y)*vec2(.10,.12));
+   float roof=(1.-smoothstep(2.12,2.49,abs(local.y)))*(1.-smoothstep(7.86,8.07,abs(local.x)));
+   float slit=1.-smoothstep(.012,.061,abs(fract(local.x*2.5+.5)-.5)*.4);
+   sunspot*=1.-roof*(.89-.81*slit);
+ }
  float skyLight=.785+.215*n.y;
  float key=(.22+.78*sunspot)*(1.-inside*.85)*(1.-rain*.75);
  vec3 lighting=skyLight*vec3(.592,.694,.744)+lambert*key*vec3(1.068,.94,.694);
@@ -594,7 +662,9 @@ void main(){
        vec3 reflected=reflect(-v,n);
        vec3 grove=texture(forest,clamp(vec2(.5,.46)+reflected.xy*vec2(.42,-.45),.02,.98)).rgb;
        float shine=smoothstep(.03,.41,reflected.y);
-       result=albedo*(1.12-.25*inside)+grove*shine*.113+spec*.13+rim*vec3(.074,.042,.024);
+       result=albedo*(1.12-.25*inside)+grove*shine*.152+spec*.14+rim*vec3(.074,.042,.024);
+       float catchLight=pow(max(0.,dot(reflected,normalize(vec3(-.32,.56,.73)))),124.);
+       result+=vec3(.85,.96,1.)*catchLight*(1.-inside*.74);
      }
    }
  }else{
@@ -645,7 +715,7 @@ void main(){
    if(kind==11)result*=.72+.28*smoothstep(.35,2.15,P.y);
    if(kind==12||kind==18)result*=vec3(.86,.91,.94);
    if(kind==14)result=albedo;
-   result=mix(result,result*vec3(.24,.30,.48)+glow*.84,wake);
+   result=mix(result,result*vec3(.65,.55,.55)+glow*.86+vec3(.079,.039,.012)*rim,wake);
    // Window light follows the shelf edge. For a close-up, shade the
    // wall behind the plinth independently from the displayed object.
    float spot=1.-smoothstep(.19,.62,length(P.xy-vec2(-.21,1.57)+vec2(-.16,.54)*(P.z+1.23)));

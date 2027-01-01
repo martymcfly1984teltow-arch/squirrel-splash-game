@@ -1,7 +1,8 @@
 import {growRegion,skyDome} from './groves.js';
 import {vertex,fragment,samplers} from './light.js';
 import {STRIDE,packStatic} from './static-mesh.js';
-import {forest} from './forest.js';
+import {forest,track} from './forest.js';
+import {WATER,stops,spanX} from './trail.js';
 import {Mesh} from './mesh.js';
 import {cupboard,hearth} from './cabinet.js';
 import {visible} from './follow.js';
@@ -21,6 +22,7 @@ export function renderer(gl,images){
  const loc=name=>gl.getUniformLocation(program,name);
  const uniforms=Object.fromEntries(['vp','eye','hero','shadow','gate','grotto','time','twig','skyState','damp','bodyScale','portrait','landscape'].map(name=>[name,loc(name)]));
  const joints=loc('joints[0]');
+ const roomCrop=loc('roomCrop'),identity=[1,1,0,0];
  images.forEach((image,i)=>{
    const target=gl.TEXTURE_2D;
    gl.activeTexture(gl.TEXTURE0+i);gl.bindTexture(target,gl.createTexture());
@@ -62,6 +64,12 @@ export function renderer(gl,images){
  function draw(buf){
    gl.bindVertexArray(buf.vao);gl.drawElements(gl.TRIANGLES,buf.count,buf.type,0)
  }
+ gl.uniform4fv(roomCrop,identity);
+ // Anchor the current to the actual landing sites, including the log tip.
+ gl.uniform4fv(loc('stones[0]'),new Float32Array(stops.slice(2).flatMap(d=>{
+   const z=WATER+d,p=track(z,spanX(z));
+   return [p[0],p[2],d===stops[2]?.335:.79,d]
+ })));
  const chunks=[],nearby=[],actors=buffer();
  let cabin,key,activeRegion,dome;
  const parts=[];
@@ -112,7 +120,10 @@ export function renderer(gl,images){
      }
      if(pet.portrait&&pet.zoom>.01)
        gl.uniform3fv(uniforms.portrait,[1/gl.drawingBufferWidth,1/gl.drawingBufferHeight,pet.zoom]);
-     draw(cabin);return
+     if(frame.crop)gl.uniform4fv(roomCrop,frame.crop);
+     draw(cabin);
+     if(frame.crop)gl.uniform4fv(roomCrop,identity);
+     return
    }
    // Draw the nearest opaque sections first. Early depth rejection avoids
    // shading the path and leaf layers behind solid bark or the tunnel.

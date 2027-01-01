@@ -2,13 +2,13 @@ import {movingGrove} from './groves.js';
 import * as T from './trail.js';
 import {MAT as M,add,sub,times,mix,U,unit,cross,random,TAU,distance} from './mesh.js';
 import {doorPanel} from './homestead.js';
-import {track,along,across,cachePoint,hammer,capPoint,homeTree} from './forest.js';
+import {track,along,across,cachePoint,hammer,capPoint,homeTree,nectar} from './forest.js';
 import {collectionView,dust} from './cabinet.js';
 import {sammy} from './animal.js';
 import {discoveries,outdoors} from './undergrowth.js';
 import {outside} from './follow.js';
 const {cos,sin,abs}=Math;
-const prizes=T.finds.map(cachePoint);
+const prizes=T.finds.map(cachePoint),flowers=new Map(nectar.map(o=>[o.index,o.tip]));
 const bounds=[.61,.87,.61],flutterBox=[.23,.23,.23],dustBox=[.034,.034,.034];
 function acorn(m,at,gold,time,scale=1){
  const cap=add(at,U,.083*scale);
@@ -158,13 +158,16 @@ export function moving(m,s,frame,detail=true,effects=[]){
    const shoo=s.dig?T.smooth(s.elapsed/.43)*T.smooth((T.DIG_TIME-s.elapsed)/.5):
      T.attention(s);
    const startle=s.flushed?.id===j?T.smooth((time-s.flushed.at)/.37)*T.smooth((2.88-time+s.flushed.at)/1.46):0;
-   const lift=stir*(.35+shoo)+startle;
+   const blossom=flowers.get(j);
+   const sit=blossom?T.smooth((sin(time*.88+j)+.48)*1.81)*T.smooth((distance(p,blossom)-1.48)/1.44)*(1-startle):0;
+   if(sit)q=mix(q,add(blossom,U,.028),sit);
+   const lift=(stir*(.35+shoo)+startle)*(1-sit);
    q=add(add(q,U,lift*1.28),across(z),lift*(j%2?1:-1)*1.3);
    const a=along(z);
    const item={kind:'meadow',id:j};
    if(distance(q,frame.eye)<.96||outside(frame.vp,q,flutterBox))continue;
    const ink=0x3e291b,blue=j%3===0;
-   const flap=sin(time*17+j)*1.06+.42;
+   const flap=(sin(time*17+j)*1.06+.42)*(1-sit)+sit*(1.1+.19*sin(time*2.5+j));
    for(const dir of [-1,1]){
      const w=add(times(across(z),dir*cos(flap)),U,sin(flap)),n=unit(cross(w,a));
      const front=add(add(q,w,.058),a,.018),back=add(add(q,w,.04),a,-.046);

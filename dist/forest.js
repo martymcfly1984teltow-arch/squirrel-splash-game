@@ -257,8 +257,11 @@ function pondPlants(m){
 function roads(m,z0,z1,r){
  // Both lanes are cut out of the same ribbon, avoiding coplanar faces
  // at the fork. The upper span stops at the rails above the lower path.
- m.grid(36,24,(u,v,i)=>{
-   const z=z0+v*(z1-z0),split=T.split(z),water=z>=T.WATER&&z<T.BANK;
+ const start=T.OVER-T.HALF_DECK,end=T.OVER+T.HALF_DECK;
+ // Stop the earth ribbon at each abutment. The gaps in the planking
+ // are open to the lower trail, not painted lines over a dirt road.
+ const pavement=(lo,hi)=>m.grid(36,Math.ceil((hi-lo)*3.2),(u,v,i)=>{
+   const z=lo+v*(hi-lo),split=T.split(z),water=z>=T.WATER&&z<T.BANK;
    const bridge=abs(z-T.OVER)<T.HALF_DECK+.2,x=(u*2-1)*((bridge?2.54:6.35)+split);
    const lane=abs(x)-split,margin=max(0,abs(lane)-1.77);
    const verge=bridge?0:T.smooth(margin/1.53)*(.28+.19*sin(z*1.95+x*1.15)+.15*sin(x*3.1+z*.91));
@@ -279,6 +282,8 @@ function roads(m,z0,z1,r){
    const edge=T.smooth((abs(lane)-1.05)/1.44);
    m.vertex(p,n,mix([1.13,1.12,1.07],[.72,.88,.53],edge),uv,z*.21,M.trail)
  });
+ if(z0<start)pavement(z0,min(z1,start+.018));
+ if(z1>end)pavement(max(z0,end-.018),z1);
  for(let side of [-1,1]){
    for(let j=0;j<(z1-z0)*10;j++){
      const z=z0+r()*(z1-z0),lane=1.09+r()*1.62,x=side*(lane+T.split(z));
@@ -304,7 +309,7 @@ function roads(m,z0,z1,r){
  }
  for(let j=0;j<(z1-z0)*12;j++){
    const z=z0+r()*(z1-z0),x=(r()-.5)*3.42+(r()>.5?1:-1)*T.split(z);
-   if(z>T.WATER&&z<T.BANK&&x>1.45)continue;
+   if(z>T.WATER&&z<T.BANK&&x>1.45||abs(z-T.OVER)<T.HALF_DECK)continue;
    const p=track(z,x,0,.008);
    if(j%6===0)rock(m,p,.014+r()*.048,r);
    else{
@@ -320,7 +325,31 @@ function roads(m,z0,z1,r){
    }
  }
 }
+const deckForward=along(T.OVER),deckAcross=across(T.OVER);
+// Each flower and its visiting butterfly share the same stem, even when
+// the leaf cards sway in the wind.
+export const nectar=[5,13,16,25,36,39,42,51,54,59].map(index=>{
+ const z=index*2.95+.7,side=z>T.FORK&&z<T.JOIN?(index%2?1:-1):0;
+ const root=track(z,(index%2?-1:1)*1.58,side,.015);
+ return {index,z,root,tip:add(root,U,.388+.085*sin(index))}
+});
+function flowers(m,z0){
+ for(const {root,tip,index,z} of nectar){
+   if(z<z0||z>=z0+7.5)continue;
+   m.tube([root,add(mix(root,tip,.45),[1,0,0],.033),tip],[.009,.008,.006],0x819d36,M.solid,4);
+   m.ell(tip,[.042,.024,.042],0xf3b732,M.solid,6);
+   for(let j=0;j<7;j++){
+     const a=TAU*j/7;
+     blade(m,tip,[sin(a),0,cos(a)],.116,.048,.12+.17*sin(a),index%3?0xffecba:0xdb93ee)
+   }
+ }
+}
+const inBridgeStand=p=>abs(p[0]*deckForward[0]+p[2]*deckForward[2])<T.HALF_DECK+3.1&&
+ abs(p[0]*deckAcross[0]+p[2]*deckAcross[2])<5.4;
 function wildTree(m,p,w,h,r){
+ // Both halves of the figure eight share the same world coordinates.
+ // Leave a clear volume for the deck AND for the side view across the pond.
+ if(inBridgeStand(p))m=spare.clear();
  // Keep the living oak's ledge and skylight clear, including the last
  // curve of the path. Relocate a tree without reseeding its neighbours.
  if(distance(p,threshold)<3.05||distance(p,oldOakRoot)<2.57)
@@ -610,6 +639,10 @@ function hollow(m,d,r){
      const a=(u-.5)*4.1,z=d.z+v*length;
      const n=unit(add(times(across(z),sin(a)),U,cos(a)*1.24));
      const p=arch(d,z,a,outer);
+     if(!outer){
+       const warp=sin(v*PI)*(.038+.026*sin(8*a+2.7*z)+.016*cos(21*a-3.4*z));
+       p[0]-=warp*n[0];p[1]-=warp*n[1];p[2]-=warp*n[2]
+     }
      const moss=outer?T.smooth((1.09-abs(a))/.65)*(.51+.28*sin(z*4+a*7)):0;
      const c=mix(outer?[1.02,.92,.72]:d.id?[.65,.85,.82]:[1.2,.89,.75],[.56,1.04,.26],moss);
      m.vertex(p,times(n,outer?1:-1),c,u*3,v*length*.46,outer?M.bark:d.id?M.stone:M.inner)
@@ -674,6 +707,25 @@ function hollow(m,d,r){
      for(let k=0;k<4;k++)m.ell(add(add(q,U,.105*k),along(z),sin(k*2)*.12),[.18,.047,.16],k%2?0xa35d32:0xe69759,M.wood,9)
    }
  }
+ // Tapered rootlets turn along the lower wall. The clear middle lane
+ // is wide enough for a running leap in either direction.
+ const roots=random(374+d.id);
+ for(let i=0;i<Math.floor(length*2.4);i++){
+   const j=i%2?1:-1,z=d.z+.43+(length-.9)*roots(),a=roots()*TAU;
+   const foot=track(z,j*(1.15+.22*roots()),0,.035);
+   if(distance(foot,clearings.at(-1))<.89)continue;
+   const side=across(z),f=along(z);
+   const elbow=add(add(foot,side,.135*j),U,.13);
+   m.tube([arch(d,z,j*(1.13+.28*roots()),-.15),elbow,foot,add(add(foot,f,.35*sin(a)),side,-j*.21)],
+     [.049,.059,.03,.004],d.id?0x82734c:0xab8150,M.bark,6);
+   m.ell(elbow,[.14,.073,.19],i%3?0x8c9f4b:0x708338,M.moss,7);
+   if(i%3===0)fern(m,elbow,.24+roots()*.2,roots);
+   for(let k=0;k<4;k++){
+     const p=add(add(foot,side,-j*(.12+roots()*.49)),U,-.014+roots()*.011);
+     const dir=unit(add(f,side,sin(a+k*7)*1.84));
+     blade(m,p,dir,.106,.066,.093,k%2?0xc77729:0x955123)
+   }
+ }
  // Shallow fissures along the inner timber, or damp faceted rock with
  // luminous mushroom groups. Keep the centre clear across the whole run.
  const seed=random(1978+d.id);
@@ -708,6 +760,13 @@ function hollow(m,d,r){
    const points=Array.from({length:11},(_,i)=>arch(d,d.z+length*(start+span*i/10),a+.038*sin(i*.88+j)+.024*seed(),.009));
    m.tube(points,points.map((_,i)=>.007+(.021+.069*seed())*sin(PI*i/10)),j%3?0xab805e:0x724121,M.inner,5)
  }
+ if(!d.id)for(const v of [.26,.54,.79]){
+   const z=d.z+length*v,a=.21+.29*cos(11*v);
+   for(let i=0;i<3;i++){
+     const line=Array.from({length:8},(_,k)=>arch(d,z-.23+.071*k,a+.08*i+.022*sin(k*2),-.175));
+     m.tube(line,line.map((p,j)=>.003+.012*sin(PI*j/7)),0xffdc87,M.light,4)
+   }
+ }
  for(let j=0;j<10;j++){
    const p=capPoint(d,j);
    const side=j%2?1:-1,z=d.z+length*(j+.5)/10;
@@ -737,8 +796,27 @@ function hollow(m,d,r){
    })
  }
 }
-function crossings(m,r){
- const {WATER,BANK,MERGE,OVER,HALF_DECK,spanX}=T;
+// A bevel catches the sun at the worn leading edge. The inset at the
+// last approach keeps the climbable oak just beyond the handrail.
+function deckBoard(m,z,j){
+ const rng=random(9141+j*19),f=along(z);
+ const left=-2.36-.064*rng(),right=2.36+.07*rng()-.79*T.smooth((z-T.OVER-4)/1.15);
+ const h=.186+.008*rng(),y=.002+rng()*.006;
+ const stain=times([1,.95,.87],.8+.28*rng());
+ const outline=[[-h,-.196,-.42,-.75],[-h,-.028,-1,0],[-h+.022,y,-.44,.72],[h-.022,y,.44,.72],[h,-.028,1,0],[h,-.196,.42,-.75],[-h,-.196,-.42,-.75]];
+ m.grid(10,6,(u,v,i,k)=>{
+   const [l,b,d,a]=outline[k],x=left+(right-left)*u;
+   const n=k===2||k===3?U:unit(add(times(f,d),U,a));
+   const camber=(.004+.004*sin(j*4.2))*sin(PI*u);
+   m.vertex(track(z+l,x,0,b+camber),n,stain,x,l+j*1.0,M.plank)
+ });
+ for(const x of [left,right]){
+   const n=times(across(z),Math.sign(x));
+   m.grid(1,1,(u,v)=>m.vertex(track(z+(u-.5)*2*h,x,0,-.194+.18*v),n,0xad875a,u,v,M.wood))
+ }
+}
+function pond(m,r){
+ const {WATER,BANK,MERGE,spanX}=T;
  pondPlants(m);
  m.grid(16,44,(u,v)=>m.vertex(track(WATER+v*T.CHANNEL,1.49+u*7.94,0,-.17),U,0xfffbfd,u,v,M.water));
  for(let j=0;j*.46<T.CHANNEL;j++){
@@ -749,7 +827,7 @@ function crossings(m,r){
  const pts=[];
  for(let j=0;j<=22;j++){
    const z=WATER+j*(T.LOG_END+.48)/22;
-   pts.push(track(z,spanX(z),0,T.bridgeY(z-WATER)-.36))
+   pts.push(track(z,spanX(z),0,T.bridgeY(z-WATER)-(.37-.009*j/3)))
  }
  m.tube(pts,pts.map((p,j)=>.37-.009*j/3),0xffe8c1,M.bark,12);
  for(const d of T.stops.slice(3)){
@@ -792,16 +870,24 @@ function crossings(m,r){
    rock(m,p,.37+shore()*.45,shore);
    if(j%3===0)fern(m,add(p,U,.21),.89,shore)
  }
- for(const z of T.LINKS)for(let j=0;j<=28;j++){
+}
+function link(m,z){
+ for(let j=0;j<=28;j++){
    const x=(j/28*2-1)*T.split(z);
    const p=track(z,x,0,-.114);
    m.tube([add(p,along(z),-.772),add(p,along(z),.772)],[.154,.154],0xffdea6,M.bark,7)
  }
+}
+function deck(m,r){
+ const {OVER,HALF_DECK,spanX}=T;
  for(const side of [-1,1]){
-   const a=track(OVER-HALF_DECK,side*2.18,0,-.28),b=track(OVER+HALF_DECK,side*2.18,0,-.28);
+   const a=track(OVER-HALF_DECK,side*2.08,0,-.31),b=track(OVER+HALF_DECK,side*2.08,0,-.31);
    m.tube([a,b],[.25,.25],0xcbb58d,M.bark,8);
+   const rail=[];
    for(let j=0;j<=8;j++){
-     const p=track(OVER-HALF_DECK+2*j,side*2.23);
+     const z=OVER-HALF_DECK+2*j;
+     const p=track(z,side*(side>0&&j>=7?1.39:2.17));
+     rail.push(add(p,U,.68));
      const lower=T.routePoint(T.UNDER);
      const offset=(p[2]-lower.y)*lower.tx-(p[0]-lower.x)*lower.ty;
      const below=T.UNDER+(p[0]-lower.x)*lower.tx+(p[2]-lower.y)*lower.ty;
@@ -810,16 +896,23 @@ function crossings(m,r){
      m.tube([add(p,U,depth),add(p,U,.64)],[.2,.133],0xe8c98f,M.bark,8);
      if(j%2===0)fern(m,p,.55,r)
    }
-   m.tube([add(a,U,.8),add(b,U,.8)],[.078,.078],0xdeba83,M.bark,8)
+   m.tube(rail,rail.map(()=>.078),0xdeba83,M.wood,9);
+   for(const p of rail){
+     m.ell(p,[.149,.08,.146],0x835e38,M.wood,8);
+     for(const h of [-.088,-.12,-.152]){
+       const loop=Array.from({length:13},(_,i)=>add(p,[.136*cos(i*TAU/12),h,.136*sin(i*TAU/12)]));
+       m.tube(loop,loop.map(()=>.018),0xccab74,M.wood,4)
+     }
+   }
  }
  for(let j=0;j<2*HALF_DECK/.4;j++){
-   const z=OVER-HALF_DECK+.2+j*.4,a=track(z,-2.36,0,-.177),b=track(z,2.36,0,-.177);
-   m.tube([a,b],[.205,.205],j%2?0xa38c71:0xe6bf8c,M.bark,8)
+   const z=OVER-HALF_DECK+.2+j*.4;
+   deckBoard(m,z,j)
  }
- for(const h of T.hurdles){
+}
+function logBarrier(m,h){
    const p=add(base(h),U,h.h*.47);
    m.tube([add(p,across(h.z),-.94),p,add(p,across(h.z),.94)],[h.h*.51,h.h*.53,h.h*.46],0xffcc98,M.bark,10)
- }
 }
 // The home tree is the centre of its own level clearing. A scratch mesh
 // consumes the original verge seeds without publishing plants in the road.
@@ -928,6 +1021,7 @@ function bounds(m){
 }
 export function forest(upload){
  const accept=chunk=>{
+   if(!chunk.m.count)return;
    if(chunk.radius<80)Object.assign(chunk,bounds(chunk.m));
    upload(chunk)
  };
@@ -943,12 +1037,17 @@ export function forest(upload){
  for(let i=0;i*7.5<T.LENGTH;i++){
    const z=i*7.5;
    section(z+3.75,11,m=>{
-     roads(m,z,z+7.5,r);borders(m,z);verge(m,z);
+     roads(m,z,z+7.5,r);borders(m,z);verge(m,z);flowers(m,z);
      for(const t of T.trees)if(t.z>=z&&t.z<z+7.5)oak(m,t,r,accept)
    })
  }
  for(const d of T.dens)section((d.z+d.end)/2,(d.end-d.z)*.5+5,m=>hollow(m,d,r),true);
- section(T.BANK,100,m=>crossings(m,r));
+ // Bound the water, high bridge and side crossings independently, so the
+ // camera can discard the entire set of planks and reeds around the bend.
+ section(T.BANK,19,m=>pond(m,r));
+ for(const z of T.LINKS)section(z,7,m=>link(m,z));
+ section(T.OVER,12,m=>deck(m,r));
+ for(const h of T.hurdles)section(h.z,3,m=>logBarrier(m,h));
  section(oldOakZ,21,courtyard);
  section(oldOakZ,14,oldOak)
 }

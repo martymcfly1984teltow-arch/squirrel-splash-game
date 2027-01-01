@@ -65,10 +65,16 @@ export function pose(s){
    const vy=s.flight?4*(1-2*t)*(b.lift??.59)/b.duration:s.vy;
    angle=clamp(vy*.085,-.45,.41)*air;
    if(s.flight){
+     const preload=b.prep?smooth(1-b.hold/b.prep):0;
+     load=.61*preload*(1-smooth(t/.145));
      const y0=s.flight.side?0:T.bridgeY(s.flight.from-T.WATER);
      origin[1]+=lerp(y0,T.bridgeY(s.flight.to-T.WATER),t)
    }
- }else if(s.mode==='water')origin[1]+=T.bridgeY(s.z-T.WATER);
+ }else if(s.mode==='water'){
+   origin[1]+=T.bridgeY(s.z-T.WATER);
+   if(s.z>T.WATER+T.LOG_START-.02&&s.z<T.WATER+T.LOG_END+.02)
+     angle=Math.atan(.049)*Math.cos(s.yaw)
+ }
  if(tr&&!s.tree&&tr.kind!=='link'){
    const a=track(tr.saved.z,tr.saved.x,tr.saved.side),b=track(tr.z,tr.x,tr.side);
    origin=mix(a,b,tr.t);origin[1]=b[1]+s.h;
@@ -176,13 +182,20 @@ function doorstep(s,aspect){
 function nestCamera(s,aspect){
  if(s.outside)return doorstep(s,aspect);
  if(!s.portrait&&!s.exhibit){
-   const {eye,span}=T.hearthView(aspect),focus=[eye[0],eye[1],0],twig=[0,-50,0,0];
-   const mark=T.roomMark(s),angle=(s.roomYaw??.53)+.043*sin(s.time*1.22)+.35*s.sleep,z=[sin(angle),0,cos(angle)];
-   const origin=[mark.x*span*aspect,.112+mark.z*span*.73+mark.nap*.11,-mark.z*1.65],hero=add(origin,U,.415-.19*s.sleep);
-   const body={origin,x:cross(z,U),y:U,z,tree:0,air:0,load:0,angle:0,pivot:0,scale:1,arcTime:-1,twig};
+   const mark=T.roomMark(s),{eye,span,x,y,scale,crop}=T.bedside(aspect,mark,s.gentle);
+   const focus=[eye[0],eye[1],0],twig=[0,-50,0,0];
+   const yaw=(s.roomYaw??.53)+.043*sin(s.time*1.22);
+   const resting=yaw+T.delta(1.09,yaw)*mark.nap;
+   // Resolve the approach relative to the bed so angles either side
+   // of the rear meridian follow the same turn after the jump.
+   const toBed=-1.14,start=toBed+T.delta(yaw,toBed);
+   const angle=mark.turn?lerp(lerp(start,1.09,mark.nap),toBed,mark.turn):resting;
+   const z=[sin(angle),0,cos(angle)];
+   const origin=[eye[0]+(x-.5)*span*aspect,eye[1]+(.5-y)*span,0],hero=add(origin,U,(.415-.19*s.sleep)*scale);
+   const body={origin,x:cross(z,U),y:U,z,tree:0,air:mark.hop*.56,load:mark.gather*.39,angle:0,pivot:0,scale,arcTime:s.nap>4.4?1-mark.jump:mark.jump,twig};
    const fov=360/PI*Math.atan(span/(2*eye[2]));
    return {vp:matrix(eye,focus,fov,aspect),room:true,hearth:aspect,body,hero,eye,focus,fov,twig,time:s.time,
-     sky:[0,0,0,-1-s.veil],gate:[30,30,30,0],shadow:[...origin,.84]}
+     crop,sky:[0,0,0,-1-s.veil],gate:[x,y+mark.hop*.062,scale/span/aspect,scale/span],shadow:[...origin,.84]}
  }
  const sleep=s.sleep,angle=.29+(s.portrait?s.turntable:0)+.42*sleep+.018*sin(s.time*1.41);
  const origin=[.036,.112,s.portrait?.43:.053],z=[sin(angle),0,cos(angle)],twig=[0,-50,0,0];
@@ -337,7 +350,23 @@ export function camera(s,aspect,previous=null,dt=0){
    const centre=add(add(p,U,.316+.084*work.present),right,s.dx*.178);
    focus=mix(focus,centre,work.view)
  }
- let fov=60+2.25*pace*(1-reaction),tether=0;
+ // Make room for a leap without mirroring its high frequency motion.
+ const leap=!s.gentle&&!s.tree&&!s.homeRun&&(s.flight||s.bound);
+ const widen=leap?smooth(leap.t/.32)*smooth((1-leap.t)/.37):0;
+ const vistaDeck=!s.gentle&&!s.tree&&!s.homeRun?smooth((T.HALF_DECK-Math.abs(s.z-T.OVER))/3.12):0;
+ if(widen){
+   eye=add(add(eye,look,-.34*widen),U,.134*widen);
+   if(s.flight){
+     const goal=s.flight.to;
+     const landing=track(goal,T.spanX(goal),0,T.bridgeY(goal-T.WATER)+.42);
+     focus=mix(focus,landing,.19*widen)
+   }
+ }
+ if(vistaDeck){
+   eye=add(add(eye,side,.47*vistaDeck),U,.45*vistaDeck);
+   focus=add(focus,side,-.23*vistaDeck)
+ }
+ let fov=60+2.25*pace*(1-reaction)+2.64*widen+2.1*vistaDeck-1.15*under,tether=0;
  if(s.tree){
    const t=s.tree,b=T.partner(t),a=base(t),g=base(b);
    const axis=flat(a,g),normal=cross(axis,U);

@@ -78,7 +78,7 @@ export function sky(album){
  return {rain,fog,dusk,wind,night,phase:t<38?'Morgen':t<147?'Tag':t<195?'Abend':t<230?'Nacht':'Dämmerung'}
 }
 export function newDay(s){
- s.album.day++;s.album.clock=0;s.sky=sky(s.album);s.traces.length=0;s.splashes.length=0;s.damp=0;
+ s.album.day++;s.album.clock=0;s.sky=sky(s.album);s.traces.length=0;s.splashes.length=0;s.leaves.length=0;s.damp=0;
  s.trailStep=s.walk;s.scent=null;s.listen=0
 }
 // A short sweep on the right half of the glass controls the orbit. Keep
@@ -96,7 +96,7 @@ export function field(){
  const album=archive();
  return {album,sky:sky(album),heave:0,heaveRate:0,coast:0,touchTime:1,touchForce:0,orbit:{yaw:0,pitch:0,pan:0,tilt:0,hold:0},
   aimBand:null,sight:0,depression:0,traces:[],splashes:[],trailStep:0,scent:null,scentSide:0,sniffing:0,listen:0,
-  idleGroom:0,callAt:3.72,damp:0}
+  idleGroom:0,callAt:3.72,damp:0,leaves:[]}
 }
 export function trailLife(s,dt,emit,finds,hammer,onPath){
  const o=s.orbit;
@@ -151,6 +151,12 @@ export function trailLife(s,dt,emit,finds,hammer,onPath){
  }
  const idle=s.still%15;
  s.idleGroom=resting?ease((idle-5.3)*2.5)*ease((7.7-idle)*2.4):Math.max(0,s.idleGroom-dt*6);
+ while(s.leaves.length&&s.time-s.leaves[0].at>.59)s.leaves.shift();
+ if(ground&&!s.gentle&&s.strike?.at===s.time&&!s.strike.front&&s.speed>1.82&&
+    (s.strike.surface==='earth'||s.strike.surface==='leaves')){
+   if(s.leaves.length>=4)s.leaves.shift();
+   s.leaves.push({at:s.time,z:s.z,x:s.x,side:s.side,yaw:s.yaw,power:limit(s.speed/4.2,.42,1)})
+ }
  while(s.traces.length&&s.time-s.traces[0].at>7)s.traces.shift();
  while(s.splashes.length&&s.time-s.splashes[0].at>.8)s.splashes.shift();
  if(s.strike?.at===s.time){
@@ -172,7 +178,7 @@ export function splash(s){
 // A visit uses a separate pose, so even a suspended mid-air game resumes at
 // the same instant. Only the album and the morning clock are shared.
 export function visitor(s){
- return {...s,mode:'nest',roomX:0,roomZ:0,roomYaw:.53,roomTarget:null,still:0,heave:0,bank:0,bankRate:0,compression:0,touchTime:1,touchForce:0,time:0,groom:0,gesture:null,releasePose:null,walk:0,tree:null,h:0,impact:0,dig:null,den:null,duck:false,
+ return {...s,mode:'nest',roomX:0,roomZ:0,roomYaw:.53,roomTarget:null,still:0,bagSwing:0,bagVelocity:0,heave:0,bank:0,bankRate:0,compression:0,touchTime:1,touchForce:0,time:0,groom:0,gesture:null,releasePose:null,walk:0,tree:null,h:0,impact:0,dig:null,den:null,duck:false,
   aimBand:null,sight:0,depression:0,idleGroom:0,sniffing:0,listen:0,drive:0,sway:0,spin:0,plume:0,plumeSpeed:0,traverse:0,plant:0,creep:0,poise:1,
   exhibit:null,spinAt:0,turntable:0,closeUp:false,zoom:0,
   outside:false,entering:false,turnIn:false,outlook:0,doorTime:0,fade:0,openingPose:0,crouch:0,sleep:0,veil:0,nap:0,look:1,charging:false,flight:null,bound:null,transit:null,vault:null,transfer:null,vista:0,rise:0,rapid:0,vy:0,speed:0}
@@ -201,8 +207,9 @@ export function visit(s,pet,dt){
  pet.groom=Math.max(0,pet.groom-dt);
  if(!pet.nap)return false;
  const a=pet.nap+=dt;
- pet.sleep=ease(a/1.26)*ease((NAP-a)/1.44);
- pet.veil=ease((a-1.11)/1.81)*ease((NAP-a)/2.54);
+ // Leave the rug, land on the bedding, then fold up. Rise before jumping down.
+ pet.sleep=ease((a-.765)/.55)*ease((NAP-a-.89)/.79);
+ pet.veil=ease((a-1.08)/1.21)*ease((NAP-a-1.04)/1.36);
  if(a<NAP)return false;
  newDay(s);pet.nap=pet.sleep=pet.veil=pet.damp=0;pet.sky=s.sky;
  return true

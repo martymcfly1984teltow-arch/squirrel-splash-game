@@ -78,7 +78,7 @@ function createScene(){
    if(frame.porch){points=[];ctx.clearRect(0,0,w,h);return}
    if(frame.room){
      ctx.clearRect(0,0,w,h);
-     if(frame.hearth)roomLife(ctx,s,w,h);
+     if(frame.hearth)roomLife(ctx,s,w,h,images[9]);
      points=targets(s,frame,w,h,nearby);
      return
    }

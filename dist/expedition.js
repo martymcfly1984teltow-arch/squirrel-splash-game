@@ -40,8 +40,11 @@ export function oakCamera(s,aspect,tree){
  const right=tree.right,front=tree.front,top=ease((s.alt-11.27)/.73);
  const rod=lookout(tree,s.alt);
  const root=add(rod,right,.02+1.08*top);
- const z=unit(mix(U,times(right,-1),top));
- const x=unit(cross(U,right)),up=unit(cross(x,z));
+ const axis=unit(mix(U,times(right,-1),top));
+ const lateral=unit(cross(U,right)),up=unit(cross(lateral,axis));
+ // Pivot in the climbing plane. The front paws lead on the way down.
+ const turn=(s.grip||0)*(1-top);
+ const z=add(times(axis,cos(turn)),lateral,sin(turn)),x=unit(cross(z,up));
  const body={origin:root,x,y:up,z,tree:1-top,air:0,load:0,scale:1.04,angle:0,pivot:0,arcTime:-1,twig:[...rod,0]};
  const a=-.64-.9*top+s.orbit.pan;
  const d=add(times(right,cos(a)),front,-sin(a));

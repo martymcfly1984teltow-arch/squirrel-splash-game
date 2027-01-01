@@ -1,6 +1,7 @@
-import {hearthView} from './hearth.js';
+import {roomMark} from './districts.js';
+import {bedside} from './hearth.js';
 import {stock} from './seasons.js';
-const {sin,cos,min,max,PI}=Math;
+const {sin,cos,min,max,abs,PI}=Math;
 const tau=2*PI;
 function halo(c,x,y,r,color){
  const g=c.createRadialGradient(x,y,0,x,y,r);g.addColorStop(0,color);g.addColorStop(1,'#ffb23200');
@@ -9,11 +10,20 @@ function halo(c,x,y,r,color){
 function ellipse(c,x,y,w,h,fill,rot=0){
  c.fillStyle=fill;c.beginPath();c.ellipse(x,y,w,h,rot,0,tau);c.fill()
 }
-export function roomLife(c,s,w,h){
- const v=hearthView(w/h),t=s.gentle?0:s.time;
+export function roomLife(c,s,w,h,picture){
+ const mark=roomMark(s),v=bedside(w/h,mark,s.gentle),t=s.gentle?0:s.time;
  c.save();
  c.translate(w*v.left,h*v.top);c.scale(w*v.width/941,h*v.height/1672);
  const rain=s.sky.rain,night=max(s.sky.night||0,s.veil);
+ // The near lip of the wicker basket and the knitted blanket pass in
+ // front of Sammy. Sample the same texels as the room, including on Canvas.
+ if(picture&&mark.nap>.86){
+   c.save();c.globalAlpha=Math.min(1,(mark.nap-.86)/.13);
+   c.beginPath();c.moveTo(0,758);c.bezierCurveTo(60,743,139,779,164,831);
+   c.bezierCurveTo(218,826,264,826,305,793);c.lineTo(302,901);
+   c.lineTo(0,928);c.closePath();c.clip();c.drawImage(picture,0,0,941,1672);
+   c.fillStyle='rgba(16,12,22,'+.47*s.veil+')';c.fillRect(0,730,311,210);c.restore()
+ }
  // Weather is clipped to the opening, with muntins kept in front.
  c.save();c.beginPath();c.ellipse(255,406,129,130,0,0,tau);c.clip();
  c.fillStyle='rgba(16,31,77,'+(.82*night+.19*rain)+')';c.fillRect(100,250,316,320);
@@ -31,9 +41,10 @@ export function roomLife(c,s,w,h){
  }
  c.restore();
  if(night>0){
-   c.fillStyle='rgba(8,15,51,'+night*.29+')';c.fillRect(0,0,941,1672);
+   c.fillStyle='rgba(8,15,51,'+night*.21+')';c.fillRect(0,0,941,1672);
    halo(c,645,350,386,'rgba(255,162,20,'+.53*night+')')
  }
+ if(mark.nap>.1)halo(c,282,691,278,'rgba(255,176,77,'+(.085+.057*night)*mark.nap+')');
  if(!s.nap)halo(c,260,438,340,'rgba(255,222,141,'+.137*(1-rain)*(1-night)+')');
  // Each stored nut goes onto the two existing baskets. The visible pile
  // rises in tiers; the counter keeps the exact number for larger harvests.
@@ -56,10 +67,40 @@ export function atmosphere(c,s,w,h){
  const t=s.gentle?0:s.time;
  const night=s.sky.night||0,snow=s.region?.id===3,tunnel=s.secret&&s.z>=17&&s.z<27;
  const u=h/830;
+ const den=s.den&&!s.region?s.den:null;
+ const depth=den?max(0,min(s.z-den.z,den.end-s.z)):0;
+ const shade=min(1,depth/1.26),exposure=shade*shade*(3-2*shade);
  c.save();
- if(!s.den&&!tunnel&&!snow&&s.sky.rain<.8){
+ if(exposure>0){
+   // Fade from open sky into the hollow. The flecks cross successive
+   // breaks in the bark in the reverse order on the way back.
+   c.save();
+   const cool=den.id===1;
+   const near=((s.z-den.z)/(den.end-den.z)-.5)*(s.reverse>.5?-1:1);
+   c.globalAlpha=exposure*(1-night)*(.89-.64*s.sky.rain);
+   halo(c,w*(.5+.08*sin(near*6)),h*.397,.27*h,cool?'#caeafe35':'#ffce7540');
+   if(!cool)for(const aperture of [-.26,.025,.27]){
+     const d=near-aperture,k=max(0,1-abs(d)*6);
+     if(!k)continue;
+     c.save();c.translate((.55+.72*d)*w,0);c.transform(1,0,-.165,1,0,0);
+     c.globalAlpha*=k;
+     const shaft=c.createLinearGradient(0,0,0,h*.64);
+     shaft.addColorStop(0,'#ffd57a00');shaft.addColorStop(.31,'#ffde8a21');shaft.addColorStop(1,'#ffda8100');
+     c.fillStyle=shaft;c.beginPath();c.moveTo(-6*u,0);c.lineTo(7*u,0);
+     c.lineTo(38*u,h*.64);c.lineTo(-34*u,h*.64);c.closePath();c.fill();
+     for(let j=0;j<13;j++){
+       const y=(.127+.36*((j*.618+.027*t)%1))*h;
+       const x=(17*sin(32*j+t*.51)+4*sin(t*1.7+j))*u;
+       const r=(.78+.44*cos(j+1.6*t))*u;
+       ellipse(c,x,y,r,r,'#ffe7a99e')
+     }
+     c.restore()
+   }
+   c.restore()
+ }
+ if(exposure<1&&!tunnel&&!snow&&s.sky.rain<.8){
    c.save();c.translate(w*(.62+.12*cos(t*.27)),0);c.transform(1,0,-.46,1,0,0);
-   c.globalAlpha=(1-night)*(1-s.sky.rain)*.105;
+   c.globalAlpha=(1-exposure)*(1-night)*(1-s.sky.rain)*.105;
    for(let k=0;k<4;k++){
      const x=(k*k*14-43)*u,g=c.createLinearGradient(x-19*u,0,x+28*u,0);
      g.addColorStop(0,'#fff4c100');g.addColorStop(.47,'#ffeebc');g.addColorStop(1,'#fff5b900');

@@ -113,7 +113,8 @@ function wildlife(m,s,frame,pick){
    const dir=x>0?1:-1;
    const dist=distance(dest,frame.body.origin);
    const disturbed=s.startled?.id===o.id?T.smooth((s.time-s.startled.at)/.36)*T.smooth((2.3-s.time+s.startled.at)/.65):0;
-   const shy=Math.max(disturbed,T.smooth((2.21-dist)/1.77));
+   const flush=species==='bird'?.32*T.smooth((s.speed-1.6)/2.4):0;
+   const shy=Math.max(disturbed,T.smooth((2.21+flush-dist)/1.77));
    let pos=dest;
    const f=unit(add(times(lane,dir),fwd,.26)),a=cross(f,U);
    const q=(u,v,w)=>add(add(add(pos,a,u),U,v),f,w);
@@ -135,7 +136,7 @@ function wildlife(m,s,frame,pick){
      }
    }else if(species==='bird'){
      const hop=sin(t*3)**16,flap=sin(t*29);
-     pos=add(add(dest,f,1.46*shy+.18*sin(t*2)),U,1.93*shy+.132*hop+.063*shy*flap);
+     pos=add(add(dest,f,1.72*shy+.18*sin(t*2)),U,1.93*shy+.132*hop+.063*shy*flap);
      dot(0,.141,0,.101,.1,.196,0x4f4133,10);
      dot(0,.125,.082,.099,.098,.127,0xea7936,10);
      dot(0,.224,.098,.104,.11,.103,0x65492d,10);
@@ -234,6 +235,48 @@ function fallingLeaves(m,s,frame,detail){
 }
 // A landing dislodges a few dry leaves from the receiving limb. Use
 // the fixed branch position so they keep falling as Sammy turns around.
+function scatter(m,s,detail){
+ for(const e of s.leaves){
+   const t=s.time-e.at;
+   for(let j=0;j<(detail?3:2);j++){
+     const v=t/(.37+.083*j),side=j%2?1:-1;
+     if(v>=1)continue;
+     const a=e.yaw+side*(.37+.56*cos(e.z)),z=e.z-(.13+v*.39)*cos(a);
+     const q=track(z,e.x+side*(.105+v*.37)-sin(a)*.24,e.side,.014+4*v*(1-v)*(.086+.14*e.power));
+     const f=unit([sin(a),sin(v*9+j)*.76,cos(a)]),x=unit(cross(f,U));
+     const n=cross(x,f),r=(.061+.021*sin(j+e.z))*(1-T.smooth((v-.82)/.18));
+     const c=[0xc58930,0x96602b,0xcb5831][j];
+     const k=m.vertex(add(q,f,-r),n,c,0,0,M.wing);
+     m.vertex(add(q,x,-.58*r),n,c,0,0,M.wing);
+     m.vertex(add(q,f,r),n,c,0,0,M.wing);
+     m.vertex(add(q,x,.53*r),n,c,0,0,M.wing);
+     m.vertex(add(q,n,r*.31),n,0xf6bd60,0,0,M.wing);
+     for(let l=0;l<4;l++)m.tri(k+l,k+((l+1)%4),k+4)
+   }
+ }
+}
+function passageLife(m,s,detail){
+ const {z,end,id}=s.den,time=s.gentle?0:s.time;
+ const length=end-z;
+ if(id){
+   for(let i=0;i<(detail?6:3);i++){
+     const d=(i+.54)/6;
+     const p=track(z+d*length,1.31+.14*sin(d*16),0,.028);
+     const t=(time*(.54+.074*sin(i*8))+i*.381)%1;
+     const h=1.09*(1-(t/.43)**2);
+     if(t<.43)m.ell(add(p,U,h),[.012,.025+t*.017,.011],0xb0f3ff,M.gloss,6);
+     else ripples(m,p,(t-.43)/.57,.29)
+   }
+ }
+ const r=random(335);
+ for(let j=0;j<(detail?38:14);j++){
+   const lane=(r()-.5)*2.12+.071*sin(time*1.25+j);
+   const a=z+length*r(),h=.18+(r()*1.28+.063*time)%1.28;
+   if(abs(a-s.z)>5.1)continue;
+   const p=track(a,lane,0,h),w=(.002+.005*r())*(.66+.33*sin(time*1.66+j));
+   m.ell(p,[w,w,w],id?0x9fe0dd:0xffe6a3,M.light,4)
+ }
+}
 function shakenLeaves(m,s,detail){
  if(s.gentle||s.mode!=='top'||!s.impact)return;
  const p=limb(s.tree,s.band),age=T.SETTLE-s.impact;
@@ -257,9 +300,9 @@ function shakenLeaves(m,s,detail){
 }
 export function outdoors(m,s,frame,detail,pick){
  if(T.tracking(s))guideLights(m,s,frame);
- if(T.inDen(s))return;
+ if(T.inDen(s)){passageLife(m,s,detail);return}
  if(!T.high(s)){
-   pawprints(m,s);spray(m,s);wildlife(m,s,frame,pick);
+   pawprints(m,s);spray(m,s);scatter(m,s,detail);wildlife(m,s,frame,pick);
    kingfisher(m,s,frame,detail,pick,ripples)
  }
  shakenLeaves(m,s,detail);

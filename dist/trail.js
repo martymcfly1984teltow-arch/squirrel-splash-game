@@ -2,7 +2,7 @@ import {regions,stepRegion,tripPlan,slippery,spanAt,gaps} from './districts.js';
 export * from './districts.js';
 import {field,archive,sky,trailLife,owns,curios,splash,tracking} from './seasons.js';
 import {react,repertoire,lowerPaws,RELEASE} from './reactions.js';
-import {LENGTH,LEGACY_LENGTH,OVER,UNDER,HALF_DECK,WATER,BANK,MERGE,LOG_START,LOG_END,spans,dens,station} from './course.js';
+import {LENGTH,LEGACY_LENGTH,OVER,UNDER,HALF_DECK,WATER,BANK,MERGE,CHANNEL,LOG_START,LOG_END,spans,dens,station} from './course.js';
 export * from './course.js';
 export * from './hearth.js';
 export * from './seasons.js';
@@ -160,7 +160,8 @@ export function passageAt(s){
  if(readyBranch(s)>=0){
    const t=s.tree;
    // The open strip along the path lies clear of hollow trunks and logs.
-   return {kind:'bough',z:t.z+1.57,x:0,side:s.side,height:branchHeight(t,readyBranch(s)),label:'Hinunter'}
+   const z=t.z<FORK?Math.min(t.z+1.57,FORK-1.25):t.z+1.57;
+   return {kind:'bough',z,x:0,side:s.side,height:branchHeight(t,readyBranch(s)),label:'Hinunter'}
  }
  if(s.mode!=='walk'||s.intent||s.groom||s.align)return null;
  if(Math.abs(s.z-OVER)<=1.53)
@@ -241,7 +242,7 @@ function transit(s,dt,emit){
 // or the original gold acorns. The two sides of each gap share one find.
 const oldOffset=3.75;
 const pairs=[
- [-1.96,9,0],[-2.04,33,0],[-1.95,53,-1],[1.95,56,1],[-1.98,82,0],[2.04,114.75,0],
+ [-1.96,9,0],[-2.04,36.08,0],[-1.95,53,-1],[1.95,56,1],[-1.98,82,0],[2.04,114.75,0],
  [-1.94,93.1,0],[1.99,122.46,0]
 ].map(([x,z,side],pair)=>{
  z=station(z);
@@ -502,6 +503,15 @@ export function create(save=null){
  s.album=archive(save.album);s.sky=sky(s.album);
  s.paceId=[0,1,2].includes(save.paceId)?save.paceId:1;
  s.duck=save.duck===true;s.crouch=+s.duck;s.crossed=(save.crossed|0)&3;
+ // Resolve moved supports before interpreting a coordinate as a fork.
+ const support=Number.isInteger(save.tree)?trees[save.tree]:null;
+ if(support&&Number.isFinite(save.alt)){
+   const a=pairs[support.pair][0],deltaZ=support.z-a.z;
+   const oldSpan=support.branch&&Math.abs(save.z-a.z-oldOffset)<.05;
+   const shifted=support.pair===1&&(Math.abs(save.z-46-deltaZ)<.05||
+     support.branch&&Math.abs(save.z-46-oldOffset)<.05);
+   if(oldSpan||shifted)save={...save,z:support.z}
+ }
  s.x=save.x;s.z=save.z;s.hammer=save.hammer===true;s.found=save.found.slice();s.round=save.round===true;
  if(s.z>.01||s.round||s.x||s.found.length||s.duck)s.openingPose=0;
  s.side=[1,-1].includes(save.side)&&s.z>=FORK&&s.z<=JOIN?save.side:0;
@@ -529,9 +539,8 @@ export function create(save=null){
    s.x=clamp(save.portals?s.x:save.mode==='den'&&s.x>1.28?s.x-1.62:0,-width,width);
    s.crawl=s.duck;s.crouch=posture(s);return s
  }
- const t=Number.isInteger(save.tree)?trees[save.tree]:null;
- const formerPartner=t?.branch===1&&Math.abs(s.z-pairs[t.pair][0].z-oldOffset)<.05;
- if(t&&onPath(s,t)&&(Math.abs(s.z-t.z)<.05||formerPartner)&&Number.isFinite(save.alt)){
+ const t=support;
+ if(t&&onPath(s,t)&&Math.abs(s.z-t.z)<.05&&Number.isFinite(save.alt)){
    s.alt=clamp(save.alt,.001,HEIGHT);
    mount(s,t);s.band=[0,1,2].includes(save.band)?save.band:2;
    if((save.mode==='top'||save.mode==='swing')&&Math.abs(s.alt-previousLevels[s.band][t.branch])<.001)
@@ -608,7 +617,12 @@ function startHop(s,dir,emit){
  for(const [a,b] of spans){
    const from=dir>0?a:b,to=dir>0?b:a;
    if(Math.abs(d-from)<1e-8){
-     s.flight={from:WATER+from,to:WATER+to,t:0,duration:.38+Math.abs(b-a)*.101,lift:.36+Math.abs(b-a)*.16};
+     // Match each take-off to the physical gap, including the lateral bend.
+     const u=routePoint(WATER+from,0,spanX(WATER+from)),v=routePoint(WATER+to,0,spanX(WATER+to));
+     const span=Math.hypot(u.x-v.x,u.y-v.y),rise=bridgeY(to)-bridgeY(from);
+     const lift=.168+.235*span+.094*Math.abs(rise),duration=Math.sqrt(8*lift/15.1);
+     const prep=from===0||from===CHANNEL?.108:.056;
+     s.flight={from:WATER+from,to:WATER+to,t:0,duration,lift,prep,hold:prep,span,rise};
      s.waterDir=dir;s.speed=0;s.pace=0;emit('hop');return true
    }
  }
@@ -617,8 +631,15 @@ function startHop(s,dir,emit){
 function stream(s,dt,i,emit){
  const f=s.flight;
  if(f){
+   if(f.hold>0){
+     const dtLoad=Math.min(dt,f.hold);
+     f.hold-=dtLoad;dt-=dtLoad;
+     if(!dt)return
+   }
    f.t=Math.min(1,f.t+dt/f.duration);s.z=mix(f.from,f.to,f.t);s.h=4*f.t*(1-f.t)*(f.lift??.59);
-   if(f.t>=1){s.z=f.to;s.h=0;s.flight=null;s.wait=.085;s.plant=.16;s.gait=.32;splash(s);emit('stone')}
+   if(f.t>=1){s.z=f.to;s.h=0;s.flight=null;s.wait=.097;
+     // Impact follows the downward velocity at contact.
+     s.plant=clamp((4*f.lift-(f.rise||0))/f.duration*.042,.125,.23);s.gait=.32;splash(s);emit('stone')}
    return
  }
  const axis=Math.abs(i.z)>.26?i.z:i.x;
@@ -1266,7 +1287,11 @@ function move(s,dt,i,emit){
  if(s.transit){transit(s,dt,emit);return}
  if(s.ascent){
    const start=s.alt;
-   s.alt=clamp(s.alt+clamp(i.z,-1,1)*dt*(i.sprint?3.62:2.38),.24,12);
+   const dz=clamp(i.z,-1,1);
+   if(dz)s.gripTarget=dz<0?Math.PI:0;
+   s.grip+=clamp(delta(s.gripTarget,s.grip)*(1-Math.exp(-dt*17)),-dt*11,dt*11);
+   const transport=1-.73*smooth(Math.abs(delta(s.gripTarget,s.grip))/2.4);
+   s.alt=clamp(s.alt+climbDistance(s.gait,dz*dt*(i.sprint?3.62:2.38)*transport),.24,12);
    s.rise=clamp((s.alt-start)/dt,-1,1);
    s.speed=Math.abs(s.alt-start)/dt;s.walk+=s.speed*dt;s.groom=0;
    if(s.alt===12&&start<12)emit('lookout');
@@ -1453,7 +1478,8 @@ export function step(s,dt,i,emit){
  s.spin=mix(s.spin,sign*speed,1-Math.exp(-dt*36));
  // The tip of the tail trails a quick reversal and settles after the
  // feet stop. Integrate once per physics step on both fast and slow phones.
- const counter=clamp(-s.spin*.041-s.traverse*.21,-.47,.47);
+ const balance=s.mode==='water'&&(!s.flight||!s.flight.side) ? .093*Math.sin(s.gait*TAU+.6)*s.drive:0;
+ const counter=clamp(-s.spin*.049-s.traverse*.21-.082*s.bank+balance,-.51,.51);
  s.plumeSpeed+=((counter-s.plume)*106-s.plumeSpeed*13.4)*dt;
  s.plume=clamp(s.plume+s.plumeSpeed*dt,-.59,.59);
  // Lean the upper body into the turn while the pads stay planted. A
@@ -1462,6 +1488,11 @@ export function step(s,dt,i,emit){
    clamp((s.spin+(s.homeRun&&!s.region?s.vz/(HOME_RADIUS-s.x):0))*s.speed*.06,-1,1):0;
  s.bankRate+=((aimLean-s.bank)*277-32*s.bankRate)*dt;
  s.bank=clamp(s.bank+s.bankRate*dt,-1,1);
+ // The shoulder strap is fixed, the loaded bag has its own damped swing.
+ const kick=(s.touchForce||0)*Math.sin(Math.PI*smooth((s.touchTime||0)/.22));
+ const hang=clamp(.19*(s.heave||0)-.16*kick+.061*s.drive*Math.sin(TAU*s.gait),-.24,.24);
+ s.bagVelocity=((s.bagVelocity||0)+(hang-(s.bagSwing||0))*167*dt)*Math.exp(-dt*12.7);
+ s.bagSwing=clamp((s.bagSwing||0)+dt*s.bagVelocity,-.28,.28);
  const coil=s.charging?.51+.42*smooth(s.charge/CHARGE):0;
  s.compression+=(coil-s.compression)*(1-Math.exp(-dt*(s.charging?18:26)));
  const turn=clamp(s.spin*dt,-abs,abs);

@@ -1,10 +1,10 @@
-# Sammy Waldlauf V11
+# Sammy Waldlauf V12
 
 Eigenständiges Waldabenteuer im Hochformat, Stand 1. Januar 2027. Spielbar sind **Level 0 · Wilde Pfade**, der Kobel, die Eichenrunde und der Aufstieg zur Aussicht. Alle künftigen Waldlauf-Fassungen gehören in den Zweig `sammy-waldlauf`.
 
 ## Spielen
 
-Öffne [Sammy Waldlauf](https://sammy-waldlauf.enthusiastichelix.chatgpt.site/) und wähle **In den Wald**. Auf dem Handy kannst du die Seite über das Teilen- oder das Browsermenü zum Home-Bildschirm hinzufügen. Das neue Symbol zeigt Sammy und die rote Aufschrift **V11**. Ein bereits gespeichertes Symbol für das frühere Gesamtspiel behält seine eigene Adresse.
+Öffne [Sammy Waldlauf](https://sammy-waldlauf.enthusiastichelix.chatgpt.site/) und wähle **In den Wald**. Auf dem Handy kannst du die Seite über das Teilen- oder das Browsermenü zum Home-Bildschirm hinzufügen. Das neue Symbol zeigt Sammy und die rote Aufschrift **V12**. Ein bereits gespeichertes Symbol für das frühere Gesamtspiel behält seine eigene Adresse.
 
 Finde die zehn verschiedenen Waldschätze und kehre zur alten Eiche zurück. Das geht über mehrere Runden. Eicheln füllen Sammys Wintervorrat. Der kleine Hammer bleibt ein besonderer Fund im Rucksack.
 
@@ -44,7 +44,16 @@ Der Browser speichert den Weg, die Sammlung und den Abschluss auf diesem Gerät.
 - Öffne auf dem Zielgerät **Pause → Spielstand → Datei auswählen**. Vergleiche Tag und Anzahl der Schätze. Erst **Spielstand ersetzen** übernimmt die Daten. Eine laufende Sprung- oder Grabbewegung startet beim letzten sicheren Stand.
 - Sichere bei Bedarf zuerst den Stand des Zielgeräts. Die Daten bleiben lokal. Ton- und Anzeigeeinstellungen gehören zum jeweiligen Gerät.
 
-## Neu in V11
+## Neu in V12
+
+- **Schlafen im Kobel** bringt Sammy vom Teppich in seinen Weidenkorb. Er dreht sich zum Bett, springt auf das Polster, legt den Schwanz um sich und schläft hinter der Strickdecke. Die Kamera folgt ihm und kehrt am Morgen in die Zimmeransicht zurück.
+- Beim Laufen federn Rücken und Hinterbeine. Die Vorderpfoten fangen Landungen zuerst ab. Beim Abstieg von der Aussicht dreht sich Sammy mit dem Kopf nach unten.
+- Auf dem Bachstamm hält Sammy mit dem Schwanz das Gleichgewicht. Seine fünf Sprünge passen sich in beiden Richtungen an Abstand und Höhe der Steine an. Im Bach schwimmen Fische und um die Steine laufen kleine Wellen.
+- Die Holzbrücke hat 40 einzelne Bohlen. Zwei Kletterbäume am unteren Weg stehen jetzt außerhalb der Brücke. Ältere Spielstände an den beiden Bäumen behalten Asthöhe und Funde.
+- In der Hohlen Eiche fällt Licht durch Risse im Holz. In der Moosgrotte ziehen Tropfen kleine Kreise. Am Weg wirbelt Sammy Laub auf, Vögel fliegen auf und Schmetterlinge landen auf Blüten.
+- Der Waldlauf bleibt auf der ursprünglichen Karte. Die vier Wege hinter den Zäunen bleiben gesperrt.
+
+## Änderungen in V11
 
 [Zum Wegweiser](https://sammy-waldlauf.enthusiastichelix.chatgpt.site/#wegweiser) oder im Spiel **Zuhause → Vor die Tür → Wegweiser** wählen.
 
@@ -160,7 +169,7 @@ npm test
 | Darstellung ohne WebGL 2 | `dist/scene.js` und die gemeinsam genutzten Animationsseiten |
 | Auslieferungsprüfung und Spieltests | `tests/` |
 
-Für eine neue Kachelnummer gibt es das Originalmotiv in `design/sammy.webp` und den Generator `design/kachel.cjs`. Der Generator benutzt `@napi-rs/canvas` 0.1.100 nur für die Erstellung der Symbole. Mit `node design/kachel.cjs 11` entstehen die V11-Dateien. Bei einer neuen Version Dateinamen, Anzeigen, Manifest, Sicherungsnamen und Prüfungen gemeinsam anpassen. Die Kennung der installierten App sowie die Spielstandschlüssel bleiben versionsübergreifend gleich.
+Für eine neue Kachelnummer gibt es das Originalmotiv in `design/sammy.webp` und den Generator `design/kachel.cjs`. Der Generator benutzt `@napi-rs/canvas` 0.1.100 nur für die Erstellung der Symbole. Mit `node design/kachel.cjs 12` entstehen die V12-Dateien. Bei einer neuen Version Dateinamen, Anzeigen, Manifest, Sicherungsnamen und Prüfungen gemeinsam anpassen. Die Kennung der installierten App sowie die Spielstandschlüssel bleiben versionsübergreifend gleich.
 
 Mit `node design/lauf.mjs` werden die Ansichten für Bewegung, Ruhe und Drehung erzeugt. Für eine einzelne Serie lässt sich `motion`, `fast`, `leap` oder `portrait` als Argument angeben. Mit `node design/reaktionen.mjs` entstehen die Gesten in `dist/wild-4.webp` bis `dist/wild-11.webp`. Die Reihenfolge folgt `reactions` in `dist/reactions.js`. Beide Generatoren verwenden `design/raster.mjs` und dasselbe Zeichenpaket wie die Kachel.
 

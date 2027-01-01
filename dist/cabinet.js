@@ -16,7 +16,11 @@ export function seatOf(o,aspect){
 }
 export function hearth(m,s,aspect){
  const {left,top,width,height,span,eye}=hearthView(aspect);
- m.grid(1,1,(u,v)=>m.vertex([u*2-1,1-v*2,0],Z,0xffffff,(u-left)/width,(v-top)/height,M.room));
+ // Include the cropped margin behind the window for the dolly to the bed.
+ m.grid(1,1,(u,v)=>{
+   const x=left+u*width,y=top+v*height;
+   m.vertex([x*2-1,1-y*2,0],Z,0xffffff,u,v,M.room)
+ });
  for(const o of curios)if(owns(s,o)){
    const seat=seatOf(o,aspect);
    const k=shelf(o,aspect).size*aspect*span*(eye[2]+.6)/eye[2];

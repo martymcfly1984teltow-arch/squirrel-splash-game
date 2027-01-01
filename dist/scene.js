@@ -8,7 +8,7 @@ import {lens,SPAN,followDrop,chaseLens} from './bough.js';
 import {sheets as closeSheets,frames as closeFrames} from './jump-poses.js';
 import {sheets as turnSheets,frames as turnFrames,near as nearFrames,hearth as hearthFrames} from './turn.js';
 import {UNDER,OVER,HALF_DECK,STEPS,LINKS,routePoint,elevation,passageAt} from './trail.js';
-import {curios,owns,hearthView,shelf,HOME_RADIUS,HOME_LENGTH,HOME_GATE,homeGap,exits,LOAD,SETTLE,crownPosition,treasure,digging,hammerReach} from './trail.js';
+import {curios,owns,bedside,shelf,HOME_RADIUS,HOME_LENGTH,HOME_GATE,homeGap,exits,LOAD,SETTLE,crownPosition,treasure,digging,hammerReach} from './trail.js';
 import {sheets as base,frames as ordinary} from './sammy.js';
 import {sheets as extra,frames as more,clip} from './atlas.js';
 import {GROOM,reactions,attention,plan,dens,hurdles,inDen,branchHeight,reachFor,rung} from './trail.js';
@@ -2033,7 +2033,7 @@ export const Scene=(()=>{
      }
      pollen(s.time);ctx.fillStyle=shade;ctx.fillRect(0,0,W,H);return
    }
-   const aspect=W/H,v=hearthView(aspect);
+   const aspect=W/H,mark=roomMark(s),v=bedside(aspect,mark,s.gentle);
    ctx.drawImage(img.kobel,v.left*W,v.top*H,v.width*W,v.height*H);
    if(s.exhibit){
      const u=W*.5,h=H*.578;
@@ -2043,13 +2043,13 @@ export const Scene=(()=>{
      shelfPiece(s.exhibit,u,h,W*.61);return
    }
    for(const item of curios)if(owns(s,item)){
-     const {x,y,size}=shelf(item,aspect),side=size*W*256/590;
+     const slot=shelf(item,aspect),[sx,sy,tx,ty]=v.crop;
+     const x=.5+(slot.x-.5)*sx+.5*tx,y=.5+(slot.y-.5)*sy-.5*ty,side=slot.size*sx*W*256/590;
      shadow(W*x,y*H,.79*side,.135*side,.88);
      shelfPiece(item,W*x,H*y,side);
      if(!s.nap)offer(item,W*x,H*y-side*.29,side*.4,side*.4,1.4)
    }
-   const mark=roomMark(s);
-   const cx=(v.px+mark.x)*W,y=(v.rug-mark.z-mark.nap*.037)*H,u=H/v.span*(1-mark.z*.87);
+   const cx=v.x*W,y=v.y*H,u=H/v.span*v.scale;
    if(!s.nap)offer({kind:'sammy'},cx,y-u*.543,.44*u,.57*u,.67);
    shadow(cx-.051*u,y,1.1*u,.186*u,.93);
    if(s.drive>.058&&!s.nap){
@@ -2060,13 +2060,17 @@ export const Scene=(()=>{
      const phase=s.time%6.21;
      const id=s.sleep>.006?6+Math.ceil(s.sleep*5):reduce?0:phase>4.22&&phase<4.337?6:Math.round(2.5+2.5*sin(s.time*1.22));
      const [page,x,sy,w,h,dx,dy]=hearthFrames[id],image=turnPage(page),k=u/400;
-     if(image.complete&&image.naturalWidth)ctx.drawImage(image,x,sy,w,h,cx+dx*k,y+dy*k,w*k,h*k);
+     if(image.complete&&image.naturalWidth){
+       ctx.save();ctx.translate(cx,y);
+       if(mark.turn>.5)ctx.scale(-1,1);
+       ctx.drawImage(image,x,sy,w,h,dx*k,dy*k,w*k,h*k);ctx.restore()
+     }
      else listen(s,cx,y,u/96,2.58,1)
    }
-   ctx.fillStyle='rgba(16,14,32,'+s.veil*.81+')';ctx.fillRect(0,0,W,H);
+   ctx.fillStyle='rgba(16,14,32,'+s.veil*.47+')';ctx.fillRect(0,0,W,H);
    const ax=W*(v.left+.676*v.width),ay=H*(v.top+.213*v.height);
    stamp(flare,ax,ay+.18*W,.36*W,.36*W,.15+.04*sin(s.time*1.74)+s.veil*.51);
-   pollen(s.time);roomLife(ctx,s,W,H)
+   pollen(s.time);roomLife(ctx,s,W,H,img.kobel)
  }
  function draw(s,time){
    if(!s){ctx.clearRect(0,0,W,H);if(glow)pollen(time);return}

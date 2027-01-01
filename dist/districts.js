@@ -1,3 +1,4 @@
+import {NAP} from './seasons.js';
 // Distances on the four out-and-back paths are local to each branch. The
 // underlying forest session is kept separately, even at a fork or in midair.
 const {min,max,sin,cos,abs,PI}=Math;
@@ -130,6 +131,10 @@ export function roomStep(p,dt,i){
  if(p.still>.6)p.roomYaw+=(.53-p.roomYaw)*(1-Math.exp(-dt*6))
 }
 export function roomMark(s){
- const nap=ease((s.nap-.03)/1.07)*ease((5.6-s.nap)/1.27);
- return {x:(s.roomX||0)*(1-nap)-.247*nap,z:(s.roomZ||0)*(1-nap)+.103*nap,nap}
+ // Look at the basket, gather the hind legs, then turn on the cushion.
+ const t=s.nap||0,nap=ease((t-.155)/.83)*ease((NAP-t)/1.14);
+ const turn=s.gentle?0:ease(t/.34)*(1-ease((t-.567)/.51));
+ const jump=ease((nap-.117)/.824),hop=s.gentle?0:sin(PI*jump);
+ const gather=s.gentle?0:ease((t-.12)/.211)*(1-ease((t-.34)/.16));
+ return {x:(s.roomX||0)*(1-nap)-.247*nap,z:(s.roomZ||0)*(1-nap)+.103*nap,nap,hop,turn,gather,jump}
 }
