@@ -3,7 +3,7 @@ import {jumpGuide} from './jump-guide.js';
 import {digIcon} from './badges.js';
 import {carePose} from './reactions.js';
 import {roomMark} from './districts.js';
-import {hike,landscape,orbitGrove,woodBundle,workDrawing,swingHammer,valley} from './paths-canvas.js';
+import {hike,landscape,orbitGrove,woodBundle,workDrawing,buildCloseup,valley} from './paths-canvas.js';
 import {bench,parts,inForest,cargo} from './trail.js';
 import {roomLife,atmosphere,thresholdLife} from './habitat.js';
 import {mapView} from './map.js';
@@ -1950,6 +1950,18 @@ export const Scene=(()=>{
  // A tilted ground plane follows the same angular coordinate as the
  // forest camera. Roots, lamps, gates and the player share this projection.
  function courtyard(s,walk=null){
+   if(!walk&&s.assembly?.time>.12&&!s.photo){
+     cover(img.forest,.47,.42,1.3);
+     ctx.fillStyle='#061d15a3';ctx.fillRect(0,0,W,H);
+     skylight(s);pollen(s.time);
+     const u=min(W*.488,H*.349),x=W*.47,y=.51*H+.41*u;
+     stamp(spr.moss,W*.53,y+.59*W,1.73*W,.93*W);
+     stamp(spr.fern,.012*W,y+.2*W,.65*W,.42*W);
+     stamp(spr.fern,.97*W,y+.25*W,.52*W,.31*W);
+     shadow(x,y,1.87*u,.39*u,.91);
+     buildCloseup(ctx,s,x,y,u,(x,y,scale,angle)=>turntable(s,x,y,scale,angle));
+     return
+   }
    const spread=walk?smooth((walk.doorRoute.t-PORCH)/(DOOR_PATH-PORCH)):1;
    const porch=min(H*.63,W*1.47);
    if(walk&&!walk.doorRoute.fromRing)s={...s,drive:walk.drive,reverse:walk.doorRoute.back,yaw:walk.doorRoute.back*PI};
@@ -2046,11 +2058,9 @@ export const Scene=(()=>{
      shadow(x,y,w,.29*w,.72);
      stamp(o.pic,x,y+.09*w,w,w*(o.tree?2.83:.79),o.tree?.89:1)
    }
-   if(!walk&&Math.abs(homeGap(s.z,bench.z))<5){
-     const q=point(bench.z,bench.x);
-     workDrawing(ctx,s,q.x,q.y,u);
-     offer(bench,q.x,q.y-.44*u,.84*u,.6*u,.65)
-   }
+   const plot=!walk&&Math.abs(homeGap(s.z,bench.z))<5?point(bench.z,bench.x):null;
+   const inFront=plot&&plot.y>hero.y+.1*u;
+   if(plot&&!inFront)workDrawing(ctx,s,plot.x,plot.y,u);
    if(s.charging||s.bound?.aimed){
      jumpGuide(ctx,s,W,H,(x,z,height)=>{
        const p=point(z,x);p.y-=u*height;return p
@@ -2072,7 +2082,10 @@ export const Scene=(()=>{
    if(!s.groom&&!s.bound&&s.poise>.84&&!s.duck&&!s.charging){
      turntable(s,x,y,u,PI-yaw);pack(s,x,y,u,yaw)
    }else animal(x,y,u,s.dx,s.dz,s.speed>.02,!!s.bound,'walk',s.gait,1,yaw);
-   swingHammer(ctx,s,x+.29*u,y-.46*u,u)
+   if(plot){
+     if(inFront)workDrawing(ctx,s,plot.x,plot.y,u);
+     offer(bench,plot.x,plot.y-.32*u,.84*u,.48*u,.65)
+   }
  }
  function climbOak(s){
    const h=s.alt,top=smooth((h-11.2)/.8),spin=s.photo?.yaw??s.orbit.pan;

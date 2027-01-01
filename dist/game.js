@@ -213,7 +213,7 @@ import {createForestProgress,forestStorage} from './progress.js';
    <p><strong>Umschauen</strong> · Wische im 3D-Wald auf der rechten Bildhälfte, auch während du links läufst. Beim Loslassen kehrt die Kamera von selbst zurück. Auf der obersten Plattform der alten Eiche bleibt dein Blick bis zum Abstieg in der gewählten Richtung.</p>
    <p><strong>Am Teich</strong> · Im 3D-Wald sitzt ein blau-oranger Eisvogel auf einem Zweig über dem Wasser. Tippe ihn an und beobachte seinen Sturzflug.</p>
    <p><strong>Zu Hause</strong> · Öffne „Zuhause“ oben links. Im Kobel kannst du schlafen und deine Funde im Regal antippen. Wähle „Vor die Tür“ und dann „Rundweg“, um die alte Eiche zu umrunden.</p>
-   <p><strong>Werkbank</strong> · Fünf nummerierte Teile liegen auf den Wilden Pfaden. Tippe ein Teil an oder wähle in der Nähe „Mitnehmen“. Sammy trägt immer nur eines auf dem Rücken. Gehe damit zur alten Eiche oder tippe links auf „Bauplatz“. Wähle dort „Ablegen“ und dann „Zum Wald“. Hast du alle fünf Teile abgelegt, brauchst du den Hammer aus der Moosgrotte zum Bauen. Die Karte zeigt die Fundorte und den Baufortschritt.</p>
+   <p><strong>Werkbank</strong> · Fünf nummerierte Teile liegen auf den Wilden Pfaden. Tippe ein Teil an oder wähle in der Nähe „Mitnehmen“. Sammy trägt immer nur eines auf dem Rücken. Gehe damit zur alten Eiche oder tippe links auf „Bauplatz“. Wähle dort „Ablegen“ und dann „Zum Wald“. Hast du alle fünf Teile abgelegt, brauchst du den Hammer aus der Moosgrotte zum Bauen. Die Karte zeigt die Fundorte und den Baufortschritt. Ist die Werkbank fertig, kannst du dort „Bau noch mal ansehen“ wählen.</p>
    <p><strong>Eichenrunde</strong> · Du erreichst den breiten Rundweg auch am Start über „Rundweg“ (F) oder auf der Karte. Laufe an der Lichtung seitlich auf den Rundweg oder zurück in den Wald. Geradeaus bleibst du auf deinem Weg. Das klappt in beiden Richtungen. Die vier Seitenwege sind mit Holzzäunen gesperrt. Am Kobel führt „Klettern“ zum Aussichtspunkt. Über „Zum Wald“ kehrst du an deine letzte Stelle im Wald zurück.</p>
    <p><strong>Wegweiser</strong> · Wähle „Zum Wald“, um den Waldlauf fortzusetzen. Auf dem Rundweg kannst du die alte Eiche umrunden oder zur Aussicht hinaufklettern.</p>
    <p><strong>Im Kobel</strong> · Tippe auf den Boden oder lenke mit den Pfeiltasten. Am Fenster siehst du die Tageszeit und den Regen. Schlafen beginnt einen neuen Spieltag mit einem neuen Auftrag.</p>
@@ -343,7 +343,7 @@ import {createForestProgress,forestStorage} from './progress.js';
    if(pet.portrait){
      $('nestTitle').hidden=true;$('exhibitName').hidden=false;
      $('nest').dataset.inspect='false';$('sleep').hidden=$('sleep').disabled=false;
-     setText('daylight','Waldlauf · V17');setText('exhibitName','Sammy');
+     setText('daylight','Waldlauf · V18');setText('exhibitName','Sammy');
      setText('harvest','Zum Drehen wischen · Sammy antippen');
      setText('night','Überraschung');setText('leaveNest','Zurück');
      setText('nestStatus','');
@@ -549,7 +549,8 @@ import {createForestProgress,forestStorage} from './progress.js';
    const rows=Trail.parts.map(o=>'<li class="'+(Trail.delivered(state,o)?'done':load===o?'loaded':'')+'"><b>'+(o.id+1)+'</b>'+o.name+'<span>'+
      (Trail.delivered(state,o)?'✓ Am Stamm':load===o?'Auf dem Rücken':o.place)+'</span></li>').join('');
    return '<div class="buildList"><strong>Werkbank · '+n+'/5</strong><p>'+note+'</p>'+
-     (book.built?'':'<ol>'+rows+'</ol>')+'<button class="viewChoice" data-trip="bench">'+(book.built?'Zur Werkbank':'Zum Bauplatz')+'</button></div>'
+     (book.built?'':'<ol>'+rows+'</ol>')+'<button class="viewChoice" data-trip="bench">'+(book.built?'Zur Werkbank':'Zum Bauplatz')+'</button>'+
+     (book.built&&state.hammer?'<button class="viewChoice" data-trip="replay">Bau noch mal ansehen</button>':'')+'</div>'
  }
  function destinations(){
    return '<div class="wayGrid">'+
@@ -578,7 +579,9 @@ import {createForestProgress,forestStorage} from './progress.js';
      }
    }
    if(id==='forest'){returnToForest();return}
-   const next=id==='tree'?Trail.oakClimb(state):id==='ring'?Trail.courtyard(state):id==='bench'?Trail.workshop(state):Trail.journey(state,Number(id));
+   const next=id==='tree'?Trail.oakClimb(state):id==='ring'?Trail.courtyard(state):
+     id==='bench'||id==='replay'?Trail.workshop(state):Trail.journey(state,Number(id));
+   if(id==='replay'&&!Trail.replayBuild(next))return;
    if(next===state)return;
    blendView();pet=null;state=next;progress=-1;expiry=0;stepClock=nextWater=0;nextSave=1;
    Scene.reset();set('play');unlock();
@@ -640,7 +643,7 @@ import {createForestProgress,forestStorage} from './progress.js';
  function backupInfo(message=''){
    candidate=null;
    const note=message?'<p role="alert">'+message+'</p>':'';
-   dialog('backup','Sammy Waldlauf · V17','Spielstand',
+   dialog('backup','Sammy Waldlauf · V18','Spielstand',
      note+'<p>Tag '+book.day+' · '+Trail.collection(state).length+' von '+total+' Waldschätzen</p>'+
      '<p>Eine Sicherung enthält deinen Weg, den Kobel, den Wintervorrat und deine Funde. Sie bleibt auf deinem Gerät.</p>','Zur Pause')
  }
@@ -763,8 +766,16 @@ import {createForestProgress,forestStorage} from './progress.js';
     case 'deposit':
      tone(156,73,.16,.062);rustle(.044);
      say(target.name+' abgelegt · '+Trail.partCount(state)+' von 5 am Stamm',2.4);write();break;
+    case 'liftWood':
+     rustle(.042,0,.24,905,.31);rustle(.024,.105,.15,1610,.28);break;
+    case 'fitWood':
+     tone(199,99,.133,.06);rustle(.048,0,.086,743);tone(302,196,.076,.026,.037);break;
     case 'knock':
-     tone(174,81,.104,.079);tone(1040,712,.09,.019);rustle(.04,0,.052,834);break;
+     tone(192,97,.112,.088,0,'triangle',-.26);tone(960,614,.071,.023);
+     rustle(.051,0,.045,1160,-.27);break;
+    case 'putDown':
+     tone(238,139,.108,.056);tone(890,822,.114,.012);rustle(.022,0,.065,729);break;
+    case 'replayed':expiry=0;break;
     case 'built':
      [523,659,784,1046].forEach((n,i)=>tone(n,n,.45,.05,i*.107));
      Scene.emit('gold');say('Geschafft! Die Werkbank steht.',3.1);write();break;
@@ -818,6 +829,8 @@ import {createForestProgress,forestStorage} from './progress.js';
  function hud(){
    const s=state,o=Trail.near(s),tap=coarse(),count=Trail.collection(s).length;
    const work=Trail.workAction(s),partNear=Trail.nearbyPart(s),load=Trail.cargo(s);
+   const building=String(!!s.assembly);
+   if(stage.dataset.building!==building)stage.dataset.building=building;
    $('waypost').hidden=(!s.homeRun&&!Trail.homeJunction(s)&&!quickTrip(s))||!!s.ascent||!!s.assembly;
    setText('waypost',quickTrip(s)?'Bauplatz':'Wegweiser');
    const found=s.region?Trail.tally(s):count,goal=s.region?5:total;
@@ -958,10 +971,10 @@ import {createForestProgress,forestStorage} from './progress.js';
        }
        if(s.homeRun){
          left='Zum Wald';arrow='back';
-         if(s.assembly){left='Bauen';arrow='';txt='Sammy baut die Werkbank';break}
+         if(s.assembly){left='Bauen';arrow='';txt=Trail.buildLabel(s.assembly.time);break}
          if(Trail.byBench(s)&&!s.seekDoor&&!s.headToTrail){
            if(work){left=work==='deposit'?'Ablegen':'Bauen';arrow=''}
-           if(!txt)txt=load?load.name+' · Am Stamm ablegen':s.album.built?'Deine Werkbank ist fertig.':
+           if(!txt)txt=load?load.name+' · Am Stamm ablegen':s.album.built?'Tippe auf die Werkbank, um den Bau noch mal zu sehen.':
              work==='build'?'Alle fünf Teile da · Mit dem Hammer bauen':
              Trail.partCount(s)===5?'Der Hammer liegt in der Moosgrotte.':'Werkbank · '+Trail.partCount(s)+'/5 am Stamm · Karte für Fundorte';
            break
@@ -1313,6 +1326,7 @@ import {createForestProgress,forestStorage} from './progress.js';
    if(o.kind==='bench'){
      if(!Trail.byBench(state))go('bench');
      else if(Trail.workAction(state))trigger('act');
+     else if(Trail.replayBuild(state)){expiry=0;clear();hud()}
      else overview();
      return
    }
@@ -1671,7 +1685,7 @@ import {createForestProgress,forestStorage} from './progress.js';
    if(requested==='nest')visit(true);else if(requested==='way'){start();wayfinder()}else start()
  }
  Scene.ready.then(()=>{loaded=true;$('model').hidden=false;if(requested&&!blocked())openRequest()}).catch(()=>{
-   requested=false;error=true;dialog('error','Sammy Waldlauf · V17','Wald nicht geladen','<p>Ein Bild fehlt. Prüfe deine Verbindung und lade das Spiel erneut.</p>','Neu laden')
+   requested=false;error=true;dialog('error','Sammy Waldlauf · V18','Wald nicht geladen','<p>Ein Bild fehlt. Prüfe deine Verbindung und lade das Spiel erneut.</p>','Neu laden')
  });
  home();
  if(['#spielen','#zuhause','#wegweiser'].includes(location.hash)){

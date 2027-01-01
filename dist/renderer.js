@@ -2,7 +2,7 @@ import {growRegion,skyDome} from './groves.js';
 import {vertex,fragment,samplers} from './light.js';
 import {STRIDE,packStatic} from './static-mesh.js';
 import {forest,track,arch} from './forest.js';
-import {WATER,stops,spanX,OVER,dens} from './trail.js';
+import {WATER,stops,spanX,OVER,dens,bench,homePoint,partCount,smooth} from './trail.js';
 import {Mesh} from './mesh.js';
 import {cupboard,hearth} from './cabinet.js';
 import {visible} from './follow.js';
@@ -21,7 +21,7 @@ export function renderer(gl,images){
  gl.useProgram(program);
  const loc=name=>gl.getUniformLocation(program,name);
  const uniforms=Object.fromEntries(['vp','eye','hero','shadow','gate','grotto','time','twig','skyState','damp','bodyScale','portrait','landscape','pressureBoard','opening'].map(name=>[name,loc(name)]));
- const joints=loc('joints[0]');
+ const joints=loc('joints[0]'),workLight=loc('workLight'),shop=homePoint(bench.z,bench.x);
  const roomCrop=loc('roomCrop'),identity=[1,1,0,0];
  images.forEach((image,i)=>{
    const target=gl.TEXTURE_2D;
@@ -92,6 +92,9 @@ export function renderer(gl,images){
    gl.uniform3fv(uniforms.eye,frame.eye);gl.uniform3fv(uniforms.hero,frame.hero);
    gl.uniform4fv(uniforms.shadow,frame.shadow);gl.uniform4fv(uniforms.gate,frame.gate);
    gl.uniform1f(uniforms.grotto,frame.grotto?1:0);
+   const workshop=frame.circuit?partCount(pet)/5:0;
+   const floor=pet?.assembly?.time;
+   gl.uniform4fv(workLight,[shop.x,shop.y,workshop*(floor!=null?.61+.39*smooth((floor-1.6)/.87):pet?.album?.built?1:.61),frame.craft||0]);
    gl.uniform1f(uniforms.time,frame.time);gl.uniform4fv(uniforms.twig,frame.twig);
    gl.uniform4fv(uniforms.skyState,frame.sky);
    const age=pet?.time-(pet?.plankAt??-10);

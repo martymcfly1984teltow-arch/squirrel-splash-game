@@ -1,10 +1,10 @@
-# Sammy Waldlauf V17
+# Sammy Waldlauf V18
 
 Eigenständiges Waldabenteuer im Hochformat, Stand 1. Januar 2027. Spielbar sind **Level 0 · Wilde Pfade**, der Kobel, die Eichenrunde und der Aufstieg zur Aussicht. Alle künftigen Waldlauf-Fassungen gehören in den Zweig `sammy-waldlauf`.
 
 ## Spielen
 
-Öffne [Sammy Waldlauf](https://sammy-waldlauf.enthusiastichelix.chatgpt.site/) und wähle **In den Wald**. Auf dem Handy kannst du die Seite über das Teilen- oder das Browsermenü zum Home-Bildschirm hinzufügen. Das neue Symbol zeigt Sammy und die rote Aufschrift **V17**. Ein bereits gespeichertes Symbol für das frühere Gesamtspiel behält seine eigene Adresse.
+Öffne [Sammy Waldlauf](https://sammy-waldlauf.enthusiastichelix.chatgpt.site/) und wähle **In den Wald**. Auf dem Handy kannst du die Seite über das Teilen- oder das Browsermenü zum Home-Bildschirm hinzufügen. Das neue Symbol zeigt Sammy und die rote Aufschrift **V18**. Ein bereits gespeichertes Symbol für das frühere Gesamtspiel behält seine eigene Adresse.
 
 Finde die zehn verschiedenen Waldschätze und kehre zur alten Eiche zurück. Unterwegs kannst du auch die fünf Teile für Sammys Werkbank suchen. Mit **Weitergehen** bleiben alle Funde und der Baufortschritt erhalten. Bei einem bestätigten Neustart liegen Schätze, Werkzeuge, Werkbankteile und Eicheln wieder im Wald.
 
@@ -46,6 +46,12 @@ Der Browser speichert den Weg, die Sammlung und den Abschluss auf diesem Gerät.
 - Öffne auf dem Zielgerät **Pause → Spielstand → Datei auswählen**. Vergleiche Tag und Anzahl der Schätze. Erst **Spielstand ersetzen** übernimmt die Daten. Eine laufende Sprung- oder Grabbewegung startet beim letzten sicheren Stand.
 - Sichere bei Bedarf zuerst den Stand des Zielgeräts. Die Daten bleiben lokal. Ton- und Anzeigeeinstellungen gehören zum jeweiligen Gerät.
 
+## Neu in V18
+
+Wähle am Bauplatz **Bauen**, wenn alle fünf Teile abgelegt sind und Sammy den Hammer dabei hat. Die Kamera zeigt den Bau acht Sekunden lang aus der Nähe. Sammy richtet das Gestell auf, befestigt es mit drei Schlägen und hebt die Werkplatte auf die Böcke. Nach dem letzten Schlag legt er den Hammer ab und betrachtet sein Werk.
+
+Du kannst die Szene auch mit einer fertigen Werkbank aus V17 ansehen. Tippe am Stamm auf die Werkbank oder wähle auf der Karte oder im Wegweiser **Bau noch mal ansehen**. Die Bank bleibt gespeichert. Mit **Zum Wald** geht es an derselben Stelle auf dem Waldweg weiter. Die Axt bleibt als Fundstück im Rucksack.
+
 ## Neu in V17
 
 ### Eine Werkbank an der alten Eiche
@@ -63,7 +69,7 @@ Die Karte zeigt fünf goldene Nummern und den Fortschritt am Bauplatz. Du kannst
 1. Tippe auf ein Teil oder wähle in der Nähe **Mitnehmen**. Auf Sammys Rücken ist Platz für ein Werkteil.
 2. Lauf zum verbreiterten Platz am Stamm oder wähle **Bauplatz**. Drücke dort **Ablegen**. Mit **Zum Wald** geht es an der Stelle weiter, an der du den Waldlauf verlassen hast.
 3. Grabe in der Moosgrotte den Hammer aus. Du kannst ihn auch schon vor der letzten Lieferung mitnehmen. Die Axt steckt weiterhin als Fundstück im Rucksack, sobald du sie in der Hohlen Eiche ausgegraben hast. Holz hacken kommt später.
-4. Wenn alle fünf Teile am Stamm liegen und Sammy den Hammer hat, wähle **Bauen**. Nach drei Hammerschlägen steht die Werkbank. Unterbrichst du den Bau, bleiben die Teile für den nächsten Versuch am Stamm.
+4. Wenn alle fünf Teile am Stamm liegen und Sammy den Hammer hat, wähle **Bauen**. Unterbrichst du den Bau, bleiben die Teile für den nächsten Versuch am Stamm.
 
 Ein Spielstand aus V16 behält seine Funde. Ab V17 werden auch das Teil auf dem Rücken, die Lieferungen und die fertige Werkbank gespeichert.
 
@@ -243,7 +249,7 @@ npm test
 | Darstellung ohne WebGL 2 | `dist/scene.js` und die gemeinsam genutzten Animationsseiten |
 | Auslieferungsprüfung und Spieltests | `tests/` |
 
-Für eine neue Kachelnummer gibt es das Originalmotiv in `design/sammy.webp` und den Generator `design/kachel.cjs`. Der Generator benutzt `@napi-rs/canvas` 0.1.100 nur für die Erstellung der Symbole. Mit `node design/kachel.cjs 16` entstehen die V16-Dateien. Bei einer neuen Version Dateinamen, Anzeigen, Manifest, Sicherungsnamen und Prüfungen gemeinsam anpassen. Die Kennung der installierten App sowie die Spielstandschlüssel bleiben versionsübergreifend gleich.
+Für eine neue Kachelnummer gibt es das Originalmotiv in `design/sammy.webp` und den Generator `design/kachel.cjs`. Der Generator benutzt `@napi-rs/canvas` 0.1.100 nur für die Erstellung der Symbole. Mit `node design/kachel.cjs 18` entstehen die V18-Dateien. Bei einer neuen Version Dateinamen, Anzeigen, Manifest, Sicherungsnamen und Prüfungen gemeinsam anpassen. Die Kennung der installierten App sowie die Spielstandschlüssel bleiben versionsübergreifend gleich.
 
 Mit `node design/lauf.mjs` werden die Ansichten für Bewegung, Ruhe und Drehung erzeugt. Für eine einzelne Serie lässt sich `motion`, `fast`, `leap` oder `portrait` als Argument angeben. Mit `node design/reaktionen.mjs` entstehen die Gesten in `dist/wild-4.webp` bis `dist/wild-11.webp`. Die Reihenfolge folgt `reactions` in `dist/reactions.js`. Beide Generatoren verwenden `design/raster.mjs` und dasselbe Zeichenpaket wie die Kachel.
 

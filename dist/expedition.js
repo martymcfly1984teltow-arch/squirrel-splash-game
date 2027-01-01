@@ -61,7 +61,7 @@ export function oakCamera(s,aspect,tree){
  frame.ascent=true;frame.summit=summit;return frame
 }
 export function lensView(frame,s,aspect){
- const photo=s.photo,zoom=s.lensZoom||0;
+ const photo=s.photo,zoom=(s.lensZoom||0)*(photo?1:1-(frame.craft||0));
  if((!photo&&!zoom)||s.mode==='nest')return frame;
  let {eye,focus,fov,hero}=frame;
  if(photo){

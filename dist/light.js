@@ -93,7 +93,7 @@ in vec3 P,N,C;
 in vec2 uv;
 flat in int kind;
 uniform sampler2D dirt,bark,leaves,plants,litter,horizon,forest,brook,sammyMap,hearth,panorama,edges;
-uniform vec4 landscape;
+uniform vec4 landscape,workLight;
 uniform vec3 eye,hero;
 uniform vec4 shadow,gate,twig,skyState,roomCrop,opening;
 uniform vec4 stones[5],piers[6];
@@ -310,7 +310,9 @@ void main(){
    // Above the oak the valley panorama continues beyond the outer edge
    // of the flat woodland floor. Keep the floor for steep downward views.
    if(kind==3&&landscape.w>.95&&P.y< -3.95&&v.y<.71)discard;
-   if(gate.w<0.&&gate.w> -1.5&&dist<2.77&&kind!=1&&kind!=16)discard;
+   if(gate.w<0.&&gate.w> -1.5&&dist<2.77&&kind!=1&&kind!=16){
+     if(workLight.w<=.0||P.y>.48||length(P.xz-workLight.xy)>1.6)discard;
+   }
    vec3 line=hero-eye;
    float along=dot(P-hero,normalize(line));
    // A trailing camera can pass inside the right bank oak while joining
@@ -417,12 +419,20 @@ void main(){
      lambert=clamp(lambert+detail*(.12*lip-.15*crack),0.,1.);
      b=mix(b,vec3(.85,.96,.93)*dot(b,vec3(.34,.55,.11)),.214*nearWood);
    }
-   if(kind==10||kind==47){
+   if(kind==10){
      float grain=noise(uv*vec2(7.,4.));
      float rings=sin(uv.y*112.+grain*6.+1.8*noise(uv*vec2(16.,13.)));
      float fibre=sin(uv.y*251.+grain*15.+rings*1.24);
      b.g*=.83+.25*grain+.073*fibre*(1.-smoothstep(.002,.021,fwidth(uv.y)));
      b=vec3(.79,.57,.34)*(.69+b.g*.96+rings*.116)*(.84+.16*smoothstep(.02,.23,uv.y));
+   }
+   if(kind==47){
+     // Planed maple. A narrow bright lip separates the three planks.
+     float grain=noise(uv*vec2(4.,8.));
+     float lines=sin(uv.y*57.+grain*3.75);
+     float edge=min(min(uv.x,1.-uv.x),min(uv.y,1.-uv.y));
+     b=vec3(1.02,1.065,1.15)*(.86+.21*grain+lines*.044);
+     b+=.167*(1.-smoothstep(.0,.021,edge));
    }
    if(kind==33){
      // End grain. Growth bands meander round old scars, while the
@@ -460,7 +470,7 @@ void main(){
      float lichens=smoothstep(.57,.74,noise(P.xz*5.+P.y*.87)+.24*(noise(uv*39.)-.56));
      b=mix(b,b*vec3(.84,1.02,.58)+vec3(.07,.1,.036),lichens*.72);
    }
-   albedo*=b; rough=.22;
+   albedo*=b; rough=kind==47?.081:.22;
  }else if(kind==30){
    albedo*=(.36+.82*sqrt(max(.0,uv.y)))*(.86+.22*(1.-abs(uv.x*2.-1.)));
    lambert=.32+.5*abs(dot(n,sun));
@@ -900,6 +910,27 @@ void main(){
  result*=mix(vec3(1.),vec3(.74,.866,.91),rain*(1.-.82*inside));
  result=mix(result,result*vec3(.81,.573,.546)+vec3(.11,.076,.136)*(.46+haze)+
           vec3(.24,.135,.04)*shafts*through,dusk*(animal?.58:1.));
+ // Keep the feet and the shelf grounded in the oak clearing. Light
+ // falls off behind the two paws during the close-up.
+ if(kind==1&&workLight.z>0.){
+   vec2 v=abs(P.xz-workLight.xy);
+   float shade=1.-smoothstep(.02,.34,length(max(v-vec2(.21,.35),vec2(0.))));
+   result*=1.-.54*workLight.z*shade;
+ }
+ if(workLight.w>0.){
+   float fill=workLight.w;
+   if(animal){
+     result+=fill*(vec3(.028,.026,.017)+vec3(.13,.092,.03)*rim)*albedo;
+   }else if(kind==47){
+     result=mix(result,albedo*(.78+.22*n.y+.136*lambert)*vec3(1.,1.036,1.006),.58*fill);
+   }else{
+     float range=length(P.xz-workLight.xy);
+     float shade=smoothstep(.9,4.6,range);
+     float glade=smoothstep(.43,.88,noise(projected*vec2(.8,.21)+swaying));
+     result*=mix(vec3(1.),vec3(.54,.629,.476)+.182*glade,shade*fill);
+     result+=vec3(.21,.165,.084)*glade*shade*fill*(1.-rain);
+   }
+ }
  // A gentle toe in the shadows and a roll-off on hot highlights.
  result=1.054*result-.026;
  vec3 hot=max(vec3(0.),result-.79);

@@ -68,8 +68,8 @@ test('The fifth piece stays loose until the hammer is used. Interrupting assembl
  assert.ok(!again.assembly&&T.byBench(again));assert.equal(T.workAction(again),'build');
  const log=[],emit=k=>log.push(k);
  act(again,emit);wait(again,100,emit);act(again,emit);
- wait(again,228,emit,{x:1,z:0});
- assert.deepEqual(log.filter(x=>['knock','built'].includes(x)),['knock','knock','knock','built']);
+ wait(again,Math.ceil(T.BUILD_TIME*120)-84,emit,{x:1,z:0});
+ assert.deepEqual(log.filter(x=>['knock','built'].includes(x)),['knock','knock','knock','knock','built']);
  assert.ok(again.album.built&&again.hammer&&!again.axe);
  const done=restore(again);
  assert.ok(done.album.built);assert.equal(T.workAction(done),'');

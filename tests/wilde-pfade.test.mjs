@@ -41,7 +41,7 @@ test('All 384 locomotion poses and 22 sequences of 32 frames fit in their textur
 
 test('Only Level 0 remains. Existing saves are isolated',async()=>{
  const html=await file('index.html');
- assert.match(html,/<title>Sammy Waldlauf V17<\/title>/);
+ assert.match(html,/<title>Sammy Waldlauf V18<\/title>/);
  assert.doesNotMatch(html,/level[123]|id="(?:pace|duck|skills|groom|toMap)"|\.\.\//);
  for(const id of ['drop','leap','branch','power','model'])assert.match(html,new RegExp('id="'+id+'"'));
  for(const name of ['cover.webp','props.webp','woodland.webp','dens.webp','sammy.js','water.wav','canopy.webp','brook.webp','bark.webp','cascade.webp']){
@@ -643,12 +643,24 @@ test('Controller responds to the new gestures and keys, cancels held jumps and c
  assert.equal(build.el('what').textContent,'Ablegen');act();
  assert.equal(Trail.readNest(mem).delivered,31);
  assert.equal(build.el('what').textContent,'Bauen');act();
- assert.ok(build.s.assembly);build.frames(172);
+ assert.ok(build.s.assembly);build.frames(220);
+ assert.equal(build.el('stage').dataset.building,'true');
+ assert.ok(!Trail.readNest(mem).built);
+ build.frames(60*Trail.BUILD_TIME-170);
  assert.equal(Trail.readNest(mem).built,true);
+ assert.equal(build.el('stage').dataset.building,'false');
  assert.equal(build.el('what').textContent,'Zum Wald');act();
  assert.equal(build.s.z,firstPart.z);assert.equal(build.s.album.built,true);
  build.el('compass').onclick();build.frames(4);
  assert.match(build.el('copy').innerHTML,/Zur Werkbank/);
+ assert.match(build.el('copy').innerHTML,/Bau noch mal ansehen/);
+ build.el('copy').onclick({target:{closest:q=>q==='[data-trip]'?{dataset:{trip:'replay'}}:null}});
+ build.frames(230);
+ assert.ok(build.s.assembly?.replay&&Trail.readNest(mem).built);
+ build.frames(300);
+ assert.ok(!build.s.assembly&&build.s.album.built);
+ assert.equal(build.el('what').textContent,'Zum Wald');act();
+ assert.equal(build.s.z,firstPart.z);
  const again=await boot();
  assert.equal(again.s.album.built,true);assert.equal(Trail.cargo(again.s),null)
 });

@@ -1,4 +1,6 @@
 import {regions,stepRegion,tripPlan,slippery,spanAt,gaps} from './districts.js';
+import {BUILD_TIME,cues,mark} from './assembly.js';
+export {BUILD_TIME,buildLabel,buildView} from './assembly.js';
 export * from './districts.js';
 import {field,archive,sky,trailLife,owns,curios,splash,tracking,parts,cargo,inForest,ALL_PARTS} from './seasons.js';
 import {react,repertoire,lowerPaws,RELEASE} from './reactions.js';
@@ -103,7 +105,11 @@ export const wrapHome=z=>((z%HOME_LENGTH)+HOME_LENGTH)%HOME_LENGTH;
 export const homeGap=(z,target)=>wrapHome(z-target+HOME_LENGTH/2)-HOME_LENGTH/2;
 // A bay between the last gate and the front steps. Its extra walking
 // space, terrain edge, planting and jump limit all follow the same curve.
-export const bench={kind:'bench',z:HOME_GATE-3.08,x:2.55};
+export const bench={kind:'bench',z:HOME_GATE-3.08,x:1.72};
+// Convert the spot just behind the worktop to the curved home path.
+const radiusAtBench=HOME_RADIUS-bench.x-mark.x;
+const stanceAngle=Math.atan2(-mark.z,radiusAtBench);
+const stance={z:bench.z+HOME_RADIUS*stanceAngle,x:HOME_RADIUS-Math.hypot(radiusAtBench,mark.z)};
 export const apron=z=>1-smooth((Math.abs(homeGap(z,bench.z+.32))-1.04)/1.04);
 export const outerLimit=z=>HOME_LIMIT+1.57*apron(z);
 export const byBench=s=>!!s.homeRun&&!s.ascent&&!s.region&&s.mode==='walk'&&
@@ -331,7 +337,7 @@ export function courtyard(s){
 }
 export function workshop(run){
  const s=courtyard(run);
- return Object.assign(s,{z:bench.z+.42,x:1.55,yaw:1.8,dx:Math.sin(1.8),dz:Math.cos(1.8)})
+ return Object.assign(s,{z:bench.z+.64,x:.887,yaw:2.03,dx:Math.sin(2.03),dz:Math.cos(2.03)})
 }
 export function oakClimb(run){
  const s=courtyard(run);s.ascent=true;s.alt=.24;s.rise=0;
@@ -532,28 +538,37 @@ function work(s,emit){
    s.album.delivered=(s.album.delivered||0)|part.bit;
    delete s.album.cargo;s.unload={part,at:s.time};emit('deposit',part)
  }else{
-   // Walk to the front vice before lifting the hammer. The saved state
-   // stays at five loose pieces until the last pin has been driven in.
-   s.vx=s.vz=s.speed=s.buffer=0;s.assembly={time:0}
+   startBuild(s,false)
  }
  return true
 }
-export const BUILD_TIME=2.24;
-export const strike=s=>s.assembly?Math.sin(Math.PI*clamp((s.assembly.time-.21)/.57,0,3))**2:0;
+function startBuild(s,replay){
+ s.duck=false;s.groom=0;s.align=null;
+ s.vx=s.vz=s.speed=s.buffer=0;
+ s.assembly={time:0,replay}
+}
+const finished=s=>!!s.album.built&&!!s.hammer&&s.album.delivered===ALL_PARTS&&!cargo(s);
+export function replayBuild(s){
+ if(!byBench(s)||!free(s)||!finished(s))return false;
+ startBuild(s,true);
+ return true
+}
 function assemble(s,dt,emit){
  const build=s.assembly;
- if(!byBench(s)||!readyToBuild(s)){s.assembly=null;return}
- const gap=homeGap(bench.z+.42,s.z),dx=1.65-s.x,d=Math.hypot(gap,dx);
+ if(!byBench(s)||!(build.replay?finished(s):readyToBuild(s))){s.assembly=null;return}
+ const gap=homeGap(stance.z,s.z),dx=stance.x-s.x,d=Math.hypot(gap,dx);
  if(d>.001){
    const k=Math.min(1,dt*2.7/d);
    s.z+=gap*k;s.x+=dx*k;s.dx=dx/d;s.dz=gap/d;
    s.speed=(d*k)/dt;s.walk+=d*k;return
  }
- s.speed=0;s.dx=Math.sin(1.83);s.dz=Math.cos(1.83);
+ s.speed=0;s.dx=Math.sin(stanceAngle);s.dz=-Math.cos(stanceAngle);
  const before=build.time;build.time+=dt;
- for(const t of [.78,1.35,1.92])if(before<t&&build.time>=t)emit('knock');
+ for(const [t,event] of cues)if(before<t&&build.time>=t)emit(event);
  if(build.time>=BUILD_TIME){
-   s.album.built=true;s.assembly=null;emit('built')
+   s.assembly=null;
+   if(build.replay)emit('replayed');
+   else{s.album.built=true;emit('built')}
  }
 }
 // One pass per search. When Sammy turns around, look back down the trail

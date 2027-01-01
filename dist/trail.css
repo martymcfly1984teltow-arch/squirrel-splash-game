@@ -308,6 +308,12 @@ main:not([data-state="title"]) #menuNest{display:none}
 .buildList .done b{background:#b4edaf}
 .buildList .loaded span{color:#fff;font-weight:bold}
 #copy .buildList button{margin:5px 0 0;min-height:44px;background:#ffe1a0;color:#372307}
+#copy .buildList button[data-trip="replay"]{background:#215143;color:#fff4d9;border:1px solid #ffdc95}
+#stage[data-state="play"][data-building="true"] :is(#touch,#location,#trailProgress,#hud){display:none}
+#stage[data-state="play"][data-building="true"] #hint{
+ top:auto;bottom:calc(var(--bottom) + 6vh);right:auto;left:50%;transform:translateX(-50%);
+ width:max-content;max-width:90%;text-align:center;opacity:1;color:#ffe7b0;border-radius:22px;padding:10px 18px
+}
 #copy .pathButtons button{margin:0;flex:auto;padding:7px 10px;min-height:42px}
 #copy .task{color:#ffdc94;font-size:.95rem;margin:.75em 0;line-height:1.45}
 #copy .task small{display:block;color:#e3efdb;font-size:.9rem}

@@ -329,15 +329,27 @@ function courtyardCamera(s,aspect,previous,dt){
  const radius=(4.64+.36*s.lead+.55*show)*(1-(s.camera||0))*clamp(.467/aspect,.89,1.28);
  let focus=add(add(p,U,.55+.36*show-.36*s.h),direction,.86+.48*show);
  let eye=add(add(p,direction,-radius),U,2.42+.32*s.lead+.13*show-.42*s.h+1.91*s.orbit.tilt);
- // Look across both shoulders at the bench. A head-on view would hide
- // the handle behind the ears and the loose parts behind the brush.
- const nearShop=1-smooth((abs(T.homeGap(s.z,T.bench.z))-.61)/1.52);
- const view=nearShop*smooth((s.x+.16)/1.45)*(1-smooth(s.h/.64))*(1-.82*s.drive);
+ const nearShop=1-smooth((abs(T.homeGap(s.z,T.bench.z))-.93)/1.21);
+ const view=nearShop*smooth((s.x+.16)/1.04)*(1-smooth(s.h/.64))*(1-.82*s.drive*(s.assembly?0:1));
  if(view){
    const centre=mix(p,homeTrack(T.bench.z,T.bench.x),.49);
    const look=rotate(along,inward,.47+pan*.69);
    focus=mix(focus,add(centre,U,.58),view);
    eye=mix(eye,add(add(centre,look,-radius*.904),U,1.86+1.35*s.orbit.tilt),view)
+ }
+ // Frame both paws, the end of the handle and the loose top even on a
+ // narrow phone. Hold a steady shot during each swing and the final nod.
+ const craft=s.assembly?T.buildView(s.assembly.time):0;
+ if(craft){
+   const {tx,ty}=T.homePoint(T.bench.z),tangent=[tx,0,ty];
+   const board=homeTrack(T.bench.z,T.bench.x);
+   const wide=1-smooth((s.assembly.time-4.77)/.91);
+   const centre=add(add(add(board,tangent,.19),cross(tangent,U),.057+.067*wide),U,.562);
+   const range=max(2.64,(1.47+.314*wide)/aspect);
+   const dir=rotate(tangent,cross(tangent,U),-.19);
+   const shot=add(add(centre,dir,-range),U,.224*range);
+   focus=mix(focus,centre,craft);
+   eye=mix(eye,shot,craft)
  }
  // At the opening use the same tangent and shoulder as the forest lens.
  // The camera is still free to swing to the outside of the circular path.
@@ -354,7 +366,7 @@ function courtyardCamera(s,aspect,previous,dt){
    eye=mix(previous.eye,eye,min(k,dt*26/Math.max(.01,distance(eye,previous.eye))));focus=mix(previous.focus,focus,k)
  }
  const {rain,fog,dusk,wind}=s.sky,fov=previous&&s.handoff?lerp(57,previous.fov,Math.exp(-dt*8)):57;
- return {vp:matrix(eye,focus,fov,aspect),circuit:true,body,hero,eye,focus,fov,twig:body.twig,time:s.time,
+ return {vp:matrix(eye,focus,fov,aspect),circuit:true,craft,body,hero,eye,focus,fov,twig:body.twig,time:s.time,
    sky:[rain,fog,dusk,wind],gate:[...homeTree.door,-1],shadow:[p[0],.022,p[2],1/(1+1.95*s.h)]}
 }
 export function camera(s,aspect,previous=null,dt=0){

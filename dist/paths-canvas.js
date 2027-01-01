@@ -2,7 +2,8 @@
 // gaps and cameras come from the same world coordinates as the GPU version.
 import {ridgeCamera,lensView} from './expedition.js';
 import {groundAt,bend,spanAt,gaps,pathWidth,taken,lowLogs} from './districts.js';
-import {plan,parts,delivered,smooth,strike} from './trail.js';
+import {plan,parts,delivered,smooth} from './trail.js';
+import {builderPose,buildTime,timberPose,hammerPose,headLength,toolScale} from './assembly.js';
 import {camera as chase,project} from './follow.js';
 import {track,homeTree} from './forest.js';
 import {sub,cross,dot,unit,U} from './mesh.js';
@@ -49,38 +50,109 @@ export function woodBundle(c,o,x,y,u,tilt){
  }
  c.restore()
 }
-export function workDrawing(c,s,x,y,u){
- c.save();c.translate(x,y);c.scale(u,u);
- oval(c,0,0,.91,.23,'#24160977');
- board(c,-.8,-.028,1.6,.045);
- for(const j of [-1,1])board(c,j*.747-.035,-.08,.07,.155);
- board(c,.6,-.99,.062,.96);
- board(c,.44,-1,.4,.296);
- c.fillStyle='#205e51';c.fillRect(.458,-.98,.364,.239);
- line(c,{x:.54,y:-.788},{x:.702,y:-.919},.035,'#ffc460');
- line(c,{x:.66,y:-.96},{x:.746,y:-.857},.064,'#ffecb4');
- let stack=0;
- for(let i=parts.length-1;i>=0;i--){
+// Orthographic view of the same assembly. Draw the faces of the boards
+// in depth order, using the same rail rotations as the 3D workbench.
+const flat=([x,y,z])=>({x:x-.12*z,y:.264*z-y});
+function block(c,pose,x,y,z,w,h,d){
+ const {roll,yaw}=pose,a=cos(roll),b=sin(roll),u=cos(yaw),v=sin(yaw);
+ const points=[];
+ for(let i=0;i<8;i++){
+   const X=x+(i&1?w:-w)*.5,Y=y+(i&2?h:-h)*.5,Z=z+(i&4?d:-d)*.5;
+   points.push(flat([pose.x+u*(a*X+b*Y)+v*Z,pose.y+a*Y-b*X,pose.z-v*(a*X+b*Y)+u*Z]))
+ }
+ const faces=[[1,3,7,5],[0,2,6,4],[2,3,7,6],[0,1,5,4],[4,5,7,6],[0,1,3,2]];
+ const long=.12*u-v,depth=.12*v+u;
+ const visible=[a*long-.264*b,b*long+.264*a,depth];
+ for(const axis of [0,2,1]){
+   const indices=faces[axis*2+(visible[axis]<0?1:0)];
+   c.beginPath();
+   for(const i of indices)c.lineTo(points[i].x,points[i].y);
+   c.closePath();c.fillStyle=['#a96735','#f4c98b','#c98952'][axis];c.fill();
+   c.strokeStyle='#6b3f24';c.lineWidth=.006;c.stroke();
+   if(axis===1){
+     const [a,b,d,f]=indices.map(i=>points[i]);
+     const at=(p,q,t)=>({x:p.x+(q.x-p.x)*t,y:p.y+(q.y-p.y)*t});
+     line(c,at(a,f,.43),at(b,d,.49),.004,'#92572b66');
+     line(c,at(a,f,.13),at(b,d,.13),.005,'#fff0bd')
+   }
+ }
+}
+function boards(c,s,t){
+ for(const i of [0,1,2,3,4]){
    if(!delivered(s,parts[i]))continue;
-   const t=s.album.built?1:smooth(((s.assembly?.time||0)-[.08,.22,.71,.88,1.38][i])/.48);
-   const leg=i<2;
-   c.save();c.translate(leg?(i?1:-1)*(.33+.19*t):0,-(.082+stack)*(1-t)-[.33,.33,.365,.202,.694][i]*t-.22*sin(PI*t));
-   c.scale(1+(leg?-.53:i===4?.42:.2)*t,leg?.21+1.06*t:i===2?1:.34+.35*t);
-   timber(c,i);c.restore();
-   if(i!==1||!delivered(s,parts[0]))stack+=.126
+   const p=timberPose(i,t);
+   if(i<2){
+     for(const z of [-.139,.139])block(c,p,0,0,z,.075,.341,.072);
+     for(const y of [-.076,.14])block(c,p,0,y,0,.076,.056,.376);
+   }else if(i===2)block(c,p,0,0,0,.877,.086,.061);
+   else{
+     const top=i===4;
+     for(let j=-1;j<=1;j++)block(c,p,0,0,j*(top?.154:.09),top?1.094:.749,top?.08:.041,top?.15:.086)
+   }
  }
- if(s.album.built){
-   board(c,-.29,-.595,.2,.102,'#995327');
-   line(c,{x:-.19,y:-.66},{x:-.19,y:-.395},.021,'#ffd57f')
+}
+function tool(c,t){
+ const {hand,pin,peg,pitch,yaw,park}=hammerPose(t),a=flat(hand),len=toolScale*headLength;
+ if(t>2.39&&peg>.0001){
+   const b=flat(pin);
+   line(c,b,{x:b.x,y:b.y+peg},.029,'#88552b');
+   oval(c,b.x,b.y,.024,.009,'#ffe5aa')
  }
+ const b=flat([hand[0]+sin(yaw)*cos(pitch)*len,hand[1]+sin(pitch)*len,hand[2]+cos(yaw)*cos(pitch)*len]);
+ const end={x:a.x+.34*(a.x-b.x),y:a.y+.34*(a.y-b.y)};
+ line(c,end,b,.057,'#4e2815');line(c,a,b,.039,'#af6432');
+ c.save();c.translate(b.x,b.y);c.rotate(-Math.atan2(a.x-b.x,a.y-b.y)+PI/2);
+ c.scale(1,1-.48*park);
+ board(c,-.053,-.103,.106,.183,'#8797a0');
+ c.fillStyle='#ffcb6e';c.fillRect(-.055,.067,.11,.031);
  c.restore()
 }
-export function swingHammer(c,s,x,y,u){
- if(!s.assembly||!s.assembly.time)return;
- c.save();c.translate(x,y);c.scale(u,u);c.rotate(-.16-strike(s)*1.13);
- board(c,-.083,-.03,.49,.056,'#8a4622');
- board(c,.299,-.146,.146,.271,'#91a0a9');
- board(c,.281,.091,.18,.056,'#ffc061');c.restore()
+export function workDrawing(c,s,x,y,u){
+ c.save();c.translate(x,y);c.scale(1.13*u,1.13*u);
+ oval(c,0,0,.91,.23,'#24160977');
+ board(c,.6,-.84,.062,.81);
+ board(c,.44,-.86,.4,.296);
+ c.fillStyle='#205e51';c.fillRect(.458,-.84,.364,.239);
+ line(c,{x:.54,y:-.648},{x:.702,y:-.779},.035,'#ffc460');
+ line(c,{x:.66,y:-.82},{x:.746,y:-.717},.064,'#ffecb4');
+ const t=buildTime(s);boards(c,s,t);
+ if(t>.06)tool(c,t);
+ c.restore()
+}
+export function buildCloseup(c,s,x,y,u,draw){
+ const t=s.assembly.time,pose=builderPose(t);
+ const cx=.162+pose.sway,cy=-.121-pose.lift+.134*pose.bend;
+ draw(x+cx*u,y+cy*u,u*(1.05-.085*pose.bend),.054-pose.look*.58);
+ c.save();c.translate(x,y);c.scale(u,u);
+ const shadow=c.createRadialGradient(0,0,.045,0,0,.777);
+ shadow.addColorStop(0,'#160d08d9');shadow.addColorStop(.74,'#160d0866');shadow.addColorStop(1,'#160d0800');
+ c.save();c.scale(1,.32);oval(c,0,0,.78,.78,shadow);c.restore();
+ boards(c,s,t);
+ c.lineCap='round';
+ for(const [side,p] of [[-1,pose.right],[1,pose.left]]){
+   const a={x:cx+side*.142,y:cy-.473+.04*pose.bend},b=flat(p);
+   const elbow={x:(a.x+b.x)*.5+side*.046,y:(a.y+b.y)*.5+.039};
+   for(const [from,to] of [[a,elbow],[elbow,b]]){
+     const limb=c.createLinearGradient(from.x,from.y,to.x,to.y);
+     limb.addColorStop(0,'#8e3f1b');limb.addColorStop(.44,'#ac5220');limb.addColorStop(1,'#783315');
+     line(c,from,to,from===a?.125:.099,limb);
+     for(let j=0;j<11;j++){
+       const k=j/11,xx=from.x+(to.x-from.x)*k,yy=from.y+(to.y-from.y)*k;
+       const offset=.034*sin(j*4);
+       line(c,{x:xx+offset,y:yy-.011},{x:xx+offset+side*.011,y:yy+.03},.004,'#ffc0793d')
+     }
+   }
+ }
+ tool(c,t);
+ for(const p of [pose.left,pose.right]){
+   const {x,y}=flat(p);
+   oval(c,x,y,.064,.057,'#7b3718');
+   for(let i=-1;i<=1;i++){
+     oval(c,x+i*.031,y+.011,.019,.04,'#a75321');
+     oval(c,x+i*.031,y+.047,.008,.015,'#4d2416')
+   }
+ }
+ c.restore()
 }
 export function valley(c,w,h,spin,tilt){
  const top=h*(.25-.18*tilt),sky=c.createLinearGradient(0,0,0,top+.29*h);

@@ -145,14 +145,14 @@ export function trailLife(s,dt,emit,finds,tool,onPath){
  s.wetPaws=Math.max(0,s.wetPaws-dt*(.039+.017*s.speed),.84*exposure);
  if((ground||shore)&&s.sky.rain>.25&&s.speed>1.3&&!sheltered)
    s.tailBits=Math.min(1,s.tailBits+dt*.43);
- if(s.shakeDue&&(ground||shore)&&!s.charging&&!s.groom&&!s.transit&&!s.h&&s.time-s.shakeAt>2.6){
+ if(s.shakeDue&&(ground||shore)&&!s.charging&&!s.groom&&!s.transit&&!s.assembly&&!s.h&&s.time-s.shakeAt>2.6){
    s.shakeAt=s.time;s.shakeDue=false;emit('dry')
  }
  if(s.time-s.shakeAt<.83)s.damp*=Math.exp(-dt*1.11);
  if(deck&&!s.h&&!s.bound&&s.strike?.at===s.time){
    s.plankAt=s.time;s.plankZ=s.z;s.plankForce=s.strike.front?.58:1
  }
- const resting=ground&&!s.charging&&!s.duck&&!s.intent&&!s.groom;
+ const resting=ground&&!s.charging&&!s.duck&&!s.intent&&!s.groom&&!s.assembly;
  if(ground){
    for(const o of curios){
      if(!onPath(s,o)||owns(s,o)||Math.abs(o.z-s.z)>.57)continue;

@@ -994,6 +994,19 @@ function courtyard(m){
    const p=homeTrack(z,R-d,h-(1-T.smooth((gap-2)/2))*T.smooth((d-7)/3)*2);
    m.vertex(p,U,0x90a562,p[0]*.37,p[2]*.37,M.moss)
  });
+ // Low moss and leaves framing the building plot. Keep the centre
+ // clear, including the space for the loose plate on the right.
+ const herbs=random(3139),axis=T.homePoint(T.bench.z);
+ for(const [x,z] of [[-.67,.87],[.88,1.03],[-.83,-.82],[1.12,-.89]]){
+   const mid=add(homeTrack(T.bench.z,T.bench.x+x,.012),[axis.tx,0,axis.ty],-z);
+   m.ell(mid,[.207,.065,.169],0x74812c,M.velour,6);
+   for(let j=0;j<6;j++){
+     const foot=add(mid,[herbs()-.5,.034,herbs()-.5],.49);
+     if(j===0)rock(m,foot,.061+herbs()*.02,herbs);
+     else tuft(m,foot,.097+.05*herbs(),herbs)
+   }
+   fern(m,mid,.26+herbs()*.13,herbs)
+ }
  for(let j=0;j<90;j++){
    const z=j*T.HOME_LENGTH/90,inside=j%3===0;
    if(abs(T.homeGap(z,T.bench.z))<2.15)continue;
