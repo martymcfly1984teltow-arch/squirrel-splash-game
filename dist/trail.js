@@ -4,7 +4,7 @@ export {BUILD_TIME,buildLabel,buildView} from './assembly.js';
 export * from './districts.js';
 import {field,archive,sky,trailLife,owns,curios,splash,tracking,parts,cargo,inForest,ALL_PARTS,pocket,turnBack} from './seasons.js';
 import {react,repertoire,lowerPaws,RELEASE} from './reactions.js';
-import {LENGTH,LEGACY_LENGTH,OVER,UNDER,HALF_DECK,WATER,BANK,MERGE,CHANNEL,LOG_START,LOG_END,spans,dens,station} from './course.js';
+import {LENGTH,LEGACY_LENGTH,OVER,UNDER,HALF_DECK,WATER,BANK,MERGE,CHANNEL,LOG_START,LOG_END,spans,stops,dens,station} from './course.js';
 export * from './course.js';
 export * from './hearth.js';
 export * from './seasons.js';
@@ -197,7 +197,7 @@ function carry(s,n,at,from,to){
  const c=Math.cos(d),a=Math.sin(d);
  n.pathDir=s.pathDir;n.pullAction=s.pullAction;
  for(const key of ['walk','time','gait','drive','still','creep','coast','rapid','lead','sway','damp','plume','plumeSpeed',
-   'tailBase','tailBaseRate','tailTip','tailTipRate','furFlow','furRate',
+   'tailBase','tailBaseRate','tailTip','tailTipRate','furFlow','furRate','ruffSway','ruffRate',
    'braking','anticipate','bank','bankRate','bagSwing','bagVelocity','heave','heaveRate','touchTime','touchForce','compression','wetPaws','tailBits',
    'shakeAt','shakeDue','listen','callAt','poise','rest','reverse','spin','speed','steer','duck','crouch','sky','album','camera','gentle'])
    if(s[key]!==undefined)n[key]=s[key];
@@ -808,10 +808,10 @@ function createBase(){
    realm:'wild',creep:0,plant:0,groom:0,gesture:null,repertoire:repertoire(),look:1,duck:false,crouch:0,align:null,
    paceId:1,rapid:0,den:null,denDir:1,crossed:0,band:2,arc:0,duration:0,
    transit:null,bound:null,vault:null,crawl:false,regrip:0,still:0,poise:0,sway:0,lead:0,plume:0,plumeSpeed:0,bank:0,bankRate:0,compression:0,openingPose:1,charging:false,charge:0,takeoff:0,
-   tailBase:0,tailBaseRate:0,tailTip:0,tailTipRate:0,furFlow:0,furRate:0,
+   tailBase:0,tailBaseRate:0,tailTip:0,tailTipRate:0,furFlow:0,furRate:0,ruffSway:0,ruffRate:0,
    intent:null,holdStill:false,buffer:0,ladder:-1,
    flight:null,turn:0,entry:0,wait:0,dig:null,depth:0,elapsed:0,
-   waterDir:1,pace:0,blend:0,bridge:false,pref:0,passed:false,shift:0,
+   waterDir:1,pace:0,blend:0,bridge:false,pref:0,passed:false,shift:0,drink:null,lifting:null,
    vx:0,vz:0,yaw:0,spin:0,reverse:0,drive:0,rest:1,gait:.5,steer:0}
 }
 // A sideways pose, a dig or a half-finished turn is not the route heading.
@@ -991,7 +991,7 @@ function startHop(s,dir,emit){
      const u=routePoint(WATER+from,0,spanX(WATER+from)),v=routePoint(WATER+to,0,spanX(WATER+to));
      const span=Math.hypot(u.x-v.x,u.y-v.y),rise=bridgeY(to)-bridgeY(from);
      const lift=.168+.235*span+.094*Math.abs(rise),duration=Math.sqrt(8*lift/15.1);
-     const prep=from===0||from===CHANNEL?.108:.056;
+     const prep=Math.max(from===0||from===CHANNEL?.108:.056,(s.lifting?.until||0)-s.time);
      s.flight={from:WATER+from,to:WATER+to,t:0,duration,lift,prep,hold:prep,span,rise};
      s.waterDir=dir;s.speed=0;s.pace=0;emit('hop');return true
    }
@@ -1010,7 +1010,59 @@ export function waterContact(f){
  return {down,x,dx:dx/length,dz:dz/length,drift:Math.min(.54,.107*length/f.duration),
    radius:log?.34:.754,strength,bank,log}
 }
+// Turn towards the open pool on either crossing. The stone, the save
+// position and the direction for the next hop stay exactly where they are.
+const moss=stops.slice(3,-1),laps=[1.21,1.76,2.31],drinkLength=3.54;
+export const canDrink=s=>s.status==='play'&&s.mode==='water'&&!s.flight&&!s.wait&&!s.speed&&!s.pace&&
+ !s.transit&&!s.drink&&!s.lifting&&moss.some(d=>Math.abs(s.z-WATER-d)<1e-6);
+function beginDrink(s,emit){
+ const yaw=Math.atan(spanSlope(s.z))+(s.waterDir<0?Math.PI:0)-1.04*s.waterDir;
+ const x=spanX(s.z)+.94*Math.sin(yaw),z=s.z+.94*Math.cos(yaw);
+ s.drink={time:0,yaw,x,z,dir:s.waterDir,point:routePoint(z,0,x)};
+ emit('drink')
+}
+export function drinkPose(s){
+ if(s.mode!=='water')return null;
+ if(s.lifting){
+   const {pose,until}=s.lifting,k=smooth((until-s.time)/.18);
+   return {...pose,move:pose.move*k,lower:pose.lower*k*k,lap:pose.lap*k,swallow:pose.swallow*k,view:pose.view*k}
+ }
+ if(!s.drink)return null;
+ const t=s.drink.time,out=drinkLength-t;
+ const move=smooth(t/.89)*smooth(out/.88),lower=smooth((t-.24)/.78)*smooth((out-.38)/.69);
+ let lap=0,swallow=0;
+ for(const beat of laps){
+   lap+=smooth(1-Math.abs(t-beat)/.208);
+   swallow+=smooth(1-Math.abs(t-beat-.255)/.223)
+ }
+ return {move,lower,lap,swallow,dir:s.drink.dir,yaw:s.drink.yaw,pitch:-.936-.076*lap+.13*swallow,
+   view:smooth(t/1.04)*smooth(out/1.015)}
+}
+function stopDrinking(s){
+ if(!s.drink)return;
+ // Let the muzzle rise first during the preload of the requested hop.
+ // No later sip may make a sound or disturb the water on cancellation.
+ const pose=drinkPose(s);
+ if(pose.move>.015)s.lifting={pose,until:s.time+.18};
+ s.drink=null
+}
+function drinking(s,dt,emit){
+ const a=s.drink,prev=a.time;
+ a.time+=dt;
+ for(const beat of laps)if(prev<beat&&a.time>=beat){
+   if(s.rings.length>=4)s.rings.shift();
+   s.rings.push({point:a.point,x:a.x,z:a.z,at:s.time-(a.time-beat),dx:0,dz:0,drift:0,radius:0,
+     strength:.39,brook:false,sip:true});
+   emit('sip')
+ }
+ if(a.time>=drinkLength)s.drink=null
+}
 function stream(s,dt,i,emit){
+ if(s.lifting&&s.time>=s.lifting.until)s.lifting=null;
+ if(s.drink){
+   if(!s.pace&&Math.max(Math.abs(i.x),Math.abs(i.z))<.11)return drinking(s,dt,emit);
+   stopDrinking(s)
+ }
  const f=s.flight;
  if(f){
    if(f.hold>0){
@@ -1594,7 +1646,11 @@ export function action(s,key,emit,automatic=false){
  if(!automatic&&key!=='pace'){s.intent=null;s.holdStill=false}
  if(key==='next'){if((s.mode==='top'||s.mode==='climb')&&s.alt<HEIGHT)ascend(s);return}
  if(key==='pace'){s.paceId=(s.paceId+1)%3;emit('tempo');return}
- if(key==='groom'){startGroom(s,emit);return}
+ if(key==='groom'||key==='drink'){
+   if(canDrink(s))beginDrink(s,emit);
+   else if(key==='groom')startGroom(s,emit);
+   return
+ }
  if(key==='duck'){
    if(inDen(s)){if(!s.vault){s.duck=s.crawl=!s.crawl;emit('duck')}return}
    if(s.mode!=='walk'||s.h||s.bound||s.charging)return;
@@ -1613,6 +1669,7 @@ export function action(s,key,emit,automatic=false){
  s.groom=0;
  if(s.mode==='water'){
    if(s.flight)return;
+   stopDrinking(s);
    s.waterDir=key==='back'?-1:1;
    if(s.z>=BANK-.001&&s.waterDir>0||s.z<=WATER+.001&&s.waterDir<0){stepOff(s,s.waterDir,emit);return}
    if(!startHop(s,s.waterDir,emit))s.pace=s.pace===s.waterDir?0:s.waterDir;
@@ -2043,6 +2100,9 @@ function followCoat(s,dt,landing){
  const windward=Math.sin(2.17*s.time+s.z*.13)*wind;
  const base=free*clamp(.74*s.braking-.31*s.heave-.38*landing+.097*windward,-.48,.93);
  const draw=free*clamp(s.drive*(.47+.39*s.rapid)+.24*s.heave-.36*s.braking+.26*windward,-.46,1);
+ // Lateral inertia is independent of running speed. The short hairs
+ // follow a turn before the brush catches up. Moisture damps the return.
+ const across=free*clamp(.113*s.spin+.39*s.bank+.28*wind*Math.sin(1.64*s.time+.23*s.z),-1,1);
  // Short substeps keep the springs stable at both 30 and 120 Hz.
  const count=Math.ceil(dt*120),h=dt/count;
  for(let i=0;i<count;i++){
@@ -2051,6 +2111,8 @@ function followCoat(s,dt,landing){
    s.tailTipRate+=h*((s.tailBase-s.tailTip)*(155-45*wet)-(12+3*wet)*s.tailTipRate);
    s.tailTip+=h*s.tailTipRate;
    s.furRate+=h*((draw-s.furFlow)*345-24*s.furRate);
-   s.furFlow+=h*s.furRate
+   s.furFlow+=h*s.furRate;
+   s.ruffRate+=h*((across-s.ruffSway)*(231-66*wet)-(16+4*wet)*s.ruffRate);
+   s.ruffSway+=h*s.ruffRate
  }
 }

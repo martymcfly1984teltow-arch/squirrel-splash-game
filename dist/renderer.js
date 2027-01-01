@@ -2,11 +2,11 @@ import {growRegion,skyDome} from './groves.js';
 import {vertex,fragment,samplers} from './light.js';
 import {STRIDE,packStatic} from './static-mesh.js';
 import {forest,track,arch} from './forest.js';
-import {WATER,stops,spanX,OVER,dens,bench,homePoint,partCount,smooth} from './trail.js';
+import {WATER,BANK,stops,spanX,OVER,dens,bench,homePoint,partCount,smooth} from './trail.js';
 import {Mesh} from './mesh.js';
 import {cupboard,hearth,portraitPerch} from './cabinet.js';
 import {visible} from './follow.js';
-import {packWaves,MAX_WAVES} from './water.js';
+import {packWaves,MAX_WAVES,FISH,sampleShoal} from './water.js';
 
 export function renderer(gl,images,terrain=null){
  const program=gl.createProgram();
@@ -26,6 +26,8 @@ export function renderer(gl,images,terrain=null){
  const roomCrop=loc('roomCrop'),identity=[1,1,0,0];
  const bones=loc('bones[0]'),coats=new Map();
  const impulses=loc('impulses[0]'),waves=new Float32Array(8*MAX_WAVES);
+ const shoal=loc('pondFish[0]'),fish=new Float32Array(4*FISH);
+ const reflectedHead=loc('reflectedHead'),faceAxis=new Float32Array(4);
  let wet=false;
  images.forEach((image,i)=>{
    const target=gl.TEXTURE_2D;
@@ -42,7 +44,7 @@ export function renderer(gl,images,terrain=null){
    gl.bindBuffer(gl.ARRAY_BUFFER,v);gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER,i);
    for(let j=0;j<4;j++){
      gl.enableVertexAttribArray(j);
-     if(staticForest)gl.vertexAttribPointer(j,3,[gl.FLOAT,gl.BYTE,gl.HALF_FLOAT,gl.HALF_FLOAT][j],j===1,STRIDE,[0,12,16,22][j]);
+     if(staticForest)gl.vertexAttribPointer(j,j===1?4:3,[gl.FLOAT,gl.BYTE,gl.HALF_FLOAT,gl.HALF_FLOAT][j],j===1,STRIDE,[0,12,16,22][j]);
      else gl.vertexAttribPointer(j,3,gl.FLOAT,false,48,j*12)
    }
    return {vao,v,i,staticForest,count:0}
@@ -110,15 +112,27 @@ export function renderer(gl,images,terrain=null){
    const floor=pet?.assembly?.time;
    gl.uniform4fv(workLight,[shop.x,shop.y,workshop*(floor!=null?.61+.39*smooth((floor-1.6)/.87):pet?.album?.built?1:.61),frame.craft||0]);
    gl.uniform1f(uniforms.time,frame.time);gl.uniform4fv(uniforms.twig,frame.twig);
-   gl.uniform4fv(uniforms.skyState,frame.sky);
+   const sky=frame.sky;
+   gl.uniform4fv(uniforms.skyState,pet?.gentle&&sky[3]>0?[sky[0],sky[1],sky[2],0]:sky);
+   if(pet&&!frame.room&&!pet.region&&!pet.homeRun&&pet.z>WATER-14&&pet.z<BANK+14){
+     gl.uniform4fv(shoal,sampleShoal(pet,fish));
+     const {sip,z}=frame.body;
+     if(sip||faceAxis[3]){
+       const a=sip?.pitch||0;
+       faceAxis[0]=z[0]*Math.cos(a);faceAxis[1]=Math.sin(a);faceAxis[2]=z[2]*Math.cos(a);
+       faceAxis[3]=smooth(((sip?.lower||0)-.62)/.38);
+       gl.uniform4fv(reflectedHead,faceAxis)
+     }
+   }
    if(wet||pet?.splashes?.length||pet?.rings?.length){
      wet=packWaves(pet,waves)>0;
      gl.uniform4fv(impulses,waves)
    }
    // Stream the tips in body space. Wet hair clumps and lifts less.
-   const flow=pet?.furFlow||0,axis=frame.body.z;
+   const flow=pet?.furFlow||0,axis=frame.body.z,side=frame.body.x;
+   const turn=pet?.ruffSway||0;
    const freedom=pet?.gentle||frame.room?0:1-.74*(pet?.damp||0);
-   gl.uniform4fv(uniforms.furWind,[axis[0]*flow,axis[1]*flow,axis[2]*flow,freedom]);
+   gl.uniform4fv(uniforms.furWind,[axis[0]*flow+side[0]*turn,axis[1]*flow+side[1]*turn,axis[2]*flow+side[2]*turn,freedom]);
    const age=pet?.time-(pet?.plankAt??-10);
    let pressure=[0,0,0,0];
    if(age>=0&&age<.52&&pet?.plankForce&&!pet.gentle){

@@ -23,5 +23,13 @@ export function packStatic(m){
      h[t+c]=half(a[k+6+c]);h[t+c+3]=half(a[k+9+c])
    }
  }
+ // The padding byte of a static normal holds the wind weight. Zero on
+ // paths, perches and roots. Dynamic vec3 attributes default to w=+1.
+ for(const {first,end,root,height} of m.crowns||[]){
+   for(let j=first;j<end;j++){
+     const t=Math.max(0,Math.min(1,(a[j*12+1]-root)/height));
+     n[j*STRIDE+15]=-Math.round(127*t*t*(2-t))
+   }
+ }
  return new Uint8Array(buf)
 }

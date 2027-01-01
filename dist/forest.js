@@ -381,6 +381,7 @@ function wildTree(m,p,w,h,r){
  // Both halves of the figure eight share the same world coordinates.
  // Leave a clear volume for the deck AND for the side view across the pond.
  if(inBridgeStand(p))m=spare.clear();
+ const first=m.n;
  // Keep the living oak's ledge and skylight clear, including the last
  // curve of the path. Relocate a tree without reseeding its neighbours.
  if(distance(p,threshold)<3.05||distance(p,oldOakRoot)<2.57)
@@ -425,6 +426,7 @@ function wildTree(m,p,w,h,r){
    leaves(m,elbow,1.26+crown(),crown);
    if(j===0&&broad>.36)spray(m,elbow,unit(add(dir,U,-.39)),.73,random(631+Math.floor(h*107)))
  }
+ if(m!==spare)(m.crowns??=[]).push({first,end:m.n,root:p[1]+1,height:h+1})
 }
 // A curved stem carries opposite leaves. Individual folded blades keep
 // their shape when the camera travels right over a fork.
@@ -650,6 +652,9 @@ function oak(m,t,r,accept){
      }
    }
  }
+ // The last two trunk rings overlap the climbing mesh. Anchor the
+ // collar and bend only the free crown above it.
+ m.crowns=[{first:0,end:m.n,root:trunk[18][1]+.31,height:5.2}];
  accept({m,origin:split,radius:7,crown:true})
 }
 export function arch(d,z,angle,outside=0){

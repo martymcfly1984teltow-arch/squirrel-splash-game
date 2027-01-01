@@ -86,6 +86,13 @@ export function pose(s){
    if(s.z>T.WATER+T.LOG_START-.02&&s.z<T.WATER+T.LOG_END+.02)
      angle=Math.atan(.049)*Math.cos(s.yaw)
  }
+ const sip=T.drinkPose(s);
+ if(sip){
+   z=rotate(f,side,s.yaw+T.delta(sip.yaw,s.yaw)*sip.move);
+   origin=add(origin,z,.414*sip.move);
+   origin[1]-=.046*sip.lower;
+   angle*=1-sip.move
+ }
  if(tr&&!s.tree&&tr.kind!=='link'){
    const a=track(tr.saved.z,tr.saved.x,tr.saved.side),b=track(tr.z,tr.x,tr.side);
    origin=mix(a,b,tr.t);origin[1]=b[1]+s.h;
@@ -166,6 +173,7 @@ export function pose(s){
  const height=s.tree&&tr?min(s.alt,s.h):s.alt;
  const x=unit(cross(z,y)),scale=1+.22*smooth(height/3);
  const body={origin,x,y,z,tree,air,angle,load,scale,arcTime,pivot,twig};
+ if(sip)body.sip=sip;
  return s.transfer?handOver(body,s.transfer,(s.time-s.transfer.start)/s.transfer.duration):body
 }
 // A short, interruptible approach on the same sill seen at the end of the loop.
@@ -717,6 +725,16 @@ export function camera(s,aspect,previous=null,dt=0){
    }
    fov=59+1.65*arc+1.26*sweep+(s.gentle?0:1.55*vista*(1-move)*(1-reaction));
    tether=perched
+ }
+ // At the edge of a stone look across the water, leaving the muzzle
+ // and its reflection together in frame. A manual orbit has priority.
+ if(body.sip&&manual){
+   const w=body.sip.view*manual;
+   const a=sub(eye,p),azimuth=Math.atan2(dot(a,side),-dot(a,look));
+   const orbit=rotate(look,side,PI-lerp(azimuth,-1.082*body.sip.dir,w));
+   eye=add(add(p,orbit,lerp(Math.hypot(a[0],a[2]),max(3.41,1.96/aspect),w)),U,lerp(a[1],1.51,w));
+   focus=mix(focus,add(add(p,U,.178),body.z,-.047),w);
+   fov=lerp(fov,54,w)
  }
  // Ease the lens to a stop on the landing surface, independently of
  // the much faster compression of the paws. No camera shake or roll.

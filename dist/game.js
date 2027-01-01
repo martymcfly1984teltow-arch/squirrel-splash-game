@@ -233,7 +233,7 @@ import {createForestProgress,forestStorage} from './progress.js';
    <p><strong>Klettern</strong> · Lauf oder spring an einen markierten Stamm. Du kannst ihn auch antippen. Lass los, damit Sammy am nächsten Ast anhält. Tippe auf eine Höhe, um am Stamm dorthin zu klettern. Mit dem Stick kannst du jederzeit selbst steuern und den Stamm umrunden.</p>
    <p><strong>Zum Nachbarbaum</strong> · Halte „Springen“ und ziehe nach oben zur goldenen Höhe rechts. Der Ring zeigt den Zielast. Lass los, um zu springen. Von 12 m kommst du direkt auf 8 m oder 4 m, von 8 m auf 4 m. Ein kurzer Tipp auf „Springen“ führt auf die gleiche Höhe. Du kannst auch direkt auf eine goldene Höhe tippen. Zum Abbrechen ziehst du nach links zur Bildmitte. Die grünen Höhen am eigenen Baum sind zum Klettern. „Hinunter“ führt zum Boden.</p>
    <p><strong>Zielast wählen</strong> · Halte die Leertaste und wähle mit ↓ oder ↑ einen Ast. Am Controller hältst du A und bewegst den linken Stick einmal pro Ast nach unten oder oben. Lass die Sprungtaste los, wenn der Ring am Ziel liegt. Esc oder B bricht die Auswahl ab.</p>
-   <p><strong>Am Teich</strong> · Der Ast liegt auf dem Hinweg rechts und auf dem Rückweg links. Halte den Stick nach vorn, damit Sammy über die Moossteine hüpft. Der Teichpfad führt unter der Holzbrücke zurück auf den Hauptweg.</p>
+   <p><strong>Am Teich</strong> · Der Ast liegt auf dem Hinweg rechts und auf dem Rückweg links. Halte den Stick nach vorn, damit Sammy über die Moossteine hüpft. Bleib auf einem Moosstein stehen und tippe Sammy an oder drücke K, damit er trinkt. Lenke weiter, um loszuspringen. Der Teichpfad führt unter der Holzbrücke zurück auf den Hauptweg.</p>
    <p><strong>Waldacht</strong> · Lenke vor der Gabelung zum gewünschten Weg. Sammy läuft ohne Pause weiter. Beim Rückweg tauschen die Wege die Bildschirmseiten. Lenke am Steg zur anderen Seite oder wähle „Zum Steg“, um zwischen Farnweg und Pilzpfad zu wechseln. Oben auf der Holzbrücke geht es mit „Zum Bach“ zurück auf die untere Schleife. Bleib oben, um auf den Moosstufen zur alten Eiche hinabzuspringen.</p>
    <p><strong>Am Wasser</strong> · Wähle den Ast oder den Uferweg und bewege dich vorwärts. Auf dem Ast springt Sammy selbst von Stein zu Stein. Du kannst jederzeit umkehren.</p>
    <p><strong>Entdecken</strong> · Tippe Schmetterlinge an oder streiche mit Sammy durchs Gras. In der Moosgrotte leuchten die Pilze bei Berührung.</p>
@@ -351,7 +351,7 @@ import {createForestProgress,forestStorage} from './progress.js';
    if(pet.portrait){
      $('nestTitle').hidden=true;$('exhibitName').hidden=false;
      $('nest').dataset.inspect='false';$('sleep').hidden=$('sleep').disabled=false;
-     setText('daylight','Waldlauf · V24');setText('exhibitName','Sammy');
+     setText('daylight','Waldlauf · V25');setText('exhibitName','Sammy');
      setText('harvest','Zum Drehen wischen · Sammy antippen');
      setText('night','Überraschung');setText('leaveNest','Zurück');
      setText('nestStatus','');
@@ -682,7 +682,7 @@ import {createForestProgress,forestStorage} from './progress.js';
  function backupInfo(message=''){
    candidate=null;
    const note=message?'<p role="alert">'+message+'</p>':'';
-   dialog('backup','Sammy Waldlauf · V24','Spielstand',
+   dialog('backup','Sammy Waldlauf · V25','Spielstand',
      note+'<p>Tag '+book.day+' · '+Trail.collection(state).length+' von '+total+' Waldschätzen</p>'+
      '<p>Eine Sicherung enthält deinen Weg, den Kobel, den Wintervorrat und deine Funde. Sie bleibt auf deinem Gerät.</p>','Zur Pause')
  }
@@ -835,6 +835,8 @@ import {createForestProgress,forestStorage} from './progress.js';
     case 'stepping':if(!state.transit?.through)clear();expiry=0;rustle(.07);break;
     case 'duck':expiry=0;rustle(.044);write();break;
     case 'branch':rustle(.03);break;
+    case 'drink':expiry=0;rustle(.023,0,.23,840);break;
+    case 'sip':rustle(.021,0,.069,2330);tone(618,958,.089,.009,.025);tone(401,338,.08,.006,.136);break;
     case 'groom':expiry=0;stepClock=state.time+.51;rustle(.029,0,.13,1560);break;
     case 'enter':case 'exit':nextDrip=state.time+.32;expiry=0;rustle(.05,0,.26);write();ambience();break;
     case 'sniff':rustle(.037,0,.097,2080);rustle(.032,.16,.09,2540);expiry=0;break;
@@ -956,7 +958,9 @@ import {createForestProgress,forestStorage} from './progress.js';
      case 'water':
        left='Wenden';right=s.pace===s.waterDir?'Anhalten':'Weiter';
        arrow='down';arrow2=s.pace===s.waterDir?'still':'up';
-       if(!s.speed&&!s.flight&&!s.wait)txt='↑ Zum Ufer · ↓ Umdrehen';
+       if(s.drink)txt='';
+       else if(Trail.canDrink(s))txt=padIndex!==null?'Y zum Trinken':tap?'Sammy antippen, um zu trinken':'K zum Trinken · ↑ Weiter';
+       else if(!s.speed&&!s.flight&&!s.wait)txt='↑ Zum Ufer · ↓ Umdrehen';
        break;
      case 'digging':left='Graben';txt='';break;
      case 'climb':
@@ -1101,7 +1105,7 @@ import {createForestProgress,forestStorage} from './progress.js';
      txt=back?'Geradeaus um die Eiche   ·   Wald →':'← Wald   ·   Geradeaus um die Eiche';
    else if(!s.seekDoor&&Trail.homeJunction(s)&&s.drive>.1)txt=back?'← Rundweg   ·   Geradeaus in den Wald':'Geradeaus in den Wald   ·   Rundweg →';
    const pathHint=!s.homeRun&&!s.seekDoor&&Trail.guide(s);
-   if(pathHint&&!work&&s.time>=expiry&&!s.charging&&!s.intent&&!s.groom&&!s.bound){
+   if(pathHint&&!work&&s.time>=expiry&&!s.charging&&!s.intent&&!s.groom&&!s.bound&&!s.drink&&!Trail.canDrink(s)){
      if((s.mode==='walk'&&!s.align&&o?.kind!=='dig')||(s.mode==='water'&&!s.flight)||(s.mode==='fork'&&pathHint.kind==='fork'))txt=pathHint.text
    }
    if(partNear&&load)txt='Erst '+load.name+' am Stamm ablegen';
@@ -1759,7 +1763,7 @@ import {createForestProgress,forestStorage} from './progress.js';
    if(requested==='nest')visit(true);else if(requested==='way'){start();wayfinder()}else start()
  }
  Scene.ready.then(()=>{loaded=true;$('model').hidden=false;if(requested&&!blocked())openRequest()}).catch(()=>{
-   requested=false;error=true;dialog('error','Sammy Waldlauf · V24','Wald nicht geladen','<p>Ein Bild fehlt. Prüfe deine Verbindung und lade das Spiel erneut.</p>','Neu laden')
+   requested=false;error=true;dialog('error','Sammy Waldlauf · V25','Wald nicht geladen','<p>Ein Bild fehlt. Prüfe deine Verbindung und lade das Spiel erneut.</p>','Neu laden')
  });
  home();
  if(['#spielen','#zuhause','#wegweiser'].includes(location.hash)){

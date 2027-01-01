@@ -42,7 +42,7 @@ test('All 384 locomotion poses and 22 sequences of 32 frames fit in their textur
 
 test('Only Level 0 remains. Existing saves are isolated',async()=>{
  const html=await file('index.html');
- assert.match(html,/<title>Sammy Waldlauf V24<\/title>/);
+ assert.match(html,/<title>Sammy Waldlauf V25<\/title>/);
  assert.doesNotMatch(html,/level[123]|id="(?:pace|duck|skills|groom|toMap)"|\.\.\//);
  for(const id of ['drop','leap','branch','power','model'])assert.match(html,new RegExp('id="'+id+'"'));
  for(const name of ['cover.webp','props.webp','woodland.webp','dens.webp','sammy.js','water.wav','canopy.webp','brook.webp','bark.webp','cascade.webp']){
@@ -372,6 +372,18 @@ test('Controller responds to the new gestures and keys, cancels held jumps and c
  const time=pond.s.time;pond.el('pause').onclick();pond.frames(32);
  assert.equal(pond.s.time,time);pond.el('resume').onclick();pond.frames(211);
  assert.equal(pond.s.z,Trail.WATER-2);assert.ok(pond.s.time-pond.s.diveAt>Trail.DIVE_LENGTH);
+ // On a stone both the character hit target and the keyboard start
+ // drinking. Pausing freezes the action. The existing hop still wins.
+ mem.setItem(Trail.SAVE,JSON.stringify({...at(Trail.WATER+12.12),mode:'water',bridge:true,waterDir:-1}));
+ const sip=await boot({reduced:false});
+ sip.frames(15);assert.ok(Trail.canDrink(sip.s));assert.match(sip.el('hint').textContent,/trinken/i);
+ sip.touch('game',66,441);sip.lift('game');sip.frames(5);assert.ok(sip.s.drink);
+ const sipTime=sip.s.drink.time;
+ sip.el('pause').onclick();sip.frames(29);assert.equal(sip.s.drink.time,sipTime);
+ sip.el('resume').onclick();sip.frames(247);assert.equal(sip.s.drink,null);
+ sip.press('KeyK');sip.press('KeyK',false);sip.frames(4);assert.ok(sip.s.drink);
+ sip.touch('leap',340,735);sip.lift('leap');sip.frames(6);
+ assert.equal(sip.s.drink,null);assert.ok(sip.s.flight.to<sip.s.flight.from);
  keyAim.press('Digit2');keyAim.press('Digit2',false);keyAim.frames(160);
  assert.equal(keyAim.s.tree.id,6);assert.equal(keyAim.s.alt,8);
  const highStart=async(band=2)=>{

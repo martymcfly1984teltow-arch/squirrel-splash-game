@@ -1,7 +1,8 @@
 import {interior} from './hearth.js';
 import {MAX_JOINTS,COPPER,rgb} from './mesh.js';
 import {regions} from './districts.js';
-import {MAX_WAVES} from './water.js';
+import {MAX_WAVES,FISH} from './water.js';
+import {WATER} from './course.js';
 import {WAVE_LIFE} from './seasons.js';
 // WebGL 2, all textures are local. UV origin is at the top of the file.
 export const textures=['./assets/trail.webp','bark.webp','props.webp','./assets/trees.webp',
@@ -37,7 +38,7 @@ vec3 surfacePulse(vec2 pos,float stream){
 export const vertex=`#version 300 es
 precision highp float;
 layout(location=0) in vec3 position;
-layout(location=1) in vec3 normal;
+layout(location=1) in vec4 normal;
 layout(location=2) in vec3 color;
 layout(location=3) in vec3 uvType;
 uniform mat4 vp;
@@ -51,12 +52,12 @@ out vec2 uv;
 flat out int kind;
 ${waves}
 void main(){
- P=position;N=normal;C=color;uv=uvType.xy;kind=int(uvType.z+.5);
+ P=position;N=normal.xyz;C=color;uv=uvType.xy;kind=int(uvType.z+.5);
  if(kind>=64){
    int b=4*((kind>>6)-1);
    mat3 basis=mat3(bones[b].xyz,bones[b+1].xyz,bones[b+2].xyz);
    P=bones[b+3].xyz+basis*(position*bones[b+3].w);
-   N=basis*normal;
+   N=basis*normal.xyz;
    kind=kind&63;
  }
  if(kind==50){
@@ -77,6 +78,13 @@ void main(){
    P.y+=fade*(clamp(touch.z,-.047,.047)+swell);
  }
  float current=sin(1.73*time+dot(P.xz,vec2(.55,.38))-.086*P.y);
+ if(normal.w<0.&&skyState.w>0.){
+   // A broad gust carries wood and leaves together. Shorter oscillations
+   // below affect the leaf blades, not the branch they are attached to.
+   float push=sin(.89*time+dot(P.xz,vec2(.31,.22))-.094*P.y);
+   float bend=-normal.w*skyState.w*(.77*push+.34*current);
+   P+=bend*vec3(.243,-.049*push,.162);
+ }
  if(kind==51){
    vec2 offset=eye.xz-P.xz;
    float range=length(offset);
@@ -126,7 +134,8 @@ void main(){
    float flutter=.53*current+.65*sin(5.1*time+6.*P.x+2.7*P.z)+.25*sin(11.*time+4.*P.y);
    float ripple=sin(8.9*time+7.*dot(P-hero,furWind.xyz)+3.*P.y);
    vec3 drift=vec3(.0057,.0022,.0038)*max(0.,skyState.w)*flutter;
-   P+=guard*furWind.w*(drift-(.009+.003*ripple)*furWind.xyz);
+   vec3 drag=furWind.xyz-.51*N*dot(furWind.xyz,N);
+   P+=guard*furWind.w*(drift-(.012+.004*ripple)*drag+.0018*ripple*N);
  }
  if(kind==30){
    vec3 delta=P-hero+vec3(0.,.27,0.);
@@ -165,6 +174,8 @@ uniform vec4 landscape,workLight;
 uniform vec3 eye,hero;
 uniform vec4 shadow,gate,twig,skyState,roomCrop,opening;
 uniform vec4 stones[5],piers[6];
+uniform vec4 pondFish[${FISH}];
+uniform vec4 reflectedHead;
 ${waves}
 uniform vec3 joints[9],skylights[6];
 uniform vec3 portrait;
@@ -685,11 +696,11 @@ void main(){
    float rip=noise(current*vec2(5.,5.2));
    float crest=noise(current*vec2(15.,10.4)+vec2(.15*sin(.7*time+st.y),rip));
    vec3 pulse=surfacePulse(P.xz,1.);
-   float shoal=noise(st*vec2(5.,4.)+.18*vec2(rip,crest)+pulse.xy);
+   float gravel=noise(st*vec2(5.,4.)+.18*vec2(rip,crest)+pulse.xy);
    vec3 reflected=reflect(-v,normalize(n+vec3(rip-.5,.0,crest-.5)*(.13+.21*rapid)+vec3(pulse.x,.0,pulse.y)));
    vec2 coord=clamp(vec2(.5,.37)+reflected.xz*.39,.01,.99);
    vec3 leaves=texture(forest,coord).rgb;
-   vec3 bed=mix(vec3(.044,.169,.158),vec3(.43,.369,.221),smoothstep(.43,.89,shoal+.23*rim));
+   vec3 bed=mix(vec3(.044,.169,.158),vec3(.43,.369,.221),smoothstep(.43,.89,gravel+.23*rim));
    float glaze=.24+.49*pow(1.-clamp(dot(n,v),0.,1.),2.);
    vec3 water=mix(bed,mix(leaves,vec3(.52,.77,.84),.55),glaze);
    float eddy=noise(current*vec2(24.,5.)+rip*.59);
@@ -755,6 +766,31 @@ void main(){
      for(int i=5;i<9;i++)feet=max(feet,mirrorPart(refl,joints[(i-5)%2],joints[i],.058));
      mirror=max(max(torso,head),max(brush,feet));
      vec3 copper=mix(vec3(.52,.175,.064),vec3(.95,.595,.294),.73*torso+.16*head);
+     if(reflectedHead.w>0.){
+       // Only the drinking close-up needs the individual ear tufts,
+       // pale jaw and nose. Ripples bend the same ray for all of them.
+       vec3 face=reflectedHead.xyz,side=normalize(cross(face,vec3(0.,1.,0.)));
+       vec3 up=cross(side,face),skull=joints[2];
+       vec3 nose=skull+.259*face-.052*up;
+       float chin=mirrorPart(refl,skull-.079*up,nose-.068*face,.091);
+       float ears=0.;
+       for(int i=-1;i<=1;i+=2){
+         vec3 base=skull+.121*float(i)*side+.087*up;
+         vec3 axis=.254*up-.109*face+.043*float(i)*side;
+         vec3 span=axis-refl*dot(axis,refl);
+         float q=clamp(dot(P-base,span)/max(.0001,dot(span,span)),0.,1.);
+         vec3 gap=base+q*axis-P;
+         float r=.061*(1.-q*q)+.006;
+         float shape=1.-smoothstep(.42*r,r+.031,length(gap-refl*dot(gap,refl)));
+         ears=max(ears,shape*smoothstep(.04,.17,dot(gap,refl)));
+       }
+       float tip=mirrorPart(refl,nose,nose-.026*up,.034);
+       float coat=max(ears,max(brush,torso));
+       vec3 fur=mix(vec3(.38,.112,.033),vec3(.76,.274,.087),.66*coat+.29*roll);
+       fur=mix(mix(fur,vec3(.99,.728,.477),chin),vec3(.131,.052,.025),tip);
+       copper=mix(copper,fur,reflectedHead.w);
+       mirror=max(mirror,reflectedHead.w*max(ears,max(chin,tip)));
+     }
      bank=mix(bank,copper*(.79+.41*chop),mirror);
    }
    vec2 q=uv+wave*.07;
@@ -762,29 +798,33 @@ void main(){
    pool*=.87+.28*noise(flow*vec2(1.7,3.9)+vec2(.31,-.34)*time);
    float fresnel=pow(1.-clamp(v.y,0.,1.),2.);
    vec3 deep=mix(pool,vec3(.079,.266,.253),.66);
-   // A shoal follows small ovals in the streambed, below the reflection.
-   // The flank catches the sunlight as the tail changes direction.
-   if(brookNear&&dist<9.){
-     vec2 water=uv*vec2(7.94,16.)+wave*.48;
-     for(int i=0;i<4;i++){
-       float k=float(i),a=time*(.47+.034*k)+1.2*k;
-       vec2 d=water-vec2(2.44+.5*k+1.53*cos(a),5.9+1.83*k+1.27*sin(a));
-       if(dot(d,d)>.068)continue;
-       vec2 axis=normalize(vec2(-1.53*sin(a),1.27*cos(a)));
+   // Leave the outflow beyond the last stone free of duplicate fish.
+   if(brookNear&&dist<11.6&&dot(P.xz-stones[4].xy,vec2(.79542,-.60606))<-.42){
+     vec2 water=vec2(1.49,${WATER})+uv*vec2(7.94,16.)+wave*.48;
+     for(int i=0;i<${FISH};i++){
+       vec2 d=water-pondFish[i].xy;
+       if(dot(d,d)>.104)continue;
+       float speed=length(pondFish[i].zw);
+       vec2 axis=speed>.001?pondFish[i].zw/speed:vec2(0.,1.);
        vec2 f=vec2(dot(d,axis),dot(d,vec2(-axis.y,axis.x)));
-       float wag=sin(time*10.+k+15.*f.x);
-       f.y+=.043*wag*smoothstep(.0,.21,-f.x);
-       float body=length((f-vec2(.02,0.))*vec2(6.7,21.));
-       float tail=max(abs(f.x+.158)*21.,abs(f.y)*18.+(f.x+.2)*10.);
-       float silhouette=1.-smoothstep(.76,1.08,min(body,tail));
-       deep=mix(deep,vec3(.115,.157,.085)+vec3(.44,.221,.053)*max(.0,.7*wag+.28),
-                .87*silhouette*(1.-smoothstep(6.,9.,dist)));
+       float wag=sin((skyState.w>0.?time*10.:0.)+float(i)+15.*f.x);
+       f.y+=(.037+.034*smoothstep(.4,1.7,speed))*wag*smoothstep(.0,.21,-f.x);
+       float body=length((f-vec2(.024,0.))*vec2(5.47,15.2));
+       float tail=max(abs(f.x+.204)*19.,abs(f.y)*16.+(f.x+.25)*9.);
+       float fin=length(vec2((f.x+.033)*17.,(abs(f.y)-.044)*23.));
+       float silhouette=1.-smoothstep(.75,1.08,min(body,min(tail,fin)));
+       float gleam=(1.-smoothstep(.003,.058,abs(f.y+.012)))*(.77+.21*wag);
+       vec3 scales=mix(vec3(.066,.107,.079),i%2==0?vec3(.99,.638,.179):vec3(.67,.84,.708),gleam);
+       scales*=.48+.52*smoothstep(.011,.026,length(vec2(f.x-.131,abs(f.y)-.019)));
+       float shine=(1.-smoothstep(8.3,11.6,dist))*silhouette;
+       deep=mix(deep,scales,shine);
      }
    }
    albedo*=mix(deep,bank*vec3(.68,.77,.84),.16+.52*fresnel+.32*mirror);
    // Short broken glints along a moving crest. Refraction continues
    // through the darker stretches, including the trailing trough.
    albedo+=vec3(.65,.8,.82)*max(0.,pulse.z)*(1.85+9.1*smoothstep(.32,.83,chop));
+   if(reflectedHead.w>0.)albedo+=vec3(.95,.9,.72)*max(0.,pulse.z)*reflectedHead.w*12.;
    albedo+=vec3(.82,.86,.75)*smoothstep(.75,.95,.6*chop+.4*roll)*(.29+.57*fresnel);
    lambert=.81;
  }else if(hide||kind==17){
@@ -862,7 +902,7 @@ void main(){
  }
  vec2 projected=P.xz-P.y*sun.xz/sun.y;
  float breeze=max(.0,skyState.w);
- float swaying=breeze*(.058*sin(time*1.11+projected.x*.44)+.026*sin(2.38*time+projected.y));
+ float swaying=breeze*(.168*sin(.89*time+dot(projected,vec2(.31,.22)))+.039*sin(2.38*time+projected.y));
  float canopy=noise(projected*.52+vec2(swaying,.27*swaying));
  // Shared sun projection keeps patches aligned across bark, moss and
  // passing fur. Fade fine shadows in the distance to avoid shimmer.
@@ -885,6 +925,10 @@ void main(){
  if(!home){
    float dawn=fog*(1.-rain)*(1.-inside);
    lighting+=dawn*(vec3(.114,.064,.007)*sunspot+vec3(.008,.025,.054)*(1.-sunspot));
+   // Warm clearings against cool, shaded hollows. Retain the contrast
+   // of the trail in rain and under the arch of a hollow log.
+   float sunPatch=(1.-rain)*(1.-inside)*(1.-smoothstep(8.,17.,P.y));
+   lighting*=mix(vec3(1.),mix(vec3(.82,.89,.93),vec3(1.08,1.027,.968),sunspot),sunPatch);
    lighting+=vec3(.149,.061,.012)*evening*key*lambert;
  }
  if(kind==4)lighting+=vec3(.234,.227,.162)*key*(.26+beam)*smoothstep(.72,.93,1.6-uv.y);
@@ -950,7 +994,7 @@ void main(){
        float silk=smoothstep(.22,.96,uv.y)*(1.-smoothstep(2.2,6.,dist));
        result*=.936+.039*uv.y;
        result+=vec3(.104,.082,.054)*reflection*silk*lightEdge;
-       result+=vec3(.206,.117,.037)*silk*rim*(.39+translucence)*(.57+key);
+       result+=vec3(.35,.211,.072)*silk*rim*(.48+translucence)*(.62+key);
      }
    }
    if(kind==13||kind==17||kind==15){
@@ -964,7 +1008,9 @@ void main(){
        float catchLight=pow(max(0.,dot(reflected,normalize(vec3(-.32,.56,.73)))),124.);
        float fleck=pow(max(0.,dot(reflected,normalize(vec3(.21,.41,.89)))),212.);
        result+=vec3(.92,.98,1.)*(catchLight+.41*fleck)*(1.-inside*.74);
-       result+=vec3(.079,.029,.004)*smoothstep(.06,.32,albedo.r)*(1.-shine);
+       float iris=1.-smoothstep(.64,.94,length((uv-vec2(602.,508.))/vec2(37.,36.)));
+       float amber=iris*smoothstep(491.,535.,uv.y)*smoothstep(.064,.31,albedo.r);
+       result+=vec3(.151,.068,.009)*amber*(1.-shine);
        // A broad sky reflection in the upper iris, plus a tiny
        // point of window light. Both disappear behind a closing lid.
        vec2 glimmer=(uv-vec2(607.,489.))/vec2(6.7,5.3);
@@ -1118,7 +1164,10 @@ void main(){
  result+=vec3(.08,.067,.018)*beam*min(1.,dist*.15);
  // Density rises in cool hollows, leaving silhouettes in the canopy.
  float lowMist=1.-smoothstep(1.25,8.,P.y);
- haze*=.718+.231*lowMist;
+ haze*=.69+.238*lowMist;
+ float hollow=lowMist*smoothstep(7.,19.,dist)*(1.-inside);
+ mist=mix(mist,vec3(.57,.663,.596),hollow*.37*(1.-rain));
+ haze+=(1.-haze)*hollow*(.168+.13*fog);
  if(kind==51)haze=max(haze,.187+.24*smoothstep(8.,24.,dist));
  // Cool sheltered hollows, then warmer crowns and pale distant air.
  // Keep contrast in middle-distance trunks even on a misty morning.
@@ -1137,20 +1186,28 @@ void main(){
  haze*=1.-.29*smoothstep(10.,15.,hero.y)*smoothstep(.0,.49,-v.y);
  result=mix(result,mist,min(.957,haze));
  // Fine shafts of warm skylight, strongest through the far canopy.
- float shafts=smoothstep(.42,.85,noise(projected*.29+time*.016));
+ float shafts=smoothstep(.42,.85,noise(projected*.29+.48*swaying));
  float through=(1.-inside)*smoothstep(1.5,12.,dist)*(1.-.94*rain);
  float rays=smoothstep(.42,.88,noise(projected*vec2(.97,.37)+swaying));
  result+=vec3(.129,.123,.085)*(shafts+rays*(.49+.46*fog))*through*(1.-.5*haze)*(.79+.61*beam);
  if(through>.0&&dist>3.&&landscape.x<0.&&!home&&!animal){
-   // Sample two depths of the same holes in the canopy along this ray.
-   // Sun, airborne light and patches on the ground share the projection.
+   // Two layers of backlit mist. Each projected patch stops at the
+   // nearest surface. The narrow beams move with their canopy gaps.
    vec2 source=eye.xz-eye.y*sun.xz/sun.y;
    vec2 ray=(projected-source)/dist;
-   vec2 nearLight=source+ray*min(dist,5.8),farLight=source+ray*min(dist,13.4);
-   float bands=smoothstep(.59,.86,noise(nearLight*.52+vec2(swaying,.27*swaying)));
-   float glade=smoothstep(.52,.84,noise(farLight*.52+vec2(swaying,.27*swaying)));
-   float glow=(.52*bands+.48*glade)*through*(.51+.65*fog+.57*beam);
-   result+=vec3(.19,.149,.066)*glow*(1.-.52*dusk);
+   vec2 nearLight=source+ray*5.7,farLight=source+ray*10.6;
+   vec2 gaps=vec2(swaying,.27*swaying);
+   float bands=smoothstep(.35,.77,noise(nearLight*.52+gaps));
+   float glade=smoothstep(.32,.78,noise(farLight*.52+gaps));
+   float a=dot(nearLight+gaps,vec2(-3.17,2.38));
+   float b=dot(farLight+gaps,vec2(-1.48,2.07));
+   float streak=smoothstep(.19,.97,cos(a))*(.64+.36*sin(3.21*a));
+   float veil=smoothstep(.04,1.,sin(b))*(.78+.22*cos(3.76*b));
+   float nearRay=bands*(.18+.82*streak)*smoothstep(4.5,7.8,dist);
+   float farRay=glade*(.26+.74*veil)*smoothstep(8.7,13.4,dist);
+   float glow=(nearRay+.81*farRay)*(.91+.76*fog+.6*beam);
+   glow*=(1.-inside)*(1.-.94*rain)*(1.-.62*dusk)*(1.-smoothstep(11.,18.,hero.y));
+   result+=vec3(.288,.224,.103)*glow;
  }
  result*=mix(vec3(1.),vec3(.74,.866,.91),rain*(1.-.82*inside));
  result=mix(result,result*vec3(.81,.573,.546)+vec3(.11,.076,.136)*(.46+haze)+

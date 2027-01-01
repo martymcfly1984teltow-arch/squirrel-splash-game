@@ -31,8 +31,8 @@ export function brookRows(){
  return rows
 }
 
-// Invert the travel-time table for the moving flecks in the Canvas view.
-export function brookStation(seconds){
+// Find the same two rows for foam, leaves and the water surface.
+function brookIndex(seconds){
  const table=brookRows();
  let lo=0,hi=BROOK_STEPS;
  const t=seconds%table[hi].travel;
@@ -41,7 +41,10 @@ export function brookStation(seconds){
    if(table[i].travel<=t)lo=i;else hi=i
  }
  const a=table[lo],b=table[hi];
- return a.z+(b.z-a.z)*(t-a.travel)/(b.travel-a.travel)
+ return lo+(t-a.travel)/(b.travel-a.travel)
+}
+export function brookStation(seconds){
+ return T.SOURCE+(T.SINK-T.SOURCE)*brookIndex(seconds)/BROOK_STEPS
 }
 
 // One ballistic path per bead. The velocity is biased in the direction
@@ -138,7 +141,7 @@ export function waterHit(s,frame,x,y,aspect){
  }
  if(t>14||Math.abs(s.z-z)>10)return;
  const a=T.routePoint(z),pos=add(p,d,t);
- return {kind:'ripple',point:{x:pos[0],y:pos[2]},z,dx:a.tx,dz:a.ty,
+ return {kind:'ripple',point:{x:pos[0],y:pos[2]},x:(pos[2]-a.y)*a.tx-(pos[0]-a.x)*a.ty,z,dx:a.tx,dz:a.ty,
    strength:.79,radius:0,drift,brook:!!brook}
 }
 export function stirWater(s,item){
@@ -146,4 +149,92 @@ export function stirWater(s,item){
  if(s.rings.length>=4)s.rings.shift();
  s.rings.push({...item,at:s.time});
  return true
+}
+
+// Each pair feeds on one side of the crossing. Evaluate the escape from
+// the position at the instant of impact, so turning around never reverses
+// a fish mid-dart. Both renderers consume metres in pond coordinates.
+const pools=[
+ [3.8,1,1.26,1.74],[6.48,-1,1.15,1.11],[8.46,1,1.16,1.75],
+ [10.33,-1,1.48,1.17],[12.33,-1,2.06,1.37],[13.32,1,1.22,1.12]
+];
+export const FISH=pools.length;
+const {sin,cos,hypot}=Math;
+export function sampleShoal(s,out){
+ const t=s.gentle?0:s.time;
+ const hero=s.mode==='water'&&!s.gentle,playerX=hero?T.offset(s):0;
+ for(let i=0;i<FISH;i++){
+   const [center,side,radius,span]=pools[i],rate=.395+.049*i,phase=t*rate+2.37*i;
+   let z=T.WATER+center+span*sin(phase);
+   let x=T.spanX(z)+side*(radius+.44*cos(phase));
+   let vx=-side*.44*rate*sin(phase),vz=span*rate*cos(phase);
+   if(hero){
+     const gap=hypot(x-playerX,z-s.z);
+     x+=side*.41*T.smooth((2.52-gap)/1.52)*(1-T.smooth(s.h/.95))
+   }
+   if(!s.gentle)for(const events of [s.splashes,s.rings])for(const e of events){
+     const age=t-e.at;
+     if(e.brook||age<=0||age>=T.WAVE_LIFE||Math.abs(e.z-z)>3.6||!Number.isFinite(e.x))continue;
+     const a=phase-age*rate,at=T.WATER+center+span*sin(a);
+     const dz=at-e.z,dx=T.spanX(at)+side*(radius+.44*cos(a))-e.x;
+     const reach=e.sip?1.64:2.86,dist=hypot(dx,dz);
+     if(dist>=reach)continue;
+     const start=.23+.053*dist,attack=T.clamp(age/start,0,1);
+     const release=T.clamp((T.WAVE_LIFE-age)/(T.WAVE_LIFE-start),0,1);
+     const power=(e.sip?.47:1.04)*T.smooth(1-dist/reach)*Math.min(1.16,.41+e.strength);
+     const push=power*T.smooth(attack)*T.smooth(release);
+     const rush=power*6*(attack*(1-attack)/start-release*(1-release)/(T.WAVE_LIFE-start));
+     const angle=Math.atan2(dz+.109*sin(i*7),dx+.12*side);
+     x+=cos(angle)*push;z+=sin(angle)*push;
+     vx+=cos(angle)*rush;vz+=sin(angle)*rush
+   }
+   z=T.clamp(z,T.WATER+1.12,T.BANK-.81);
+   const edge=T.spanX(z),gap=.6+.484*T.smooth((z-T.WATER-8.57)/.79);
+   x=side<0?T.clamp(x,1.91,edge-gap):T.clamp(x,edge+gap,8.48);
+   const k=i*4;
+   out[k]=x;out[k+1]=z;out[k+2]=vx+T.spanSlope(z)*vz;out[k+3]=vz
+ }
+ return out
+}
+
+// Recirculate in the sheltered side channels of the pond. In the
+// creek use the bed's actual travel time, not a constant scroll rate.
+const colours=[0xc98129,0xae4922,0x928931,0xd3a239,0x8e5325];
+export function floatingLeaves(s,creek,visit){
+ const t=s.gentle?0:s.time;
+ const rows=creek?brookRows():null,count=creek?18:16;
+ const duration=creek?rows[BROOK_STEPS].travel:89;
+ for(let i=0;i<count;i++){
+   const seed=i*7.317,phase=(t+duration*(i+.33*sin(seed))/count)%duration;
+   let x,z,y,normal=U,fade,spin=.18;
+   if(creek){
+     const k=brookIndex(phase),j=Math.min(BROOK_STEPS-1,Math.floor(k)),u=k-j;
+     const a=rows[j],b=rows[j+1];
+     z=a.z+u*(b.z-a.z);
+     const width=a.width+u*(b.width-a.width);
+     x=a.x+u*(b.x-a.x)+width*(.49*sin(seed)+.16*cos(phase*.89+seed));
+     y=a.center[1]+u*(b.center[1]-a.center[1]);
+     normal=unit(add(a.normal,sub(b.normal,a.normal),u));
+     spin+=.26*a.speed;
+     fade=T.smooth(Math.min(z-T.SOURCE,T.SINK-z)/.76)
+   }else{
+     const left=i%2===0,start=left?5.67:1.75;
+     z=T.WATER+start+(15.26-start)*phase/duration;
+     const edge=T.spanX(z),w=.5+.36*sin(seed+.19*t)+.115*cos(t*.62+seed);
+     x=left?2.08+(edge-3.23)*w:edge+1.16+(7.28-edge)*w;
+     y=-.17;
+     fade=T.smooth(Math.min(phase,duration-phase)/4.6)
+   }
+   if(Math.abs(z-s.z)>14||fade<.04)continue;
+   const size=fade*(.099+.032*cos(seed));
+   const bob=.004*sin(t*3+seed);
+   let wake=0;
+   if(!s.gentle)for(const e of s.rings){
+     if(!!e.brook!==creek||Math.abs(e.z-z)>3||!Number.isFinite(e.x))continue;
+     const gap=hypot(z-e.z,x-e.x)-1.54*(t-e.at);
+     wake+=e.strength*Math.exp(-13*Math.abs(gap))*cos(23*gap)
+   }
+   visit({x,y:y+.017+bob+.026*wake,z,normal,size,angle:seed+.18*t+spin*sin(seed+t*1.14)+.46*wake,
+     colour:colours[i%colours.length]})
+ }
 }

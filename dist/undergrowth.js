@@ -1,5 +1,5 @@
 import * as T from './trail.js';
-import {droplet} from './water.js';
+import {droplet,floatingLeaves} from './water.js';
 import {MAT as M,U,add,sub,unit,times,cross,distance,TAU,random} from './mesh.js';
 import {track,along,across,limb,homeTrack,arch,trunkAt,trunkWidth} from './forest.js';
 import {miniature} from './cabinet.js';
@@ -27,7 +27,7 @@ export function discoveries(m,s,frame,pick){
 // never travels through a fork, the middle of the pond or a hollow wall.
 function guideLights(m,s,frame){
  const path=T.guide(s);
- if(!path||s.bound||s.groom||s.intent||s.charging||s.transit||s.vault||!['walk','den','water','roof','fork'].includes(s.mode))return;
+ if(!path||s.bound||s.groom||s.drink||s.intent||s.charging||s.transit||s.vault||!['walk','den','water','roof','fork'].includes(s.mode))return;
  const {dz,dx,meters,kind,item}=path;
  const length=Math.min(5.4,meters);
  const time=s.time;
@@ -78,6 +78,23 @@ function ripples(m,q,t,scale){
    m.vertex(add(q,dir,r+.02*(1-t)*scale),U,0xbde2da,0,0,M.wing);
    if(i!==last)m.quad(i-2,i-1,i+1,i)
  }
+}
+const leafShape=[.016,.26,.18,.46,.31,.43,.24,0];
+function drift(m,s){
+ const creek=s.z>T.SOURCE-12&&s.z<T.SINK+12;
+ if(!creek&&(s.z<T.WATER-12||s.z>T.BANK+12))return;
+ floatingLeaves(s,creek,({x,y,z,normal:n,size,angle,colour})=>{
+   const p=track(z,x,0,0);p[1]=y;
+   const a=across(z),f=unit(cross(n,a));
+   const dir=add(times(a,cos(angle)),f,sin(angle)),edge=cross(dir,n);
+   // A narrow golden midrib and three pairs of folded lobes.
+   m.grid(3,7,(u,v,i,j)=>{
+     const rib=i===1||i===2,sign=i<2?-1:1;
+     const q=add(add(p,dir,(v*2-1)*size),edge,sign*size*(rib?.032:leafShape[j]));
+     const h=size*(rib?.087:.021+.068*cos(7*v+angle));
+     m.vertex(add(q,n,h),n,rib?0xeabc65:colour,u,v,M.wing)
+   })
+ })
 }
 function spray(m,s){
  if(s.gentle)return;
@@ -395,7 +412,7 @@ export function outdoors(m,s,frame,detail,pick){
  if(T.tracking(s))guideLights(m,s,frame);
  if(T.inDen(s)){passageLife(m,s,detail);return}
  if(!T.high(s)){
-   pawprints(m,s);spray(m,s);scatter(m,s,detail);wildlife(m,s,frame,pick);woodpeckers(m,s,frame,pick);
+   pawprints(m,s);drift(m,s);spray(m,s);scatter(m,s,detail);wildlife(m,s,frame,pick);woodpeckers(m,s,frame,pick);
    const age=s.time-s.shakeAt;
    if(age>=0&&age<.83&&!s.gentle)for(let k=0;k<(detail?36:14);k++){
      const t=age-k*.011;

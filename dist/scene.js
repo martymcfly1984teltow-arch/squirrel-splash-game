@@ -4,8 +4,8 @@ import {digIcon} from './badges.js';
 import {carePose} from './reactions.js';
 import {roomMark} from './districts.js';
 import {hike,landscape,orbitGrove,woodBundle,workDrawing,basketDrawing,buildCloseup,valley} from './paths-canvas.js';
-import {bench,basket,parts,inForest,cargo,brookAt,SOURCE,SINK} from './trail.js';
-import {brookStation,openWater,droplet} from './water.js';
+import {bench,basket,parts,inForest,cargo,brookAt,SOURCE,SINK,canDrink,drinkPose} from './trail.js';
+import {brookStation,openWater,droplet,FISH,sampleShoal,floatingLeaves,stirWater} from './water.js';
 import {roomLife,atmosphere,thresholdLife} from './habitat.js';
 import {mapView} from './map.js';
 import {meadows,createGlade,flutter,butterfly} from './glade.js';
@@ -586,6 +586,10 @@ export const Scene=(()=>{
    if(!world||!o)return false;
    if(o.kind==='meadow'){glade.wake(o.id,world.time,o.x-world.x,1.28);return true}
    if(o.kind==='ripple'||o.kind==='cap'){
+     if(o.kind==='ripple'){
+       const p=routePoint(o.z,0,o.x);
+       stirWater(world,{...o,point:p,dx:p.tx,dz:p.ty,strength:.79,radius:0,drift:.097})
+     }
      if(wakes.length>=7)wakes.shift();
      wakes.push({...o,time:world.time});
      return true
@@ -628,11 +632,39 @@ export const Scene=(()=>{
    }
    ctx.restore()
  }
+ const school=new Float32Array(4*FISH);
+ function drift(creek){
+   floatingLeaves(world,creek,({x,z,size,angle,colour})=>{
+     if(depthTo(z)<-2.7||depthTo(z)>14)return;
+     const p=at(x,z,.009,0),r=p.u*size;
+     ctx.save();ctx.translate(p.x,p.y);ctx.scale(1,.44);ctx.rotate(angle);
+     ctx.fillStyle='#'+colour.toString(16);
+     ctx.beginPath();ctx.ellipse(0,0,r,.51*r,0,0,TAU);ctx.fill();
+     ctx.fillStyle='#ffce79';ctx.fillRect(-r,0,r*1.76,max(1,.078*r));ctx.restore()
+   })
+ }
  function pondLife(){
    const s=world;
    if(s.z<WATER-7||s.z>BANK+7)return;
+   sampleShoal(s,school);
+   for(let i=0;i<school.length;i+=4){
+     const x=school[i],z=school[i+1],d=depthTo(z);
+     if(d< -2.7||d>9)continue;
+     const a=at(x,z,0,0),b=at(x+.1*school[i+2],z+.1*school[i+3],0,0);
+     const r=a.u*.18;
+     ctx.save();ctx.translate(a.x,a.y);ctx.rotate(Math.atan2(b.y-a.y,b.x-a.x));
+     ctx.globalAlpha=.73*smooth((9-d)/4);
+     ctx.fillStyle=i%8?'#436865':'#75541f';
+     ctx.beginPath();ctx.ellipse(0,0,r,.294*r,0,0,TAU);ctx.fill();
+     ctx.fillStyle=i%8?'#a0c4aa':'#e9b55d';
+     ctx.beginPath();ctx.ellipse(.08*r,-.074*r,.75*r,.132*r,0,0,TAU);ctx.fill();
+     ctx.translate(-.86*r,0);ctx.rotate(reduce?0:.39*sin(s.time*10+i));
+     ctx.beginPath();ctx.moveTo(0,0);ctx.lineTo(-.55*r,-.32*r);ctx.lineTo(-.55*r,.32*r);
+     ctx.fill();ctx.restore()
+   }
+   drift(false);
    if(!reduce){
-     for(const w of wakes)if(w.kind==='ripple'&&!w.brook)ripple(at(w.x,w.z,0,0),s.time-w.time);
+     for(const w of s.rings)if(!w.brook)ripple(at(w.x,w.z,0,0),s.time-w.at,w.sip?.69:1);
      ctx.save();ctx.fillStyle='#ddfffd';
      for(const e of s.splashes){
        const age=s.time-e.at,a=routePoint(e.z);
@@ -823,6 +855,18 @@ export const Scene=(()=>{
    woodBundle(ctx,o,x-u*.285*side,y-u*(.5+.125*(s.poise||0)+bob)*(1-climb),.84*u,-.156-.48*side)
  }
  function animal(x,y,u,dx,dz,moving,air,mode,phase,opacity=1,heading=null){
+   const sip=drinkPose(world);
+   if(sip){
+     const look=viewDir*sin(sip.yaw)<0?-1:1;
+     const a=sip.move,tilt=sip.lower*(.49+.12*sip.lap-.083*sip.swallow);
+     const edge=at(spanX(world.z)+.94*sin(sip.yaw),world.z+.94*cos(sip.yaw),0,0);
+     const yaw=lerp(heading,look*1.57,a);
+     ctx.save();ctx.translate(lerp(x,edge.x-look*.625*u,a),lerp(y,edge.y-.04*u,a));
+     ctx.rotate(look*tilt);
+     if(a<1)bodyPose(0,0,u,dx,dz,false,false,mode,phase,1-a,yaw);
+     if(a>0)pose(1704+(Math.round(yaw*10/PI)+20)%20,0,0,u/98,a);
+     ctx.globalAlpha=1;pack(world,0,0,u,yaw);ctx.restore();return
+   }
    bodyPose(x,y,u,dx,dz,moving,air,mode,phase,opacity,heading);
    if(opacity>.5)pack(world,x,y,u,heading??world.yaw)
  }
@@ -1273,6 +1317,7 @@ export const Scene=(()=>{
        ctx.fillRect(p.x,p.y,(z>72?.23:.12)*p.u,max(1,p.u*.018))
      }
      ctx.restore();
+     drift(true);
      if(!reduce)for(const w of wakes)if(w.kind==='ripple'&&w.brook){
        const age=world.time-w.time,z=w.z+.45*age,b=brookAt(z);
        if(b&&age<.67){
@@ -1382,7 +1427,7 @@ export const Scene=(()=>{
    animal(p.x,p.y-s.h*unit,unit,s.dx*viewDir,s.dz*viewDir,s.speed>.05,s.h>.01,atPatch?'dig':'walk',
      atPatch?s.elapsed:s.walk*.865,1,viewYaw(s)-(s.mode==='water'?Math.atan(spanSlope(s.z)):0));
    // A finger on Sammy is still a movement stick until released as a tap.
-   if(s.mode==='walk'&&!s.h&&!s.bound&&!s.charging&&!s.duck){
+   if(canDrink(s)||s.mode==='walk'&&!s.h&&!s.bound&&!s.charging&&!s.duck){
      const x=p.x,y=p.y,stand=smooth(s.poise),turn=sin(viewYaw(s));
      offer({kind:'sammy'},x+.115*unit*turn,y-unit*(.46+.16*stand),unit*.47,unit*(.51+.16*stand),.61);
      offer({kind:'sammy'},x-.68*unit*turn,y-unit*(.42+.18*stand),.29*unit,.34*unit,.38)
