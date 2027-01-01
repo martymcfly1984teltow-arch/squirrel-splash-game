@@ -53,7 +53,23 @@ function fern(m,p,h,r){
  }
  for(let j=0;j<3;j++)m.card(p,h*1.52,h,a+j*PI/3,[8,867,395,362],M.fern,0xe1e6cb,h*(r()-.5)*.8)
 }
-const rock=(m,p,h,r)=>m.ell(p,[h*(1+r()*.5),h*(.5+r()*.36),h],r()>.36?0x89857a:0x696b46,M.stone,h<.09?4:h<.33?6:8);
+// Small gravel only needs a pair of irregular rings. Share the poles
+// and the seam so there are no collapsed triangles on top of each stone.
+const pebble=Array.from({length:5},(_,i)=>[cos(TAU*i/5),sin(TAU*i/5)]);
+function rock(m,p,h,r){
+ const w=h*(1+r()*.5),rise=h*(.5+r()*.36),c=r()>.36?0x89857a:0x696b46;
+ if(h>=.09)return m.ell(p,[w,rise,h],c,M.stone,h<.33?6:8);
+ const top=m.vertex(add(p,U,rise),U,c,.5,.5,M.stone);
+ const bottom=m.vertex(add(p,U,-rise),[0,-1,0],c,.5,.5,M.stone);
+ for(const [a,b] of pebble)for(const side of [1,-1]){
+   const y=.42*side+.13*a,f=.87+.082*b;
+   m.vertex(add(p,[w*a*f,rise*y,h*b*f]),unit([a/w,y/rise,b/h]),c,.5+.47*a,.5+.47*b,M.stone)
+ }
+ for(let i=0;i<5;i++){
+   const a=top+2+2*i,b=top+2+2*((i+1)%5);
+   m.tri(top,b,a);m.quad(a,b,b+1,a+1);m.tri(bottom,a+1,b+1)
+ }
+}
 const lanes=T.trees.filter(t=>!t.branch).map(t=>{
  const root=base(t),line=sub(base(T.partner(t)),root);return {root,line}
 });
@@ -1143,6 +1159,31 @@ function bounds(m){
  }
  return {middle:mix(low,high,.5),extent:add(times(sub(high,low),.5),[.47,.32,.47])}
 }
+// A permanent stand between the solid banks and the distant skyline.
+// Leave space around both loops, the sides of each fork and the oak.
+// The diameter and bend weight fit in the two unused normal components.
+// Billboarding around the vertical axis keeps the roots fixed as the
+// camera turns. Share the sky batch, tree atlas and depth buffer.
+function woodland(m){
+ const samples=[];
+ for(let z=0;z<T.LENGTH;z+=1.2){
+   const {x,y}=T.routePoint(z);
+   samples.push({x,y,r2:(6.85+T.split(z))**2})
+ }
+ const r=random(90714),cols=[[13,389],[413,405],[842,402]];
+ for(let k=-10;k<=10;k++)for(let j=-16;j<=14;j++){
+   const x=4.49*(j+.8*r()),z=4.2*(k+.84*r());
+   if(byHome([x,0,z],4.6)||samples.some(p=>(p.x-x)**2+(p.y-z)**2<p.r2))continue;
+   const [u0,w]=cols[Math.floor(r()*3)],flip=r()<.5;
+   const height=11.4+5.33*r()+1.28*sin(z*.44+x*.54);
+   const half=height*(.135+.11*r());
+   const pigment=times([.83,.924,.758],.71+.46*r());
+   m.grid(1,2,(u,v)=>{
+     const uv=(u0+w*(flip?1-u:u))/1254;
+     m.vertex([x,-4.26+height*v,z],[(2*u-1)*half/5,v,0],pigment,uv,(709-683*v)/1254,M.woodland)
+   })
+ }
+}
 export function forest(upload){
  const accept=chunk=>{
    if(!chunk.m.count)return;
@@ -1155,8 +1196,9 @@ export function forest(upload){
    accept({m,origin:track(z),radius,isHollow})
  };
  section(0,100,m=>{
+   woodland(m);
    m.grid(48,2,(u,v)=>m.vertex([cos(u*TAU)*49,(v-.5)*116,sin(u*TAU)*49],U,0xffffff,u*6,v,M.sky));
-   m.grid(24,16,(u,v)=>m.vertex([(u-.5)*94,-3.96,(v-.5)*71],U,0x535f3c,u*19,v*13,M.moss));
+   m.grid(1,1,(u,v)=>m.vertex([(u-.5)*146,-3.96,(v-.5)*88],U,0x535f3c,u*19,v*13,M.moss));
  });
  for(let i=0;i*7.5<T.LENGTH;i++){
    const z=i*7.5;

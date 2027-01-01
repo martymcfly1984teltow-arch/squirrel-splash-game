@@ -111,6 +111,9 @@ function frame(index,family){
  pose.y=[0,cos(pitch),sin(pitch)];
  pose.z=[sin(yaw),sin(pitch)*cos(yaw),-cos(pitch)*cos(yaw)];
  pose.x=cross(pose.z,pose.y);
+ // Bake the steady airflow from the live rig at each pace. A Canvas
+ // frame has no physics history of its own.
+ s.furFlow=s.drive*(.47+.39*s.rapid);
  sammy(mesh.clear(),s,pose,true);
  return mesh
 }

@@ -21,7 +21,7 @@ export function rgb(c){
 export const MAT={solid:0,trail:1,bark:2,moss:3,leaves:4,plants:5,litter:6,stone:7,
  water:8,sky:9,wood:10,inner:11,fur:12,gloss:13,light:14,leather:15,ground:16,
  eye:17,hair:18,wing:19,shadow:20,fern:21,gold:22,bough:23,lichen:24,blade:25,oak:26,amber:29,sedge:30,velour:31,windowLeaf:32,endGrain:33,
- cheek:34,coat:35,plume:36,room:37,plank:44,roomWall:45,rope:46,joinery:47,rill:48,perch:49,grove:50};
+ cheek:34,coat:35,plume:36,room:37,plank:44,roomWall:45,rope:46,joinery:47,rill:48,perch:49,grove:50,woodland:51};
 // Share each unit sphere across the eyes, paws, loose earth and pollen.
 // Only the local transform and the inverse scale for normals vary per frame.
 const templates=new Map();
@@ -169,7 +169,7 @@ export class Mesh{
 
 // Keep the bind-space coat on the GPU. A frame needs one basis and origin
 // per group, even when thousands of hairs move with that joint. The material
-// tag in uvType.z reserves its low six bits for MAT (values 0..50).
+// tag in uvType.z reserves its low six bits for MAT (values 0..51).
 export const MAX_JOINTS=40;
 export class ActorMesh extends Mesh{
  parts=[];

@@ -20,7 +20,7 @@ export function renderer(gl,images,terrain=null){
  if(!gl.getProgramParameter(program,gl.LINK_STATUS))throw Error(gl.getProgramInfoLog(program));
  gl.useProgram(program);
  const loc=name=>gl.getUniformLocation(program,name);
- const uniforms=Object.fromEntries(['vp','eye','hero','shadow','gate','grotto','time','twig','skyState','damp','bodyScale','portrait','landscape','pressureBoard','opening'].map(name=>[name,loc(name)]));
+ const uniforms=Object.fromEntries(['vp','eye','hero','shadow','gate','grotto','time','twig','skyState','furWind','damp','bodyScale','portrait','landscape','pressureBoard','opening'].map(name=>[name,loc(name)]));
  const joints=loc('joints[0]'),workLight=loc('workLight'),shop=homePoint(bench.z,bench.x);
  const roomCrop=loc('roomCrop'),identity=[1,1,0,0];
  const bones=loc('bones[0]'),coats=new Map();
@@ -108,6 +108,10 @@ export function renderer(gl,images,terrain=null){
    gl.uniform4fv(workLight,[shop.x,shop.y,workshop*(floor!=null?.61+.39*smooth((floor-1.6)/.87):pet?.album?.built?1:.61),frame.craft||0]);
    gl.uniform1f(uniforms.time,frame.time);gl.uniform4fv(uniforms.twig,frame.twig);
    gl.uniform4fv(uniforms.skyState,frame.sky);
+   // Stream the tips in body space. Wet hair clumps and lifts less.
+   const flow=pet?.furFlow||0,axis=frame.body.z;
+   const freedom=pet?.gentle||frame.room?0:1-.74*(pet?.damp||0);
+   gl.uniform4fv(uniforms.furWind,[axis[0]*flow,axis[1]*flow,axis[2]*flow,freedom]);
    const age=pet?.time-(pet?.plankAt??-10);
    let pressure=[0,0,0,0];
    if(age>=0&&age<.52&&pet?.plankForce&&!pet.gentle){

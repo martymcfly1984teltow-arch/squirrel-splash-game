@@ -17,7 +17,7 @@ uniform vec4 bones[${4*MAX_JOINTS}];
 uniform vec4 roomCrop;
 uniform float time;
 uniform vec3 eye, hero, portrait;
-uniform vec4 twig,skyState,pressureBoard;
+uniform vec4 twig,skyState,pressureBoard,furWind;
 out vec3 P,N,C;
 out vec2 uv;
 flat out int kind;
@@ -40,6 +40,15 @@ void main(){
  }
  if(kind==9)P+=eye;
  float current=sin(1.73*time+dot(P.xz,vec2(.55,.38))-.086*P.y);
+ if(kind==51){
+   vec2 offset=eye.xz-P.xz;
+   float range=length(offset);
+   if(range>36.||range<3.1){gl_Position=vec4(2.,2.,2.,1.);return;}
+   vec2 face=offset/max(range,.001);
+   float sway=normal.y*normal.y*max(0.,skyState.w);
+   P.xz+=normal.x*5.*vec2(-face.y,face.x)+sway*current*vec2(.105,.058);
+   N=vec3(face.x,.06,face.y);
+ }
  if(kind==46){
    float tether=sin(clamp(uv.y,0.,1.)*3.141593);
    float swing=.017*skyState.w*current+.014*sin(7.*time)*pressureBoard.z;
@@ -75,10 +84,12 @@ void main(){
  }
  // The last millimetres of every hair move independently of the
  // planted root. Closeups retain the silhouette at both quality levels.
- if(kind==18&&skyState.w>0.){
+ if(kind==18&&furWind.w>0.){
    float guard=uv.y*uv.y;
-   float flutter=.56*current+sin(5.1*time+6.*P.x+2.7*P.z)+.4*sin(11.*time+4.*P.y);
-   P.xz+=vec2(.0037,.0024)*guard*skyState.w*flutter;
+   float flutter=.53*current+.65*sin(5.1*time+6.*P.x+2.7*P.z)+.25*sin(11.*time+4.*P.y);
+   float ripple=sin(8.9*time+7.*dot(P-hero,furWind.xyz)+3.*P.y);
+   vec3 drift=vec3(.0057,.0022,.0038)*max(0.,skyState.w)*flutter;
+   P+=guard*furWind.w*(drift-(.009+.003*ripple)*furWind.xyz);
  }
  if(kind==30){
    vec3 delta=P-hero+vec3(0.,.27,0.);
@@ -182,15 +193,22 @@ float mirrorPart(vec3 ray,vec3 a,vec3 b,float width){
 float tunnel(vec3 pos){
  return (1.-smoothstep(gate.w-.45,gate.w+.52,length(pos.xz-gate.xz)))*(1.-smoothstep(1.6,2.4,pos.y-gate.y));
 }
+vec2 treeLine(vec3 d,float horizontal){
+ float shift=dot(eye.xz,vec2(-d.z,d.x));
+ return vec2(horizontal+.0127*shift,clamp(.476-d.y*1.03-.006*eye.y,.013,.93));
+}
 vec3 sky(vec3 d){
- vec2 q=vec2(uv.x,clamp(.24-d.y*.86,.005,.97));
+ // Much slower parallax than the rooted trunks. The small displacement
+ // repeats at the seam in the cylindrical horizon, including on return.
+ float shift=dot(eye.xz,vec2(-d.z,d.x));
+ vec2 q=vec2(uv.x+.0037*shift,clamp(.24-d.y*.86,.005,.97));
  vec3 a=texture(horizon,q).rgb;
- vec3 b=texture(forest,vec2(q.x,clamp(.36-d.y*1.15,.01,.98))).rgb;
+ vec3 b=texture(forest,treeLine(d,uv.x)).rgb;
  a=mix(b,a,smoothstep(3.,11.,eye.y));
  vec3 fog=mix(vec3(.52,.67,.59),vec3(.87,.916,.885),smoothstep(.05,.81,d.y));
  // Fade the last texel row out before it stretches into the sky
  // above the treeline, including on the shaded lower trail.
- vec3 hills=mix(a,fog,.57+.43*smoothstep(.09,.286,d.y));
+ vec3 hills=mix(a*vec3(.91,.97,.87),fog,.30+.70*smoothstep(.16,.47,d.y));
  // Horizontal cloud coordinates avoid a visible seam where the camera
  // circles a tree. Keep the low woodland horizon in the shaded valley.
  float opening=smoothstep(8.,12.16,hero.y)*smoothstep(-.076,.086,d.y);
@@ -345,7 +363,7 @@ void main(){
    outColor=vec4(portraitRoom(C*glow*stain*(.77+.23*pane)+vec3(.14,.084,.026)*pane),1.);return;
  }
  if(kind==9){
-   vec3 tint=mix(sky(-v),vec3(.87,.902,.814),.46*fog*(1.-.72*smoothstep(8.,13.,hero.y)))+beam*vec3(.21,.17,.078);
+   vec3 tint=mix(sky(-v),vec3(.857,.883,.776),.32*fog*(1.-.72*smoothstep(8.,13.,hero.y)))+beam*vec3(.26,.205,.078);
    tint=mix(tint,vec3(.54,.635,.67),.65*rain);
    outColor=vec4(mix(tint,vec3(.72,.493,.422),dusk*.68),1.);return;
  }
@@ -373,6 +391,13 @@ void main(){
    // the water route. Clip the wood behind the subject even at floor level.
    if(gate.w>=0.&&twig.y< -40.&&(kind==26||kind==2||kind==10||kind==33||kind==23||kind==24)){
      float center=length(cross(P-eye,normalize(line)));
+     // On a side view keep a nearby bole out of the whole vertical
+     // column. A spherical cut alone leaves a stump above the lens.
+     if((kind==26||kind==2||kind==24)&&length(line.xz)>2.24){
+       vec2 bearing=normalize(line.xz),rel=P.xz-hero.xz;
+       float side=abs(dot(rel,vec2(-bearing.y,bearing.x)));
+       if(dot(rel,bearing)<-.29&&side<1.46)discard;
+     }
      // Keep overhead limbs from crossing the lens on the approach
      // to a climbing tree. Leave the grounded root and far trunk intact.
      float nearLens=smoothstep(.86,2.77,-along);
@@ -546,6 +571,18 @@ void main(){
    albedo*=.93+detail*(.21*vein+.094*(1.-smoothstep(.01,.13,fold)));
    albedo+=vec3(.068,.056,.016)*smoothstep(.58,.98,uv.y);
    lambert=.32+.58*abs(dot(n,sun));
+ }else if(kind==51){
+   vec4 oak=texture(plants,uv);
+   float fade=smoothstep(4.5,9.,dist)*(1.-smoothstep(27.,35.,dist));
+   // Thin the outer edge of the crown in the mist. Keep the outlines
+   // rooted in world space while passing the last stand.
+   if(oak.a*fade<.43)discard;
+   if(uv.y<.117){
+     float crest=noise(5.3*P.xz)+.46*noise(13.1*P.xz);
+     if(uv.y<.046+.036*crest)discard;
+   }
+   albedo*=oak.rgb*vec3(1.18,1.14,1.27);
+   lambert=.32+.27*smoothstep(1.,11.,P.y);
  }else if(kind>=4&&kind<=6||kind==21){
    vec4 sprite;
    if(kind==4)sprite=texture(leaves,uv);
@@ -819,7 +856,7 @@ void main(){
    if(hide){
      // The reference has warm, diffuse light. Keep the fine variation,
      // then modulate it by the light falling on the animated surface.
-     float fill=.82+.135*n.y+.195*lambert+.061*key;
+     float fill=.824+.124*n.y+.213*lambert+.079*key;
      float backlight=pow(max(0.,dot(n,normalize(vec3(-.84,.56,-.48)))),2.);
      result=albedo*(fill-.21*inside)*(1.-.221*damp);
      result+=vec3(.71,.381,.111)*rim*(.37+backlight)*(.42+.68*key);
@@ -848,7 +885,7 @@ void main(){
      result+=vec3(.079,.067,.053)*velvet*undercoat*(.34+.66*wrap);
      result=mix(result,vec3(dot(result,vec3(.26,.64,.10))),undercoat*.058);
      float translucence=pow(max(0.,dot(-v,sun)),2.);
-     result+=vec3(.179,.107,.041)*rim*lightEdge*(.49+translucence);
+     result+=vec3(.222,.129,.048)*rim*lightEdge*(.49+translucence);
      if(!home){
        float soft=rim*wrap*key*(1.-inside);
        result+=vec3(.24,.113,.029)*soft*(.62+evening);
@@ -862,7 +899,7 @@ void main(){
        float silk=smoothstep(.22,.96,uv.y)*(1.-smoothstep(2.2,6.,dist));
        result*=.936+.039*uv.y;
        result+=vec3(.104,.082,.054)*reflection*silk*lightEdge;
-       result+=vec3(.145,.076,.022)*silk*rim*(.3+translucence)*(.51+key);
+       result+=vec3(.206,.117,.037)*silk*rim*(.39+translucence)*(.57+key);
      }
    }
    if(kind==13||kind==17||kind==15){
@@ -1010,7 +1047,7 @@ void main(){
    }
  }
  if(kind==28){outColor=vec4(C,1.);return;}
- float haze=1.-exp(-(.00268+.0031*rain+.0038*fog)*sq(max(0.,dist-4.1)));
+ float haze=1.-exp(-(.00179+.0031*rain+.0021*fog)*sq(max(0.,dist-4.1)));
  if(kind==1||kind==7||kind==23||kind==3){
    float wet=max(rain,grotto*inside)*smoothstep(.35,.76,noise(P.xz*1.6));
    result=result*(1.-.25*wet)+vec3(.28,.39,.5)*wet*pow(1.-abs(dot(v,n)),2.);
@@ -1023,14 +1060,28 @@ void main(){
      result=mix(result,stone+vec3(.53,.69,.74)*(.031+sheen*.64),inside*pool*.75);
    }
  }
- vec3 mist=mix(vec3(.415,.55,.503),vec3(.91,.827,.594),beam*.88);
+ vec3 mist=mix(vec3(.336,.491,.451),vec3(.91,.827,.594),beam*.88);
  mist=mix(mist,vec3(.74,.837,.858),.72*smoothstep(9.,16.,hero.y)*smoothstep(.0,.56,-v.y));
- mist=mix(mist,vec3(.847,.91,.816),.43*fog);
+ mist=mix(mist,vec3(.847,.91,.816),.37*fog);
  mist=mix(mist,vec3(.56,.673,.7),.68*rain);
  result+=vec3(.08,.067,.018)*beam*min(1.,dist*.15);
  // Density rises in cool hollows, leaving silhouettes in the canopy.
  float lowMist=1.-smoothstep(1.25,8.,P.y);
- haze*=.805+.16*lowMist;
+ haze*=.718+.231*lowMist;
+ if(kind==51)haze=max(haze,.187+.24*smoothstep(8.,24.,dist));
+ // Cool sheltered hollows, then warmer crowns and pale distant air.
+ // Keep contrast in middle-distance trunks even on a misty morning.
+ float farStand=smoothstep(14.,33.,dist);
+ haze=mix(haze,1.,farStand*.48);
+ mist+=farStand*vec3(.055,.078,.073);
+ // Let the last row of trees merge with the same horizon as the gaps
+ // between the trunks. A separate mip keeps those leaves soft in motion.
+ if(farStand>0.&&landscape.x<0.&&!home&&hero.y<11.&&abs(v.y)<.64){
+   vec2 atlas=treeLine(-v,atan(-v.z,-v.x)*.95492966);
+   vec3 distanceWood=textureLod(forest,atlas,2.1).rgb;
+   float valley=(1.-smoothstep(4.,11.,hero.y))*(1.-smoothstep(.21,.64,abs(v.y)));
+   mist=mix(mist,distanceWood*vec3(.91,.97,.87),valley*farStand*(.56-.21*fog-.16*rain));
+ }
  // Retain distinct leaf silhouettes on the skyline.
  haze*=1.-.29*smoothstep(10.,15.,hero.y)*smoothstep(.0,.49,-v.y);
  result=mix(result,mist,min(.957,haze));
@@ -1038,7 +1089,18 @@ void main(){
  float shafts=smoothstep(.42,.85,noise(projected*.29+time*.016));
  float through=(1.-inside)*smoothstep(1.5,12.,dist)*(1.-.94*rain);
  float rays=smoothstep(.42,.88,noise(projected*vec2(.97,.37)+swaying));
- result+=vec3(.166,.149,.095)*(shafts+rays*(.49+.46*fog))*through*(1.-.5*haze)*(.79+.61*beam);
+ result+=vec3(.129,.123,.085)*(shafts+rays*(.49+.46*fog))*through*(1.-.5*haze)*(.79+.61*beam);
+ if(through>.0&&dist>3.&&landscape.x<0.&&!home&&!animal){
+   // Sample two depths of the same holes in the canopy along this ray.
+   // Sun, airborne light and patches on the ground share the projection.
+   vec2 source=eye.xz-eye.y*sun.xz/sun.y;
+   vec2 ray=(projected-source)/dist;
+   vec2 nearLight=source+ray*min(dist,5.8),farLight=source+ray*min(dist,13.4);
+   float bands=smoothstep(.59,.86,noise(nearLight*.52+vec2(swaying,.27*swaying)));
+   float glade=smoothstep(.52,.84,noise(farLight*.52+vec2(swaying,.27*swaying)));
+   float glow=(.52*bands+.48*glade)*through*(.51+.65*fog+.57*beam);
+   result+=vec3(.19,.149,.066)*glow*(1.-.52*dusk);
+ }
  result*=mix(vec3(1.),vec3(.74,.866,.91),rain*(1.-.82*inside));
  result=mix(result,result*vec3(.81,.573,.546)+vec3(.11,.076,.136)*(.46+haze)+
           vec3(.24,.135,.04)*shafts*through,dusk*(animal?.58:1.));

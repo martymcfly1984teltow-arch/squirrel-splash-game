@@ -513,14 +513,19 @@ export function camera(s,aspect,previous=null,dt=0){
  if(s.side&&(s.mode==='walk'||s.mode==='link')){
    const glimpse=smooth((s.z-T.SOURCE+4)/6)*smooth((T.SINK+4-s.z)/6)*(1-reaction);
    const bank=clamp((s.side*T.split(s.z)+s.x)/3.96,-1,1);
+   // The inner bend is shorter than the centre line. Rise before the
+   // lip and dolly in so the ground cannot pass between lens and paws.
+   const descent=smooth((s.z-T.station(59)+1.55)/3.1)*smooth((T.station(64)+2.21-s.z)/2.84);
+   const steep=descent*smooth(bank)*(1-reverse)*(1-.64*reaction);
    const reach=(5.18+.32*pace)*factor*d;
-   const from=add(add(add(p,look,-reach),right,1.87*bank),U,3.15-.35*s.h-.87*sin(slopeHere));
+   const pickup=steep*(1.71+1.67*max(0,reach-5.18));
+   const from=add(add(add(p,look,-reach*(1-.27*steep)),right,bank*(1.87-.78*steep)),U,3.15-.35*s.h-.87*sin(slopeHere)+pickup);
    // Keep the morel and birch wood on the outer shoulders within reach.
    let shoulder=0;
    for(const o of T.curios)if(o.side===s.side&&o.x*s.side>1&&!T.owns(s,o)){
      shoulder=max(shoulder,1-smooth((abs(o.z-s.z)-1.9)/2.75))
    }
-   const aim=add(add(add(p,look,1.19),right,-(1.23-.67*shoulder)*bank),U,.56-.17*s.h);
+   const aim=add(add(add(p,look,1.19-.53*steep),right,-(1.23-.67*shoulder-.37*steep)*bank),U,.56-.17*s.h-.21*steep);
    eye=mix(eye,from,glimpse);focus=mix(focus,aim,glimpse);
    fov+=4.68*glimpse
  }

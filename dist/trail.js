@@ -197,6 +197,7 @@ function carry(s,n,at,from,to){
  const c=Math.cos(d),a=Math.sin(d);
  n.pathDir=s.pathDir;n.pullAction=s.pullAction;
  for(const key of ['walk','time','gait','drive','still','creep','coast','rapid','lead','sway','damp','plume','plumeSpeed',
+   'tailBase','tailBaseRate','tailTip','tailTipRate','furFlow','furRate',
    'braking','anticipate','bank','bankRate','bagSwing','bagVelocity','heave','heaveRate','touchTime','touchForce','compression','wetPaws','tailBits',
    'shakeAt','shakeDue','listen','callAt','poise','rest','reverse','spin','speed','steer','duck','crouch','sky','album','camera','gentle'])
    if(s[key]!==undefined)n[key]=s[key];
@@ -807,6 +808,7 @@ function createBase(){
    realm:'wild',creep:0,plant:0,groom:0,gesture:null,repertoire:repertoire(),look:1,duck:false,crouch:0,align:null,
    paceId:1,rapid:0,den:null,denDir:1,crossed:0,band:2,arc:0,duration:0,
    transit:null,bound:null,vault:null,crawl:false,regrip:0,still:0,poise:0,sway:0,lead:0,plume:0,plumeSpeed:0,bank:0,bankRate:0,compression:0,openingPose:1,charging:false,charge:0,takeoff:0,
+   tailBase:0,tailBaseRate:0,tailTip:0,tailTipRate:0,furFlow:0,furRate:0,
    intent:null,holdStill:false,buffer:0,ladder:-1,
    flight:null,turn:0,entry:0,wait:0,dig:null,depth:0,elapsed:0,
    waterDir:1,pace:0,blend:0,bridge:false,pref:0,passed:false,shift:0,
@@ -1958,8 +1960,9 @@ export function step(s,dt,i,emit){
  s.bank=clamp(s.bank+s.bankRate*dt,-1,1);
  // The shoulder strap is fixed, the loaded bag has its own damped swing.
  const kick=(s.touchForce||0)*Math.sin(Math.PI*smooth((s.touchTime||0)/.22));
- const hang=clamp(.19*(s.heave||0)-.16*kick+.061*s.drive*Math.sin(TAU*s.gait),-.24,.24);
- s.bagVelocity=((s.bagVelocity||0)+(hang-(s.bagSwing||0))*167*dt)*Math.exp(-dt*12.7);
+ const load=s.album?.cargo?1:0;
+ const hang=clamp(.21*(s.heave||0)-.21*kick+.075*s.drive*Math.sin(TAU*s.gait)-.074*(s.braking||0),-.29,.29);
+ s.bagVelocity=((s.bagVelocity||0)+(hang-(s.bagSwing||0))*(167-32*load)*dt)*Math.exp(-dt*(11.2+load));
  s.bagSwing=clamp((s.bagSwing||0)+dt*s.bagVelocity,-.28,.28);
  const coil=s.charging&&!s.dragAim?.cancel ? .51+.42*smooth(s.charge/CHARGE) : 0;
  s.compression+=(coil-s.compression)*(1-Math.exp(-dt*(s.charging?18:26)));
@@ -1998,6 +2001,7 @@ export function step(s,dt,i,emit){
    s.touchTime=0;s.touchForce=clamp(s.plant*4,.42,1)
  }else s.touchTime=Math.min(1,s.touchTime+dt);
  if(s.bound||s.flight||s.mode==='swing'||s.vault)s.touchTime=1;
+ followCoat(s,dt,kick);
  s.rest=clamp(s.rest+(active?-dt*7.9:dt*3.35),0,1);
  // At half stick use a short alternating gait. Hysteresis avoids frequent
  // changes when the thumb hovers on the boundary between walk and bound.
@@ -2015,4 +2019,25 @@ export function step(s,dt,i,emit){
  s.reverse=mix(s.reverse,back?1:0,1-Math.exp(-dt*4.85));
  // Finish a guided move before emitting nearby animal and scent events.
  if(s.status==='play'&&(!automatic||s.transit))trailLife(s,dt,emit,finds,denTools[s.den?.id],onPath)
+}
+
+// Two linked, damped joints. The thick middle rises first on braking.
+// The lighter tip continues after contact. A wet brush carries more mass.
+// Integrate on the same clock as the paws, even on a skipped render.
+function followCoat(s,dt,landing){
+ const wet=s.damp||0,free=s.gentle?0:1;
+ const wind=s.mode==='den'||s.mode==='nest'?0:s.sky.wind;
+ const windward=Math.sin(2.17*s.time+s.z*.13)*wind;
+ const base=free*clamp(.74*s.braking-.31*s.heave-.38*landing+.097*windward,-.48,.93);
+ const draw=free*clamp(s.drive*(.47+.39*s.rapid)+.24*s.heave-.36*s.braking+.26*windward,-.46,1);
+ // Short substeps keep the springs stable at both 30 and 120 Hz.
+ const count=Math.ceil(dt*120),h=dt/count;
+ for(let i=0;i<count;i++){
+   s.tailBaseRate+=h*((base-s.tailBase)*258-22*s.tailBaseRate);
+   s.tailBase+=h*s.tailBaseRate;
+   s.tailTipRate+=h*((s.tailBase-s.tailTip)*(155-45*wet)-(12+3*wet)*s.tailTipRate);
+   s.tailTip+=h*s.tailTipRate;
+   s.furRate+=h*((draw-s.furFlow)*345-24*s.furRate);
+   s.furFlow+=h*s.furRate
+ }
 }

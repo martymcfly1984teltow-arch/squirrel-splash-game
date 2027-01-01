@@ -161,10 +161,35 @@ function innerOak(m,s,space){
  // The last boards meet the painted rug at the foot of the wall.
  m.grid(6,5,(u,w)=>m.vertex(homeTree.at((u-.5)*(1.12+.55*w),.688-.11*w,1.38-w*(.22+1.84*T.smooth((s.doorRoute.t-.43)/.74))),U,[.68,.46,.31],u*1.6,w*2,M.wood))
 }
+// Resolve the target once, before posing the face. The wing animation and
+// the glance use the same positions, including perched and flushed insects.
+export function meadow(s,p){
+ const time=s.time,visitors=[];
+ for(let j=0;j*2.95+.7<T.LENGTH;j++){
+   const z=j*2.95+.7,side=z>T.FORK&&z<T.JOIN?(j%2?1:-1):0;
+   const lane=1.19*sin(j*9+time*.94);
+   let q=track(z,lane,side,.68+.31*sin(j+time*1.12));
+   if(distance(p,q)>9||T.dens.some(o=>z>=o.z&&z<=o.end))continue;
+   // The flutter of the forepaws sends butterflies off toward the verge,
+   // keeping the face and the find in view in the close-up.
+   const stir=T.smooth((3.45-distance(p,q))/2.12);
+   const shoo=s.dig?T.smooth(s.elapsed/.43)*T.smooth((T.DIG_TIME-s.elapsed)/.5):
+     T.attention(s);
+   const startle=s.flushed?.id===j?T.smooth((time-s.flushed.at)/.37)*T.smooth((2.88-time+s.flushed.at)/1.46):0;
+   const blossom=flowers.get(j);
+   const sit=blossom?T.smooth((sin(time*.88+j)+.48)*1.81)*T.smooth((distance(p,blossom)-1.48)/1.44)*(1-startle):0;
+   if(sit)q=mix(q,add(blossom,U,.028),sit);
+   const lift=(stir*(.35+shoo)+startle)*(1-sit);
+   q=add(add(q,U,lift*1.28),across(z),lift*(j%2?1:-1)*1.3);
+
+   visitors.push({q,sit,j,z})
+ }
+ return visitors
+}
 export function moving(m,s,frame,detail=true,effects=[]){
  const pick=[],p=frame.body.origin,time=s.time;
  const shade=frame.joints=s.exhibit?null:new Float32Array(27);
- const animal=()=>sammy(m,frame.hearth?{...s,atHearth:true}:s,frame.body,detail,shade);
+ const animal=visitors=>sammy(m,frame.hearth?{...s,atHearth:true}:s,frame.body,detail,shade,visitors);
  if(frame.porch){
    cacheBasket(m,s,frame);
    worksite(m,s,frame);
@@ -181,7 +206,8 @@ export function moving(m,s,frame,detail=true,effects=[]){
  }
  if(frame.region){animal();movingGrove(m,s);return pick}
  if(distance(p,homeTree.door)<18)doorPanel(m,homeTree,0);
- const hands=animal();
+ const butterflies=s.homeRun?[]:meadow(s,p);
+ const hands=animal(butterflies);
  cacheBasket(m,s,frame);
  worksite(m,s,frame);
  if(s.homeRun){pawprints(m,s);return pick}
@@ -223,22 +249,7 @@ export function moving(m,s,frame,detail=true,effects=[]){
    if(o===T.treasure)for(let j=0;j<10;j++)pick.push([capPoint(T.dens[o.den],j),{kind:'cap'}])
  }
  // Independent hinged wings and rising pollen in lit patches.
- for(let j=0;j*2.95+.7<T.LENGTH;j++){
-   const z=j*2.95+.7,side=z>T.FORK&&z<T.JOIN?(j%2?1:-1):0;
-   const lane=1.19*sin(j*9+time*.94);
-   let q=track(z,lane,side,.68+.31*sin(j+time*1.12));
-   if(distance(p,q)>9||T.dens.some(o=>z>=o.z&&z<=o.end))continue;
-   // The flutter of the forepaws sends butterflies off toward the verge,
-   // keeping the face and the find in view in the close-up.
-   const stir=T.smooth((3.45-distance(p,q))/2.12);
-   const shoo=s.dig?T.smooth(s.elapsed/.43)*T.smooth((T.DIG_TIME-s.elapsed)/.5):
-     T.attention(s);
-   const startle=s.flushed?.id===j?T.smooth((time-s.flushed.at)/.37)*T.smooth((2.88-time+s.flushed.at)/1.46):0;
-   const blossom=flowers.get(j);
-   const sit=blossom?T.smooth((sin(time*.88+j)+.48)*1.81)*T.smooth((distance(p,blossom)-1.48)/1.44)*(1-startle):0;
-   if(sit)q=mix(q,add(blossom,U,.028),sit);
-   const lift=(stir*(.35+shoo)+startle)*(1-sit);
-   q=add(add(q,U,lift*1.28),across(z),lift*(j%2?1:-1)*1.3);
+ for(const {q,sit,j,z} of butterflies){
    const a=along(z);
    const item={kind:'meadow',id:j};
    if(distance(q,frame.eye)<.96||outside(frame.vp,q,flutterBox))continue;

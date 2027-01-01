@@ -179,12 +179,14 @@ export const Scene=(()=>{
    recent.set(key,a);
    return a.complete&&a.naturalWidth>0
  }
- // Keep the walk, idle and one full turn in mid-air resident. The optional
+ // Keep the walk, the two ends of the sit and one full turn in mid-air
+ // resident. Blink, lean and transition pages load on demand. The optional
  // pages are several MB each when decoded. Limit those independently of
  // the portraits and reactions, which have their own tiny working sets.
  const resident=new Set();
  for(let i=0;i<ordinary.length;i++){
-   if(i<24*40||i>=1944||i>=28*40&&i<29*40||i===1440)resident.add(base[ordinary[i][0]][0])
+   if(i<24*40||i>=1944&&i<1984||i>=2104&&i<2144||i>=28*40&&i<29*40||i===1440)
+     resident.add(base[ordinary[i][0]][0])
  }
  const poses=new Set();
  function requestPose(n){
@@ -490,12 +492,26 @@ export const Scene=(()=>{
    ctx.drawImage(pic,(W-w)*cx,(H-h)*cy,w,h)
  }
  function ground(){
-   const look=.46+clamp(slope*.23+world.x*.058+.068*sin(camZ*.131),-.23,.24);
+   const azimuth=viewDir*(slope*.21+.032*world.x+.075*sin(camZ*.123));
+   const look=.48+clamp(azimuth,-.23,.24);
    const clear=max(smooth((camZ-FORK+10)/10)*smooth((JOIN+4-camZ)/11),smooth((camZ-dens[1].end-3.2)/7)*smooth((OVER-.75-camZ)/9));
    const ridge=smooth((elevation(camZ)-3)/5.5);
+   // The distant canopy shifts the least. Two silhouettes between it
+   // and the live verge give the bend depth on Canvas-only devices.
    cover(img.cascade,look,.36,1.098+.049*cos(camZ*.25));
    if(clear>0){ctx.globalAlpha=clear;cover(img.forest,look,.87,1.21);ctx.globalAlpha=1}
-   if(ridge>0){ctx.globalAlpha=.92*ridge;cover(img.canopy,look,.62,1.08);ctx.globalAlpha=1}
+   if(ridge>0){ctx.globalAlpha=.92*ridge;cover(img.canopy,.5+.47*azimuth,.62,1.08);ctx.globalAlpha=1}
+   const vista=(1-ridge)*(.47+.11*clear)*(1-.43*(world.sky?.fog||0));
+   if(vista>.01){
+     ctx.globalAlpha=vista;
+     for(const side of [-1,1]){
+       const h=H*(.68+.037*side),w=h*.43;
+       const drift=viewDir*(.069*sin(camZ*.234+side*1.7)+.073*world.x);
+       const x=W*(.5+.54*side-drift-.31*azimuth)-w*.5;
+       ctx.drawImage(spr[side<0?'oak0':'oak2'],x,horizon+.139*H-h,w,h)
+     }
+     ctx.globalAlpha=1
+   }
    const dy=max(1,Math.ceil(H/bands));
    if(viewDir<0){ctx.save();ctx.translate(W,0);ctx.scale(-1,1)}
    for(let y=floor(top);y<H;y+=dy){
@@ -701,6 +717,7 @@ export const Scene=(()=>{
    if((n<EXTRA+clip.start||n>=LEAPS)&&!requestPose(n)){
      if(n>=LEAPS)n=n-LEAPS>=202&&n-LEAPS<250?1440:28*40+10;
      else if(n>=EXTRA)n=40*Math.floor((n-EXTRA)%192/16)+Math.round((n-EXTRA)%16*2.5)%40;
+     else if(n>=1944)n=(n<2024?1944:2104)+(n-1944)%40;
      else if(n>=1704)n=40*Math.floor((n-1704)/20)+2*((n-1704)%20);
      else if(n>=1632&&n<1648)n=8*40+10;
      else if(n>=1440)n=1440;
