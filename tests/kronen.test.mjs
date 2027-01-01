@@ -20,7 +20,7 @@ test('Even every acorn, gold, hammer and nine different treasures leave the fini
    const s=at(T.LENGTH-.01,0,{found:T.finds.map(o=>o.id),album:{items,gold:255},hammer:true});
    const events=[];
    step(s,35,{x:0,z:1},k=>events.push(k));
-   assert.ok(s.round);assert.equal(s.status,'play');assert.equal(s.z,0);
+   assert.ok(s.round);assert.equal(s.status,'play');assert.ok(s.z>0&&s.z<1&&s.speed>1);
    assert.deepEqual(events.filter(k=>k==='more'||k==='won'),['more']);
    assert.equal(T.won(s),false);assert.equal(T.completeSet(s),false);
    const loaded=T.create(T.snapshot(s));assert.equal(loaded.album.items,items);
@@ -39,13 +39,12 @@ test('Collect the actual ten objects over both loops, save, return home and win 
    if(key==='more'||key==='won')events.push(key)
  };
  for(let i=0;i<24000&&s.status==='play';i++){
-   if(s.mode==='fork')T.choose(s,side,emit);
    if(s.mode==='walk'&&!s.intent){
      const o=T.curios.find(o=>!T.owns(s,o)&&T.onPath(s,o)&&o.z-s.z>=-.15&&o.z-s.z<2.1);
      if(o)T.pointTo(s,o,emit)
    }
    const steer=!s.intent&&s.mode==='walk'?T.clamp(-s.x*1.65,-.59,.59):0;
-   T.step(s,1/120,{x:steer,z:s.intent?0:1},emit);
+   T.step(s,1/120,{x:T.forkAhead(s)>0?side*.46:steer,z:s.intent?0:1},emit);
    if(s.round&&side<0){
      assert.equal(ids.size,9);assert.equal(s.status,'play');
      s=T.create(T.snapshot(s));side=1

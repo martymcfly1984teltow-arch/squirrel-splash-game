@@ -100,7 +100,7 @@ test('Upper walkway only drops to the lower trail and cannot bypass the finish',
    const s=T.create({...at(T.OVER+1.5*dir,2*dir),found:[0,1,2,3,4,5,6,7]});
    const p=follow(s);assert.equal(p.kind,'cross');assert.equal(s.z,T.UNDER);
    assert.equal(s.round,false);assert.equal(T.won(s),false);assert.equal(T.passageAt(s),null);
-   wait(s,440,0,1);assert.equal(s.mode,'fork')
+   wait(s,440,0,1);assert.ok(s.side&&s.z>T.FORK&&s.speed>1)
  }
 });
 test('The five moss ledges can be chained and are also walkable in reverse',()=>{

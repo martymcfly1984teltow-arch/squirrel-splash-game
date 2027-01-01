@@ -5,7 +5,7 @@ import {doorPanel} from './homestead.js';
 import {track,along,across,cachePoint,hammer,capPoint,homeTree,nectar} from './forest.js';
 import {collectionView,dust} from './cabinet.js';
 import {sammy} from './animal.js';
-import {discoveries,outdoors} from './undergrowth.js';
+import {discoveries,outdoors,pawprints} from './undergrowth.js';
 import {outside} from './follow.js';
 const {cos,sin,abs}=Math;
 const prizes=T.finds.map(cachePoint),flowers=new Map(nectar.map(o=>[o.index,o.tip]));
@@ -110,7 +110,7 @@ export function moving(m,s,frame,detail=true,effects=[]){
  if(frame.region){animal();movingGrove(m,s);return pick}
  if(distance(p,homeTree.door)<18)doorPanel(m,homeTree,0);
  const hands=animal();
- if(s.homeRun)return pick;
+ if(s.homeRun){pawprints(m,s);return pick}
  discoveries(m,s,frame,pick);
  outdoors(m,s,frame,detail,pick);
  for(const o of T.finds){

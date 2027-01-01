@@ -1,6 +1,6 @@
 // The wildlife clock is game time. Pauses, hidden tabs and saved games never
 // advance the weather or take resources away from the animal.
-import {station} from './course.js';
+import {station,UNDER,OVER,HALF_DECK,BANK,MERGE,WATER,LOG_START,LOG_END} from './course.js';
 export const DAY=240, NEST='sammy-waldlauf.nest.1', NAP=5.6;
 export const DIVE_LENGTH=3.24, DIVE_CONTACT=.363;
 export const weatherNames=['Wechselnd','Sonne','Nieselregen','Morgennebel'];
@@ -78,7 +78,8 @@ export function sky(album){
  return {rain,fog,dusk,wind,night,phase:t<38?'Morgen':t<147?'Tag':t<195?'Abend':t<230?'Nacht':'Dämmerung'}
 }
 export function newDay(s){
- s.album.day++;s.album.clock=0;s.sky=sky(s.album);s.traces.length=0;s.splashes.length=0;s.leaves.length=0;s.damp=0;
+ s.album.day++;s.album.clock=0;s.sky=sky(s.album);s.traces.length=0;s.splashes.length=0;s.leaves.length=0;s.damp=s.wetPaws=s.tailBits=0;s.shakeDue=false;s.shakeAt=-10;
+ if(s.homeRun)Object.assign(s.homeRun,{damp:0,wetPaws:0,tailBits:0,shakeDue:false,shakeAt:-10});
  s.trailStep=s.walk;s.scent=null;s.listen=0
 }
 // A short sweep on the right half of the glass controls the orbit. Keep
@@ -96,7 +97,7 @@ export function field(){
  const album=archive();
  return {album,sky:sky(album),heave:0,heaveRate:0,coast:0,touchTime:1,touchForce:0,orbit:{yaw:0,pitch:0,pan:0,tilt:0,hold:0},
   aimBand:null,sight:0,depression:0,traces:[],splashes:[],trailStep:0,scent:null,scentSide:0,sniffing:0,listen:0,
-  idleGroom:0,callAt:3.72,damp:0,leaves:[]}
+  idleGroom:0,callAt:3.72,damp:0,wetPaws:0,tailBits:0,shakeAt:-10,shakeDue:false,leaves:[]}
 }
 export function trailLife(s,dt,emit,finds,hammer,onPath){
  const o=s.orbit;
@@ -112,10 +113,24 @@ export function trailLife(s,dt,emit,finds,hammer,onPath){
  s.sky=sky(s.album);
  // The undercoat takes several seconds to soak through. Shelter stops
  // new droplets, while drying in moving air takes longer than getting wet.
- const exposure=s.region?.id===3||s.secret&&s.z>=17&&s.z<=27?0:s.mode==='den'?0:s.sky.rain;
+ const sheltered=!s.homeRun&&!s.region&&Math.abs(s.z-UNDER)<2.06;
+ const exposure=sheltered||s.region?.id===3||s.secret&&s.z>=17&&s.z<=27?0:s.mode==='den'?0:s.sky.rain;
  const change=exposure>s.damp?.58:.039+.015*s.sky.wind;
  s.damp+=(exposure-s.damp)*(1-Math.exp(-dt*change));
  const ground=s.mode==='walk'&&!s.h&&!s.bridge&&!s.bound;
+ const shore=s.bridge&&s.z>BANK&&s.z<=MERGE&&s.mode==='walk';
+ const deck=!s.homeRun&&Math.abs(s.z-OVER)<HALF_DECK;
+ const log=s.mode==='water'&&!s.flight&&s.z>=WATER+LOG_START-.01&&s.z<=WATER+LOG_END+.01;
+ s.wetPaws=Math.max(0,s.wetPaws-dt*(.039+.017*s.speed),.84*exposure);
+ if((ground||shore)&&s.sky.rain>.25&&s.speed>1.3&&!sheltered)
+   s.tailBits=Math.min(1,s.tailBits+dt*.43);
+ if(s.shakeDue&&(ground||shore)&&!s.charging&&!s.groom&&!s.transit&&!s.h&&s.time-s.shakeAt>2.6){
+   s.shakeAt=s.time;s.shakeDue=false;emit('dry')
+ }
+ if(s.time-s.shakeAt<.83)s.damp*=Math.exp(-dt*1.11);
+ if(deck&&!s.h&&!s.bound&&s.strike?.at===s.time){
+   s.plankAt=s.time;s.plankZ=s.z;s.plankForce=s.strike.front?.58:1
+ }
  const resting=ground&&!s.charging&&!s.duck&&!s.intent&&!s.groom;
  if(ground){
    for(const o of curios){
@@ -161,16 +176,16 @@ export function trailLife(s,dt,emit,finds,hammer,onPath){
  while(s.splashes.length&&s.time-s.splashes[0].at>.8)s.splashes.shift();
  if(s.strike?.at===s.time){
    s.trailStep=s.walk;
-   if(ground&&(s.strike.surface==='mud'||s.sky.fog>.13)&&s.strike.surface!=='wood'){
+   if((ground||shore||log)&&(s.wetPaws>.07||s.strike.surface==='mud'||s.sky.fog>.13)){
      s.paw=-(s.paw||1);
      if(s.traces.length>=18)s.traces.shift();
      const forward=s.strike.front?.22:-.17;
-     s.traces.push({x:s.x+forward*Math.sin(s.yaw),z:s.z+forward*Math.cos(s.yaw),yaw:s.yaw,paw:s.paw,side:s.side,secret:s.secret,at:s.time})
+     s.traces.push({x:s.x+forward*Math.sin(s.yaw),z:s.z+forward*Math.cos(s.yaw),yaw:s.yaw,paw:s.paw,side:s.side,secret:s.secret,at:s.time,ring:!!s.homeRun,bank:shore||log,log,deck,wet:s.wetPaws})
    }
  }
 }
 export function splash(s){
- s.damp=Math.min(1,s.damp+.18);
+ s.damp=Math.min(1,s.damp+.18);s.wetPaws=1;
  if(s.splashes.length>=4)s.splashes.shift();
  s.splashes.push({at:s.time,z:s.z,x:s.x})
 }
@@ -178,7 +193,7 @@ export function splash(s){
 // A visit uses a separate pose, so even a suspended mid-air game resumes at
 // the same instant. Only the album and the morning clock are shared.
 export function visitor(s){
- return {...s,mode:'nest',roomX:0,roomZ:0,roomYaw:.53,roomTarget:null,still:0,bagSwing:0,bagVelocity:0,heave:0,bank:0,bankRate:0,compression:0,touchTime:1,touchForce:0,time:0,groom:0,gesture:null,releasePose:null,walk:0,tree:null,h:0,impact:0,dig:null,den:null,duck:false,
+ return {...s,mode:'nest',homeCare:s.damp>.2||s.tailBits>.15?0:-1,wake:-1,unpack:0,pillow:0,roomX:0,roomZ:0,roomYaw:.53,roomTarget:null,still:0,bagSwing:0,bagVelocity:0,heave:0,bank:0,bankRate:0,compression:0,touchTime:1,touchForce:0,time:0,groom:0,gesture:null,releasePose:null,walk:0,tree:null,h:0,impact:0,dig:null,den:null,duck:false,
   aimBand:null,sight:0,depression:0,idleGroom:0,sniffing:0,listen:0,drive:0,sway:0,spin:0,plume:0,plumeSpeed:0,traverse:0,plant:0,creep:0,poise:1,
   exhibit:null,spinAt:0,turntable:0,closeUp:false,zoom:0,
   outside:false,entering:false,turnIn:false,outlook:0,doorTime:0,fade:0,openingPose:0,crouch:0,sleep:0,veil:0,nap:0,look:1,charging:false,flight:null,bound:null,transit:null,vault:null,transfer:null,vista:0,rise:0,rapid:0,vy:0,speed:0}
@@ -198,19 +213,39 @@ export function visit(s,pet,dt){
  if(pet.outside&&pet.entering){
    pet.doorTime+=dt;
    pet.poise=pet.turnIn?1-ease(pet.doorTime/.24):0;
-   pet.fade=ease((pet.doorTime-1.19)/.27);
+   pet.fade=0;
    if(pet.doorTime>=1.46){
-     pet.outside=pet.entering=false;pet.poise=1;pet.fade=1
+     pet.outside=pet.entering=false;pet.poise=1;pet.fade=0
    }
  }else if(pet.fade>0)pet.fade=Math.max(0,pet.fade-dt*3.65);
  if((pet.exhibit||pet.portrait&&!pet.closeUp)&&pet.time>=pet.spinAt)pet.turntable+=dt*(pet.portrait?.33:.48);
  pet.groom=Math.max(0,pet.groom-dt);
+ if(pet.exhibit||pet.outside||pet.portrait)return false;
+ const free=pet.groom||pet.drive>.04||pet.roomTarget;
+ if(free){pet.homeCare=pet.wake=-1}
+ if(pet.wake>=0){
+   pet.wake+=dt;
+   pet.unpack=1-ease((pet.wake-1.09)/.65);
+   if(pet.wake>1.78)pet.wake=-1
+ }else if(!pet.nap)pet.unpack=0;
+ if(pet.homeCare>=0&&!pet.nap){
+   pet.homeCare+=dt;
+   pet.damp*=Math.exp(-dt*.82);
+   pet.tailBits=Math.max(0,pet.tailBits-dt*.72);
+   s.damp=pet.damp;s.tailBits=pet.tailBits;
+   s.shakeDue=false;
+   if(pet.homeCare>3.32)pet.homeCare=-1
+ }
  if(!pet.nap)return false;
+ pet.homeCare=pet.wake=-1;
  const a=pet.nap+=dt;
+ pet.unpack=ease((a-.035)/.312);
+ pet.pillow=ease((a-.794)/.174)*ease((1.397-a)/.23);
+ pet.damp*=Math.exp(-2*dt);pet.tailBits=Math.max(0,pet.tailBits-dt*1.6);
  // Leave the rug, land on the bedding, then fold up. Rise before jumping down.
  pet.sleep=ease((a-.765)/.55)*ease((NAP-a-.89)/.79);
  pet.veil=ease((a-1.08)/1.21)*ease((NAP-a-1.04)/1.36);
  if(a<NAP)return false;
- newDay(s);pet.nap=pet.sleep=pet.veil=pet.damp=0;pet.sky=s.sky;
+ newDay(s);pet.nap=pet.sleep=pet.veil=pet.damp=pet.pillow=pet.tailBits=0;pet.sky=s.sky;pet.wake=0;
  return true
 }

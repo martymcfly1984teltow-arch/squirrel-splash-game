@@ -56,7 +56,8 @@ export function pose(s){
  const tr=s.transit,b=s.vault||s.bound||s.flight;
  const q=s.homeRun?T.homePoint(s.z):null;
  const f=q?[q.tx,0,q.ty]:along(s.z),side=cross(f,U);
- let origin=q?homeTrack(s.z,s.x,.022+s.h):track(s.z,s.x+T.offset(s)+s.shift,s.side,s.h+T.deck(s));
+ const ringX=s.enterArc!=null&&s.handoff?lerp(s.x,s.enterArc,smooth(s.handoff/.48)):s.x;
+ let origin=q?homeTrack(s.z,ringX,.022+s.h):track(s.z,s.x+T.offset(s)+s.shift,s.side,s.h+T.deck(s));
  let y=U,z=rotate(f,side,s.yaw+s.openingPose*2.22);
  let angle=q?0:slope(s.z)*cos(s.yaw),tree=0,air=0,load=0,arcTime=-1,pivot=0;
  if(b){
@@ -182,7 +183,7 @@ function doorstep(s,aspect){
 function nestCamera(s,aspect){
  if(s.outside)return doorstep(s,aspect);
  if(!s.portrait&&!s.exhibit){
-   const mark=T.roomMark(s),{eye,span,x,y,scale,crop}=T.bedside(aspect,mark,s.gentle);
+   const mark=T.roomMark(s),{eye,span,x,y,scale,crop,left,top,width,height}=T.bedside(aspect,mark,s.gentle);
    const focus=[eye[0],eye[1],0],twig=[0,-50,0,0];
    const yaw=(s.roomYaw??.53)+.043*sin(s.time*1.22);
    const resting=yaw+T.delta(1.09,yaw)*mark.nap;
@@ -193,6 +194,11 @@ function nestCamera(s,aspect){
    const z=[sin(angle),0,cos(angle)];
    const origin=[eye[0]+(x-.5)*span*aspect,eye[1]+(.5-y)*span,0],hero=add(origin,U,(.415-.19*s.sleep)*scale);
    const body={origin,x:cross(z,U),y:U,z,tree:0,air:mark.hop*.56,load:mark.gather*.39,angle:0,pivot:0,scale,arcTime:s.nap>4.4?1-mark.jump:mark.jump,twig};
+   // A resting place for the satchel in the same painting coordinates as the bed.
+   const ground=top+height*948/1672;
+   const packScale=.278*width*span*aspect;
+   body.pack={size:packScale,point:[eye[0]+(left+width*292/941-.5)*span*aspect,
+     eye[1]+(.5-ground)*span+.114*packScale,0]};
    const fov=360/PI*Math.atan(span/(2*eye[2]));
    return {vp:matrix(eye,focus,fov,aspect),room:true,hearth:aspect,body,hero,eye,focus,fov,twig,time:s.time,
      crop,sky:[0,0,0,-1-s.veil],gate:[x,y+mark.hop*.062,scale/span/aspect,scale/span],shadow:[...origin,.84]}
@@ -228,6 +234,7 @@ function nestCamera(s,aspect){
 }
 // Stay on the outside of the bend. Looking into the turn reveals the
 // circular path ahead and keeps the trunk out of the way on reversals.
+const alongZero=()=>along(0);
 function courtyardCamera(s,aspect,previous,dt){
  const body=pose(s),p=body.origin,hero=add(p,U,.39);
  const {tx,ty}=T.homePoint(s.z),along=[tx,0,ty],inward=cross(along,U);
@@ -240,11 +247,20 @@ function courtyardCamera(s,aspect,previous,dt){
  const radius=(4.64+.36*s.lead+.55*show)*(1-(s.camera||0))*clamp(.467/aspect,.89,1.28);
  let focus=add(add(p,U,.55+.36*show-.36*s.h),direction,.86+.48*show);
  let eye=add(add(p,direction,-radius),U,2.42+.32*s.lead+.13*show-.42*s.h+1.91*s.orbit.tilt);
- if(previous?.circuit&&dt>0){
-   const k=1-Math.exp(-dt*12.6);
-   eye=mix(previous.eye,eye,k);focus=mix(previous.focus,focus,k)
+ // At the opening use the same tangent and shoulder as the forest lens.
+ // The camera is still free to swing to the outside of the circular path.
+ const open=(1-smooth((abs(T.homeGap(s.z,0))-.55)/4.3))*(1-smooth((s.x+.66)/1.94));
+ if(open){
+   const f=alongZero(),dir=rotate(f,cross(f,U),PI*smooth(s.reverse)+pan);
+   const shoulder=cross(dir,U);
+   const e=add(add(add(p,dir,-radius),shoulder,.42),U,2.1-.29*s.h+1.91*s.orbit.tilt);
+   eye=mix(eye,e,.43*open);focus=mix(focus,add(add(p,U,.61),dir,1.14),.43*open)
  }
- const {rain,fog,dusk,wind}=s.sky,fov=57;
+ if(previous&&!previous.room&&!previous.porch&&dt>0){
+   const k=1-Math.exp(-dt*(s.handoff?6.3:12.6));
+   eye=mix(previous.eye,eye,min(k,dt*26/Math.max(.01,distance(eye,previous.eye))));focus=mix(previous.focus,focus,k)
+ }
+ const {rain,fog,dusk,wind}=s.sky,fov=previous&&s.handoff?lerp(57,previous.fov,Math.exp(-dt*8)):57;
  return {vp:matrix(eye,focus,fov,aspect),circuit:true,body,hero,eye,focus,fov,twig:body.twig,time:s.time,
    sky:[rain,fog,dusk,wind],gate:[...homeTree.door,-1],shadow:[p[0],.022,p[2],1/(1+1.95*s.h)]}
 }
@@ -501,16 +517,23 @@ export function camera(s,aspect,previous=null,dt=0){
    eye=target;
    focus=mix(focus,add(hero,U,.122),smooth(Math.hypot(pan,tilt)*1.8))
  }
+ if(!s.tree&&s.mode==='walk'&&!s.homeRun){
+   const width=T.flare(s.z);
+   if(width>.01){
+     eye=add(add(eye,look,-.43*width),U,.43*width);
+     fov+=4.2*width
+   }
+ }
  let realign=false;
  if(previous&&dt>0){
-   const rate=s.tree?lerp(7.5,lerp(13.4,19.5,smooth((body.air||0)+s.sight+body.pivot)),tether):s.transit||s.vault?13:work?9:11;
+   const rate=s.handoff?6.3:s.tree?lerp(7.5,lerp(13.4,19.5,smooth((body.air||0)+s.sight+body.pivot)),tether):s.transit||s.vault?13:work?9:11;
    const blend=1-Math.exp(-dt*rate);
    // Carry platform motion into both endpoints. That keeps the framing
    // stable on a long descent while still damping changes of perspective.
    const carriage=s.tree?lerp(.38,.69,tether):s.transit?.kind==='cross'?.93:.49;
    const delta=times(sub(p,previous.body.origin),previous.onTree!==!!s.tree?0:carriage);
    const start=add(previous.eye,delta),from=add(previous.focus,delta);
-   if(s.transfer||previous.support>0||(s.tree&&previous.onTree&&(tether<1||body.pivot>0||reaction||previous.reaction))||abs(pan)>.02||abs(previous.pan||0)>.02||previous.realign){
+   if(s.handoff||s.transfer||previous.support>0||(s.tree&&previous.onTree&&(tether<1||body.pivot>0||reaction||previous.reaction))||abs(pan)>.02||abs(previous.pan||0)>.02||previous.realign){
      // Orbit the focus when the two eye directions oppose one another.
      // A straight interpolation would pass through Sammy on dismount.
      // Aim at the shoulders until the orbit has caught up with a player

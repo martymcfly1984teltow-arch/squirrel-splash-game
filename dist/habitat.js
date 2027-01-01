@@ -10,7 +10,7 @@ function halo(c,x,y,r,color){
 function ellipse(c,x,y,w,h,fill,rot=0){
  c.fillStyle=fill;c.beginPath();c.ellipse(x,y,w,h,rot,0,tau);c.fill()
 }
-export function roomLife(c,s,w,h,picture){
+export function roomLife(c,s,w,h,picture,flat=false){
  const mark=roomMark(s),v=bedside(w/h,mark,s.gentle),t=s.gentle?0:s.time;
  c.save();
  c.translate(w*v.left,h*v.top);c.scale(w*v.width/941,h*v.height/1672);
@@ -19,10 +19,34 @@ export function roomLife(c,s,w,h,picture){
  // front of Sammy. Sample the same texels as the room, including on Canvas.
  if(picture&&mark.nap>.86){
    c.save();c.globalAlpha=Math.min(1,(mark.nap-.86)/.13);
+   const breath=s.gentle?0:s.sleep*(2.1+2.1*sin(t*2.35));
+   c.translate(0,-breath);
    c.beginPath();c.moveTo(0,758);c.bezierCurveTo(60,743,139,779,164,831);
    c.bezierCurveTo(218,826,264,826,305,793);c.lineTo(302,901);
    c.lineTo(0,928);c.closePath();c.clip();c.drawImage(picture,0,0,941,1672);
    c.fillStyle='rgba(16,12,22,'+.47*s.veil+')';c.fillRect(0,730,311,210);c.restore()
+ }
+ if(s.unpack>.08){
+   c.save();c.translate(292,948);c.globalAlpha=s.unpack;
+   ellipse(c,4,0,45,9,'#2312078e');
+   if(flat){
+     c.translate(0,-7);c.scale(s.unpack,s.unpack);
+     c.strokeStyle='#5e3018';c.lineWidth=5;c.beginPath();c.arc(0,-43,23,Math.PI,tau);c.stroke();
+     const g=c.createLinearGradient(-34,-71,9,0);
+     g.addColorStop(0,'#cd8951');g.addColorStop(.51,'#763c1b');g.addColorStop(1,'#482614');
+     c.fillStyle=g;c.beginPath();c.moveTo(-32,-46);c.lineTo(32,-46);
+     c.quadraticCurveTo(41,-6,32,1);c.lineTo(-32,1);c.quadraticCurveTo(-40,-6,-32,-46);c.fill();
+     c.fillStyle='#965529';c.beginPath();c.moveTo(-32,-45);c.lineTo(32,-45);
+     c.bezierCurveTo(32,-9,-32,-9,-32,-45);c.fill();c.fillStyle='#512d19';c.fillRect(-6,-47,12,34);
+     ellipse(c,0,-23,5,5,'#e7aa56')
+   }
+   c.restore()
+ }
+ if(s.homeCare>0&&s.homeCare<3.32){
+   const heat=min(1,s.homeCare/1.76,(3.32-s.homeCare)*2.8);
+   c.save();c.globalAlpha=heat;
+   halo(c,645,350,236,'#ffb74757');halo(c,462,923,378,'#ffad3826');
+   c.restore()
  }
  // Weather is clipped to the opening, with muntins kept in front.
  c.save();c.beginPath();c.ellipse(255,406,129,130,0,0,tau);c.clip();
@@ -102,7 +126,7 @@ export function atmosphere(c,s,w,h){
    c.save();c.translate(w*(.62+.12*cos(t*.27)),0);c.transform(1,0,-.46,1,0,0);
    c.globalAlpha=(1-exposure)*(1-night)*(1-s.sky.rain)*.105;
    for(let k=0;k<4;k++){
-     const x=(k*k*14-43)*u,g=c.createLinearGradient(x-19*u,0,x+28*u,0);
+     const x=(k*k*14-43+11*sin(.57*t+.79*k))*u,g=c.createLinearGradient(x-19*u,0,x+28*u,0);
      g.addColorStop(0,'#fff4c100');g.addColorStop(.47,'#ffeebc');g.addColorStop(1,'#fff5b900');
      c.fillStyle=g;c.fillRect(x-19*u,0,47*u,h)
    }

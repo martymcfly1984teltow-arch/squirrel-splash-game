@@ -2,7 +2,7 @@ import {growRegion,skyDome} from './groves.js';
 import {vertex,fragment,samplers} from './light.js';
 import {STRIDE,packStatic} from './static-mesh.js';
 import {forest,track} from './forest.js';
-import {WATER,stops,spanX} from './trail.js';
+import {WATER,stops,spanX,OVER} from './trail.js';
 import {Mesh} from './mesh.js';
 import {cupboard,hearth} from './cabinet.js';
 import {visible} from './follow.js';
@@ -20,7 +20,7 @@ export function renderer(gl,images){
  if(!gl.getProgramParameter(program,gl.LINK_STATUS))throw Error(gl.getProgramInfoLog(program));
  gl.useProgram(program);
  const loc=name=>gl.getUniformLocation(program,name);
- const uniforms=Object.fromEntries(['vp','eye','hero','shadow','gate','grotto','time','twig','skyState','damp','bodyScale','portrait','landscape'].map(name=>[name,loc(name)]));
+ const uniforms=Object.fromEntries(['vp','eye','hero','shadow','gate','grotto','time','twig','skyState','damp','bodyScale','portrait','landscape','pressureBoard'].map(name=>[name,loc(name)]));
  const joints=loc('joints[0]');
  const roomCrop=loc('roomCrop'),identity=[1,1,0,0];
  images.forEach((image,i)=>{
@@ -70,6 +70,10 @@ export function renderer(gl,images){
    const z=WATER+d,p=track(z,spanX(z));
    return [p[0],p[2],d===stops[2]?.335:.79,d]
  })));
+ gl.uniform4fv(loc('piers[0]'),new Float32Array([-1,1].flatMap(side=>[0,1,2].flatMap(i=>{
+   const p=track(OVER-8+2*i,side*2.17);
+   return [p[0],p[2],.196,i+side]
+ }))));
  const chunks=[],nearby=[],actors=buffer();
  let cabin,key,activeRegion,dome;
  const parts=[];
@@ -87,6 +91,14 @@ export function renderer(gl,images){
    gl.uniform1f(uniforms.grotto,frame.grotto?1:0);
    gl.uniform1f(uniforms.time,frame.time);gl.uniform4fv(uniforms.twig,frame.twig);
    gl.uniform4fv(uniforms.skyState,frame.sky);
+   const age=pet?.time-(pet?.plankAt??-10);
+   let pressure=[0,0,0,0];
+   if(age>=0&&age<.52&&pet?.plankForce&&!pet.gentle){
+     const center=track(pet.plankZ);
+     const bend=.026*pet.plankForce*Math.exp(-age*8.6)*Math.sin(31*age);
+     pressure=[center[0],center[2],bend,0]
+   }
+   gl.uniform4fv(uniforms.pressureBoard,pressure);
    if(frame.joints)gl.uniform3fv(joints,frame.joints);
    gl.uniform1f(uniforms.bodyScale,frame.joints?frame.body.scale:0);
    gl.uniform1f(uniforms.damp,pet?.damp||0);

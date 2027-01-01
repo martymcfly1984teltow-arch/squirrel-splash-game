@@ -42,7 +42,7 @@ function tuft(m,p,size,r){
    const length=size*(.35+r()*.65),c=rgb(flecks[j%6]),b=m.n;
    const n=unit(add(U,d,-.64));
    m.vertex(add(o,x,-size*.064),n,times(c,.49));m.vertex(add(o,x,size*.064),n,times(c,.62));
-   m.vertex(add(add(o,d,length*.55),U,length),n,c);m.tri(b,b+1,b+2)
+   m.vertex(add(add(o,d,length*.55),U,length),n,c,.5,1,M.sedge);m.tri(b,b+1,b+2)
  }
 }
 function fern(m,p,h,r){
@@ -263,11 +263,15 @@ function roads(m,z0,z1,r){
  const pavement=(lo,hi)=>m.grid(36,Math.ceil((hi-lo)*3.2),(u,v,i)=>{
    const z=lo+v*(hi-lo),split=T.split(z),water=z>=T.WATER&&z<T.BANK;
    const bridge=abs(z-T.OVER)<T.HALF_DECK+.2,x=(u*2-1)*((bridge?2.54:6.35)+split);
-   const lane=abs(x)-split,margin=max(0,abs(lane)-1.77);
+   const lane=abs(x)-split,widen=.83*T.flare(z),margin=max(0,abs(lane)-1.77-widen);
    const verge=bridge?0:T.smooth(margin/1.53)*(.28+.19*sin(z*1.95+x*1.15)+.15*sin(x*3.1+z*.91));
    let lift=verge-max(0,abs(x)-split-4.3)*1.58;
    if(water&&x>1.46)lift-=T.smooth((x-1.46)/.51)*2.1;
    if(z>=T.BANK&&z<T.MERGE&&x>1.69)lift=min(lift,-.13);
+   if(x>2.65&&z>T.BANK&&z<T.UNDER+6.6){
+     const inlet=T.smooth((z-T.BANK)/3.3)*T.smooth((T.UNDER+6.6-z)/2.13);
+     lift-=inlet*T.smooth((x-2.65)/.81)*1.06
+   }
    if(i===0||i===36)lift=bridge?-.39:-4.3;
    const p=track(z,x,0,lift),f=along(z);
    if(x>1.3&&byHome(p,1.35)){
@@ -279,14 +283,14 @@ function roads(m,z0,z1,r){
    const slope=(T.elevation(z+.17)-T.elevation(z-.17))/.34;
    const n=unit(add(U,f,-slope));
    const uv=.5+Math.sign(x)*T.clamp(lane/4.2,-.475,.475);
-   const edge=T.smooth((abs(lane)-1.05)/1.44);
+   const edge=T.smooth((abs(lane)-1.05-widen)/1.44);
    m.vertex(p,n,mix([1.13,1.12,1.07],[.72,.88,.53],edge),uv,z*.21,M.trail)
  });
  if(z0<start)pavement(z0,min(z1,start+.018));
  if(z1>end)pavement(max(z0,end-.018),z1);
  for(let side of [-1,1]){
    for(let j=0;j<(z1-z0)*10;j++){
-     const z=z0+r()*(z1-z0),lane=1.09+r()*1.62,x=side*(lane+T.split(z));
+     const z=z0+r()*(z1-z0),lane=1.09+.87*T.flare(z)+r()*1.62,x=side*(lane+T.split(z));
      if(z>T.WATER-.5&&z<T.MERGE&&x>1.26||abs(z-T.OVER)<T.HALF_DECK+.2)continue;
      let p=track(z,x,0,-.021+.16*T.smooth((lane-1.77)/1.53));
      if(clearings.some(o=>distance(p,o)<1.14))p=track(z,x+side*1.21,0,.085);
@@ -630,7 +634,28 @@ export function capPoint(d,j){
  const side=j%2?1:-1,z=d.z+.34+(d.end-d.z-.68)*(j/9);
  return track(z,side*(1.28+.11*cos(j)),0,.16+.11*sin(j*4))
 }
+// Threads converge on a hub off the walking line. The outer threads
+// follow the curved roof. The lower threads sag into the opening.
+function cobweb(m,d,z,sign){
+ const center=arch(d,z,.57*sign,-.64);
+ const anchors=Array.from({length:10},(_,i)=>{
+   const a=TAU*i/10;
+   return arch(d,z+.31*sin(a),sign*(.57+.56*cos(a)),.03)
+ });
+ const silk=(a,b,w)=>m.tube([a,b],[w,w],0xb0a992,M.solid,3);
+ for(let i=0;i<10;i++){
+   const a=anchors[i],b=anchors[(i+1)%10];
+   silk(center,a,.0026);
+   for(let j=1;j<=4;j++){
+     const p=mix(center,a,j*.19),q=mix(center,b,j*.19);
+     const mid=add(mix(p,q,.5),U,-.008*j);
+     silk(p,mid,.00173);silk(mid,q,.00173);
+     if((i*3+j)%7===0)m.ell(mid,[.006,.009,.006],0xbabfa9,M.gloss,4)
+   }
+ }
+}
 function hollow(m,d,r){
+ cobweb(m,d,d.z+1.39,-1);cobweb(m,d,d.end-1.6,1);
  const length=d.end-d.z;
  // A separate inner lining faces the rider, including the flared rim and
  // roots below the surface. The crown uses the analytical collision ellipse.
@@ -824,6 +849,19 @@ function pond(m,r){
    rock(m,p,.59+r(),r);
    if(j%3===0)fern(m,add(p,U,.34),1.26,r)
  }
+ // Outflow runs on the far side of the bank to the real bridge piers.
+ // It stays below the dry return path, including the final merge.
+ const pebbles=random(8431);
+ const edge=z=>Math.max(3.04,z<MERGE?spanX(z)+2.71:3.04);
+ m.grid(9,43,(u,v)=>{
+   const z=BANK-.08+v*(T.UNDER+6.12-BANK),x=edge(z)+(2.41+1.19*sin(v*PI))*u+.27*sin(11*v);
+   m.vertex(track(z,x,0,-.17),U,0xd1edeb,u,v,M.water)
+ });
+ for(let i=0;i<=38;i++){
+   const v=i/38,z=BANK+v*(T.UNDER+6.04-BANK),x=edge(z)+2.41+1.19*sin(v*PI)+.27*sin(11*v);
+   const p=track(z,x,0,-.26);rock(m,p,.41+.38*pebbles(),pebbles);
+   if(i%4===0)fern(m,add(p,U,.3),.82,pebbles)
+ }
  const pts=[];
  for(let j=0;j<=22;j++){
    const z=WATER+j*(T.LOG_END+.48)/22;
@@ -875,7 +913,7 @@ function link(m,z){
  for(let j=0;j<=28;j++){
    const x=(j/28*2-1)*T.split(z);
    const p=track(z,x,0,-.114);
-   m.tube([add(p,along(z),-.772),add(p,along(z),.772)],[.154,.154],0xffdea6,M.bark,7)
+   m.tube([add(p,along(z),-1.1),add(p,along(z),1.1)],[.154,.154],0xffdea6,M.bark,7)
  }
 }
 function deck(m,r){
@@ -934,7 +972,7 @@ function courtyard(m){
  m.grid(88,16,(u,v)=>{
    const z=T.HOME_LENGTH*u,x=3.2-v*6.4,p=homeTrack(z,x);
    const fringe=T.smooth((abs(x)-edge+.48)/.93);
-   const join=T.smooth((abs(T.homeGap(z,0))-1.3)/2.18);
+   const join=T.smooth((abs(T.homeGap(z,0))-2.28)/1.98);
    const height=fringe*(.14+.078*sin(2*z+x)+.093*sin(4*z-x));
    p[1]=.021+height*(x<0?join:1)-T.smooth((abs(x)-2.96)/.24)*.22;
    m.vertex(p,U,mix([1.13,1.1,1.02],[.64,.79,.43],fringe*(x<0?join:1)),

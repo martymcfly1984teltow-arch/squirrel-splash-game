@@ -1,4 +1,4 @@
-import {curios,owns,tracking,high,crownPosition,spanX,station,HALF_DECK,routePoint,TAU,FORK,JOIN,LENGTH,WATER,MERGE,OVER,STEPS,LINKS,trees,partner,dens,finds} from './trail.js';
+import {curios,owns,tracking,high,crownPosition,spanX,offset,station,HALF_DECK,routePoint,TAU,FORK,JOIN,LENGTH,WATER,MERGE,OVER,STEPS,LINKS,trees,partner,dens,finds} from './trail.js';
 import {bend,gaps,taken} from './districts.js';
 import {homePoint,homeCentre,HOME_LENGTH,HOME_GATE,exits} from './trail.js';
 const {min,max,PI}=Math,lerp=(a,b,t)=>a+(b-a)*t;
@@ -49,17 +49,18 @@ export function mapView(map){
  function radar(s){
    if(s.region&&s.mode!=='nest'){area(s);return}
    const marker=high(s)?crownPosition(s):s;
-   const lane=s.bridge?spanX(s.z)*.53:marker.x;
+   const lane=s.bridge?offset(s)*.53+s.x+s.shift:marker.x;
    const run=s.homeRun||s;
    const terrain=[!!s.homeRun,Math.floor(run.z),run.side,s.visited,s.found.length,s.album?.items,s.album?.tracked].join('|');
-   const key=[terrain,Math.round(marker.z*4),s.bridge,Math.round(lane*4),s.homeRun?Math.round(s.yaw*21):s.reverse>.5].join('|');
+   const key=[terrain,Math.round(marker.z*4),s.bridge,Math.round(lane*4),Math.round(s.yaw*21),s.reverse>.5].join('|');
    if(lastMap===key)return;lastMap=key;
    if(terrainKey!==terrain||mc===paint){drawTerrain(paint,run);terrainKey=terrain}
    if(mc!==paint)mc.clearRect(px-34,py-34,68,68);
    const dir=s.homeRun?homePoint(marker.z,lane):routePoint(marker.z);
-   [px,py]=s.homeRun?mapXY(dir):point(marker.z,s.side,lane);
+   const clearing=!s.homeRun&&min(marker.z,LENGTH-marker.z)<4;
+   [px,py]=s.homeRun?mapXY(dir):clearing?mapXY(routePoint(marker.z,0,lane)):point(marker.z,s.side,lane);
    mc.save();mc.translate(px,py);
-   mc.rotate(Math.atan2(dir.ty,dir.tx)+(s.homeRun?s.yaw:s.reverse>.5?PI:0));
+   mc.rotate(Math.atan2(dir.ty,dir.tx)+s.yaw);
    mc.strokeStyle='#122e20';mc.lineWidth=6;mc.fillStyle='#fffef0';mc.beginPath();
    mc.moveTo(24,0);mc.lineTo(-14,-15);mc.lineTo(-8,0);mc.lineTo(-14,15);mc.closePath();mc.fill();mc.stroke();mc.restore()
  }

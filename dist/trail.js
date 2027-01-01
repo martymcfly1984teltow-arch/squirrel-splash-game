@@ -63,6 +63,11 @@ export function obstacle(s){
 
 export const clamp=(n,a,b)=>Math.max(a,Math.min(b,n));
 export const smooth=t=>(t=clamp(t,0,1),t*t*(3-2*t));
+// Widen the shoulders before the two Y junctions and keep a shared
+// stretch past the centre line for a last, gentle course correction.
+export const flare=z=>Math.max(...[FORK,JOIN,WATER,MERGE,...LINKS].map(k=>1-smooth((Math.abs(z-k)-1.9)/3.3)));
+export const forkAhead=s=>s.homeRun||s.side||s.mode!=='walk'&&s.mode!=='den'||s.bridge?0:
+ s.z>=FORK-5.8&&s.z<=FORK&&s.dz>=-.1?1:s.z>=JOIN&&s.z<=JOIN+5.8&&s.dz<=.1?-1:0;
 export const split=z=>4.35*smooth((z-FORK)/10)*smooth((JOIN-z)/10);
 // The loop consists of four straight tangents and two matching circular bends.
 // Use distance along the trail for input and saves, world coordinates for the
@@ -101,7 +106,7 @@ export function homeBranch(s){
  return gate?.destination.open?gate:null
 }
 export const homeJunction=s=>!s.homeRun&&s.mode==='walk'&&!s.bound&&!s.h&&!s.charging&&!s.intent&&
- (s.z<.5||s.z>LENGTH-3.3);
+ (s.z<2.77||s.z>LENGTH-3.48);
 export const homeCentre=routePoint(0,0,HOME_RADIUS+2.18);
 export function homePoint(z,lane=0){
  const t=z/HOME_RADIUS,c=Math.cos(t),v=Math.sin(t),a=homeCentre;
@@ -116,8 +121,86 @@ export function aroundHome(run,atDoor=true){
  const facing=!atDoor&&run.reverse>.5?-1:1;
  return Object.assign(s,{homeRun:run,z:atDoor?HOME_GATE:wrapHome(z),openingPose:0,
    album:run.album,sky:run.sky,hammer:run.hammer,found:run.found,visited:run.visited,round:run.round,
-   paceId:run.paceId,camera:run.camera,gentle:run.gentle,repertoire:run.repertoire,
+   paceId:run.paceId,camera:run.camera,gentle:run.gentle,repertoire:run.repertoire,damp:run.damp,wetPaws:run.wetPaws,tailBits:run.tailBits,
    yaw:facing<0?Math.PI:0,reverse:+(facing<0),dz:facing,homeDistance:0})
+}
+// The two paths overlap in a clearing. Transfer the world point and the
+// tangent frame, never a fixed spawn position or a fresh input state.
+function polar(p){
+ const a=homeCentre,dx=p.x-a.x,dy=p.y-a.y;
+ const angle=Math.atan2(dx*a.tx+dy*a.ty,dx*a.ty-dy*a.tx);
+ return {z:wrapHome(angle*HOME_RADIUS),x:HOME_RADIUS-Math.hypot(dx,dy)}
+}
+function projectTrail(p){
+ let z=0;
+ for(let j=0;j<6;j++){
+   const a=routePoint(z);
+   z+=(p.x-a.x)*a.tx+(p.y-a.y)*a.ty
+ }
+ const a=routePoint(z);
+ return {z:z<0?z+LENGTH:z,x:(p.y-a.y)*a.tx-(p.x-a.x)*a.ty}
+}
+export const clearing=s=>!!s.homeRun&&!s.region&&!s.ascent&&Math.abs(homeGap(s.z,0))<2.74;
+// The last step towards the actual door is deliberately radial. Even
+// on the inner edge of the loop a held diagonal keeps running past it.
+export const atDoor=(s,input)=>!!s.homeRun&&!s.region&&!s.ascent&&s.status==='play'&&s.mode==='walk'&&
+ !s.bound&&!s.charging&&!s.h&&!s.transit&&Math.abs(homeGap(s.z,HOME_GATE))<.87&&s.x>1.49&&
+ Math.abs(input.z)<.29&&input.x*(s.reverse>.5?-1:1)>.57;
+export const intoCircle=s=>polar(routePoint(s.z,0,s.x));
+export const intoForest=s=>projectTrail(homePoint(s.z,s.x));
+function carry(s,n,at,from,to){
+ const d=delta(Math.atan2(from.ty,from.tx),Math.atan2(to.ty,to.tx));
+ const c=Math.cos(d),a=Math.sin(d);
+ for(const key of ['walk','time','gait','drive','still','creep','coast','rapid','lead','sway','damp','plume','plumeSpeed',
+   'bank','bankRate','bagSwing','bagVelocity','heave','heaveRate','touchTime','touchForce','compression','wetPaws','tailBits',
+   'shakeAt','shakeDue','listen','callAt','poise','rest','reverse','spin','speed','steer','duck','crouch','sky','album','camera','gentle'])
+   if(s[key]!==undefined)n[key]=s[key];
+ Object.assign(n,at,{openingPose:0,dx:c*s.dx+a*s.dz,dz:c*s.dz-a*s.dx,vx:c*s.vx+a*s.vz,vz:c*s.vz-a*s.vx,
+   yaw:s.yaw+d,orbit:{...s.orbit},handoff:.48,wait:0,shift:0,blend:0,traces:s.traces.slice(),lastSwitch:s.time});
+ return n
+}
+export function crossMeadow(s,enter,button=false){
+ if(s.mode!=='walk'||s.h||s.bound||s.charging||s.transit||s.intent||s.groom||s.status!=='play')return s;
+ if(enter&&homeJunction(s)){
+   const at=intoCircle(s);
+   if(!button&&(at.x< -HOME_LIMIT||at.x>HOME_LIMIT))return s;
+   const n=aroundHome(s,false);
+   if(button){
+     n.enterArc=at.x;
+     at.x=clamp(at.x,-.82,.82)
+   }
+   return carry(s,n,at,routePoint(s.z),homePoint(at.z))
+ }
+ if(!enter&&clearing(s)){
+   const at=intoForest(s);
+   if(at.x>2.35||at.x< -2.35||at.z>2.91&&at.z<LENGTH-3.49)return s;
+   const old=s.homeRun;
+   if(button&&(!homeJunction(old)||old.status!=='play'))return s;
+   const n=homeJunction(old)?backToRun(s):Object.assign(createBase(),{
+     found:old.found,hammer:old.hammer,round:old.round,crossed:old.crossed,visited:old.visited,repertoire:old.repertoire,paceId:s.paceId
+   });
+   if(at.z>LENGTH-4&&old.z<LENGTH/2)n.backLoop=true;
+   if(at.z<3)n.backLoop=false;
+   return carry(s,n,at,homePoint(s.z),routePoint(at.z))
+ }
+ return s
+}
+// Up/down retain their map direction. Steering follows the visible left
+// and right edges, including when moving clockwise with the camera turned.
+export function travel(s,dt,input,emit){
+ const reverse=input.z<-.16||Math.abs(input.z)<=.16&&s.reverse>.5;
+ const mirror=reverse&&!s.region&&!s.ascent&&['walk','den','roof','fork'].includes(s.mode);
+ const i=mirror?{...input,x:-input.x}:input;
+ // A sustained reach into the mouth of a crosswalk commits the crossing.
+ // An ordinary diagonal correction must still leave room to run past it.
+ if(s.mode==='walk'&&s.side&&-s.side*i.x>.56&&s.x*s.side<-.46&&s.time>(s.linkFree??-1)&&passageAt(s)?.kind==='link'){
+   startTransit(s,emit,true)
+ }
+ step(s,dt,i,emit);
+ if(s.region||s.ascent||s.mode!=='walk')return s;
+ if(!s.homeRun&&i.x>.22&&s.x>1.31&&homeJunction(s))return crossMeadow(s,true);
+ if(clearing(s)&&i.x<-.22&&s.x<-.96&&s.time-(s.lastSwitch??-10)>.09)return crossMeadow(s,false);
+ return s
 }
 export function journey(run,id){
  if(!Number.isInteger(id)||!regions[id]?.open)return run;
@@ -137,7 +220,7 @@ export function oakClimb(run){
 export function backToRun(s){
  const run=s.homeRun;
  if(!run)return s;
- return Object.assign(run,{album:s.album,sky:s.sky,repertoire:s.repertoire,gentle:s.gentle,camera:s.camera,paceId:s.paceId})
+ return Object.assign(run,{album:s.album,sky:s.sky,repertoire:s.repertoire,gentle:s.gentle,camera:s.camera,paceId:s.paceId,damp:s.damp,wetPaws:s.wetPaws,tailBits:s.tailBits})
 }
 // Plateaus keep the two ends of a crossing level. Slopes and the five
 // walkable two-metre ledges share one height curve with the camera.
@@ -168,11 +251,11 @@ export function passageAt(s){
    return {kind:'cross',z:UNDER,x:0,side:0,height:elevation(s.z),label:'Zum Bach'};
  for(const edge of STEPS)if(s.z>=edge-1.85&&s.z<=edge+.48)
    return {kind:'shelf',edge,z:edge+3.46,x:clamp(s.x,-1,1),side:0,height:elevation(s.z)-elevation(edge+3.46),label:'Hinunter'};
- if(s.side)for(const edge of LINKS)if(Math.abs(s.z-edge)<=1.46)
+ if(s.side)for(const edge of LINKS)if(Math.abs(s.z-edge)<=1.74)
    return {kind:'link',edge,z:edge,x:0,side:-s.side,height:0,label:'Zum Steg'};
  return null
 }
-function startTransit(s,emit){
+function startTransit(s,emit,through=false){
  const p=passageAt(s);
  if(!p)return;
  const link=p.kind==='link';
@@ -181,7 +264,8 @@ function startTransit(s,emit){
  const lift=p.kind==='bough'?.48:.45;
  const duration=link?distance/4.55:Math.sqrt(2*lift/12.6)+Math.sqrt(2*(lift+p.height)/12.6);
  const saved=snapshot(s);
- s.transit={...p,saved,duration,lift,perch:s.perch,impact:s.impact,
+ const direction=!s.tree&&(s.vz<-.1||s.vz<.1&&s.reverse>.5)?-1:1;
+ s.transit={...p,saved,duration,lift,direction,through,perch:s.perch,impact:s.impact,
    prep:link?0:p.kind==='bough'?LOAD+.4*(1-s.perch)+Math.min(s.impact,.31)+.157*s.poise:.16,
    elapsed:0,t:0,land:0,distance,origin:s.side*split(s.z)+s.x};
  if(!link&&p.kind!=='bough')s.blend=.39;
@@ -189,11 +273,11 @@ function startTransit(s,emit){
  s.groom=s.crouch=s.still=s.vx=s.vz=s.speed=s.plant=s.buffer=0;
  if(!s.tree)s.poise=0;
  s.duck=false;s.dig=null;s.depth=0;s.intent=s.align=null;
- s.dx=link?-s.side:p.kind==='bough'?-Math.sign(s.tree.x):0;s.dz=link?0:1;
+ s.dx=link?-s.side:p.kind==='bough'?-Math.sign(s.tree.x):0;s.dz=link?0:direction;
  if(s.tree){s.band=saved.mode==='top'?saved.band:levels.findIndex(level=>level[s.branch]===p.height);s.perched=true}
  emit(link?'stepping':'hop')
 }
-function transit(s,dt,emit){
+function transit(s,dt,emit,input){
  const p=s.transit;
  p.elapsed+=dt;
  const before=p.t;
@@ -204,7 +288,8 @@ function transit(s,dt,emit){
    s.speed=(f-smooth(before))*p.distance/dt;s.walk+=s.speed*dt;
    s.z=mix(source.z,p.z,smooth(t*3));
    s.x=mix(p.origin,p.side*split(p.z),f)-s.side*split(s.z);
-   s.dx=-s.side*(1-smooth((t-.8)/.2));s.dz=1-Math.abs(s.dx);
+   if(Math.abs(input.z)>.17&&t<.77)p.direction=Math.sign(input.z);
+   s.dx=-s.side*(1-smooth((t-.77)/.23));s.dz=p.direction*(1-Math.abs(s.dx));
    if(t<1)return
  }else{
    if(s.tree){
@@ -231,9 +316,15 @@ function transit(s,dt,emit){
    s.blend=s.tree?0:.43
  }
  s.x=p.x;s.z=p.z;s.side=p.side;s.mode='walk';s.transit=null;s.tree=null;
- s.speed=s.spin=s.reverse=s.shift=s.vx=s.vz=s.yaw=s.dx=0;s.dz=1;
+ s.speed=s.spin=s.shift=s.vx=s.vz=s.dx=0;s.dz=p.direction;
+ if(p.kind==='bough'){s.reverse=s.yaw=0}
+ if(p.kind==='link')s.linkFree=s.time+.5;
  s.perched=s.landed=false;s.perch=s.alt=s.branch=0;s.gait=.32;s.regrip=.56;
  s.rest=.14;s.wait=.053;s.pref=0;s.bridge=false;s.h=s.vy=0;
+ if(p.kind==='link'&&p.through&&Math.abs(input.z)>.15){
+   s.wait=0;s.speed=Math.min(2.42,speeds[s.paceId])*Math.min(1,Math.abs(input.z));
+   s.vz=p.direction*s.speed;s.handoff=.28
+ }
  if(p.side)s.visited|=p.side>0?2:1;
  collect(s,finds.find(o=>o.kind==='nut'&&onPath(s,o)&&dist(s,o)<.72),emit);
  emit('ground')
@@ -405,8 +496,8 @@ export function spanX(z){
 }
 export const spanSlope=z=>(spanX(z+.01)-spanX(z-.01))*50;
 export const bridgeY=d=>d<.8?0:d<LOG_END+.65?.29+.049*(d-LOG_START):d<11?.09:d<13?.19:d<15?.105:0;
-export const choice=s=>s.homeRun||s.mode!=='walk'||s.bridge?0:s.z>=WATER-5.4&&s.z<=WATER+2.35&&(s.dz>=-.1||s.reverse<.55)?1:
- s.z>=MERGE-2.05&&s.z<=MERGE+3.9&&(s.dz<-.1||s.reverse>.34)?-1:0;
+export const choice=s=>s.homeRun||s.mode!=='walk'||s.bridge?0:s.z>=WATER-5.95&&s.z<=WATER+2.35&&(s.dz>=-.1||s.reverse<.55)?1:
+ s.z>=MERGE-2.45&&s.z<=MERGE+4.42&&(s.dz<-.1||s.reverse>.34)?-1:0;
 export const wantsLog=s=>s.pref===1||(s.pref===0&&s.x>.56);
 export const offset=s=>!s.bridge?0:s.flight?.side?
  mix(s.flight.edge,spanX(s.flight.to),s.flight.t):spanX(s.z);
@@ -512,7 +603,8 @@ export function create(save=null){
      support.branch&&Math.abs(save.z-46-oldOffset)<.05);
    if(oldSpan||shifted)save={...save,z:support.z}
  }
- s.x=save.x;s.z=save.z;s.hammer=save.hammer===true;s.found=save.found.slice();s.round=save.round===true;
+ for(const k of ['damp','wetPaws','tailBits'])if(Number.isFinite(save[k]))s[k]=clamp(save[k],0,1);
+ s.x=save.x;s.z=save.z;s.hammer=save.hammer===true;s.found=save.found.slice();s.round=save.round===true;s.backLoop=save.backLoop===true;s.reverseLap=save.reverseLap===true;
  if(s.z>.01||s.round||s.x||s.found.length||s.duck)s.openingPose=0;
  s.side=[1,-1].includes(save.side)&&s.z>=FORK&&s.z<=JOIN?save.side:0;
  s.visited=(save.visited|0)&3;
@@ -559,14 +651,15 @@ export function snapshot(s){
  if(s.region||s.ascent)return {...snapshot(s.homeRun),album:{...s.album},paceId:s.paceId,
    outing:s.ascent?{oak:true,alt:s.alt}:{id:s.region.id,z:s.bound?.toZ??s.z,x:s.bound?.toX??s.x,secret:s.secret,yaw:s.yaw}};
  if(s.homeRun)return {...snapshot(s.homeRun),album:{...s.album},paceId:s.paceId,
-   homeWalk:{z:s.z,x:s.x,yaw:s.yaw,distance:s.homeDistance}};
+   damp:s.damp,wetPaws:s.wetPaws,tailBits:s.tailBits,homeWalk:{z:s.z,x:s.x,yaw:s.yaw,distance:s.homeDistance}};
  const album={...s.album};
  if(s.vault?.saved)return {...s.vault.saved,found:s.found.slice()};
  if(s.transit)return {...s.transit.saved,found:s.found.slice()};
  const sideHop=!!s.flight?.side;
  return {v:1,album,realm:'wild',portals:1,length:LENGTH,hammer:s.hammer,paceId:s.paceId,duck:s.duck,den:s.den?.id??null,denDir:s.denDir,crossed:s.crossed,band:s.band,
    x:sideHop?s.flight.edge:s.bound?.x??s.x,z:s.flight?.from??s.bound?.origin??s.bound?.z??s.z,side:s.side,mode:sideHop?'walk':s.mode==='digging'?(s.den?'den':'walk'):s.mode,tree:s.tree?.id??null,
-   alt:s.alt,branch:s.branch,azimuth:s.azimuth,grip:s.grip,perched:s.perched,landed:s.landed,round:s.round,found:s.found.slice(),waterDir:s.waterDir,visited:s.visited,
+   alt:s.alt,branch:s.branch,azimuth:s.azimuth,grip:s.grip,perched:s.perched,landed:s.landed,round:s.round,backLoop:!!s.backLoop,reverseLap:!!s.reverseLap,found:s.found.slice(),waterDir:s.waterDir,visited:s.visited,
+   damp:+s.damp.toFixed(3),wetPaws:+s.wetPaws.toFixed(3),tailBits:s.tailBits,
    yaw:s.yaw,pref:s.pref,bridge:s.bridge&&!sideHop,passed:s.passed}
 }
 export function load(storage){
@@ -610,7 +703,7 @@ export function choose(s,side,emit){
 }
 function stepOff(s,dir,emit){
  s.z=dir===1?BANK+.03:WATER-.03;s.mode='walk';s.bridge=dir>0;s.pref=0;s.x=dir>0?0:1.27;s.passed=dir>0||s.passed;
- s.dz=dir;s.dx=0;s.speed=0;s.pace=0;s.h=0;s.wait=0;s.vz=0;s.vx=0;s.blend=.4;emit('shore')
+ s.dz=dir;s.dx=0;s.speed=Math.min(1.37,speeds[s.paceId]);s.pace=0;s.h=0;s.wait=0;s.vz=dir*s.speed;s.vx=0;s.blend=.4;emit('shore')
 }
 function startHop(s,dir,emit){
  const d=s.z-WATER;
@@ -639,7 +732,7 @@ function stream(s,dt,i,emit){
    f.t=Math.min(1,f.t+dt/f.duration);s.z=mix(f.from,f.to,f.t);s.h=4*f.t*(1-f.t)*(f.lift??.59);
    if(f.t>=1){s.z=f.to;s.h=0;s.flight=null;s.wait=.097;
      // Impact follows the downward velocity at contact.
-     s.plant=clamp((4*f.lift-(f.rise||0))/f.duration*.042,.125,.23);s.gait=.32;splash(s);emit('stone')}
+     s.plant=clamp((4*f.lift-(f.rise||0))/f.duration*.042,.125,.23);s.gait=.32;splash(s);s.shakeDue=true;emit('stone')}
    return
  }
  const axis=Math.abs(i.z)>.26?i.z:i.x;
@@ -845,7 +938,7 @@ function enter(s,m,emit,vault=null){
  s.duck=s.crawl;s.vault=vault;s.bound=null;s.buffer=0;
  s.z=vault?s.z:m.z+m.dir*.008;s.x=clamp(s.x,-INSIDE,INSIDE);
  s.vz=s.vx=0;s.dz=m.dir;s.dx=0;s.blend=.26;s.groom=0;
- if(!vault)s.speed=0;
+ if(!vault)s.vz=m.dir*s.speed;
  emit('enter')
 }
 function vaultDen(s,emit){
@@ -859,7 +952,13 @@ function vaultDen(s,emit){
 function passage(s,dt,i,emit){
  const d=s.den,ox=s.x,oz=s.z,b=s.vault;
  const forward=Math.abs(i.z)>.11?clamp(i.z,-1,1):0;
- const x=Math.abs(i.x)>.16?clamp(i.x,-1,1):0;
+ let x=Math.abs(i.x)>.16?clamp(i.x,-1,1):0;
+ // Clockwise the second junction starts inside the last few metres of
+ // the grotto. Remember a short turn there, before the mouth narrows.
+ if(!b&&forward<-.1&&forkAhead(s)===-1&&Math.abs(x)>.185){
+   s.wish=Math.sign(x);s.wishUntil=s.time+6.6;
+   if(Math.abs(x)<.57)x=clamp(s.wish*.29-s.x,-.42,.42)
+ }
  if(b){
    b.t=Math.min(1,b.t+dt/b.duration);
    s.x=clamp(mix(b.x,b.toX,b.t),-INSIDE,INSIDE);s.z=mix(b.z,b.toZ,b.t);
@@ -1252,8 +1351,12 @@ function dig(s,dt,i,emit){
  }else collect(s,o,emit)
 }
 function fork(s,dir,emit){
- s.z=dir>0?FORK:JOIN;s.mode='fork';s.entry=dir;s.wait=.16;s.side=0;
- s.vx=s.vz=s.speed=0;s.vy=s.h=0;s.bound=null;s.duck=false;s.align=null;emit('fork')
+ const target=tracking(s);
+ const preferred=s.wishUntil>s.time?s.wish:0;
+ s.side=preferred||(Math.abs(s.x)>.35?Math.sign(s.x):target?.side||dir);
+ s.wish=0;s.wishUntil=0;s.visited|=s.side===1?2:1;
+ s.entry=dir;s.laneStart=s.z;s.align=null;s.mode='walk';
+ emit('choice')
 }
 // The automatic low pose never toggles the player's sneak speed or save flag.
 function posture(s){
@@ -1284,7 +1387,7 @@ function move(s,dt,i,emit){
  if(s.transfer&&s.time-s.transfer.start>=s.transfer.duration)s.transfer=null;
  s.overlook=s.mode==='roof'?1:Math.max(0,(s.overlook||0)-dt*.62);
  s.impact=Math.max(0,s.impact-dt);s.plant=Math.max(0,s.plant-dt);s.wait=Math.max(0,s.wait-dt);s.blend=Math.max(0,s.blend-dt);
- if(s.transit){transit(s,dt,emit);return}
+ if(s.transit){transit(s,dt,emit,i);return}
  if(s.ascent){
    const start=s.alt;
    const dz=clamp(i.z,-1,1);
@@ -1307,11 +1410,13 @@ function move(s,dt,i,emit){
  if(river(s)){stream(s,dt,i,emit);return}
  if(high(s)){canopy(s,dt,i,emit);return}
  if(s.mode==='fork'){
-   if(!s.wait&&Math.abs(i.x)>.48)choose(s,Math.sign(i.x),emit);
+   if(!s.wait&&i.z*s.entry>.1)fork(s,s.entry,emit);
+   else if(!s.wait&&Math.abs(i.x)>.34)choose(s,Math.sign(i.x),emit);
    else if(!s.wait&&i.z*s.entry<-.5){s.mode='walk';s.z-=s.entry*.05}
    return
  }
- const len=Math.hypot(i.x,i.z),oldX=s.x,prev=s.z,here=choice(s);
+ const len=Math.hypot(i.x,i.z),prev=s.z,here=choice(s);
+ let oldX=s.x;
  if(s.groom){
    if(len>.13)lowerPaws(s);else s.groom=Math.max(0,s.groom-dt);
    if(s.groom){s.speed=0;return}
@@ -1327,13 +1432,36 @@ function move(s,dt,i,emit){
    // Ignore thumb wobble on straight stretches, but keep the full range of diagonals.
    if(Math.abs(ax)<.115){ax=0;az=Math.sign(az)}
    if(Math.abs(az)<.105){az=0;ax=Math.sign(ax)}
+   const approaching=forkAhead(s),steering=approaching&&az*approaching>.1;
+   if(!approaching||az*approaching<-.15)s.wishUntil=0;
+   if(steering){
+     if(Math.abs(ax)>.185){
+       s.wish=Math.sign(ax);s.wishUntil=s.time+6.6
+     }
+     // Capture the intended path before the last climbable tree. A
+     // sideways reach with no forward input can still climb either trunk.
+     const edge=s.wishUntil>s.time?s.wish:0;
+     if(edge||Math.abs(s.x)>.31){
+       ax=clamp((edge*(.17+.28*smooth((2.35-Math.min(Math.abs(s.z-FORK),Math.abs(s.z-JOIN)))/2.35))-s.x)*1.76,-.55,.55);az=approaching
+     }
+   }else if(s.side&&s.laneStart!=null){
+     const u=(s.z-s.laneStart)*s.entry;
+     if(u<0||u>4.7||az*s.entry<0)s.laneStart=null;
+     else if(az*s.entry>.1){
+       if(ax*s.side<-.41&&(s.x*s.side<.25||Math.abs(ax)>.675)&&u>.28&&u<2.55&&Math.abs(s.x+2*s.side*split(s.z))<1.88){
+         s.x+=2*s.side*split(s.z);oldX=s.x;s.side=-s.side;
+         s.visited|=s.side>0?2:1;emit('choice')
+       }
+       ax=mix(clamp(-s.x*1.83,-.76,.76),ax,smooth((u-2.51)/2.19));az=s.entry
+     }
+   }
    // A reach sideways for the bank oak takes precedence over steering
    // onto the water crossing. Walking straight past its edge stays on foot.
-   const bark=here&&ax>.62&&trees.some(t=>t.x>s.x&&Math.abs(t.z-s.z)<.81);
+   const bark=here&&ax>.62&&Math.abs(az)<.41&&trees.some(t=>t.x>s.x&&Math.abs(t.z-s.z)<.81);
    if(here&&!bark&&Math.abs(ax)>.34)s.pref=Math.sign(ax);
    if(here&&!bark&&ax>.62&&Math.abs(az)<.4&&s.x>1.02){ax=.12;az=here}
-   if(here&&s.pref&&az*here>0&&Math.abs(ax)<.4){
-     const x=s.pref===1?(here>0?1.27:.66):0;
+   if(here&&!bark&&s.pref&&az*here>.23){
+     const x=s.pref===1?(here>0?.51+.76*smooth((s.z-WATER+3.46)/2.14):.46*smooth((MERGE+4.4-s.z)/2.45)):0;
      ax=clamp((x-s.x)*1.55,-.84,.84)
    }
    if(s.bridge&&s.z>=BANK&&Math.abs(ax)<.32)ax=clamp(-s.x*1.8,-1,1);
@@ -1348,12 +1476,12 @@ function move(s,dt,i,emit){
    }
    if(!s.bound){s.dx=ax;s.dz=az}
  }
- const bend=s.bridge&&s.z>BANK?spanSlope(s.z):0;
+ const bend=s.bridge&&s.z>BANK?spanSlope(s.z):s.side?s.side*(split(s.z+.05)-split(s.z-.05))*10:0;
  // Plant the hind paws for a U-turn before accelerating in the new direction.
  const forward=Math.sin(s.yaw)*ax+Math.cos(s.yaw)*az;
  const swivel=.14+.86*smooth((forward+.71)/1.04);
  const pace=s.duck?1.19:i.analog&&!s.intent?mix(speeds[1],speeds[2],i.sprint?1:smooth((len-.81)/.19)):speeds[i.sprint?2:s.paceId];
- const v=Math.min(1,len)*swivel*pace/Math.max(1,Math.hypot(ax,az,az*bend));
+ const v=Math.min(1,len)*swivel*pace/Math.max(1,Math.hypot(ax+az*bend,az));
  // Ease into full speed. Keep a short stopping distance for a precise
  // approach to a cache or the lip of a log.
  const acceleration=slippery(s)?(ax||az?3.67:2.4):ax||az?lerpPace(v,forward):34;
@@ -1381,7 +1509,19 @@ function move(s,dt,i,emit){
    s.z+=s.vz*dt*HOME_RADIUS/(HOME_RADIUS-(oldX+s.x)/2)
  }else{
    s.x=clamp(s.x+s.vx*dt,-2.35,s.z>=WATER&&!s.bridge&&s.z<BANK?1.4:2.35);
-   s.z=clamp(s.z+s.vz*dt,0,LENGTH)
+   s.z=Math.min(s.z+s.vz*dt,LENGTH)
+ }
+ // Zero is a point on a loop, not an end stop. Remember which half
+ // was visited so a tiny reversal across zero never awards a full lap.
+ if(!s.homeRun&&s.z<0&&!s.bound){
+   s.walk+=Math.hypot(s.x-oldX,s.z-prev);s.speed=Math.hypot(s.vx,s.vz);
+   const arrived=prev>=0&&s.reverseLap;
+   s.z+=LENGTH;s.backLoop=true;s.reverseLap=false;
+   if(arrived){
+     s.round=true;
+     if(completeSet(s)){s.status='won';emit('won')}else emit('more')
+   }
+   return
  }
  if(!s.homeRun&&!s.bound?.opening&&!s.bound?.oak&&coverGates(s,oldX,prev,emit))return;
  if(s.bound?.t===1){
@@ -1407,8 +1547,9 @@ function move(s,dt,i,emit){
    }
    if(gap<.54)s.x=t.x-.54*Math.sign(t.x)
  }
- const d=Math.hypot(s.x-oldX,s.z-prev,bend*(s.z-prev));s.speed=d/dt;s.walk+=d;
- if(s.z<WATER-5.5||s.z>MERGE+4)s.pref=0;
+ if(s.z>LENGTH*.36&&s.z<LENGTH*.55){s.backLoop=false;s.reverseLap=true}
+ const d=Math.hypot(s.x-oldX+bend*(s.z-prev),s.z-prev);s.speed=d/dt;s.walk+=d;
+ if(s.z<WATER-6.05||s.z>MERGE+4.52)s.pref=0;
  if(s.bridge&&s.z>MERGE){s.bridge=false;s.pref=0;emit('merge')}
  if(!s.bridge&&s.z<MERGE&&wantsLog(s)&&(prev>=MERGE||here===-1&&s.pref===1)){
    s.shift=s.x-spanX(s.z);s.x=0;s.bridge=true;s.pref=0;emit('bank')
@@ -1427,14 +1568,15 @@ function move(s,dt,i,emit){
    s.vx=s.vz=s.speed=0;s.blend=.39;emit('river');emit('hop');return
  }
  if(!s.bridge&&s.z>WATER+2.35&&s.z<BANK)s.pref=0;
- if(prev<FORK&&s.z>=FORK){fork(s,1,emit);return}
- if(prev>JOIN&&s.z<=JOIN){fork(s,-1,emit);return}
- if(s.side&&(s.z<FORK||s.z>JOIN)){s.side=0;emit('join')}
+ if(!s.side&&prev<=FORK&&s.z>=FORK&&s.z>prev){fork(s,1,emit);return}
+ if(!s.side&&prev>=JOIN&&s.z<=JOIN&&s.z<prev){fork(s,-1,emit);return}
+ if(s.side&&(s.z<FORK||s.z>JOIN)){s.side=0;s.laneStart=null;s.wishUntil=0;emit('join')}
  collect(s,finds.find(o=>o.kind==='nut'&&onPath(s,o)&&dist(s,o)<.72),emit);
  if(s.z===LENGTH&&prev<LENGTH){
-   s.bound=null;s.h=s.vy=0;s.round=true;
+   if(s.backLoop){s.z=0;s.backLoop=false;return}
+   s.bound=null;s.h=s.vy=0;s.round=true;s.reverseLap=false;
    if(completeSet(s)){s.status='won';emit('won')}
-   else{s.z=0;s.wait=.4;s.vx=s.vz=s.speed=0;emit('more')}
+   else{s.z=0;emit('more')}
  }else if(s.round&&completeSet(s)&&s.z<=.01){
    s.z=LENGTH;s.status='won';emit('won')
  }
@@ -1457,6 +1599,7 @@ export function step(s,dt,i,emit){
  const skyline=s.mode==='top'&&s.band===2&&s.perch>.78&&!s.impact&&!aiming&&!s.turn&&Math.abs(s.traverse)<.04;
  const view=skyline?1:0;
  s.vista+=(view-s.vista)*(1-Math.exp(-dt*(view?2.45:5.7)));
+ s.handoff=Math.max(0,(s.handoff||0)-dt);
  s.buffer=Math.max(0,s.buffer-dt);
  move(s,dt,i,emit);
  if(s.buffer>0&&!s.bound&&s.mode==='walk'&&prepare(s)){s.buffer=0;release(s,emit)}
@@ -1465,7 +1608,7 @@ export function step(s,dt,i,emit){
  let target=Math.atan2(s.dx,s.dz);
  if(s.groom)target=Math.PI*smooth(s.reverse)+s.look*2.16;
  if(s.mode==='walk'&&s.side){
-   target+=s.side*.21*(split(s.z+.82)-split(s.z-.82))*Math.abs(s.dz)
+   target+=Math.atan(s.side*(split(s.z+.13)-split(s.z-.13))/.26)*Math.abs(s.dz)
  }
  if(s.mode==='walk'&&s.bridge)target+=Math.atan(spanSlope(s.z))*Math.abs(s.dz);
  if(s.mode==='water')target=(s.flight?.side?1.31:Math.atan(spanSlope(s.z)))+(s.waterDir<0?Math.PI:0);
@@ -1506,7 +1649,7 @@ export function step(s,dt,i,emit){
  if(s.openingPose<1||moving||s.bound||s.groom||s.duck||s.charging||abs>.15||s.mode!=='walk')
    s.openingPose=Math.max(0,s.openingPose-dt*3.48);
  s.sway=mix(s.sway,clamp(s.vx*.12+s.spin*.018,-.43,.43),1-Math.exp(-dt*5.7));
- s.lead=mix(s.lead,clamp((s.vz-1.6)/3.65,0,1),1-Math.exp(-dt*4.8));
+ s.lead=mix(s.lead,clamp((Math.abs(s.vz)-1.6)/3.65,0,1),1-Math.exp(-dt*4.8));
  if(moving||s.groom||s.duck||s.bound||s.charging||abs>.15||s.mode!=='walk'&&s.mode!=='water'&&!(s.mode==='top'&&s.perch===1&&!s.impact))s.still=0;
  else s.still+=dt;
  s.poise=clamp(s.poise+(s.still>.84?dt*2.7:-dt*7.7),0,1);

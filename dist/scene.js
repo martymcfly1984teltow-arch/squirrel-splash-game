@@ -1,4 +1,5 @@
 'use strict';
+import {carePose} from './reactions.js';
 import {roomMark} from './districts.js';
 import {hike,landscape,orbitGrove} from './paths-canvas.js';
 import {roomLife,atmosphere} from './habitat.js';
@@ -2052,10 +2053,12 @@ export const Scene=(()=>{
    const cx=v.x*W,y=v.y*H,u=H/v.span*v.scale;
    if(!s.nap)offer({kind:'sammy'},cx,y-u*.543,.44*u,.57*u,.67);
    shadow(cx-.051*u,y,1.1*u,.186*u,.93);
+   const ritual=!s.nap&&typeof carePose==='function'&&carePose(s);
    if(s.drive>.058&&!s.nap){
      const old=s.rest;s.rest=0;
      animal(cx,y,u,0,1,true,false,'walk',s.gait,1,PI-s.roomYaw);s.rest=old
    }else if(s.groom&&GROOM-s.groom>.16)wildPose(s,cx,y,u/96,0);
+   else if(ritual&&GROOM-ritual.groom>.16)wildPose(ritual,cx,y,u/96,0);
    else{
      const phase=s.time%6.21;
      const id=s.sleep>.006?6+Math.ceil(s.sleep*5):reduce?0:phase>4.22&&phase<4.337?6:Math.round(2.5+2.5*sin(s.time*1.22));
@@ -2070,7 +2073,7 @@ export const Scene=(()=>{
    ctx.fillStyle='rgba(16,14,32,'+s.veil*.47+')';ctx.fillRect(0,0,W,H);
    const ax=W*(v.left+.676*v.width),ay=H*(v.top+.213*v.height);
    stamp(flare,ax,ay+.18*W,.36*W,.36*W,.15+.04*sin(s.time*1.74)+s.veil*.51);
-   pollen(s.time);roomLife(ctx,s,W,H,img.kobel)
+   pollen(s.time);roomLife(ctx,s,W,H,img.kobel,true)
  }
  function draw(s,time){
    if(!s){ctx.clearRect(0,0,W,H);if(glow)pollen(time);return}

@@ -1,6 +1,6 @@
 import * as T from './trail.js';
 import {MAT as M,U,X,Z,add,sub,unit,times,cross,distance,TAU,mix,random} from './mesh.js';
-import {track,along,across,limb} from './forest.js';
+import {track,along,across,limb,homeTrack,arch,trunkAt,trunkWidth} from './forest.js';
 import {miniature} from './cabinet.js';
 import {kingfisher} from './kingfisher.js';
 import {outside} from './follow.js';
@@ -48,16 +48,20 @@ function guideLights(m,s,frame){
    m.ell(add(p,U,.046),[.007,.011,.007],0xffffda,M.light,4)
  }
 }
-function pawprints(m,s){
- for(const {at,x,z,side,paw,yaw} of s.traces){
+export function pawprints(m,s){
+ for(const {at,x,z,side,paw,yaw,ring,log,bank,deck,wet} of s.traces){
    const fade=1-T.smooth((s.time-at-4.2)/2.8);
-   const acrossPath=across(z),fwd=along(z);
+   const arc=ring&&T.homePoint(z);
+   const fwd=ring?[arc.tx,0,arc.ty]:along(z),acrossPath=cross(fwd,U);
    const sideway=add(times(acrossPath,cos(yaw)),fwd,-sin(yaw));
-   const slope=(T.elevation(z+.17)-T.elevation(z-.17))/.34;
+   const slope=ring?0:log?(T.bridgeY(z-T.WATER+.11)-T.bridgeY(z-T.WATER-.11))/.22:
+     (T.elevation(z+.17)-T.elevation(z-.17))/.34;
    const f=unit(add(add(times(fwd,cos(yaw)),acrossPath,sin(yaw)),U,slope*cos(yaw)));
    const up=unit(cross(sideway,f));
-   const q=add(track(z,x,side,.013-slope*sin(yaw)*paw*.119),sideway,paw*.119);
-   const dot=(p,w,d)=>m.ell(p,[w*fade,.008,d*fade],0x492f20,M.stone,6,sideway,up,f);
+   const lift=log?T.bridgeY(z-T.WATER)+.004:deck?.023:bank?.001:.017;
+   const atFoot=ring?homeTrack(z,x,.024):track(z,x+(bank?T.spanX(z):0),side,lift-slope*sin(yaw)*paw*.119);
+   const q=add(atFoot,sideway,paw*(log?.083:.119));
+   const dot=(p,w,d)=>m.ell(p,[w*fade,.008,d*fade],wet>.18?0x412b20:0x674832,wet>.18?M.gloss:M.stone,6,sideway,up,f);
    dot(q,.049,.043);
    for(let i=0;i<4;i++){
      const v=i-1.5;dot(add(add(q,sideway,v*.027),f,.072-.007*v*v),.012,.021)
@@ -97,10 +101,12 @@ const colonies=[
  ['bird',27.8,-1.47],['beetle',36.5,-.57],['bird',42,1,-1],['beetle',55,.76,-1],
  ['bird',61,-.58,1],['frog',66.35,.96,1],['bird',83.7,-.54],['beetle',97.8,.94],
  ['bird',106.2,-1.5],['frog',113.2,1.08],['beetle',122.6,-.64],['bird',139.4,.48],
- ['beetle',153.47,.65],['dragonfly',18.8,2.14],['dragonfly',21.6,5.04],['dragonfly',24.3,2.16],['dragonfly',25.8,7.36]
+ ['beetle',153.47,.65],['dragonfly',18.8,2.14],['dragonfly',21.6,5.04],['dragonfly',24.3,2.16],['dragonfly',25.8,7.36],
+ ['mouse',12.88,1.05],['hedgehog',28.63,-1.19],['mouse',57.4,-.78,1],
+ ['hedgehog',90,1.12],['mouse',142.6,-.87],['hedgehog',149.5,-1.05]
 ].map(([species,z,x,side=0],id)=>({kind:'wildlife',species,z:T.station(z),x,side,id}));
 const roamingBounds={
- bird:[2.41,2.52,2.41],frog:[1.18,.92,1.18],
+ hedgehog:[.83,.64,.83],mouse:[1.65,.5,1.65],bird:[2.41,2.52,2.41],frog:[1.18,.92,1.18],
  dragonfly:[1.19,1.79,1.19],beetle:[.75,.25,.75]
 };
 function wildlife(m,s,frame,pick){
@@ -119,7 +125,41 @@ function wildlife(m,s,frame,pick){
    const f=unit(add(times(lane,dir),fwd,.26)),a=cross(f,U);
    const q=(u,v,w)=>add(add(add(pos,a,u),U,v),f,w);
    const dot=(u,v,w,h,l,d,c,k=7,mat=0)=>m.ell(q(u,v,w),[h,l,d],c,mat,k,a,U,f);
-   if(species==='dragonfly'){
+   if(species==='hedgehog'){
+     // Tuck the snout and feet beneath the mantle of raised spines.
+     const curl=T.smooth(shy*1.6),reach=1-curl;
+     pos=add(dest,f,.116*sin(t*.89));
+     const h=.14+.036*curl,L=.285-.074*curl;
+     dot(0,h,0,.187,.158+.029*curl,L,0x71412a,11);
+     const nose=.18+reach*.17,y=.103+reach*.014*sin(7*t);
+     dot(0,y,nose-.114,.109,.104,.126,0xc58249,9);
+     m.tube([q(0,y,nose-.071),q(0,y-.026,nose)],[.072,.022],0x95623c,0,7);
+     dot(0,y-.023,nose+.008,.024,.021,.022,0x271710,7,M.gloss);
+     for(const side of [-1,1]){
+       dot(.069*side,y+.027,nose-.055,.015,.017,.016,0x170e0a,6,M.eye);
+       dot(.089*side,y+.076,nose-.113,.022,.035,.038,0x603827);
+       for(const leg of [-1,1])dot(.071*side,.018,leg*.141*reach,.034,.028,.051,0x573021)
+     }
+     for(let i=0;i<66;i++){
+       const v=(i+.5)/66,r=Math.sqrt(1-v*v),a=i*2.39996,u=r*cos(a),w=r*sin(a);
+       const p=q(u*.173,h+v*(.146+.029*curl),w*L*.95);
+       const tip=q(u*.219,h+v*(.204+.038*curl),w*(L+.052)-.065*reach);
+       m.tube([p,tip],[.036,.001],i%3===0?0xc19462:i%3===1?0x6f4a32:0x462e23,0,4)
+     }
+   }else if(species==='mouse'){
+     const rush=T.smooth((sin(t*1.54)-.39)*2.1),run=sin(21*t);
+     pos=add(add(dest,f,.61*rush+shy*1.13),U,.028*run*run*shy);
+     dot(0,.075,0,.084,.085,.149,0x97633e,9);
+     dot(0,.103,.119,.067,.071,.089,0xb98555,9);
+     dot(0,.078,.199,.025,.02,.023,0xd18c80);
+     m.tube([q(0,.068,-.111),q(.02,.019,-.181),q(.087*run,.014,-.285),q(.13*sin(3*t),.013,-.421)],[.014,.011,.008,.003],0xb77a68,0,5);
+     for(const j of [-1,1]){
+       dot(j*.062,.167,.085,.044,.052,.025,0x794e34);
+       dot(j*.062,.167,.102,.033,.039,.013,0xc58673);
+       dot(j*.049,.124,.161,.015,.016,.018,0x0d0a09,7,M.eye);
+       for(const leg of [-1,1])dot(j*.049,.009,.067*leg+j*leg*.028*run,.018,.015,.037,0xdf9376)
+     }
+   }else if(species==='dragonfly'){
      const dart=T.smooth((sin(t*1.65)+.62)/1.21);
      const wing=.52*sin(t*39),lift=.64+sin(2.4*t)*.107+.71*shy;
      pos=add(add(add(dest,lane,.46*dart),fwd,.51*sin(t*1.1)),U,lift);
@@ -183,6 +223,34 @@ function wildlife(m,s,frame,pick){
      }
    }
    if(dist<8.18)pick.push([add(pos,U,.083),o])
+ }
+}
+function woodpeckers(m,s,frame,pick){
+ for(const id of [1,4,13]){
+   const tree=T.trees[id];
+   if(abs(s.z-tree.z)>8.6)continue;
+   const height=1.45+.13*(id%3),f=times(across(tree.z),Math.sign(tree.x)),right=cross(f,U);
+   const p=add(trunkAt(tree,height),f,-trunkWidth(height)-.22);
+   if(outside(frame.vp,p,[.41,.63,.41]))continue;
+   const q=(x,y,z)=>add(add(add(p,right,x),U,y),f,z);
+   const body=(x,y,z,w,h,d,c)=>m.ell(q(x,y,z),[w,h,d],c,M.solid,8,right,U,f);
+   const beat=s.gentle?0:Math.max(0,cos((s.time+id)*1.8))**8;
+   const peck=.098*beat*(.5+.5*sin(s.time*46));
+   body(0,0,0,.112,.227,.117,0x2a2320);
+   body(0,.016,.048,.095,.193,.088,0xf1dfbb);
+   body(0,-.151,.062,.057,.085,.046,0xe7411a);
+   body(0,.186,.018+peck,.091,.102,.099,0x211d1a);
+   body(0,.252,peck,.084,.059,.096,0xc32311);
+   m.tube([q(0,.194,.091+peck),q(0,.192,.208+peck)],[.036,.003],0x3c3934,0,6);
+   m.tube([q(0,-.139,-.043),q(0,-.368,.116)],[.078,.024],0x282320,0,6);
+   for(const j of [-1,1]){
+     body(j*.081,.184,.058+peck,.022,.049,.061,0xffedcc);
+     body(j*.099,.207,.063+peck,.012,.014,.013,0x0e0a06);
+     body(j*.102,-.019,-.04,.039,.164,.083,0x171718);
+     for(let k=0;k<4;k++)body(j*.138,.061-.047*k,-.045,.009,.015,.048,0xe2dfd0);
+     m.tube([q(j*.053,-.122,.048),q(j*.079,-.083,.16),q(j*.088,-.036,.24)],[.02,.014,.006],0x534231,0,5)
+   }
+   pick.push([p,{kind:'wildlife',species:'woodpecker',id:80+id,x:tree.x,z:tree.z}])
  }
 }
 function fallingLeaves(m,s,frame,detail){
@@ -258,6 +326,23 @@ function scatter(m,s,detail){
 function passageLife(m,s,detail){
  const {z,end,id}=s.den,time=s.gentle?0:s.time;
  const length=end-z;
+ for(let j=0;j<4;j++){
+   const h=z+length*(.148+j*.237)+.097*sin(time*.8+j),sign=j%2?1:-1;
+   if(abs(s.z-h)>3.8)continue;
+   const a=sign*(1.17+.16*sin(.77*time+j*4));
+   const b=arch(s.den,h,a,-.212),normal=unit(sub(b,arch(s.den,h,a,0)));
+   const f=unit(sub(arch(s.den,h,a+.021,-.212),b)),side=unit(cross(normal,f));
+   const shell=(p,r,c)=>m.ell(p,r,c,M.gloss,7,side,normal,f);
+   shell(b,[.039,.028,.062],0x28463b);
+   shell(add(b,f,.056),[.023,.019,.021],0x121f22);
+   for(const k of [-1,1]){
+     shell(add(add(b,side,k*.014),normal,.016),[.017,.015,.049],id?0x0f8390:0xb94618);
+     for(let i=0;i<3;i++){
+       const pos=add(b,f,.026*i-.026+.008*sin(time*15+i*3+k));
+       m.tube([pos,add(pos,side,k*.051),add(add(pos,side,k*.066),normal,-.044)],[.006,.004,.002],0x271c12,0,4)
+     }
+   }
+ }
  if(id){
    for(let i=0;i<(detail?6:3);i++){
      const d=(i+.54)/6;
@@ -302,7 +387,16 @@ export function outdoors(m,s,frame,detail,pick){
  if(T.tracking(s))guideLights(m,s,frame);
  if(T.inDen(s)){passageLife(m,s,detail);return}
  if(!T.high(s)){
-   pawprints(m,s);spray(m,s);scatter(m,s,detail);wildlife(m,s,frame,pick);
+   pawprints(m,s);spray(m,s);scatter(m,s,detail);wildlife(m,s,frame,pick);woodpeckers(m,s,frame,pick);
+   const age=s.time-s.shakeAt;
+   if(age>=0&&age<.83&&!s.gentle)for(let k=0;k<(detail?36:14);k++){
+     const t=age-k*.011;
+     if(t<=0||t>.46)continue;
+     const a=2.4*k,r=.19+t*(1.4+.68*sin(k)),y=.33+t*(1.44+.78*cos(k)-5.9*t);
+     if(y<.016)continue;
+     const size=.013*(1-t/.46);
+     m.ell(add(frame.body.origin,[r*cos(a),y,r*sin(a)]),[size,size*1.47,size],0xc6f1f8,M.gloss,4)
+   }
    kingfisher(m,s,frame,detail,pick,ripples)
  }
  shakenLeaves(m,s,detail);

@@ -12,7 +12,7 @@ uniform mat4 vp;
 uniform vec4 roomCrop;
 uniform float time;
 uniform vec3 eye, hero;
-uniform vec4 twig,skyState;
+uniform vec4 twig,skyState,pressureBoard;
 out vec3 P,N,C;
 out vec2 uv;
 flat out int kind;
@@ -28,7 +28,9 @@ void main(){
    // spring back as pressure leaves their centre.
    float edge=1.-smoothstep(.2,2.19,abs(uv.x));
    float nearPad=1.-smoothstep(.14,1.04,distance(P,hero));
-   P.y-=.036*edge*nearPad;
+   float along=dot(P.xz-pressureBoard.xy,vec2(-.79542,-.60606));
+   float spring=pressureBoard.z*(1.-smoothstep(.17,.61,abs(along)));
+   P.y-=edge*(.031*nearPad+spring);
  }
  // The leaves outside the round window pivot at their stems. Parallax
  // comes from the actual branches between the sill and the panorama.
@@ -39,6 +41,8 @@ void main(){
  if(kind>=23&&kind<=25){
    float flex=1.-smoothstep(.34,1.08,distance(P,twig.xyz));
    P.y+=flex*twig.w;
+   vec3 touch=P-hero;
+   P.xz+=(1.-smoothstep(.13,.69,length(touch)))*touch.xz*(kind==25?.41:.049);
    if(kind==25){
      float gust=sin(1.81*time+dot(P.xz,vec2(.73,.41)));
      float tremor=sin(4.6*time+P.y*2.7+P.x*3.2);
@@ -84,7 +88,7 @@ uniform sampler2D dirt,bark,leaves,plants,litter,horizon,forest,brook,sammyMap,h
 uniform vec4 landscape;
 uniform vec3 eye,hero;
 uniform vec4 shadow,gate,twig,skyState,roomCrop;
-uniform vec4 stones[5];
+uniform vec4 stones[5],piers[6];
 uniform vec3 joints[9];
 uniform vec3 portrait;
 uniform float damp,bodyScale,grotto;
@@ -130,6 +134,14 @@ float shadeFromSammy(vec3 light,float key){
  float nearBody=min(dot(hip,hip),dot(neck,neck))/scale2;
  float ambient=1.-smoothstep(.027,.35,nearBody);
  return (1.-.49*key*contactShadow)*(1.-.48*ambient)*(1.-.59*foot);
+}
+// Measure the footprint of a moving limb along the reflected viewing ray.
+float mirrorPart(vec3 ray,vec3 a,vec3 b,float width){
+ vec3 d=b-a,h=a-P;
+ vec3 axis=d-ray*dot(d,ray);
+ vec3 delta=h+d*clamp(-dot(h,axis)/max(.00001,dot(axis,axis)),0.,1.);
+ float depth=dot(ray,delta),r=bodyScale*width;
+ return (1.-smoothstep(.57*r,r+.031,length(delta-ray*depth)))*smoothstep(0.,.09,depth);
 }
 float tunnel(vec3 pos){
  return (1.-smoothstep(gate.w-.45,gate.w+.52,length(pos.xz-gate.xz)))*(1.-smoothstep(1.6,2.4,pos.y-gate.y));
@@ -491,6 +503,34 @@ void main(){
    }
    vec3 refl=reflect(-v,normalize(vec3(wave.x,1.,wave.y)));
    vec3 bank=texture(forest,vec2(.5+refl.x*.39,.41-.33*refl.y+wave.x)).rgb;
+   // The same axes, plank pitch and elevation as the overhead crossing.
+   float mirror=0.;
+   if(brookNear&&length(P.xz)<14.){
+     vec2 hit=P.xz+refl.xz*(3.84-P.y)/max(.01,refl.y);
+     vec2 wood=mat2(-.79542,.60606,-.60606,-.79542)*hit;
+     float deck=(1.-smoothstep(7.84,8.05,abs(wood.x)))*(1.-smoothstep(2.23,2.4,abs(wood.y)));
+     float seams=smoothstep(.01,.12,abs(fract(wood.x*2.5+.5)-.5));
+     bank=mix(bank,vec3(.29,.156,.072)*(.54+.56*seams+.17*chop),deck*.87);
+     for(int i=0;i<6;i++){
+       vec2 flowDir=vec2(.79542,-.60606),d=P.xz-piers[i].xy;
+       float r=length(d),wake=dot(d,flowDir);
+       float eddy=sin((r-.4*wake)*28.-time*5.+piers[i].w)*exp(-3.41*abs(r-.205));
+       float t=clamp(-dot(d,refl.xz)/max(.001,dot(refl.xz,refl.xz)),0.,11.);
+       float post=(1.-smoothstep(.13,.24,length(d+refl.xz*t)))*(1.-smoothstep(3.74,4.2,t*refl.y+P.y));
+       bank=mix(bank,vec3(.235,.147,.079),.86*post);
+       bank+=vec3(.51,.68,.67)*max(0.,eddy);
+     }
+   }
+   if(brookNear&&bodyScale>.01&&distance(hero,P)<3.3){
+     float torso=mirrorPart(refl,joints[0],joints[1],.21);
+     float head=mirrorPart(refl,joints[1],joints[2],.172);
+     float brush=max(mirrorPart(refl,joints[0],joints[3],.127),mirrorPart(refl,joints[3],joints[4],.163));
+     float feet=0.;
+     for(int i=5;i<9;i++)feet=max(feet,mirrorPart(refl,joints[(i-5)%2],joints[i],.058));
+     mirror=max(max(torso,head),max(brush,feet));
+     vec3 copper=mix(vec3(.52,.175,.064),vec3(.95,.595,.294),.73*torso+.16*head);
+     bank=mix(bank,copper*(.79+.41*chop),mirror);
+   }
    vec2 q=uv+wave*.07;
    vec3 pool=texture(brook,vec2(q.x,.68+.23*sin(q.y*3.1))).rgb;
    pool*=.87+.28*noise(flow*vec2(1.7,3.9)+vec2(.31,-.34)*time);
@@ -515,7 +555,7 @@ void main(){
                 .87*silhouette*(1.-smoothstep(6.,9.,dist)));
      }
    }
-   albedo*=mix(deep,bank*vec3(.68,.77,.84),.21+.53*fresnel);
+   albedo*=mix(deep,bank*vec3(.68,.77,.84),.21+.53*fresnel+.24*mirror);
    albedo+=vec3(.82,.86,.75)*smoothstep(.72,.93,.6*chop+.4*roll)*(.34+.68*fresnel);
    lambert=.81;
  }else if(hide||kind==17){
@@ -786,7 +826,7 @@ void main(){
  result=1.054*result-.026;
  vec3 hot=max(vec3(0.),result-.79);
  result-=hot*hot/(.24+hot);
- if(kind==14)result=albedo;
+ if(kind==14)result=albedo*(1.+grotto*inside*(.095*sin(1.86*time+dot(P.xz,vec2(.53,.69)))-.033));
  outColor=vec4(result,1.);
 }`;
 export const samplers=['dirt','bark','leaves','plants','litter','horizon','forest','brook','sammyMap','hearth','panorama','edges'];

@@ -1,6 +1,17 @@
 // Sample in seconds on the simulation clock. The same timing drives the
 // camera, paws and eyelids, even when a phone skips a display frame.
 export const GROOM=2.24,RELEASE=.134;
+export function carePose(s){
+ let act,progress;
+ if(s.nap>3.97&&s.nap<5.16){act='yawn';progress=(s.nap-3.97)/1.19}
+ else if(!s.nap&&s.wake>=0&&s.wake<1.17){act='stretch';progress=s.wake/1.17}
+ else if(!s.nap&&s.wake>=1.17&&s.wake<1.77){act='pack';progress=(s.wake-1.17)/.6}
+ else if(!s.nap&&s.homeCare>=0&&s.homeCare<3.32){
+   act=s.homeCare<1.82?'wash':'warm';
+   progress=s.homeCare<1.82?s.homeCare/1.82:(s.homeCare-1.82)/1.5
+ }else return null;
+ return {...s,gesture:{id:act,side:1,seated:1},groom:GROOM*(1-progress)}
+}
 export const reactions=Object.freeze({
   scratch:'Sammy kratzt sich am Ohr.',
   wash:'Sammy putzt seine Wangen.',

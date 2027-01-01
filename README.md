@@ -1,10 +1,10 @@
-# Sammy Waldlauf V12
+# Sammy Waldlauf V13
 
 Eigenständiges Waldabenteuer im Hochformat, Stand 1. Januar 2027. Spielbar sind **Level 0 · Wilde Pfade**, der Kobel, die Eichenrunde und der Aufstieg zur Aussicht. Alle künftigen Waldlauf-Fassungen gehören in den Zweig `sammy-waldlauf`.
 
 ## Spielen
 
-Öffne [Sammy Waldlauf](https://sammy-waldlauf.enthusiastichelix.chatgpt.site/) und wähle **In den Wald**. Auf dem Handy kannst du die Seite über das Teilen- oder das Browsermenü zum Home-Bildschirm hinzufügen. Das neue Symbol zeigt Sammy und die rote Aufschrift **V12**. Ein bereits gespeichertes Symbol für das frühere Gesamtspiel behält seine eigene Adresse.
+Öffne [Sammy Waldlauf](https://sammy-waldlauf.enthusiastichelix.chatgpt.site/) und wähle **In den Wald**. Auf dem Handy kannst du die Seite über das Teilen- oder das Browsermenü zum Home-Bildschirm hinzufügen. Das neue Symbol zeigt Sammy und die rote Aufschrift **V13**. Ein bereits gespeichertes Symbol für das frühere Gesamtspiel behält seine eigene Adresse.
 
 Finde die zehn verschiedenen Waldschätze und kehre zur alten Eiche zurück. Das geht über mehrere Runden. Eicheln füllen Sammys Wintervorrat. Der kleine Hammer bleibt ein besonderer Fund im Rucksack.
 
@@ -25,7 +25,7 @@ Finde die zehn verschiedenen Waldschätze und kehre zur alten Eiche zurück. Das
 [Direkt zum Kobel](https://sammy-waldlauf.enthusiastichelix.chatgpt.site/#zuhause) oder oben links **Zuhause** wählen. Das funktioniert schon auf dem Startbildschirm. Im 3D-Wald hüpft Sammy die Stufen hoch. **Direkt hinein** überspringt die Bewegung. Unterwegs öffnet die Taste den Kobel sofort. Am Gamepad drückst du den rechten Stick.
 
 - **Vor die Tür** zeigt die alte Eiche. Wähle **Rundweg**, um loszulaufen, oder **Hinein**, um in den Kobel zurückzukehren.
-- Halte den Stick vor oder zurück, um die Eiche in beiden Richtungen zu umrunden. Vier Holzzäune sperren die Seitenwege. Auf der Karte erkennst du sie an den Querbalken. Am Start führt auch ein Schritt über den rechten Wegrand auf den Rundweg. Die Taste F öffnet dort den Rundweg, vor der Haustür öffnet sie den Kobel.
+- Halte den Stick vor oder zurück, um die Eiche in beiden Richtungen zu umrunden. Vier Holzzäune sperren die Seitenwege. Auf der Karte erkennst du sie an den Querbalken. An der Lichtung führt der Weg zur Eiche, wenn du in Richtung Baum lenkst. Lenke vom Baum weg, um dort wieder in den Wald zu laufen. Vor der Tür kannst du Sammy direkt auf den Eingang zusteuern. Die Taste F öffnet dort den Rundweg, vor der Haustür öffnet sie den Kobel.
 - Im Kobel kannst du Schätze im Regal antippen und drehen. Wenn du Sammy antippst, reagiert er auch zu Hause. **Schlafen** beginnt einen neuen Waldtag.
 - Mit **Zum Wald** geht es an derselben Stelle weiter. Du kannst einen Astsprung für einen Besuch unterbrechen und anschließend fortsetzen. Der Besuch zählt nicht als Rundenziel.
 - Bei reduzierter Bewegung öffnet der Innenraum direkt. Auch ohne WebGL 2 kannst du das Regal antippen und die Eiche umrunden.
@@ -43,6 +43,15 @@ Der Browser speichert den Weg, die Sammlung und den Abschluss auf diesem Gerät.
 - Wähle **Pause → Spielstand → Sicherung speichern**, um den aktuellen Waldlauf als kleine JSON-Datei zu sichern. Die Sicherung enthält nur Spielwerte.
 - Öffne auf dem Zielgerät **Pause → Spielstand → Datei auswählen**. Vergleiche Tag und Anzahl der Schätze. Erst **Spielstand ersetzen** übernimmt die Daten. Eine laufende Sprung- oder Grabbewegung startet beim letzten sicheren Stand.
 - Sichere bei Bedarf zuerst den Stand des Zielgeräts. Die Daten bleiben lokal. Ton- und Anzeigeeinstellungen gehören zum jeweiligen Gerät.
+
+## Neu in V13
+
+- **An der Lichtung** kannst du mit gedrücktem Stick zwischen Eichenrunde und Waldacht wechseln. Vorwärts liegt der Rundweg rechts, rückwärts links. Beim Wechsel bleiben Richtung, Tempo und Schrittfolge erhalten. Wer zu Fuß aus der Runde in den Wald läuft, läuft an der Lichtung weiter. „Zum Wald“ im Kobel führt zum gespeicherten Lauf zurück.
+- **An der Gabelung** genügt ein leichtes Lenken nach links oder rechts. Du kannst dich auf den ersten Metern umentscheiden. Auf dem Rückweg merkt sich Sammy die Wahl schon vor dem Ausgang der Moosgrotte. Lenke am Quersteg zum anderen Weg oder drücke F.
+- **Am Wasser** führt vorwärts rechts und rückwärts links zum Teichpfad. Nach den letzten Steinen schüttelt Sammy das Wasser ab. Auf den Bohlen federt sein Gewicht nach. Wasser spiegelt den Körper und die Holzbrücke vereinfacht über die aktuelle Körperhaltung und den Blickwinkel.
+- **Auf dem Weg** federn Gräser und Äste bei Berührung. Am Waldrand leben Mäuse, Igel und Spechte. An den Innenwänden der Baumhöhlen krabbeln Käfer, unter der Decke hängen Spinnennetze. Beim Absprung, Klettern und Abbremsen arbeiten Hinterbeine, Krallen und Schwanz mit.
+- **Im Kobel** putzt sich Sammy nach dem Regen und wärmt die Pfoten. Er legt die Tasche am Bett ab, drückt das Kissen zurecht und schläft eingerollt unter der Decke. Am Morgen gähnt und streckt er sich und nimmt seine Tasche wieder mit. Die 3D-Ansicht zeigt die volle Bewegung. Die vereinfachte Canvas-Ansicht nutzt vorberechnete Posen.
+- Die vier gesperrten Nebenstrecken bleiben geschlossen. Bestehende Sicherungen lassen sich weiterverwenden.
 
 ## Neu in V12
 
@@ -169,7 +178,7 @@ npm test
 | Darstellung ohne WebGL 2 | `dist/scene.js` und die gemeinsam genutzten Animationsseiten |
 | Auslieferungsprüfung und Spieltests | `tests/` |
 
-Für eine neue Kachelnummer gibt es das Originalmotiv in `design/sammy.webp` und den Generator `design/kachel.cjs`. Der Generator benutzt `@napi-rs/canvas` 0.1.100 nur für die Erstellung der Symbole. Mit `node design/kachel.cjs 12` entstehen die V12-Dateien. Bei einer neuen Version Dateinamen, Anzeigen, Manifest, Sicherungsnamen und Prüfungen gemeinsam anpassen. Die Kennung der installierten App sowie die Spielstandschlüssel bleiben versionsübergreifend gleich.
+Für eine neue Kachelnummer gibt es das Originalmotiv in `design/sammy.webp` und den Generator `design/kachel.cjs`. Der Generator benutzt `@napi-rs/canvas` 0.1.100 nur für die Erstellung der Symbole. Mit `node design/kachel.cjs 13` entstehen die V13-Dateien. Bei einer neuen Version Dateinamen, Anzeigen, Manifest, Sicherungsnamen und Prüfungen gemeinsam anpassen. Die Kennung der installierten App sowie die Spielstandschlüssel bleiben versionsübergreifend gleich.
 
 Mit `node design/lauf.mjs` werden die Ansichten für Bewegung, Ruhe und Drehung erzeugt. Für eine einzelne Serie lässt sich `motion`, `fast`, `leap` oder `portrait` als Argument angeben. Mit `node design/reaktionen.mjs` entstehen die Gesten in `dist/wild-4.webp` bis `dist/wild-11.webp`. Die Reihenfolge folgt `reactions` in `dist/reactions.js`. Beide Generatoren verwenden `design/raster.mjs` und dasselbe Zeichenpaket wie die Kachel.
 

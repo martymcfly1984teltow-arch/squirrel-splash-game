@@ -39,7 +39,7 @@ test('All 384 locomotion poses and 22 sequences of 32 frames fit in their textur
 
 test('Only Level 0 remains. Existing saves are isolated',async()=>{
  const html=await file('index.html');
- assert.match(html,/<title>Sammy Waldlauf V12<\/title>/);
+ assert.match(html,/<title>Sammy Waldlauf V13<\/title>/);
  assert.doesNotMatch(html,/level[123]|id="(?:pace|duck|skills|groom|toMap)"|\.\.\//);
  for(const id of ['drop','leap','branch','power','model'])assert.match(html,new RegExp('id="'+id+'"'));
  for(const name of ['cover.webp','props.webp','woodland.webp','dens.webp','sammy.js','water.wav','canopy.webp','brook.webp','bark.webp','cascade.webp']){
@@ -95,7 +95,7 @@ test('Launch momentum, charge and steering predict the actual landing exactly',(
  Trail.cancelCharge(s);run(.5);assert.equal(s.x,0);assert.equal(s.h,0);
  const edge=trial(at(Trail.FORK-.36));Trail.prepare(edge.s);edge.run(1);
  Trail.release(edge.s,()=>{});edge.run(1);assert.ok(edge.s.z<Trail.FORK);
- edge.run(.6,0,1);assert.equal(edge.s.mode,'fork')
+ edge.run(.6,-.4,1);assert.ok(edge.s.z>Trail.FORK&&edge.s.side===-1&&edge.s.speed>0)
 });
 
 test('Walk into either end in stride, return to the entrance, duck or reload inside',()=>{
@@ -161,8 +161,10 @@ test('Sixteen trees, three takeoff heights, all sides of each trunk, return jump
 test('Once all ten treasures are home, the peaceful loop is completable at all speeds on both paths with no special moves',()=>{
  for(const paceId of [0,1,2])for(const side of [-1,1]){
    const {s,run,act}=trial({...at(0),paceId,album:{items:1023}});
-   run(Trail.FORK/Trail.speeds[paceId]+3,0,1);assert.equal(s.mode,'fork');
-   act(side===1?'jump':'act');run((Trail.LENGTH-Trail.FORK)/Trail.speeds[paceId]+3,0,1);
+   run((Trail.FORK-4)/Trail.speeds[paceId],0,1);
+   for(let j=0;j<1300&&!s.side;j++)run(1/120,Trail.forkAhead(s)?side*.42:0,1);
+   assert.equal(s.side,side);assert.ok(s.speed>0);
+   run((Trail.LENGTH-Trail.FORK)/Trail.speeds[paceId]+5,0,1);
    assert.ok(Trail.won(s));assert.equal(s.found.length,17);assert.equal(s.crossed,3)
  }
 });
@@ -410,7 +412,7 @@ test('Controller responds to the new gestures and keys, cancels held jumps and c
  mem.setItem(Trail.SAVE,JSON.stringify(at(0)));
  mem.setItem(Trail.NEST,JSON.stringify({items:1023}));
  const b=await boot();assert.equal(b.el('score').textContent,'10/10');b.press('KeyW');b.frames(Math.ceil(Trail.FORK/Trail.speeds[1]*60)+60);
- assert.equal(b.s.mode,'fork');b.touch('leap',0,0);b.lift('leap');b.frames(Math.ceil((Trail.LENGTH-Trail.FORK)/Trail.speeds[1]*60)+90);
+ assert.ok(b.s.z>Trail.FORK&&b.s.side);b.frames(Math.ceil((Trail.LENGTH-Trail.FORK)/Trail.speeds[1]*60)+90);
  assert.equal(b.el('stage').dataset.state,'won');assert.ok(createForestProgress(mem).isDone(0));
  assert.match(b.el('copy').innerHTML,/Alle zehn Waldschätze/);
  assert.ok(!createForestProgress(mem).isDone(3));assert.equal(mem.getItem(Trail.SAVE),null);
@@ -547,9 +549,10 @@ test('The shoreline and log are both continuous walking routes, including the op
    const cross=!['straight','change'].includes(control);
    run(5.15,0,1);assert.equal(s.bridge,cross,control);
    assert.equal(Trail.create(Trail.snapshot(s)).bridge,cross);
-   run(12,0,1);assert.equal(s.mode,'fork');assert.equal(s.passed,cross);
+   for(let j=0;j<1600&&!s.side;j++)run(1/120,Trail.forkAhead(s)?side*.49:0,1);
+   assert.equal(s.side,side);assert.equal(s.passed,cross);
    assert.equal(events.filter(x=>x==='hop').length,cross?Trail.spans.length:0);
-   act(side===1?'jump':'act');run((Trail.LENGTH-Trail.FORK)/Trail.speeds[s.paceId]+3,0,1);assert.ok(Trail.won(s),control+' / '+side)
+   run((Trail.LENGTH-Trail.FORK)/Trail.speeds[s.paceId]+4,0,1);assert.ok(Trail.won(s),control+' / '+side)
  }
 });
 test('Reverse entrance, turning round on the log and edge steering do not trap Sammy',()=>{

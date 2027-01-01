@@ -223,9 +223,8 @@ test('The starting long jump reaches the first roof and the sprint camera covers
    const s=T.create();s.album.items=1023;
    let frame,selected=false;
    for(let j=0;j<11000&&s.status==='play';j++){
-     if(s.mode==='fork')T.choose(s,side,silent);
      if(!selected&&T.choice(s)){T.select(s,true,silent);selected=true}
-     T.step(s,1/120,{z:1,x:0,sprint:true},silent);
+     T.step(s,1/120,{z:1,x:T.forkAhead(s)>0?side*.46:0,sprint:true},silent);
      if(j%4)continue;
      frame=camera(s,320/740,frame,1/30);
      const p=project(frame,frame.hero,320,740);

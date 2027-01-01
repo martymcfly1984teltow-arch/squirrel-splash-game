@@ -47,7 +47,7 @@ test('Sun dries a damp coat gradually, shelter stops the shower and a night at h
  for(let i=0;i<120;i++)tick(tunnel);
  assert.ok(tunnel.damp<.52&&tunnel.damp>.4);
  T.newDay(s);assert.equal(s.damp,0);
- assert.equal('damp' in T.snapshot(tunnel),false)
+ assert.ok(Math.abs(T.create(T.snapshot(tunnel)).damp-tunnel.damp)<.001)
 });
 
 test('Paw sounds follow actual planted phases at walk, run and sprint, with no footfalls during a leap',()=>{
