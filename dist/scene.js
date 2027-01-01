@@ -13,7 +13,7 @@ import {lens,followDrop,chaseLens} from './bough.js';
 import {sheets as closeSheets,frames as closeFrames} from './jump-poses.js';
 import {sheets as sillSheets,frames as sillFrames} from './threshold.js';
 import {sheets as turnSheets,frames as turnFrames,near as nearFrames,hearth as hearthFrames} from './turn.js';
-import {UNDER,OVER,HALF_DECK,STEPS,LINKS,routePoint,elevation,passageAt} from './trail.js';
+import {UNDER,OVER,HALF_DECK,STEPS,LINKS,routePoint,elevation,passageAt,woodRadius} from './trail.js';
 import {PORCH,DOOR_PATH,curios,owns,bedside,shelf,HOME_RADIUS,HOME_LENGTH,HOME_GATE,homeGap,exits,LOAD,denTools,digging,reachableTool} from './trail.js';
 import {sheets as base,frames as ordinary} from './sammy.js';
 import {sheets as extra,frames as more,clip} from './atlas.js';
@@ -968,7 +968,7 @@ export const Scene=(()=>{
      frame=s.plant>.11?5:s.plant>.064?7:8
    }else if(Math.abs(s.spin)>3.6&&s.rest<.22){
      frame=s.spin<0?34:35
-   }else if(s.rest>.035){
+   }else if(s.rest>.035&&!s.wrap){
      const p=clamp(s.rest*5,0,4);
      frame=[23,22,21,20,16][floor(p)];next=[22,21,20,16,16][floor(p)];blend=p%1;
      if(p===4&&!reduce){
@@ -1968,7 +1968,14 @@ export const Scene=(()=>{
    const py=cy+(diving?off*(1-smooth(f/.24)):off-rig.height*u);
    const px=cx+radius*u*(sin(lag)+.518*profile*side);
    const size=lerp(1.039,.857+.14*smooth(s.band/2)*(1-f)+.14*smooth(rig.dest/2)*f,v)*u;
-   if(v<.998){
+   if(s.wrap){
+     const r=woodRadius(s.tree,s.band,s.inset)*u;
+     ctx.save();
+     ctx.translate(px+r*sin(s.wrap),py+r*(1-cos(s.wrap)));
+     ctx.rotate(s.wrap);
+     bodyPose(0,0,size,side,0,s.speed>.04,false,'top',0,1,side*cos(s.wrap)*(1.12-PI*smooth(s.backing||0)));
+     ctx.restore()
+   }else if(v<.998){
      const reach=smooth(v/.18);
      if(reach<1)cling(s,px,py,size,1-reach*reach,side,profile);
      if(reach>0)transfer(s,px,py,size,side,reach)

@@ -61,7 +61,10 @@ export function lens(s,w,h,reduce=false,floorLine=.64){
  const tierScale=mix(1,mix(tier(s.band),tier(dest),blend),v);
  // Keep the opposite tip inside the portrait, even when starting a
  // bridge crossing at the trunk. At the tip the scale is unchanged.
- const foreshorten=mix(SPAN/span,1/(1+.33*(s.inset||0)),v);
+ // Let the longer bridge jump breathe without moving either target
+ // under a thumb. The same scale applies from both sides of the gap.
+ const gap=span-reachFor(s.tree,2)-reachFor(next,2);
+ const foreshorten=mix(SPAN/span,1/(1+.33*(s.inset||0)+.257*max(0,gap-3.25)),v);
  function project(l,y){
    const along=(l-track)*foreshorten,ahead=along*co;
    const r=unit*focal/max(2.4,focal+ahead);

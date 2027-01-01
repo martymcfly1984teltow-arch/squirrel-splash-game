@@ -1,10 +1,10 @@
-# Sammy Waldlauf V28
+# Sammy Waldlauf V29
 
 Eigenständiges Waldabenteuer im Hochformat, Stand 1. Januar 2027. Spielbar sind **Level 0 · Wilde Pfade**, der Kobel, die Eichenrunde und der Aufstieg zur Aussicht. Alle künftigen Waldlauf-Fassungen gehören in den Zweig `sammy-waldlauf`.
 
 ## Spielen
 
-Öffne [Sammy Waldlauf V28](https://sammy-waldlauf.enthusiastichelix.chatgpt.site/?v=28) und wähle **In den Wald**. Auf dem Startbildschirm erkennst du die Fassung an der roten **V28**. Auf dem Handy kannst du das Spiel über das Teilen- oder das Browsermenü zum Home-Bildschirm hinzufügen.
+Öffne [Sammy Waldlauf V29](https://sammy-waldlauf.enthusiastichelix.chatgpt.site/?v=29) und wähle **In den Wald**. Auf dem Startbildschirm erkennst du die Fassung an der roten **V29**. Auf dem Handy kannst du das Spiel über das Teilen- oder das Browsermenü zum Home-Bildschirm hinzufügen.
 
 Finde die zehn verschiedenen Waldschätze und kehre zur alten Eiche zurück. Unterwegs kannst du auch die fünf Teile für Sammys Werkbank suchen. Mit **Weitergehen** bleiben alle Funde und der Baufortschritt erhalten. Bei einem bestätigten Neustart liegen Schätze, Werkzeuge, Werkbankteile und die Eicheln aus der Tasche wieder im Wald. Der eingelagerte Vorrat bleibt erhalten.
 
@@ -19,6 +19,7 @@ Finde die zehn verschiedenen Waldschätze und kehre zur alten Eiche zurück. Unt
 | Sprung abbrechen | **Abbrechen** antippen oder beim Astsprung zur Bildmitte ziehen und loslassen | Esc oder E |
 | Automatischen Anlauf anhalten | Vor der Astspitze **Stopp** antippen | Esc oder E |
 | Auf dem Ast laufen | Stick hoch zur Spitze, loslassen zum Anhalten, runter zum Stamm | W und S oder ↑ und ↓ |
+| Seitlich und kopfüber laufen | Auf dem dicken Teil nach links oder rechts ziehen, dann hoch oder runter | A oder D zum Klettern um den Ast, W oder S zum Weiterlaufen |
 | Zum Nachbarbaum springen | Von **Springen** zur goldenen Höhe ziehen und loslassen oder die Höhe antippen | Leertaste halten und ↓ oder ↑ drücken, alternativ 1, 2 oder 3 |
 | Nächste Asthöhe, hinunter | Angezeigte Aktion wählen | J oder F |
 | Zufällige Reaktion, ducken | Sammy antippen, Stickmitte doppelt antippen | K oder C |
@@ -49,6 +50,14 @@ Der Browser speichert den Weg, die Sammlung und den Abschluss auf diesem Gerät.
 - Wähle **Pause → Spielstand → Sicherung speichern**, um den aktuellen Waldlauf als kleine JSON-Datei zu sichern. Die Sicherung enthält nur Spielwerte.
 - Öffne auf dem Zielgerät **Pause → Spielstand → Datei auswählen**. Vergleiche Tag und Anzahl der Schätze. Erst **Spielstand ersetzen** übernimmt die Daten. Eine laufende Sprung- oder Grabbewegung startet beim letzten sicheren Stand.
 - Sichere bei Bedarf zuerst den Stand des Zielgeräts. Die Daten bleiben lokal. Ton- und Anzeigeeinstellungen gehören zum jeweiligen Gerät.
+
+## Neu in V29
+
+- **Um den Ast klettern** – Laufe vom Stamm ein Stück auf den Ast, bis der Hinweis **← → Um den Ast** erscheint. Ziehe zur Seite und lass los, sobald Sammy die gewünschte Stelle erreicht. Hältst du länger, bleibt er kopfüber hängen. Mit ↑ und ↓ läuft er dort weiter. Die Gegenrichtung bringt ihn wieder nach oben. Am dünnen Ende, vor dem Stamm und vor einem Sprung klettert er selbst hoch. Der Spielstand merkt sich seinen Griff.
+- **Anlauf und Landung** – Sammy beschleunigt aus dem Stand, schaut schon im Laufen zum Ziel und streckt beim Abstoßen zuerst die Vorderpfoten vor. Nach dem Aufsetzen geben die Schultern nach. Die Hinterpfoten und der Schwanz folgen etwas später.
+- **Kamera** – Beim Klettern schwenkt der Blick seitlich am Schwanz vorbei. Der Horizont bleibt gerade. Beim Zielen kommen beide Astspitzen ins Bild. Nach der Landung dreht die Kamera ruhiger mit Sammy zum nächsten Sprung.
+- **Holzbrücke und Moosstufen** – Über der Mitte der Holzbrücke liegen die Sprungpunkte auf allen drei Höhen 1,66 Meter weiter auseinander. Nach der Brücke steigt der Weg sanft auf acht Meter an. Von dort führen vier Moosstufen nach unten.
+- **Fell in der 3D-Ansicht** – In **Sammy drehen → Nahansicht** siehst du die hellen Wangen, die geschwungenen Ohrbüschel und die goldenen Spitzen im kupferroten Fell. Der dichtere Schwanz und das Fell an den Vorderbeinen bewegen sich mit Sammy.
 
 ## Neu in V28
 
@@ -335,7 +344,7 @@ npm run bench
 | Darstellung ohne WebGL 2 | `dist/scene.js` und die gemeinsam genutzten Animationsseiten |
 | Auslieferungsprüfung, Spieltests und Leistungsmessung | `tests/`, `tests/performance.mjs` |
 
-Für eine neue Kachelnummer gibt es das Originalmotiv in `design/sammy.webp` und den Generator `design/kachel.cjs`. Der Generator benutzt `@napi-rs/canvas` 0.1.100 nur für die Erstellung der Symbole. Mit `node design/kachel.cjs 28` entstehen die V28-Dateien. Bei einer neuen Version Dateinamen, Anzeigen, Manifest, Sicherungsnamen und Prüfungen gemeinsam anpassen. Die Kennung der installierten App sowie die Spielstandschlüssel bleiben versionsübergreifend gleich.
+Für eine neue Kachelnummer gibt es das Originalmotiv in `design/sammy.webp` und den Generator `design/kachel.cjs`. Der Generator benutzt `@napi-rs/canvas` 0.1.100 nur für die Erstellung der Symbole. Mit `node design/kachel.cjs 29` entstehen die V29-Dateien. Bei einer neuen Version Dateinamen, Anzeigen, Manifest, Sicherungsnamen und Prüfungen gemeinsam anpassen. Die Kennung der installierten App sowie die Spielstandschlüssel bleiben versionsübergreifend gleich.
 
 Mit `node design/lauf.mjs` werden die Ansichten für Bewegung, Ruhe und Drehung erzeugt. Für eine einzelne Serie lässt sich `motion`, `fast`, `leap` oder `portrait` als Argument angeben. Mit `node design/reaktionen.mjs` entstehen die Gesten in `dist/wild-4.webp` bis `dist/wild-11.webp`. Die Reihenfolge folgt `reactions` in `dist/reactions.js`. Beide Generatoren verwenden `design/raster.mjs` und dasselbe Zeichenpaket wie die Kachel.
 

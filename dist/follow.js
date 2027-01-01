@@ -11,7 +11,7 @@ const flat=(a,b)=>{const d=sub(b,a);d[1]=0;return unit(d)};
 // Smooth a velocity corner over a short exposure. The lens accelerates a
 // moment before lift-off, tracks the true parabola and coasts into contact.
 function dolly(s){
- const radius=.174,flying=s.mode==='swing'&&!s.impact;
+ const radius=.245,flying=s.mode==='swing'&&!s.impact;
  // A new drop can start before the last turn has finished. Its band
  // already names the new launch point, not the previous landing.
  if(!flying&&(s.transit||s.impact<=T.SETTLE-radius))return [0,0,0];
@@ -23,7 +23,13 @@ function dolly(s){
  const {duration:span,arc}=flying?s:T.flightPlan(t,s.band+(s.arrivalDrop||0),s.band);
  if(!span)return [0,0,0];
  const dt=flying?s.elapsed-s.launch:span+T.SETTLE-s.impact;
- const soft=x=>x<=-radius?0:x>=radius?x:(x+radius)**2/(4*radius);
+ // A smooth velocity ramp has zero acceleration at both joins.
+ const soft=x=>{
+   if(x<=-radius)return 0;
+   if(x>=radius)return x;
+   const u=.5+.5*x/radius;
+   return 2*radius*u*u*u*(1-.5*u)
+ };
  const a=clamp(dt/span,0,1),b=(soft(dt)-soft(dt-span))/span;
  const offset=times(sub(end,start),b-a);
  offset[1]+=4*arc*(b*(1-b)-a*(1-a));
@@ -126,7 +132,7 @@ export function pose(s){
    }
    const impact=s.impact;
    if(impact>0){
-     const turn=smooth((T.SETTLE-impact-.19)/.86);
+     const turn=smooth((T.SETTLE-impact-.132)/(T.SETTLE-.132));
      pivot=sin(PI*turn);
      direction=rotate(times(axis,-1),cameraSide,turn*PI)
    }
@@ -162,11 +168,19 @@ export function pose(s){
    if(s.backing&&!impact)z=rotate(z,cross(y,z),PI*smooth(s.backing));
    // On a slope, roll the contact plane with the branch. Ease back to
    // the level landing saddle and preserve the original flight pose.
-   if(perch===1&&s.inset>0&&!tr){
-     const incline=Math.atan2(base(b)[1]-root[1],a.chord)*smooth(s.inset/.38)*smooth((T.limbLength(a,k)-s.inset)/.51);
+   if(perch===1&&s.inset>0&&(!tr||elapsed<0)){
+     const incline=Math.atan2(base(b)[1]-root[1],a.chord)*smooth(s.inset/.38)*smooth((T.limbLength(a,k)-s.inset)/.51)*(tr?1-smooth(1+elapsed/T.LOAD):1);
      const rising=rotate(axis,U,incline);
      z=add(z,sub(rising,axis),dot(z,axis));
-     y=rotate(U,axis,-incline)
+     y=rotate(U,axis,-incline);
+     if(s.wrap){
+       // Rotate the pads and the local frame about the same sloped
+       // centreline as the branch mesh. Backing up preserves the grip.
+       const right=cross(axis,U),normal=rotate(y,right,s.wrap);
+       origin=add(origin,sub(normal,y),T.woodRadius(a,k,s.inset));
+       z=add(z,sub(rotate(right,y,-s.wrap),right),dot(z,right));
+       y=normal
+     }
    }
  }
  const height=s.tree&&tr?min(s.alt,s.h):s.alt;
@@ -299,9 +313,9 @@ function nestCamera(s,aspect){
    eye[2]=5.6;
    // Keep the full tufts, bib and strap crossing in the portrait.
    const full=(3.06+1.76*profile*profile+.55*rear)*clamp(.467/aspect,.86,1.58);
-   const width=lerp(full,1.615*clamp(.467/aspect,.923,1.58),detail);
+   const width=lerp(full,1.665*clamp(.467/aspect,.923,1.58),detail);
    fov=360/PI*Math.atan(Math.tan(28*PI/180)*width/(eye[2]-.43));
-   focus[0]=eye[0];focus[1]=lerp(.612,.758,detail);focus[2]=.43;
+   focus[0]=eye[0];focus[1]=lerp(.612,.767,detail);focus[2]=.43;
  }
  if(s.exhibit){
    const zoom=clamp(.467/aspect,.87,1.44);
@@ -634,7 +648,13 @@ export function camera(s,aspect,previous=null,dt=0){
    // half-circle while the tail is still swinging over the bark.
    const orbit=swing&&s.launchPerch<1?
      smooth(lerp(s.launchPerch,1,clamp(s.elapsed/(s.launch-.095),0,1))):perched;
-   const radial=rotate(out,crosswise,yaw*orbit);
+   // Swing out to see past the tail, then lower the lens under the
+   // branch. Keep a level horizon and ease back in line when aiming.
+   const wrap=s.wrap||0,freeView=1-smooth(s.sight);
+   const underside=(.5-.5*cos(wrap))*freeView;
+   const flank=smooth(abs(wrap)/1.61)*freeView;
+   const sideView=sin(.645*wrap)*freeView*(s.gentle?.72:1.07);
+   const radial=rotate(out,crosswise,yaw*orbit-sideView);
    const lateral=cross(U,radial);
    const vista=smooth(s.vista||0);
    // From the trunk the line of sight crosses the full run-up before
@@ -668,6 +688,7 @@ export function camera(s,aspect,previous=null,dt=0){
      const home=smooth((flight-.55)/.45);
      pitch=lerp(pitch,lerp(.96+.12*s.band,.385,home),move)
    }
+   pitch=lerp(pitch,-.281,smooth(underside));
    // The shoulder offset is independent of the direction across the path.
    // Preserve the horizon, not the pitch of the squirrel's neck or spine.
    // Keep the arm length continuous when a lower branch becomes home.
@@ -681,18 +702,20 @@ export function camera(s,aspect,previous=null,dt=0){
    // Avoid coupling the camera to the very fast wrist extension.
    const room=swing?smooth((elapsed+.23)/(.23+.15*s.duration))*smooth((1-flight)/.39):0;
    const widen=approach*(.51+.65*s.sight);
-   const range=(4.02+.094*tier-.126*move*(1-landing)+.24*arc+.21*sweep+.78*room+widen+(.39+.38*manual)*vista*(1-move))*clamp(.46/aspect,.96,1.22)*lerp(1,d,.56);
+   const range=(4.02+.094*tier-.126*move*(1-landing)+.24*arc+.21*sweep+.78*room+widen+(.39+.38*manual)*vista*(1-move)+1.88*flank)*clamp(.46/aspect,.96,1.22)*lerp(1,d,.56);
    const lensUp=rotate(U,radial,-pitch);
    // Shift just enough to separate the lowest perch from Sammy's
    // silhouette. Centre the lens again before his paws leave the wood.
    const peek=min(1,s.depression||0)*(1-move);
-   const shoulder=min(.97+.21*sweep,range*cos(pitch)*(.29+.056*sweep))*(1-.48*body.pivot)+(.45+.49*(d-1))*peek*(1-.94*approach);
+   const shoulder=(min(.97+.21*sweep,range*cos(pitch)*(.29+.056*sweep))*(1-.48*body.pivot)+(.45+.49*(d-1))*peek*(1-.94*approach))*(1-flank);
    const chase=add(add(hero,rotate(radial,U,pitch),range),lateral,shoulder);
    // Ease the line of sight toward the selected landing before launch.
    const aim=swing?lerp(s.sight,1,move)*(1-landing):s.sight;
    // Reserve room beside the landing ring for the fixed height buttons.
-   const clearance=(.065+.19*approach)*(1-smooth((aspect-.45)/.22))*peek;
-   const stare=add(add(add(hero,lensUp,.49+.055*aim-.139*room),lateral,.04+clearance-.021*peek-.057*sweep-.048*vista-.07*room+.16*approach),follow,.22*aim+.092*sweep);
+   const bridgeRoom=T.bridgeOak(t)?.117*(1-approach)*(1-move)*s.sight:0;
+   const clearance=((.065+.19*approach)*peek+bridgeRoom)*(1-smooth((aspect-.45)/.22));
+   const tailRoom=.36*flank*cos(PI*smooth(s.backing||0));
+   const stare=add(add(add(hero,lensUp,.49-.32*underside+.055*aim-.139*room),lateral,.04+clearance-.021*peek-.057*sweep-.048*vista-.07*room+.16*approach),follow,.22*aim+.092*sweep-tailRoom);
    stare[1]-=.082*(swing?lerp(s.depression,s.band-s.toBand,move)*(1-landing):s.depression);
    // Lead by a handhold, then hold the horizon still as the feet catch
    // up. The shoulder stays on the same side of the tree throughout.
@@ -721,10 +744,20 @@ export function camera(s,aspect,previous=null,dt=0){
    const hook=add(add(tetherPoint,elbow,lerp(wide,3.87,stepIn)),U,.21-.35*advance);
    eye=mix(hook,chase,perched);
    focus=mix(tetherPoint,stare,perched);
+   if(wrap&&s.sight){
+     // When sighting from underneath, compose around the actual take-off
+     // plane. Pull back along the optical axis to retain the lower paws.
+     const top=add(limb(t,s.band,s.inset),U,.39*body.scale);
+     const offset=times(sub(top,hero),smooth(s.sight));
+     const framing=[.59*offset[0],.39*offset[1],.59*offset[2]];
+     focus=add(focus,framing);
+     eye=add(eye,framing);
+     eye=add(eye,unit(sub(eye,focus)),1.28*Math.hypot(...offset))
+   }
    const coast=dolly(s);
    // The lens rides the smoothed arc. The paws still follow every
    // centimetre of the spring, without transferring it to the horizon.
-   coast[1]-=T.branchSpring(s)*.86;
+   coast[1]-=T.branchSpring(s)*(.94+.24*smooth((T.limbLength(t,s.band)*t.chord/t.span-1.6)/5.5));
    eye=add(eye,coast,.97);focus=add(focus,coast,.73);
    carrier=add(p,coast);
    // View the paws from the open side of the bough. Keep the real
@@ -772,7 +805,7 @@ export function camera(s,aspect,previous=null,dt=0){
  const pan=s.orbit?.pan||0,tilt=s.orbit?.tilt||0;
  if(pan||tilt){
    const relative=sub(eye,hero),r=distance(eye,hero),a=Math.atan2(relative[2],relative[0])-pan;
-   const pitch=clamp(Math.asin(relative[1]/r)+tilt,.064,1.364);
+   const pitch=clamp(Math.asin(relative[1]/r)+tilt,.064-.53*(1-cos(s.wrap||0)),1.364);
    const target=add(hero,[cos(a)*cos(pitch),sin(pitch),sin(a)*cos(pitch)],r);
    if(!s.tree&&terrace>0)target[1]=max(target[1],p[1]+terrace*range*.984);
    if(!s.tree)target[1]=max(target[1],p[1]+.58);

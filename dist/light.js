@@ -518,7 +518,11 @@ void main(){
      // limb crosses the camera line. Leave the support underfoot intact.
      if((trunk||kind==10||kind==11||kind==33||(kind>=23&&kind<=25))&&along<0.&&offAxis<1.54){
        float edge=1.-smoothstep(1.21,1.49,offAxis);
-       float front=smoothstep(.0,.18,-along)*smoothstep(.012,.085,P.y-shadow.y);
+     // Use the axis from the paws to the chest as the local up
+     // direction, so the support survives when the paws grip from below.
+     vec3 attachment=hero-shadow.xyz;
+     float above=dot(P-shadow.xyz,attachment)/max(.01,length(attachment));
+     float front=smoothstep(.0,.18,-along)*smoothstep(.012,.085,above);
        if(kind>=23&&kind<=25)front=max(front,smoothstep(.66,1.,-along));
        if(front*edge>fract(52.982*fract(dot(gl_FragCoord.xy,vec2(.06711,.005837)))))discard;
      }
@@ -526,7 +530,8 @@ void main(){
    // Feather foreground leaves into a stipple instead of popping entire
    // cards in and out. A clear central corridor protects the landing.
    // Preserve continuous wood under the paws, even with a steep lens.
-   bool footing=(kind==23||kind==24)&&P.y<=shadow.y+.09&&distance(P,shadow.xyz)<1.02;
+   vec3 padAxis=twig.y>-40.?hero-shadow.xyz:vec3(0.,1.,0.);
+   bool footing=(kind==23||kind==24)&&dot(P-shadow.xyz,padAxis)<=.09*length(padAxis)&&distance(P,shadow.xyz)<1.02;
    if(!footing&&(kind==4||kind==5||kind==21||kind==23||kind==24||kind==25||kind==30)){
      float radius=length(cross(P-eye,normalize(line)));
      float veil=(1.-smoothstep(.04,.88,along))*(1.-smoothstep(.66,1.28,radius));
@@ -998,6 +1003,13 @@ void main(){
            cream,clamp(milk+.56*lighter,0.,1.)),pad);
    }else if(kind==36){
      tint=coatColour(tint);
+     // A broad S-shaped parting carries fine strands out to the curl.
+     // The seam repeats after a full turn around the tail.
+     float swirl=uv.x+.037*sin(5.8*uv.y)+.009*sin(43.9823*uv.x-6.*uv.y);
+     float clump=noise(vec2(38.*swirl,6.*uv.y))-.5;
+     vec2 strands=vec2(164.*swirl+2.7*clump,14.*uv.y);
+     float detail=1.-smoothstep(.52,1.49,fwidth(strands.x));
+     tint*=1.+.179*clump+.248*detail*(noise(strands)-.5);
      // Keep the brush in the same range as the back instead of
      // baking a second patch of direct sunlight into its top edge.
      tint*=1.-.19*smoothstep(.57,.98,tint.r);
@@ -1007,8 +1019,8 @@ void main(){
    // Comb in skin space. Filter the finest streaks as the animal recedes
    // so that pixels on the face do not flicker during a climb.
    if(kind==12){
-     float wave=noise(uv*vec2(21.,5.))-.5;
-     vec2 lay=vec2(uv.x+.012*wave+.004*sin(uv.y*9.),uv.y);
+     float wave=noise(uv*vec2(16.,4.))-.5;
+     vec2 lay=vec2(uv.x+.019*wave+.009*sin(uv.y*6.28),uv.y);
      float distanceFade=1.-smoothstep(.72,2.1,fwidth(lay.x)*181.);
      float grain=(noise(lay*vec2(181.,15.))-.5)*distanceFade;
      float comb=noise(lay*vec2(67.,8.5))-.5;
@@ -1017,7 +1029,12 @@ void main(){
      vec2 q=1.-abs(fract(lay*vec2(1.57,.79))*2.-1.);
      vec3 thread=texture(sammyMap,(vec2(361.,1014.)+vec2(97.,189.)*q)/1254.).rgb;
      float fiber=clamp(dot(thread,vec3(1.51,1.37,.79)),.725,1.365);
-     albedo*=(.85+.22*grain+.095*comb+.15*pass*distanceFade)*(.56+.433*fiber);
+     // The darker valleys and narrow sunlit edges follow the same
+     // lock, even as the arm bends. Fade subpixel strands first.
+     float broad=1.-smoothstep(.74,2.4,fwidth(lay.x)*67.);
+     float nap=.84+.317*grain+.227*comb*broad+.21*pass*distanceFade;
+     albedo*=nap*(.56+.448*fiber);
+     albedo+=vec3(.065,.033,.014)*max(0.,comb+grain)*broad;
    }else{
      float fibre=noise(uv*vec2(5.,1.4));
      float glint=smoothstep(.49,.94,uv.y);
@@ -1143,10 +1160,12 @@ void main(){
        // turns. Fade at distance to keep the fine tips stable in motion.
        float line=dot(n,normalize(sun+v));
        float reflection=1.-smoothstep(.02,.31,abs(line-.47));
-       float silk=smoothstep(.22,.96,uv.y)*(1.-smoothstep(2.2,6.,dist));
+       float silk=smoothstep(.22,.96,uv.y)*(1.-smoothstep(3.,7.4,dist));
        result*=.936+.039*uv.y;
        result+=vec3(.104,.082,.054)*reflection*silk*lightEdge;
-       result+=vec3(.35,.211,.072)*silk*rim*(.48+translucence)*(.62+key);
+       float warm=(.47+translucence)*(.62+key)*(1.-.7*moisture)*(1.-.6*inside);
+       result+=vec3(.434,.287,.113)*silk*rim*warm;
+       result+=vec3(.071,.034,.008)*silk*wrap*(1.-inside);
      }
    }
    if(kind==13||kind==17||kind==15){

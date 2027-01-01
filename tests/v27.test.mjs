@@ -65,7 +65,7 @@ test('V27 · climb from both abutments, run, stop, back up and jump to a lower b
    const dir=t===bridge[0]?1:-1;
    let s=T.create({v:1,realm:'wild',length:T.LENGTH,x:0,z:t.z-2.6*dir,yaw:dir<0?Math.PI:0,pathDir:dir,found:[]});
    assert.ok(T.pointTo(s,t,silent));play(s,590);
-   assert.equal(s.tree,t);assert.equal(s.mode,'top');assert.ok(T.woodLeft(s)>7);
+   assert.equal(s.tree,t);assert.equal(s.mode,'top');assert.ok(T.woodLeft(s)>6&&T.woodLeft(s)<7);
    T.seekLimb(s,2);play(s,510);assert.equal(s.band,2);
    const full=T.woodLeft(s);
    play(s,101,1);play(s,3);close(full-T.woodLeft(s),2.72*101/120);

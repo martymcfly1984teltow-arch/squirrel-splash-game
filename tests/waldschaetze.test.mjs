@@ -107,7 +107,7 @@ test('Both crossing levels, last old tree, both old tunnels and all previous fin
  const current=reenter(99,{length:T.LENGTH});near(current.z,99);
  assert.equal(T.trees.length,16);assert.equal(T.finds.length,42);
  assert.equal(T.finds.filter(o=>o.kind==='gold').length,8);
- assert.equal(T.STEPS.length,5);near(T.elevation(T.LINKS[1]),-.9);near(T.elevation(T.STEPS[0]),10);
+ assert.equal(T.STEPS.length,4);near(T.elevation(T.LINKS[1]),-.9);near(T.elevation(T.STEPS[0]),8);
  for(const t of T.trees)assert.ok(Math.abs(T.elevation(t.z)-T.elevation(T.partner(t).z))<.4*t.chord);
  for(let z=0;z<T.LENGTH;z+=.01)assert.ok(Math.abs(T.elevation(z+.01)-T.elevation(z))<.009)
 });

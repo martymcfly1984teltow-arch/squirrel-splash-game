@@ -26,6 +26,13 @@ export function limb(t,k,inset=0){
  const a=base(t),b=base(T.partner(t));
  return add(mix(a,b,T.limbFraction(t,k,inset)),U,T.branchHeight(t,k))
 }
+// A radial offset is perpendicular to the actual wood, including on
+// the sloping banks. The top of each section stays on the walking line.
+export function branchSection(t,k,inset){
+ const axis=unit(sub(base(T.partner(t)),base(t))),right=unit(cross(axis,U));
+ const up=cross(right,axis),radius=T.woodRadius(t,k,inset);
+ return {right,up,axis,radius,center:add(limb(t,k,inset),up,-radius)}
+}
 export const airPoint=(from,to,arc,t)=>add(mix(from,to,t),U,4*arc*t*(1-t));
 export function cachePoint(o){
  if(o.kind==='gold')return add(limb(T.trees.find(t=>t.pair===o.tree&&t.branch===1),2),U,.37);
@@ -575,7 +582,7 @@ export function branchGrowth(t,k){
  const span=T.reachFor(t,k)-(t.span-T.SPAN)/2;
  const vigor=T.clamp((span-.59)/1.22,0,1);
  return {
-   length:.37+.84*r()+.37*vigor,
+   length:(.37+.84*r()+.37*vigor)*(T.bridgeOak(t)?.42:1),
    rise:.27+.141*k+.37*r(),
    sweep:.43+.71*r(),
    dip:.46-.77*r()-.134*vigor,
@@ -589,20 +596,18 @@ function bough(m,t,k,p,f,l,r){
  const contact=limb(t,k),end=add(contact,U,-.167);
  const sign=(t.id+k)%2?-1:1;
  const at=(d,h=0,x=0)=>add(add(add(end,f,d),U,h),l,sign*x);
- const {rise,length:extension,sweep,dip,crotch:widthAtFork,age,forkAngle,reach,snapped}=branchGrowth(t,k);
- const bias=.017+r()*.041;
- // Match the walkable contact line, including the slope between roots.
- const root=add(p,U,T.branchHeight(t,k)-.312-.032*age);
- const crotch=add(add(mix(root,end,.29),l,-bias*sign),U,.015);
- const joint=add(add(mix(root,end,.54),l,-bias*.55*sign),U,.054-.025*age);
+ const {rise,length:extension,sweep,dip,age,forkAngle,reach,snapped}=branchGrowth(t,k);
+ const collarLift=.015+.012*r();
+ const rings=[1,.71,.46].map(u=>branchSection(t,k,u*T.reachFor(t,k)));
+ const [root,crotch,joint]=rings.map(r=>r.center);
  // Preserve a level palm-sized saddle while the outer twigs curl away
  // from the jump corridor. The far tip can point down or toward the light.
  const branch=[root,crotch,joint,at(-.19,-.021),end,at(.216,.009,.014),
    at(.288+extension*.129,-.047,.096),at(.316+extension*.254,-.162+dip*.23,sweep*.39),
    at(.32+extension*.44,-.243+dip*.73,sweep*.71),at(.24+extension*.617,-.188+dip,sweep)];
- const radius=[.312+.032*age,.246+.046*age,widthAtFork,.184,.167,.147,.102,.069,.032,.006];
+ const radius=[...rings.map(r=>r.radius),.184,.167,.147,.102,.069,.032,.006];
  // Raised collars flow into the trunk like the folded bark at a fork.
- const collar=add(mix(root,crotch,.72),U,-.021);
+ const collar=add(mix(root,crotch,.72),U,-collarLift);
  m.tube([add(root,U,-.204),root,collar,mix(crotch,joint,.56)],
    [.184,.344,.301+.036*age,.213],0xe1ccac,M.bough,13,1.31);
  // Round the two outer elbows while retaining the exact saddle centre.

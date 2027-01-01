@@ -71,7 +71,7 @@ test('Every reachable branch allows a soft drop from both views, including after
    for(const band of [0,1,2])for(const azimuth of [0,Math.PI]){
      const s=T.create({...at(t.z,t.x,t.side),tree:t.id,band,azimuth,mode:'top',alt:T.branchHeight(t,band)});
      if(azimuth){
-       for(let j=0;j<2;j++){T.action(s,'jump',silent);wait(s,196)}
+       for(let j=0;j<2;j++){T.action(s,'jump',silent);wait(s,Math.max(196,Math.ceil((s.launch+s.duration)*120)))}
        assert.equal(s.tree,t);assert.equal(s.landed,true)
      }
      const p=follow(s);assert.equal(p.kind,'bough');
@@ -103,10 +103,10 @@ test('Upper walkway only drops to the lower trail and cannot bypass the finish',
    wait(s,440,0,1);assert.ok(s.side&&s.z>T.FORK&&s.speed>1)
  }
 });
-test('The five moss ledges can be chained and are also walkable in reverse',()=>{
+test('The four moss ledges can be chained and are also walkable in reverse',()=>{
  const s=T.create(at(T.STEPS[0]));
  for(const [j,z] of T.STEPS.entries()){
-   assert.equal(T.elevation(z),10-j*2);
+   near(T.elevation(z),8-j*2);
    const p=follow(s);assert.equal(p.kind,'shelf');assert.equal(p.height,2);
    const nut=T.finds.find(o=>o.kind==='nut'&&o.z===p.z);
    assert.equal(s.found.includes(nut.id),Math.abs(nut.x-s.x)<.72)
