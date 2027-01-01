@@ -2,7 +2,7 @@ import {test} from 'node:test';
 import assert from 'node:assert/strict';
 import {readFile,stat} from 'node:fs/promises';
 import {runInNewContext} from 'node:vm';
-import {jumpGuide} from '../dist/jump-guide.js';
+import {jumpGuide,runGuide} from '../dist/jump-guide.js';
 import {digIcon} from '../dist/badges.js';
 import {mapView} from '../dist/map.js';
 import * as Backup from '../dist/backup.js';
@@ -42,7 +42,7 @@ test('All 384 locomotion poses and 22 sequences of 32 frames fit in their textur
 
 test('Only Level 0 remains. Existing saves are isolated',async()=>{
  const html=await file('index.html');
- assert.match(html,/<title>Sammy Waldlauf V27<\/title>/);
+ assert.match(html,/<title>Sammy Waldlauf V28<\/title>/);
  assert.doesNotMatch(html,/level[123]|id="(?:pace|duck|skills|groom|toMap)"|\.\.\//);
  for(const id of ['drop','leap','branch','power','model'])assert.match(html,new RegExp('id="'+id+'"'));
  for(const name of ['cover.webp','props.webp','woodland.webp','dens.webp','sammy.js','water.wav','canopy.webp','brook.webp','bark.webp','cascade.webp']){
@@ -394,6 +394,31 @@ test('Controller responds to the new gestures and keys, cancels held jumps and c
    view.el('stage').dataset.spatial='true';
    return view
  };
+ {
+   const bridge=Trail.trees[5];
+   mem.setItem(Trail.SAVE,JSON.stringify({...at(bridge.z,bridge.x,bridge.side),tree:bridge.id,
+     mode:'top',alt:12,band:2,inset:Trail.limbLength(bridge,2)}));
+   const jog=await boot();
+   jog.press('Digit1');jog.press('Digit1',false);jog.frames(22);
+   assert.equal(jog.el('stage').dataset.travel,'runup');
+   assert.equal(jog.el('what').textContent,'Stopp');
+   assert.equal(jog.el('act').disabled,false);
+   jog.touch('act',0,0);jog.lift('act');
+   const rest=jog.s.inset;
+   assert.equal(jog.s.mode,'top');assert.ok(rest>0&&rest<Trail.limbLength(bridge,2));
+   assert.equal(Trail.load(mem).inset,rest);
+   for(const key of ['Escape','KeyE']){
+     jog.press('Digit2');jog.press('Digit2',false);jog.frames(12);
+     assert.ok(Trail.runningUp(jog.s));assert.equal(jog.s.toBand,1);
+     jog.press(key);jog.press(key,false);jog.frames(5);
+     assert.equal(jog.s.mode,'top');assert.equal(jog.el('stage').dataset.travel,'top')
+   }
+   assert.ok(jog.s.inset<rest);
+   const low=await highStart(0);
+   low.press('Space');low.frames(18);assert.equal(low.s.aimBand,0);
+   low.press('Escape');low.press('Space',false);
+   assert.equal(low.s.mode,'top');assert.equal(low.s.aimBand,null)
+ }
  const crown=await highStart();
  const aimAt=(x,y)=>crown.el('leap').onpointermove({clientX:x+70,clientY:y,pointerId:51});
  const pressCrown=()=>crown.touch('leap',360,790,51);
@@ -812,7 +837,7 @@ test('Crown and lower branch touch targets track all portrait sizes, new poses u
  }
  const screen=canvas(),map=canvas();
  let resize;
- const env={...Trail,...Water,...Lens,...Glade,...Habitat,...Walks,mapView,jumpGuide,digIcon,ordinary,more,base,extra,clip,closeSheets,closeFrames,turnSheets,turnFrames,nearFrames,hearthFrames,sillSheets,sillFrames,Image:Picture,matchMedia:()=>({matches:false}),
+ const env={...Trail,...Water,...Lens,...Glade,...Habitat,...Walks,mapView,jumpGuide,runGuide,digIcon,ordinary,more,base,extra,clip,closeSheets,closeFrames,turnSheets,turnFrames,nearFrames,hearthFrames,sillSheets,sillFrames,Image:Picture,matchMedia:()=>({matches:false}),
    document:{getElementById:id=>id==='game'?screen:map,createElement:canvas},
    innerWidth:960,innerHeight:540,devicePixelRatio:1,addEventListener:(k,cb)=>{if(k==='resize')resize=cb}};
  runInNewContext(code,env);const scene=env.Scene;await scene.ready;

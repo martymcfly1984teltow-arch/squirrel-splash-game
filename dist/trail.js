@@ -810,7 +810,7 @@ export function footing(s){
 }
 function contacts(s,advance){
  if(advance<=0||s.speed<.18||s.charging||s.groom||s.bound||s.flight||s.vault||s.impact||
-    s.touchTime<.078||s.mode==='swing'||s.h>0&&!high(s)&&s.mode!=='link')return;
+    s.touchTime<.078||s.mode==='swing'&&s.elapsed>=s.launch-LOAD||s.h>0&&!high(s)&&s.mode!=='link')return;
  const bark=s.mode==='climb',slow=Math.max(s.creep,s.crouch);
  const lands=offset=>(s.gait+offset)%1<advance;
  const front=lands(bark?gripPhase(true,-1):padPhase(true,slow));
@@ -820,7 +820,7 @@ function contacts(s,advance){
 function createBase(){
  return {...field(),x:0,z:0,h:0,vy:0,dx:0,dz:1,speed:0,walk:0,time:0,side:0,visited:0,
    status:'play',mode:'walk',round:false,found:[],hammer:false,axe:false,tree:null,alt:0,branch:0,toBand:0,
-   azimuth:0,grip:0,gripTarget:0,traverse:0,rise:0,vista:0,perch:0,perched:false,launch:0,landed:false,impact:0,
+   azimuth:0,grip:0,gripTarget:0,traverse:0,rise:0,vista:0,perch:0,perched:false,launch:0,landed:false,impact:0,catchForce:0,
    realm:'wild',creep:0,plant:0,groom:0,gesture:null,repertoire:repertoire(),look:1,duck:false,crouch:0,align:null,
    paceId:1,rapid:0,den:null,denDir:1,crossed:0,band:2,arc:0,duration:0,
    transit:null,bound:null,vault:null,crawl:false,regrip:0,still:0,poise:0,sway:0,lead:0,plume:0,plumeSpeed:0,bank:0,bankRate:0,compression:0,openingPose:1,charging:false,charge:0,takeoff:0,
@@ -1506,8 +1506,22 @@ export function flightPlan(tree,k,target){
  const launchSpeed=2.19+.23*gap;
  const gravity=lower?12.6:10.16;
  const duration=lower?(launchSpeed+Math.sqrt(launchSpeed**2+2*gravity*drop))/gravity:.50+.12*gap;
- return {duration,arc:gravity*duration*duration/8}
+ const arc=gravity*duration*duration/8;
+ // Downward speed at contact is the derivative of the preview parabola.
+ const down=(drop+4*arc)/duration;
+ return {duration,arc,landingForce:clamp((down-3)/12,0,1)}
 }
+// The front pads catch first, then the hind feet add their weight. Both
+// renderers use the same damped response, including a queued return.
+export function branchSpring(s){
+ if(!s.impact)return 0;
+ const t=SETTLE-s.impact-.022,force=s.catchForce||0;
+ if(t<=0)return 0;
+ const pulse=x=>x<=0?0:Math.sin(20*x)*Math.exp(-5.4*x)*smooth(x/.04);
+ return -(.091+.077*force)*(.83*pulse(t)+.36*pulse(t-.077-.036*force))*smooth(s.impact/.18)
+}
+export const runningUp=s=>s.mode==='swing'&&s.perch===1&&s.inset>0&&s.elapsed<s.launch-LOAD;
+const APPROACH_SPEED=3.48;
 // A stationary finger previews a landing. The gold height buttons stay
 // fixed in screen space while the camera looks down through the branches.
 export const bandSpacing=h=>clamp(.104*h,49,88);
@@ -1519,7 +1533,8 @@ export function aimAt(s,k){
 function jumpBranch(s,k,emit,target=k){
  s.groom=0;s.band=k;s.toBand=target;s.mode='swing';s.elapsed=s.speed=s.turn=0;
  // Give a chained return enough time to plant the paws and face back.
- s.reframe=Math.max(.5*s.impact,s.impact-.32);s.returnFrom=s.impact;s.launchPerch=s.perch;
+ const reframe=Math.max(.5*s.impact,s.impact-.32);
+ s.launchPerch=s.perch;
  const recenter=Math.max(0,Math.abs(s.orbit.pan)/5.8-.16);
  // On a direct tap, give Sammy time to look down before pushing off.
  // A held preview already supplied that time and can launch immediately.
@@ -1527,10 +1542,15 @@ function jumpBranch(s,k,emit,target=k){
  if(!s.perch)s.inset=limbLength(s.tree,k);
  s.homeward=null;
  // Allow enough time to finish the approach before loading the hind feet.
- const gather=woodLeft(s)/3.48;
- s.launch=LOAD+(1-s.perch)*.48+s.reframe+.157*s.poise+recenter+spot+gather;s.perched=true;
+ const gather=woodLeft(s)/APPROACH_SPEED;
+ // Brake over the last half stride, with no slide after the paws stop.
+ s.brakeTime=Math.min(.18,2*gather);
+ s.runEnd=(1-s.perch)*.48+gather+.5*s.brakeTime;
+ s.launch=LOAD+s.runEnd+reframe+.157*s.poise+recenter+spot;s.perched=true;
  Object.assign(s,flightPlan(s.tree,k,target));
- s.aimBand=null;s.impact=0;s.ladder=-1;s.holdStill=true;s.plant=0;emit('hop')
+ s.aimBand=null;s.ladder=-1;s.holdStill=true;
+ if(!s.impact)s.plant=0;
+ emit('hop')
 }
 // Preserve continuous angles while stepping around a limb. atan2 alone
 // changes sign at the back of a trunk, causing a sudden half-turn.
@@ -1592,14 +1612,20 @@ function toTrunk(s,k){
 function canopy(s,dt,i,emit){
  if(s.mode==='swing'){
    s.elapsed+=dt;s.perch=clamp(s.perch+dt*2.12,0,1);
-   if(s.elapsed>=s.launch-LOAD)s.inset=0;
-   strideOnLimb(s,dt,s.perch===1?3.48:0);
+   // Integrate the last partial step too. Changes in frame rate cannot
+   // move the take-off point or shorten the run recorded on the map.
+   const left=Math.max(0,s.runEnd-s.elapsed);
+   const remaining=APPROACH_SPEED*(left<s.brakeTime?left*left/(2*s.brakeTime):left-.5*s.brakeTime);
+   const advance=s.perch===1?Math.max(0,woodLeft(s)-remaining):0;
+   strideOnLimb(s,dt,advance/dt);
+   if(!left)s.inset=0;
    if(s.elapsed>=s.launch+s.duration){
      const landing=farSide(s)?Math.PI:0;
      s.arrivalDrop=s.band-s.toBand;
      mount(s,partner(s.tree));s.band=s.toBand;s.azimuth=landing;s.alt=branchHeight(s.tree,s.band);
      s.mode='top';s.elapsed=s.launch=0;s.perch=1;s.perched=true;s.landed=true;
-     s.plant=.18+.035*s.arrivalDrop;s.impact=SETTLE;s.holdStill=Math.hypot(i.x,i.z)>.18;
+     s.catchForce=s.landingForce;
+     s.plant=.17+.085*s.catchForce;s.impact=SETTLE;s.holdStill=Math.hypot(i.x,i.z)>.18;
      s.wait=0;emit('twig');
      if(s.band===2)collect(s,finds.find(o=>o.kind==='gold'&&o.tree===s.tree.pair),emit)
    }
@@ -1694,6 +1720,11 @@ function ascend(s){
 }
 export function action(s,key,emit,automatic=false){
  if(s.status!=='play'||s.transit||s.mode==='digging'||s.assembly)return;
+ if(key==='act'&&!automatic&&runningUp(s)){
+   s.mode='top';s.elapsed=s.launch=s.speed=0;s.toBand=s.band;
+   s.alt=branchHeight(s.tree,s.band);s.holdStill=true;
+   emit('halt');return
+ }
  if(key==='act'&&!automatic&&(work(s,emit)||byBasket(s)))return;
  if(s.mode==='roof'){
    if(key==='pace'){s.paceId=(s.paceId+1)%3;emit('tempo');return}
@@ -2101,7 +2132,8 @@ export function step(s,dt,i,emit){
  s.bankRate+=((aimLean-s.bank)*277-32*s.bankRate)*dt;
  s.bank=clamp(s.bank+s.bankRate*dt,-1,1);
  // The shoulder strap is fixed, the loaded bag has its own damped swing.
- const kick=(s.touchForce||0)*Math.sin(Math.PI*smooth((s.touchTime||0)/.22));
+ const kick=s.impact?(.45+.55*s.catchForce)*Math.sin(Math.PI*smooth((SETTLE-s.impact)/.25)):
+   (s.touchForce||0)*Math.sin(Math.PI*smooth((s.touchTime||0)/.22));
  const load=s.album?.cargo?1:0;
  const hang=clamp(.21*(s.heave||0)-.21*kick+.075*s.drive*Math.sin(TAU*s.gait)-.074*(s.braking||0),-.29,.29);
  s.bagVelocity=((s.bagVelocity||0)+(hang-(s.bagSwing||0))*(167-32*load)*dt)*Math.exp(-dt*(11.2+load));

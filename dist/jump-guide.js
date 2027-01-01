@@ -1,5 +1,25 @@
 import {plan,jumpPoint,spanX,smooth,clamp} from './trail.js';
 
+// Mint chevrons stop at the springboard. Only the golden dots span
+// open air. Keep the near stretch clear of Sammy and his tail.
+export function runGuide(ctx,feet,tip,scale=1){
+ if(!feet||!tip)return;
+ const dx=tip.x-feet.x,dy=tip.y-feet.y,distance=Math.hypot(dx,dy)/scale;
+ if(distance<=48)return;
+ ctx.save();
+ ctx.globalAlpha*=smooth((distance-48)/52);
+ ctx.translate(tip.x,tip.y);ctx.rotate(Math.atan2(dy,dx));ctx.scale(scale,scale);
+ ctx.lineCap=ctx.lineJoin='round';
+ ctx.beginPath();
+ for(let x=0;x<distance-45;x+=19){
+   const w=x?3.7:6;
+   ctx.moveTo(-x-w,-w);ctx.lineTo(-x,0);ctx.lineTo(-x-w,w)
+ }
+ ctx.strokeStyle='#102720ed';ctx.lineWidth=5;ctx.stroke();
+ ctx.strokeStyle='#9bffdd';ctx.lineWidth=2.5;ctx.stroke();
+ ctx.restore()
+}
+
 // Project the same path in the 3D forest and the lightweight canvas view.
 // All distances below are in CSS pixels, even on a high-density screen.
 export function jumpGuide(ctx,s,w,h,project,scale=1){

@@ -657,8 +657,8 @@ export function sammy(m,s,pose,detail=true,shade=null,visitors=null,wetHead=null
  const flinch=sin((.68-s.listen)*16)*dit;
  // On an eight-metre descent Sammy catches the lip first and tucks in
  // the hips. Interpolate through contact, including the last airborne frames.
- const snag=s.mode==='swing'&&s.band-s.toBand===2?smooth((arcTime-.851)/.149):
-   s.impact&&s.arrivalDrop===2?1-smooth((SETTLE-s.impact-.032)/.288):0;
+ const snag=s.impact?(s.arrivalDrop===2?1-smooth((SETTLE-s.impact-.032)/.288):0):
+   s.mode==='swing'&&s.band-s.toBand===2?smooth((arcTime-.851)/.149):0;
  // Store force in the haunches and unfurl into the long profile pose.
  const soar=leapSpan(arcTime,air);
  const coil=load*(1-air),launch=air*(1-smooth((arcTime-.15)/.23));
@@ -687,16 +687,19 @@ export function sammy(m,s,pose,detail=true,shade=null,visitors=null,wetHead=null
  const paws=[];
  const freePaws=s.unpack>0?1:s.nap?smooth(min(s.nap,NAP-s.nap)/.232):0;
  const holdNut=s.atHearth?(1-freePaws)*(1-smooth((s.drive||0)*2))*(1-smooth(engaged*2.7))*(1-smooth(sleep*3)):0;
- const settle=s.impact>0?sin(PI*smooth(settleT/(.315+.035*(s.arrivalDrop||0)))):0;
- const chestCatch=s.impact>0?sin(PI*smooth(settleT/.226)):0;
- const hipCatch=s.impact>0?sin(PI*smooth((settleT-.065)/.342)):0;
- const catchLag=s.impact>0?1-smooth((SETTLE-s.impact)/.218):s.mode==='swing'?smooth((arcTime-.907)/.093):0;
+ // Let the wrists bear the first load while the hind legs are still
+ // above the moss. Steeper arrivals need a deeper, longer compression.
+ const force=s.catchForce||0;
+ const settle=s.impact>0?sin(PI*smooth(settleT/(.295+.108*force))):0;
+ const chestCatch=s.impact>0?(.78+.46*force)*sin(PI*smooth(settleT/(.205+.047*force))):0;
+ const hipCatch=s.impact>0?(.71+.52*force)*sin(PI*smooth((settleT-.077-.036*force)/.316)):0;
+ const catchLag=s.impact>0?1-smooth(settleT/(.166+.082*force)):s.mode==='swing'?smooth((arcTime-.907)/.093):0;
  // The wrists yield before the haunches. Do not snap all four legs
  // straight into a crouch on the very first grounded frame.
  const touch=s.touchTime??1,weight=s.touchForce||0;
  const wrist=weight*sin(PI*smooth(touch/.192));
  const haunch=weight*sin(PI*smooth((touch-.074)/.304));
- const landing=s.impact>0?settle*.85:.53*wrist+.45*haunch;
+ const landing=s.impact>0?settle*(.68+.31*force):.53*wrist+.45*haunch;
  const squat=lerp(s.crouch*smooth(touch/.106),s.crouch,s.duck||s.den?1:0);
  const braking=(s.braking||0)*(1-air)*(1-tree);
  const compression=max(load,squat,landing,s.compression||0,.42*braking);
@@ -982,7 +985,7 @@ export function sammy(m,s,pose,detail=true,shade=null,visitors=null,wetHead=null
      const {kick:toeOff,tuck,fold,reach,fingers,hock,catchPad}=flightCycle(arcTime,j,air);
      const relief=grip.lift*climb,pressure=grip.draw*climb;
      const splay=grip.open*climb;
-     const cushion=s.impact>0?1-smooth(settleT/(.109-.029*j)):
+     const cushion=s.impact>0?1-smooth(settleT/(.07+.032*force-.018*j)):
        (s.mode==='swing'?smooth((arcTime-.93)/.07):0);
      const trailing=weight*sin(PI*smooth(touch/(.211+.023*j)));
      const lead=(front?.228:-.213)+pace.travel*running;

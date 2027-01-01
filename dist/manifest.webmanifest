@@ -1,7 +1,7 @@
 {
   "id": "./",
-  "name": "Sammy Waldlauf V27",
-  "short_name": "Sammy V27",
+  "name": "Sammy Waldlauf V28",
+  "short_name": "Sammy V28",
   "description": "Zehn Waldschätze für den Kobel finden, Sammys Werkbank bauen und die Aussicht von der alten Eiche genießen.",
   "lang": "de",
   "start_url": "./",
@@ -18,24 +18,24 @@
       "name": "Sammys Zuhause",
       "short_name": "Zuhause",
       "url": "./#zuhause",
-      "icons": [{ "src": "./icons/sammy-v27-192.png", "sizes": "192x192", "type": "image/png" }]
+      "icons": [{ "src": "./icons/sammy-v28-192.png", "sizes": "192x192", "type": "image/png" }]
     }
   ],
   "icons": [
     {
-      "src": "./icons/sammy-v27-192.png",
+      "src": "./icons/sammy-v28-192.png",
       "sizes": "192x192",
       "type": "image/png",
       "purpose": "any"
     },
     {
-      "src": "./icons/sammy-v27-512.png",
+      "src": "./icons/sammy-v28-512.png",
       "sizes": "512x512",
       "type": "image/png",
       "purpose": "any"
     },
     {
-      "src": "./icons/sammy-v27-maskable.png",
+      "src": "./icons/sammy-v28-maskable.png",
       "sizes": "512x512",
       "type": "image/png",
       "purpose": "maskable"

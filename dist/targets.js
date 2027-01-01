@@ -1,4 +1,4 @@
-import {jumpGuide} from './jump-guide.js';
+import {jumpGuide,runGuide} from './jump-guide.js';
 import {digIcon} from './badges.js';
 import * as T from './trail.js';
 import {seatOf} from './cabinet.js';
@@ -189,7 +189,7 @@ export function hit(list,x,y){
 function trajectory(ctx,frame,w,h,s){
  const flying=s.mode==='swing',j=flying?s.toBand:s.aimBand;
  const t=flying?T.clamp((s.elapsed-s.launch)/s.duration,0,1):0;
- if(t>=.83)return;
+ if(t>=.83||s.impact>.18)return;
  const start=limb(s.tree,s.band),end=limb(T.partner(s.tree),j);
  const {arc}=T.flightPlan(s.tree,s.band,j);
  const hero=project(frame,frame.hero,w,h),dest=project(frame,end,w,h);
@@ -197,6 +197,7 @@ function trajectory(ctx,frame,w,h,s){
  ctx.save();
  const visibility=flying?max(s.sight,T.smooth(s.elapsed/.18))*T.smooth((.83-t)/.33):T.smooth(s.sight*1.6);
  ctx.globalAlpha=visibility;
+ if(s.inset>0)runGuide(ctx,project(frame,frame.body.origin,w,h),project(frame,start,w,h));
  ctx.lineWidth=1.6;
  ctx.strokeStyle='#422813aa';ctx.fillStyle='#ffdf86';
  let last=dest;
@@ -253,7 +254,8 @@ export function marks(ctx,frame,w,h,items,s){
      }
    }
    if(label==='paw'){digIcon(ctx,x,y);continue}
-   const radius=big?15:target?19:16,width=big?15:target?rx+2:rx;
+   // Keep the full touch area while leaving the ring clear on small phones.
+   const radius=big?15:target?19:16,width=big?15:preview&&w<360?30:target?rx+2:rx;
    ctx.beginPath();
    if(ctx.roundRect)ctx.roundRect(x-width,y-radius,width*2,radius*2,radius);
    else ctx.rect(x-width,y-radius,width*2,radius*2);

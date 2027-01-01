@@ -427,14 +427,14 @@ function passageLife(m,s,detail){
  }
 }
 function shakenLeaves(m,s,detail){
- if(s.gentle||s.mode!=='top'||!s.impact)return;
+ if(s.gentle||!s.impact||s.transit)return;
  const p=limb(s.tree,s.band),age=T.SETTLE-s.impact;
  for(let i=0;i<(detail?9:5);i++){
    const t=age-i*.015;
    if(t<=0||t>=.91)continue;
    const a=i*2.4+s.tree.id,side=[cos(a),0,sin(a)];
-   const spread=.144+t*(.49+.31*sin(i*7)+.094*(s.arrivalDrop||0));
-   const q=add(add(p,side,spread),U,.041+t*(.83+.41*cos(a*3)-2.17*t));
+   const spread=.144+t*(.44+.31*sin(i*7)+.26*s.catchForce);
+   const q=add(add(p,side,spread),U,.041+t*(.61+.4*s.catchForce+.41*cos(a*3)-2.17*t));
    const flip=a+9*t;
    const u=add(times(side,cos(flip)),U,sin(flip)),v=cross(side,U);
    const r=.061*T.smooth((.91-t)/.29)*T.smooth(t/.047);

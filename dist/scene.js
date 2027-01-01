@@ -1,5 +1,5 @@
 'use strict';
-import {jumpGuide} from './jump-guide.js';
+import {jumpGuide,runGuide} from './jump-guide.js';
 import {digIcon} from './badges.js';
 import {carePose} from './reactions.js';
 import {roomMark} from './districts.js';
@@ -14,10 +14,10 @@ import {sheets as closeSheets,frames as closeFrames} from './jump-poses.js';
 import {sheets as sillSheets,frames as sillFrames} from './threshold.js';
 import {sheets as turnSheets,frames as turnFrames,near as nearFrames,hearth as hearthFrames} from './turn.js';
 import {UNDER,OVER,HALF_DECK,STEPS,LINKS,routePoint,elevation,passageAt} from './trail.js';
-import {PORCH,DOOR_PATH,curios,owns,bedside,shelf,HOME_RADIUS,HOME_LENGTH,HOME_GATE,homeGap,exits,LOAD,SETTLE,denTools,digging,reachableTool} from './trail.js';
+import {PORCH,DOOR_PATH,curios,owns,bedside,shelf,HOME_RADIUS,HOME_LENGTH,HOME_GATE,homeGap,exits,LOAD,denTools,digging,reachableTool} from './trail.js';
 import {sheets as base,frames as ordinary} from './sammy.js';
 import {sheets as extra,frames as more,clip} from './atlas.js';
-import {GROOM,reactions,attention,dens,hurdles,inDen,branchHeight,reachFor,rung,flightPlan,bandRow} from './trail.js';
+import {GROOM,reactions,attention,dens,hurdles,inDen,branchHeight,reachFor,rung,flightPlan,bandRow,branchSpring} from './trail.js';
 const sheets=[...base,...extra,...closeSheets],EXTRA=ordinary.length,LEAPS=EXTRA+more.length;
 const frames=[...ordinary,...more.map(([sheet,...row])=>[sheet+base.length,...row]),...closeFrames.map(([sheet,...row])=>[sheet+base.length+extra.length,...row])];
 import {choice,wantsLog,spanX,spanSlope,offset,WATER,BANK,MERGE,LOG_START,LOG_END,stops,station,bridgeY} from './trail.js';
@@ -1785,12 +1785,13 @@ export const Scene=(()=>{
  // The canvas fallback uses the same fixed height rows as the 3D view
  // during a drag, even when the neighbouring oak is on the left.
  function branchGuide(s,goals,rig){
-   const j=s.aimBand,other=partner(s.tree),tip=goals[j];
+   const fly=s.mode==='swing',j=fly?s.toBand:s.aimBand,other=partner(s.tree),tip=goals[j];
    const a=reachFor(s.tree,s.band),b=s.tree.span-reachFor(other,j);
    const from=branchHeight(s.tree,s.band),to=branchHeight(other,j);
    const {arc}=flightPlan(s.tree,s.band,j);
    const x=W-42*scale,gold='#ffde88',ink='#362712';
    ctx.save();
+   if(s.inset>0)runGuide(ctx,{x:rig.cx,y:rig.cy},rig.project(a,from),scale);
    ctx.lineWidth=2*scale;ctx.strokeStyle=ink;ctx.fillStyle=gold;
    let last=tip;
    for(let i=47;i>2;i--){
@@ -1798,6 +1799,7 @@ export const Scene=(()=>{
      if(Math.hypot(last.x-q.x,last.y-q.y)<11*scale||Math.hypot(q.x-tip.x,q.y-tip.y)<20*scale)continue;
      ctx.beginPath();ctx.arc(q.x,q.y,2.4*scale,0,TAU);ctx.stroke();ctx.fill();last=q
    }
+   if(fly){ctx.restore();return}
    landingRing(tip.x,tip.y,max(.48*tip.u,15*scale),1);
    ctx.strokeStyle=gold;ctx.lineWidth=1.5*scale;
    ctx.textAlign='center';ctx.textBaseline='middle';ctx.font='bold '+14*scale+'px system-ui, sans-serif';
@@ -1868,6 +1870,7 @@ export const Scene=(()=>{
    const normal=chaseLens(lens(s,W,H,reduce,floorLine),s,W,H);
    const rig=s.transit?followDrop(normal,s,W,H,reduce,floorLine):normal;
    const {side,poseAngle:a,pano,project,unit:u,cx,cy,dt,fly,t,v,p,alt,land,rest,load}=rig;
+   const leaving=fly&&dt>=-LOAD;
    if(s.transit?.t>=.9){approachGround(s,rig);return}
    const trunkPos=project(0,0),neighbor=partner(s.tree),other=project(s.tree.span,0);
    const root=cy+alt*u*rig.tierScale;
@@ -1887,8 +1890,7 @@ export const Scene=(()=>{
      stamp(spr.crown,x,y,w,w*(.69+.06*sin(i)),(.76+.18*depth)*smooth((alt+.7)/3)*(1-.89*creek)*(1-.48*v))
    }
    // Cantilevers load during compression and rebound after push-off.
-   const elapsed=land*SETTLE;
-   const bounce=reduce?0:.158*(1+.17*(s.arrivalDrop||0))*Math.exp(-5.5*elapsed)*sin(16*elapsed);
+   const bounce=reduce?0:-branchSpring(s);
    const b=s.transit,diving=b?.kind==='bough',air=diving?b.elapsed-b.prep:dt;
    const spring=reduce?0:.092*Math.exp(-6*max(0,air))*cos(22*air);
    const flex=fly||diving?(air<0?.035+bounce+load*.057:spring):.035+bounce;
@@ -1898,7 +1900,7 @@ export const Scene=(()=>{
      const alpha=isOther?rig.spread*(s.transit?1-smooth((s.transit.t-.09)/.34):1):1;
      const visible=isOther?alpha:rig.spread;
      const dir=side*(isOther?-1:1);
-     const obstacle=rig.chase&&isOther!==fly?rig.chase:0;
+     const obstacle=rig.chase&&isOther!==leaving?rig.chase:0;
      if(alpha*(1-obstacle)>.004)oak(o,q.x,q.y,q.u,isOther?(farSide(s)?PI:0):a,radius*q.u,alpha*(1-obstacle),v);
      for(const k of [0,1,2]){
        const selected=k===(isOther?rig.dest:s.band);
@@ -1925,7 +1927,7 @@ export const Scene=(()=>{
        branchTarget={x:goal.x,y:goal.y,rx:max(.66*goal.u,26*scale),ry:max(.4*goal.u,23*scale)}
      }
    }
-   const targetOpacity=s.transit?0:v*(fly?1-smooth((t-.35)/.48):smooth((land-.41)/.46));
+   const targetOpacity=s.transit?0:v*(fly?1-smooth((t-.35)/.48):1)*smooth((land-.41)/.46);
    if(s.band===2&&!s.found.some(id=>finds[id].tree===s.tree.pair)){
      const gold=goals[2];
      nut(gold.x,gold.y,.449*gold.u,true,targetOpacity*(rig.fall?1-smooth(rig.u):1),1)
@@ -1941,6 +1943,7 @@ export const Scene=(()=>{
      }
    }
    if(fly&&v>.72&&!s.transit){
+     if(s.inset>0)branchGuide(s,goals,rig);
      // Keep only the selected tip lit until the forepaws reach it.
      const r=max(13*scale,to.u*(.47+.09*(1-load)));
      landingRing(to.x,to.y,r,targetOpacity);
@@ -1990,15 +1993,15 @@ export const Scene=(()=>{
      else if(s.poise>.002&&(!fly||dt<-LOAD))listen(s,px,py,size/96,side*1.12,s.poise);
      else if(rig.chase){
        // The walking atlas also has ten rear-facing airborne poses.
-       const phase=fly&&dt>=0?24+9*t:fly?8-3*rig.load:5+3*smooth(land*4);
+       const phase=fly&&dt>=0?24+9*t:leaving?8-3*rig.load:5+3*smooth(land*4);
        const n=floor(phase),next=min(33,n+1);
-       const yaw=Math.round((1-rig.chase)*6.5*side*(fly?1:-1));
+       const yaw=Math.round((1-rig.chase)*6.5*side*(leaving?1:-1));
        const idx=(yaw+40)%40,fade=smooth(phase-n);
        pose(n*40+idx,px,py,size/96,1-fade*fade);
        if(fade)pose(next*40+idx,px,py,size/96,fade);
        ctx.globalAlpha=1
      }
-     else if(fly&&dt>=-LOAD)trackedPose(17*rig.u,px,py,size,side);
+     else if(leaving)trackedPose(17*rig.u,px,py,size,side);
      else if(rest>0&&rig.recovery<1)trackedPose(60+21*rig.recovery,px,py,size,-side);
      else if(rest<=0&&!fly&&!reduce){
        const breath=1+.007*sin(s.time*3.3);

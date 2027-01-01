@@ -109,6 +109,9 @@ kbd{display:none}
 .keepsake i.axe{background:url(axe.svg) center/contain no-repeat;filter:drop-shadow(0 2px 2px #170e0970)}
 #stage[data-travel="swing"] :is(#touch,#location,#hud,#trailProgress){opacity:.14}
 #stage[data-travel="swing"] #touch button{pointer-events:none}
+#stage[data-travel="runup"] :is(#stick,#leap,#options){display:none}
+#stage[data-travel="runup"] #touch{justify-content:center;opacity:1}
+#stage[data-travel="runup"] #act{background:var(--panel);border:var(--line);color:var(--cream);box-shadow:none}
 #stage[data-quiet="true"][data-state="play"] :is(#location,#hint,#hud,#trailProgress){opacity:.15}
 #stage[data-quiet="true"][data-state="play"] #touch{opacity:.32}
 #stage[data-quiet="true"][data-state="play"] :is(#touch,#hud):is(:hover,:active,:focus-within),

@@ -1,10 +1,12 @@
-# Sammy Waldlauf V27
+# Sammy Waldlauf V28
 
 Eigenständiges Waldabenteuer im Hochformat, Stand 1. Januar 2027. Spielbar sind **Level 0 · Wilde Pfade**, der Kobel, die Eichenrunde und der Aufstieg zur Aussicht. Alle künftigen Waldlauf-Fassungen gehören in den Zweig `sammy-waldlauf`.
 
 ## Spielen
 
-Öffne [Sammy Waldlauf](https://sammy-waldlauf.enthusiastichelix.chatgpt.site/) und wähle **In den Wald**. Auf dem Handy kannst du die Seite über das Teilen- oder das Browsermenü zum Home-Bildschirm hinzufügen. Das neue Symbol zeigt Sammy und die rote Aufschrift **V27**. Ein bereits gespeichertes Symbol für das frühere Gesamtspiel behält seine eigene Adresse.
+**V28** liegt im GitHub-Zweig `sammy-waldlauf`. Zum Ausprobieren starte lokal einen HTTP-Server mit `dist/` als Wurzel und wähle **In den Wald**. Auf dem Startbildschirm und der Kachel erkennst du die Fassung an der roten **V28**.
+
+Die öffentliche [Spieladresse](https://sammy-waldlauf.enthusiastichelix.chatgpt.site/) bleibt vorerst auf **V27**. Auf dem Handy kannst du sie über das Teilen- oder das Browsermenü zum Home-Bildschirm hinzufügen.
 
 Finde die zehn verschiedenen Waldschätze und kehre zur alten Eiche zurück. Unterwegs kannst du auch die fünf Teile für Sammys Werkbank suchen. Mit **Weitergehen** bleiben alle Funde und der Baufortschritt erhalten. Bei einem bestätigten Neustart liegen Schätze, Werkzeuge, Werkbankteile und die Eicheln aus der Tasche wieder im Wald. Der eingelagerte Vorrat bleibt erhalten.
 
@@ -17,6 +19,7 @@ Finde die zehn verschiedenen Waldschätze und kehre zur alten Eiche zurück. Unt
 | Werkbank bauen | **Mitnehmen**, am Stamm **Ablegen**, zum Schluss **Bauen** | E für die angezeigte Aktion |
 | Springen | Tippen, halten oder von **Springen** nach oben und seitlich ziehen | Leertaste halten, mit den Pfeiltasten zielen und loslassen |
 | Sprung abbrechen | **Abbrechen** antippen oder beim Astsprung zur Bildmitte ziehen und loslassen | Esc oder E |
+| Automatischen Anlauf anhalten | Vor der Astspitze **Stopp** antippen | Esc oder E |
 | Auf dem Ast laufen | Stick hoch zur Spitze, loslassen zum Anhalten, runter zum Stamm | W und S oder ↑ und ↓ |
 | Zum Nachbarbaum springen | Von **Springen** zur goldenen Höhe ziehen und loslassen oder die Höhe antippen | Leertaste halten und ↓ oder ↑ drücken, alternativ 1, 2 oder 3 |
 | Nächste Asthöhe, hinunter | Angezeigte Aktion wählen | J oder F |
@@ -48,6 +51,13 @@ Der Browser speichert den Weg, die Sammlung und den Abschluss auf diesem Gerät.
 - Wähle **Pause → Spielstand → Sicherung speichern**, um den aktuellen Waldlauf als kleine JSON-Datei zu sichern. Die Sicherung enthält nur Spielwerte.
 - Öffne auf dem Zielgerät **Pause → Spielstand → Datei auswählen**. Vergleiche Tag und Anzahl der Schätze. Erst **Spielstand ersetzen** übernimmt die Daten. Eine laufende Sprung- oder Grabbewegung startet beim letzten sicheren Stand.
 - Sichere bei Bedarf zuerst den Stand des Zielgeräts. Die Daten bleiben lokal. Ton- und Anzeigeeinstellungen gehören zum jeweiligen Gerät.
+
+## Neu in V28
+
+- **Astsprünge** – Halte **Springen** auch auf 4 Metern gedrückt, um den Sprung vorab zu sehen. Hellgrüne Pfeile zeigen den Anlauf bis zur Astspitze. Goldene Punkte zeigen den Flug zum Landering am anderen Baum.
+- **Anlauf** – Sammy bremst auf dem letzten Stück vor dem Absprung ab. Mit **Stopp**, **E** oder **Esc** kannst du ihn unterwegs anhalten. Die Stelle wird gespeichert und du kannst von dort neu zielen.
+- **Landung** – Die Vorderpfoten setzen zuerst auf, dann die Hinterpfoten. Bei einem tieferen Sprung federt der Ast stärker nach. Pfoten, Schwanz, Tasche und Geräusch reagieren auf die Landung.
+- **Kamera** – Beim Zielen bleibt die Astspitze auch auf der langen Strecke über die Holzbrücke im Bild. Beim direkten Rücksprung bleibt die Kamera während der Landung bei Sammy und dreht dann mit ihm zum nächsten Ziel.
 
 ## Neu in V27
 
@@ -327,7 +337,7 @@ npm run bench
 | Darstellung ohne WebGL 2 | `dist/scene.js` und die gemeinsam genutzten Animationsseiten |
 | Auslieferungsprüfung, Spieltests und Leistungsmessung | `tests/`, `tests/performance.mjs` |
 
-Für eine neue Kachelnummer gibt es das Originalmotiv in `design/sammy.webp` und den Generator `design/kachel.cjs`. Der Generator benutzt `@napi-rs/canvas` 0.1.100 nur für die Erstellung der Symbole. Mit `node design/kachel.cjs 27` entstehen die V27-Dateien. Bei einer neuen Version Dateinamen, Anzeigen, Manifest, Sicherungsnamen und Prüfungen gemeinsam anpassen. Die Kennung der installierten App sowie die Spielstandschlüssel bleiben versionsübergreifend gleich.
+Für eine neue Kachelnummer gibt es das Originalmotiv in `design/sammy.webp` und den Generator `design/kachel.cjs`. Der Generator benutzt `@napi-rs/canvas` 0.1.100 nur für die Erstellung der Symbole. Mit `node design/kachel.cjs 28` entstehen die V28-Dateien. Bei einer neuen Version Dateinamen, Anzeigen, Manifest, Sicherungsnamen und Prüfungen gemeinsam anpassen. Die Kennung der installierten App sowie die Spielstandschlüssel bleiben versionsübergreifend gleich.
 
 Mit `node design/lauf.mjs` werden die Ansichten für Bewegung, Ruhe und Drehung erzeugt. Für eine einzelne Serie lässt sich `motion`, `fast`, `leap` oder `portrait` als Argument angeben. Mit `node design/reaktionen.mjs` entstehen die Gesten in `dist/wild-4.webp` bis `dist/wild-11.webp`. Die Reihenfolge folgt `reactions` in `dist/reactions.js`. Beide Generatoren verwenden `design/raster.mjs` und dasselbe Zeichenpaket wie die Kachel.
 
