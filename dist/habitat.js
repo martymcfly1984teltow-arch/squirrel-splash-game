@@ -10,6 +10,16 @@ function halo(c,x,y,r,color){
 function ellipse(c,x,y,w,h,fill,rot=0){
  c.fillStyle=fill;c.beginPath();c.ellipse(x,y,w,h,rot,0,tau);c.fill()
 }
+// Project the existing window, lamp and winter stores onto the receding
+// room. The lintel occludes them as the hinged door swings closed.
+export function thresholdLife(c,s,w,h,picture,x,y,width,height){
+ const a=max(0,min(1,(1.41-s.doorRoute.t)/.81));
+ if(!a)return;
+ c.save();c.translate(x,y);c.scale(width/w,height/h);
+ c.beginPath();c.rect(0,0,w,h);c.clip();c.globalAlpha=a*a*(3-2*a);
+ roomLife(c,s,w,h,picture);
+ c.restore()
+}
 export function roomLife(c,s,w,h,picture,flat=false){
  const mark=roomMark(s),v=bedside(w/h,mark,s.gentle),t=s.gentle?0:s.time;
  c.save();

@@ -7,6 +7,7 @@ import {textures} from '../dist/light.js';
 import {sheets as base} from '../dist/sammy.js';
 import {sheets as wild} from '../dist/atlas.js';
 import {sheets as leap} from '../dist/jump-poses.js';
+import {sheets as sill} from '../dist/threshold.js';
 import {sheets as turn} from '../dist/turn.js';
 import {createHash} from 'node:crypto';
 const dir=fileURLToPath(new URL('../dist/',import.meta.url));
@@ -45,8 +46,8 @@ async function inspect(input,group=normal){
 }
 await inspect('index.html');
 for(const t of textures)await inspect(t);
-for(const [name] of [...base,...wild,...leap,...turn])await inspect(name,extra);
-for(const [name] of [...base,...wild,...leap,...turn]){
+for(const [name] of [...base,...wild,...leap,...turn,...sill])await inspect(name,extra);
+for(const [name] of [...base,...wild,...leap,...turn,...sill]){
  if(!/^(motion|wild-run|leap|turn|focus|hearth)-/.test(name))continue;
  const tag=createHash('sha256').update(await readFile(join(dir,name))).digest('hex').slice(0,12);
  assert.ok(name.endsWith('-'+tag+'.webp'),'Stale motion sheet '+name)
@@ -67,6 +68,6 @@ for(const size of [32,180,192,512,'maskable']){
  const p=await readFile(join(dir,'icons/sammy-v14-'+size+'.png'));
  const n=size==='maskable'?512:size;assert.equal(p.readUInt32BE(16),n);assert.equal(p.readUInt32BE(20),n)
 }
-for(const [name] of [...base,...wild,...leap,...turn])assert.ok(!normal.has(name),'3D cannot depend on '+name);
+for(const [name] of [...base,...wild,...leap,...turn,...sill])assert.ok(!normal.has(name),'3D cannot depend on '+name);
 const bytes=names=>[...names].reduce((n,k)=>n+files.get(k),0);
 console.log({files:files.size,allBytes:bytes(files.keys()),webGLWithIconsAndAudio:bytes(normal),fallbackOnly:bytes([...extra].filter(n=>!normal.has(n)))});

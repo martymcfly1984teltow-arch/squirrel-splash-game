@@ -2,11 +2,12 @@
 import {carePose} from './reactions.js';
 import {roomMark} from './districts.js';
 import {hike,landscape,orbitGrove} from './paths-canvas.js';
-import {roomLife,atmosphere} from './habitat.js';
+import {roomLife,atmosphere,thresholdLife} from './habitat.js';
 import {mapView} from './map.js';
 import {meadows,createGlade,flutter,butterfly} from './glade.js';
 import {lens,SPAN,followDrop,chaseLens} from './bough.js';
 import {sheets as closeSheets,frames as closeFrames} from './jump-poses.js';
+import {sheets as sillSheets,frames as sillFrames} from './threshold.js';
 import {sheets as turnSheets,frames as turnFrames,near as nearFrames,hearth as hearthFrames} from './turn.js';
 import {UNDER,OVER,HALF_DECK,STEPS,LINKS,routePoint,elevation,passageAt} from './trail.js';
 import {PORCH,DOOR_PATH,curios,owns,bedside,shelf,HOME_RADIUS,HOME_LENGTH,HOME_GATE,homeGap,exits,LOAD,SETTLE,crownPosition,treasure,digging,hammerReach} from './trail.js';
@@ -1824,8 +1825,8 @@ export const Scene=(()=>{
  // Pre-rendered views use the same camera axis as the live skeleton.
  // They load only on a visit and never hold up a walk or the title.
  const turnCache=new Set();
- function turnPage(page){
-   const [key]=turnSheets[page];
+ function turnPage(page,pages=turnSheets){
+   const [key]=pages[page];
    turnCache.delete(key);turnCache.add(key);
    if(turnCache.size>2){
      const oldest=turnCache.values().next().value;
@@ -2025,6 +2026,18 @@ export const Scene=(()=>{
    const a=item.id;
    ctx.drawImage(img.regal,a%5*256,floor(a/5)*256,256,256,x-side*.5,y-side*238/256,side,side)
  }
+ // A close camera needs denser projections than the trail. Keep the
+ // regular walk cycle available while a page is still decoding.
+ function doorwayPose(s,x,y,size){
+   const {t,turn}=s.doorRoute,back=turn>.5;
+   if(t>1.63||turn>.08&&turn<.92)return false;
+   const curl=Math.min(1,t/(back?.4:.32));
+   const index=curl<1?16+Math.min(6,Math.floor(curl*7)):Math.round(s.gait*16)%16;
+   const [page,l,top,w,h,dx,dy]=sillFrames[(back?23:0)+index];
+   const image=turnPage(page,sillSheets),k=size/248;
+   if(!image.complete||!image.naturalWidth)return false;
+   ctx.drawImage(image,l,top,w,h,x+dx*k,y+dy*k,w*k,h*k);return true
+ }
  // Lightweight renderer uses exactly the same timing and single set of
  // paw cycles as the spatial path. The jamb opens onto the actual shelf.
  function entrance(s){
@@ -2061,6 +2074,7 @@ export const Scene=(()=>{
        const slot=shelf(item,W/H);
        shelfPiece(item,left+(slot.x-v.left)/v.width*w,top+(slot.y-v.top)/v.height*h,slot.size*w/v.width*256/590)
      }
+     thresholdLife(ctx,s,W,H,img.kobel,left-v.left*w/v.width,top-v.top*h/v.height,w/v.width,h/v.height);
      if(open<1){
        ctx.translate(cx-.214*u,dy);ctx.scale(cos(open*1.48),1);ctx.translate(-cx+.214*u,-dy);
        stamp(img.wohneiche,cx,y,u,u*1.5)
@@ -2069,12 +2083,16 @@ export const Scene=(()=>{
      const b=clamp((t-1.5)/.98,0,1),x=lerp(v.x*W,cx,a),feet=lerp(v.y*H,y-u*(.479-.311*b),a);
      const size=lerp(H/v.span*v.scale,.219*u,a);
      shadow(x,feet,1.49*size,.25*size,.89);
-     if(s.poise>.84)turntable(s,x,feet,size,lerp(r.roomYaw,.25,a));
-     else animal(x,feet-u*.069*sin(2*PI*b)**2,size,0,1,true,false,'walk',s.gait,1,PI*(1-smooth(r.turn)))
+     const foot=feet-u*.069*sin(2*PI*b)**2;
+     if(!doorwayPose(s,x,foot,size)){
+       if(s.poise>.84)turntable(s,x,feet,size,lerp(r.roomYaw,.25,a));
+       else animal(x,foot,size,0,1,true,false,'walk',s.gait,1,PI*(1-smooth(r.turn)))
+     }
    }
    pollen(s.time);ctx.fillStyle=shade;ctx.fillRect(0,0,W,H)
  }
  function nest(s){
+   if(!s.portrait&&!s.exhibit)turnPage(s.entering||s.outside&&!s.doorRoute?1:0,sillSheets);
    if(s.doorRoute){entrance(s);return}
    if(s.portrait){portrait(s);return}
    if(s.outside){

@@ -2,13 +2,13 @@ import {renderingBudget} from './quality.js';
 import {Mesh,U,add} from './mesh.js';
 import {textures} from './light.js';
 import {moving} from './moving.js';
-import {atmosphere,roomLife} from './habitat.js';
+import {atmosphere,roomLife,thresholdLife} from './habitat.js';
 import {lensView} from './expedition.js';
-import {camera} from './follow.js';
+import {camera,project} from './follow.js';
 import {renderer} from './renderer.js';
 import {targets,hit,marks} from './targets.js';
 import {mapView} from './map.js';
-import {clamp} from './trail.js';
+import {clamp,hearthView} from './trail.js';
 
 function createScene(){
  const canvas=document.getElementById('game'),surface=document.createElement('canvas');
@@ -75,7 +75,17 @@ function createScene(){
    const nearby=moving(actors.clear(),s,active,quality.fine,effects);
    render(active,actors,s);
    if(s.photo){points=[];ctx.clearRect(0,0,w,h);atmosphere(ctx,s,w,h);return}
-   if(frame.porch){points=[];ctx.clearRect(0,0,w,h);return}
+   if(frame.porch){
+     points=[];ctx.clearRect(0,0,w,h);
+     if(frame.portal&&frame.aperture<1.41){
+       const {eye,front,right,scale,aspect}=frame.portal;
+       const back=add(eye,front,-5.45*scale),height=hearthView(aspect).span*scale*5.45/3.8;
+       const corner=k=>project(active,add(add(back,U,-k*height),right,k*height*aspect),w,h);
+       const a=corner(-.5),b=corner(.5);
+       if(a&&b)thresholdLife(ctx,s,w,h,images[9],a.x,a.y,b.x-a.x,b.y-a.y)
+     }
+     return
+   }
    if(frame.room){
      ctx.clearRect(0,0,w,h);
      if(frame.hearth)roomLife(ctx,s,w,h,images[9]);

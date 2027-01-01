@@ -51,6 +51,14 @@ function frame(index,family){
  let yaw=index%40*TAU/40,pitch=0;
  if(family==='leap'){
    ({yaw,pitch}=leap(s,pose,index))
+ }else if(family==='sill'){
+   // Near the moving camera a full stride covers several hundred pixels.
+   // Bake the actual paws and the two turns into the rug pose in both views.
+   const back=index>=23,n=index%23,gather=n>=16?1-(n-16)/7:0;
+   Object.assign(s,visitor(base),{atHearth:true,poise:smooth(gather),drive:1-smooth(gather),
+     gait:n<16?n/16:.33*(1-gather),time:1.76+n*.037});
+   const heading=back?0:PI;
+   yaw=heading+(PI-.53-heading)*smooth(gather)
  }else if(family==='hearth'){
    Object.assign(s,visitor(base),{atHearth:true,time:1.55+index*.17});
    pose.blink=index===6?1:0;
@@ -107,11 +115,11 @@ function frame(index,family){
  return mesh
 }
 function pack(family,count,unit=96){
- const near=family==='detail',portrait=family==='portrait'||family==='hearth'||near;
+ const near=family==='detail',portrait=family==='portrait'||family==='hearth'||family==='sill'||near;
  const cx=near?Math.ceil(1.59*unit):2*unit,cy=near?Math.ceil(1.38*unit):2*unit;
  const w=2*cx,h=near?Math.ceil(unit*1.6):2*cy;
  const {draw,pixels}=raster({width:w,height:h,cx,cy,size:unit,portrait},2);
- const frames=[],sheets=[],prefix=family==='hearth'?'hearth':family==='fast'?'wild-run':near?'focus':portrait?'turn':family==='leap'?'leap':'motion';
+ const frames=[],sheets=[],prefix=family==='sill'?'sill':family==='hearth'?'hearth':family==='fast'?'wild-run':near?'focus':portrait?'turn':family==='leap'?'leap':'motion';
  const width=portrait?1950:1370,limit=portrait?1920:1440;
  const data=new Uint8ClampedArray(width*limit*4);
  let x=2,y=2,line=0;
@@ -132,6 +140,7 @@ function pack(family,count,unit=96){
    data.fill(0);x=y=2;line=0
  }
  for(let i=0;i<count;i++){
+   if(family==='sill'&&i===23&&line)flush();
    const model=frame(i,family);
    let l=w,r=0,t=h,b=0;
    for(let j=0;j<model.n*12;j+=12){
@@ -173,6 +182,11 @@ if(!process.argv[2]||['portrait','hearth'].includes(process.argv[2])){
  const hearth=home.frames.map(([page,...rest])=>[page+sheets.length,...rest]);
  const data={sheets:[...sheets,...home.sheets],frames,near,hearth};
  writeFileSync('dist/turn.js',Object.entries(data).map(([k,value])=>'export const '+k+'=[\n'+
+   value.map(r=>JSON.stringify(r)).join(',\n')+'\n];\n').join(''))
+}
+if(!process.argv[2]||process.argv[2]==='sill'){
+ const group=pack('sill',46,248);
+ writeFileSync('dist/threshold.js',Object.entries(group).map(([k,value])=>'export const '+k+'=[\n'+
    value.map(r=>JSON.stringify(r)).join(',\n')+'\n];\n').join(''))
 }
 if(!process.argv[2]||process.argv[2]==='leap')writeFileSync('dist/jump-poses.js',pack('leap',330));

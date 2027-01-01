@@ -591,9 +591,10 @@ test('Crown and lower branch touch targets track all portrait sizes, new poses u
  const {sheets:base,frames:ordinary}=await import('../dist/sammy.js');
  const {sheets:extra,frames:more,clip}=await import('../dist/atlas.js');
  const {sheets:closeSheets,frames:closeFrames}=await import('../dist/jump-poses.js');
+ const {sheets:sillSheets,frames:sillFrames}=await import('../dist/threshold.js');
  const {sheets:turnSheets,frames:turnFrames,near:nearFrames,hearth:hearthFrames}=await import('../dist/turn.js');
  const code=(await file('scene.js')).replace(/^import .*$/gm,'').replace('export const Scene','globalThis.Scene');
- const size=new Map([...base,...extra,...closeSheets,...turnSheets].map(([name,w,h])=>[name,[w,h]]));
+ const size=new Map([...base,...extra,...closeSheets,...turnSheets,...sillSheets].map(([name,w,h])=>[name,[w,h]]));
  let rendered=0,poses=0;
  const loaded=[],reactionPages=new Set(more.slice(clip.start).map(([id])=>extra[id][0]));
  class Picture{
@@ -623,7 +624,7 @@ test('Crown and lower branch touch targets track all portrait sizes, new poses u
  }
  const screen=canvas(),map=canvas();
  let resize;
- const env={...Trail,...Lens,...Glade,...Habitat,...Walks,mapView,ordinary,more,base,extra,clip,closeSheets,closeFrames,turnSheets,turnFrames,nearFrames,hearthFrames,Image:Picture,matchMedia:()=>({matches:false}),
+ const env={...Trail,...Lens,...Glade,...Habitat,...Walks,mapView,ordinary,more,base,extra,clip,closeSheets,closeFrames,turnSheets,turnFrames,nearFrames,hearthFrames,sillSheets,sillFrames,Image:Picture,matchMedia:()=>({matches:false}),
    document:{getElementById:id=>id==='game'?screen:map,createElement:canvas},
    innerWidth:960,innerHeight:540,devicePixelRatio:1,addEventListener:(k,cb)=>{if(k==='resize')resize=cb}};
  runInNewContext(code,env);const scene=env.Scene;await scene.ready;
