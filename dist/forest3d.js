@@ -19,7 +19,7 @@ function prepareTerrain(report){
  const ready=new Promise(resolve=>{
    if(typeof Worker!=='function')return resolve(null);
    let worker;
-   try{worker=new Worker(new URL('./forest-worker.js',import.meta.url),{type:'module'})}
+   try{worker=new Worker(new URL('./forest-worker.js?v=33',import.meta.url),{type:'module'})}
    catch{return resolve(null)}
    const sections=[];
    const timer=setTimeout(()=>finish(null),15000);
@@ -49,7 +49,9 @@ function createScene(){
  const compact=(navigator.deviceMemory||8)<=4;
  const reduce=matchMedia('(prefers-reduced-motion: reduce)').matches;
  const actors=new ActorMesh(compact?24576:36864);
- const quality=renderingBudget(compact),{ceiling}=quality;
+ // A dense canopy and Sammy's turntable have very different costs.
+ // Neither view should inherit the other's drops or recovery history.
+ const forest=renderingBudget(compact),portrait=renderingBudget(compact,true);
  let render,frame=null,presented=null,points=[],effects=[],lastPick,previous=0,images,current;
  surface.id='glForest';surface.setAttribute('aria-hidden','true');
  canvas.before(surface);
@@ -82,6 +84,7 @@ function createScene(){
  });
  function frameTime(dt){
    if(fallback)return fallback.frameTime(dt);
+   const quality=current?.portrait?portrait:forest;
    quality.sample(dt)
  }
  function draw(s,time){
@@ -90,15 +93,23 @@ function createScene(){
    current=s;
    const view=globalThis.portraitView;
    const w=view?.width||innerWidth,h=view?.height||innerHeight;
-   const scale=Math.min(devicePixelRatio||1,Math.sqrt(quality.budget/(w*h)),2);
+   const quality=s.portrait?portrait:forest;
+   const ratio=Math.min(devicePixelRatio||1,2),area=w*h;
+   quality.fit(area*ratio*ratio);
+   // A photograph only renders on demand. Do not carry a low-resolution
+   // running frame into a saved photo or change the live budget for it.
+   const pixel=Math.min(ratio,Math.sqrt(quality.ceiling/area));
+   const scale=s.photo?pixel:Math.min(ratio,Math.sqrt(quality.budget/area));
    const W=Math.round(w*scale),H=Math.round(h*scale);
-   if(surface.width!==W||surface.height!==H){surface.width=W;surface.height=H}
+   if(surface.width!==W)surface.width=W;
+   if(surface.height!==H)surface.height=H;
    // Keep the text, targeting dots and pickup marks sharp. Reallocating
    // the 3D framebuffer should never clear the touch layer.
-   const pixel=Math.min(devicePixelRatio||1,Math.sqrt(ceiling/(w*h)),2);
    const cw=Math.round(w*pixel),ch=Math.round(h*pixel);
    if(canvas.width!==cw||canvas.height!==ch){
-     canvas.width=cw;canvas.height=ch;ctx.setTransform(cw/w,0,0,ch/h,0,0)
+     if(canvas.width!==cw)canvas.width=cw;
+     if(canvas.height!==ch)canvas.height=ch;
+     ctx.setTransform(cw/w,0,0,ch/h,0,0)
    }
    const dt=clamp(s.time-previous,0,.1);previous=s.time;
    if(!frame||dt>0||frame.aspect!==w/h||!!frame.room!==(s.mode==='nest'&&!s.outside)||!!frame.porch!==!!s.outside){
@@ -107,7 +118,7 @@ function createScene(){
    while(effects.length&&s.time-effects[0].time>=.82)effects.shift();
    const active=lensView(frame,s,w/h);
    presented=active;
-   const nearby=moving(actors.clear(),s,active,quality.fine,effects);
+   const nearby=moving(actors.clear(),s,active,!!s.photo||quality.fine,effects);
    render(active,actors,s);
    if(s.photo){points=[];ctx.clearRect(0,0,w,h);atmosphere(ctx,s,w,h);return}
    if(frame.porch){

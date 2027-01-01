@@ -176,6 +176,34 @@ export class ActorMesh extends Mesh{
  parts=[];
  bones=new Float32Array(16*MAX_JOINTS);
  clear(){this.used=0;return super.clear()}
+ // A frame contains hundreds of tiny ellipsoids. Fill the interleaved
+ // stream directly once their combined bounds are known. Use the normal
+ // growable mesh writer when this particular shape crosses a buffer edge.
+ ell(p,r,c,m=0,k=10,x=X,y=U,z=Z){
+   const points=sphere(k),end=this.n+points.length;
+   if(end*12>this.v.length||this.count+6*k*Math.max(4,k>>1)>this.i.length)
+     return super.ell(p,r,c,m,k,x,y,z);
+   const dst=this.v,idx=this.i,tint=rgb(c),w=r[0],h=r[1],d=r[2];
+   let j=this.n*12,t=this.count;
+   for(let q=0;q<points.length;q++){
+     const {f,g,l,u,v,connect}=points[q];
+     const a=f/w,b=g/h,e=l/d,s=f*w,o=g*h,n=l*d;
+     const nx=x[0]*a+y[0]*b+z[0]*e,ny=x[1]*a+y[1]*b+z[1]*e,nz=x[2]*a+y[2]*b+z[2]*e;
+     const inv=1/(Math.sqrt(nx*nx+ny*ny+nz*nz)||1);
+     dst[j]=p[0]+x[0]*s+y[0]*o+z[0]*n;
+     dst[j+1]=p[1]+x[1]*s+y[1]*o+z[1]*n;
+     dst[j+2]=p[2]+x[2]*s+y[2]*o+z[2]*n;
+     dst[j+3]=nx*inv;dst[j+4]=ny*inv;dst[j+5]=nz*inv;
+     dst[j+6]=tint[0];dst[j+7]=tint[1];dst[j+8]=tint[2];
+     dst[j+9]=u;dst[j+10]=v;dst[j+11]=m;j+=12;
+     if(connect){
+       const id=this.n+q;
+       idx[t++]=id-k-2;idx[t++]=id-k-1;idx[t++]=id-1;
+       idx[t++]=id-k-1;idx[t++]=id;idx[t++]=id-1
+     }
+   }
+   this.n=end;this.count=t
+ }
  joint(src,origin,x,y,z,scale){
    if(this.used===MAX_JOINTS)return this.place(src,origin,x,y,z,scale);
    const slot=this.used++,i=slot*16,b=this.bones;

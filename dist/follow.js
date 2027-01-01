@@ -145,7 +145,8 @@ export function pose(s){
    if(impact>0){
      // Keep the first beat for the wrist plant. Begin the turn with
      // the haunches, spreading the rotation over the full recovery.
-     const turn=smooth((T.SETTLE-impact-.081)/(T.SETTLE-.081));
+     const planted=.093+.036*(s.catchForce||0);
+     const turn=smooth((T.SETTLE-impact-planted)/(T.SETTLE-planted));
      pivot=sin(PI*turn);
      direction=rotate(times(axis,-1),cameraSide,turn*PI)
    }
@@ -749,7 +750,7 @@ export function camera(s,aspect,previous=null,dt=0){
    const stop=s.ladder>=0?T.branchHeight(t,s.ladder):advance>0?T.HEIGHT:0;
    const leadIn=advance*smooth(abs(stop-s.alt)/1.07)*(s.gentle?.45:1);
    const next=trunkAt(t,s.alt+.92*leadIn,a),stem=trunkAt(t,s.alt,a);
-   const climb=add(mix(a,[hero[0],a[1],hero[2]],.69),U,max(1.04,s.alt+.43+.24*advance+.16*leadIn));
+   const climb=add(mix(a,[hero[0],a[1],hero[2]],.69),U,max(1.04,s.alt+(s.climbFloat||0)+.43+.24*advance+.16*leadIn));
    climb[0]+=(next[0]-stem[0])*.42;
    climb[2]+=(next[2]-stem[2])*.42;
    // Look past the gripping paw when moving around a trunk. The shoulder
@@ -782,6 +783,9 @@ export function camera(s,aspect,previous=null,dt=0){
    coast[1]-=T.branchSpring(s);
    eye=add(eye,coast,.97);focus=add(focus,coast,.73);
    carrier=add(p,coast);
+   // The next frame inherits this displacement. Excluding the grip
+   // oscillation here keeps it out of the follow spring as well.
+   carrier[1]+=(s.climbFloat||0)*(1-stepIn);
    // View the paws from the open side of the bough. Keep the real
    // branch axis for all jump targets and for the next take-off.
    if(reaction&&s.mode==='top'){
@@ -794,7 +798,9 @@ export function camera(s,aspect,previous=null,dt=0){
      eye=add(add(p,rotate(radial,lateral,yaw),radius),U,lerp(v[1],1.42,reaction));
      focus=mix(focus,add(add(p,U,.694),follow,-.139),reaction)
    }
-   fov=59+2.35*reach+1.65*arc+1.26*sweep+3.75*manual*vista*(1-move)*(1-reaction);
+   const reveal=T.landingView(s);
+   if(reveal)focus=mix(focus,limb(b,s.toBand),.081*reveal);
+   fov=59+2.35*reach+1.65*arc+1.26*sweep+2.8*reveal+3.75*manual*vista*(1-move)*(1-reaction);
    tether=perched
  }
  // Glance into the path, retaining both Sammy and the find in portrait.

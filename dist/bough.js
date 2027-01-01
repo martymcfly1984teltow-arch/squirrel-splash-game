@@ -1,6 +1,6 @@
 // The camera looks along the diagonal between the oaks. The local coordinate
 // reverses at touchdown, but the lens and its projection remain continuous.
-import {clamp,smooth,delta,partner,farSide,crossingSide,reachFor,branchHeight,HEIGHT,TAU,LOAD,SETTLE,SPAN,crossingRoom,discoveryZoom} from './trail.js';
+import {clamp,smooth,delta,partner,farSide,crossingSide,reachFor,branchHeight,HEIGHT,TAU,LOAD,SETTLE,SPAN,crossingRoom,landingView,discoveryZoom} from './trail.js';
 const {PI,abs,sin,cos,min,max}=Math;
 const mix=(a,b,t)=>a+(b-a)*t;
 export {SPAN};
@@ -54,7 +54,7 @@ export function lens(s,w,h,reduce=false,floorLine=.64){
  // The view holds the landing area while Sammy turns on the planted paws.
  const lead=(.166-.011*amount)*(1-2*blend)+.027*follow*load*(1-smooth(t/.4));
  const cx=w*(.5-side*mix(.259*spread,lead,v));
- const cy=feet+follow*unit*(height*(.18+.16*smooth(t))+.044*glide);
+ const cy=feet+unit*((s.climbFloat||0)*(1-v)+follow*(height*(.18+.16*smooth(t))+.044*glide));
  const focal=mix(11.4,7.92,v),co=cos(yaw),si=sin(yaw);
  let across=mix(clamp(.164*w/wide,1,2.4),max(1,(.184-.009*amount)*w/jump),v);
  // Short displays need extra clearance below the 4 m tip for both thumbs.
@@ -122,13 +122,23 @@ export function chaseLens(rig,s,w,h){
  const weight=outbound?rig.load:1-smooth((rig.land*SETTLE-.22)/.63);
  if(weight<=0)return rig;
  const direction=outbound?1:-1;
- const framing=rig.detail*(1-.094*crossingRoom(s));
+ const framing=rig.detail*(1-.094*crossingRoom(s))*(1-(rig.reduce?0:.055*landingView(s)));
  const unit=mix(rig.unit,min(.197*h,.406*w)*framing,weight);
- const cx=mix(rig.cx,w*.465,weight),cy=mix(rig.cy,h*.661,weight);
  const fall=outbound?s.band-rig.dest:s.arrivalDrop||0;
  const down=fall===2?1.12:fall===1?.93:.54;
  const shoulder=outbound&&!rig.reduce?.21+.134*smooth(rig.t/.48)*smooth((1-rig.t)/.54):.21;
  const altitude=rig.alt+rig.height;
+ // On a steep descent the incoming tip otherwise sinks into the phone's
+ // controls. Share its projected height with Sammy, fading the correction
+ // to zero with zero velocity when the two meet.
+ let anchor=h*.661;
+ if(outbound&&fall>0){
+   const next=partner(s.tree),run=s.tree.span-reachFor(next,rig.dest)-rig.track;
+   const drop=altitude-branchHeight(next,rig.dest);
+   const gap=max(0,drop*cos(down)-run*sin(down))*unit*4.8/(4.8+run*cos(down)+drop*sin(down));
+   anchor-=.64*gap*gap/(gap+.018*h)
+ }
+ const cx=mix(rig.cx,w*.465,weight),cy=mix(rig.cy,anchor,weight);
  const project=(x,y)=>{
    const flat=(x-rig.track)*direction,rise=y-altitude;
    const depth=flat*cos(down)-rise*sin(down);
@@ -136,7 +146,7 @@ export function chaseLens(rig,s,w,h){
    const from=rig.project(x,y);
    return {
      x:mix(from.x,w*.465+flat*ratio*shoulder,weight),
-     y:mix(from.y,h*.661-(rise*cos(down)+flat*sin(down))*ratio,weight),
+     y:mix(from.y,anchor-(rise*cos(down)+flat*sin(down))*ratio,weight),
      u:mix(from.u,ratio,weight),depth:mix(from.depth,depth,weight)
    }
  };

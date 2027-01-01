@@ -1,5 +1,6 @@
 import {test} from 'node:test';
 import * as Atlas from '../dist/field-guide.js';
+import {revision} from '../design/release.mjs';
 import assert from 'node:assert/strict';
 import {readFile,stat} from 'node:fs/promises';
 import {runInNewContext} from 'node:vm';
@@ -44,7 +45,7 @@ test('All 384 locomotion poses and 22 sequences of 32 frames fit in their textur
 
 test('Only Level 0 remains. Existing saves are isolated',async()=>{
  const html=await file('index.html');
- assert.match(html,/<title>Sammy Waldlauf V32<\/title>/);
+ assert.match(html,/<title>Sammy Waldlauf V33<\/title>/);
  assert.doesNotMatch(html,/level[123]|id="(?:pace|duck|skills|groom|toMap)"|\.\.\//);
  for(const id of ['drop','leap','branch','power','model'])assert.match(html,new RegExp('id="'+id+'"'));
  for(const name of ['cover.webp','props.webp','woodland.webp','dens.webp','sammy.js','water.wav','canopy.webp','brook.webp','bark.webp','cascade.webp']){
@@ -882,11 +883,15 @@ test('Crown and lower branch touch targets track all portrait sizes, new poses u
  const loaded=[],requested=new Set(),reactionPages=new Set(more.slice(clip.start).map(([id])=>extra[id][0]));
  class Picture{
    set src(v){
-     this.name=v;
-     [this.width,this.height]=size.get(v)||[1254,1254];
+     const [path]=v.split('?');
+     this.name=path;
+     [this.width,this.height]=size.get(path)||[1254,1254];
      this.complete=true;this.naturalWidth=this.width;
-     requested.add(v);
-     if(reactionPages.has(v))loaded.push(v);
+     requested.add(path);
+     if(reactionPages.has(path)){
+       assert.equal(v,path+revision,'Gesture pages must be refreshed with the build');
+       loaded.push(path)
+     }
      this.onload?.()
    }
  }

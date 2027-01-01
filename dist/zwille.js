@@ -1,3 +1,4 @@
+import {shotPose,animate,cue,stow,loadPractice,shoulderView} from './practice-motion.js';
 import * as T from './trail.js';
 import {fork,findArt,stroke,oval,blend,acorn} from './sling-art.js';
 
@@ -51,10 +52,10 @@ export function newRound(calm=false){
  return {clock:0,calm,hits:0,shots:0,hit:[false,false,false],flight:null,echo:null,aim:null}
 }
 export function targets(r,w,h){
- const size=Math.min(.126*w,.126*h);
+ const size=Math.min(.121*w,.101*h);
  return [0,1,2].map(i=>{
    const dx=r.calm?0:Math.sin(r.clock*(1.16+i*.18)+i*2)*w*.028;
-   const x=w*(.5+(i-1)*.295),y=h*(i===1?.193:.393);
+   const x=w*(.5+(i-1)*.295),y=h*(i===1?.156:clamp(.54-.25*w/h,.248,.342));
    return {i,x:x+dx,y:y-dx*dx/(2*y),anchor:x,size,done:r.hit[i]}
  })
 }
@@ -109,22 +110,26 @@ export function drawRange(c,r,w,h){
  }
  c.lineCap=c.lineJoin='round';
  for(const t of targets(r,w,h))disc(c,t);
- const scale=Math.min(w/201,h/364),x=w*.5,y=h*.807;
  const f=r.flight,p=f?clamp(f.age/duration,0,1):0,aim=r.aim||f;
+ const preview=r.pages?shoulderView(c,r,w,h):null;
+ const scale=Math.min(w/201,h/364),x=w*.5,y=h*.807;
  const tension=r.aim?1:f?Math.max(-.18,1-7*p)*Math.exp(-2*p):0;
  const px=aim?-(aim.x-.5)*53*tension:0,py=-43+tension*34;
- const sx=x+px*scale,sy=y+py*scale;
+ const [sx,sy]=preview?(f?preview.launch:preview.cup):[x+px*scale,y+py*scale];
  const point=t=>[sx+(aim.x*w-sx)*t,sy+(aim.y*h-sy)*t-4*t*(1-t)*h*.095];
- if(r.aim&&!r.calm){
+ if(r.aim&&!r.calm&&(preview?r.pose.t>=52:r.pose==null||r.pose.simple)){
    for(let i=1;i<13;i++){
      const [a,b]=point(i/13);oval(c,a,b,3,3,'#fff8d5','#392514',1)
    }
  }
- fork(c,x,y,scale,[px,py]);
+ if(!preview&&(!r.pose||r.pose.simple)){
+   fork(c,x,y,scale,[px,py]);
+   if(!f)acorn(c,sx,sy-2*scale,17*scale,.18)
+ }
  if(f){
    const [a,b]=point(p);
-   acorn(c,a,b,scale*(19-p*12),p*6)
- }else acorn(c,sx,sy-2*scale,17*scale,.18);
+   acorn(c,a,b,(preview?.radius||scale*19)*(1-.66*p),p*6)
+ }
  if(r.aim){
    const a=aim.x*w,b=aim.y*h,m=Math.min(23,w*.052);
    oval(c,a,b,m,m,null,'#183518',5);oval(c,a,b,m,m,null,'#fff6b8',2);
@@ -145,66 +150,112 @@ export function drawRange(c,r,w,h){
    }
  }
 }
-export function openRange($,calm,sound){
+export function openRange($,calm,sound,leave,foley=()=>{}){
  const canvas=$('rangeCanvas'),c=canvas.getContext('2d'),replay=$('replayRange');
- let r=newRound(calm),pointer=null,rect,current=1;
- const hint=str=>{$('rangeHint').textContent=str};
+ let r,pointer=null,rect,current=1,pages=null,failed=false,closed=false;
+ const hint=str=>{if($('rangeHint').textContent!==str)$('rangeHint').textContent=str};
  const score=()=>{$('rangeScore').textContent=r.hits+' von 3 getroffen · '+r.shots+(r.shots===1?' Schuss':' Schüsse')};
+ const instructions='Tippen oder zum Zielen ziehen und loslassen.';
  function reset(){
    pointer=null;r=newRound(calm);current=1;score();
-   replay.hidden=true;hint('Tippe auf eine Scheibe oder ziehe zum Zielen und lass los.');
+   r.pose=shotPose(calm);r.pose.simple=failed;r.pages=pages;
+   replay.hidden=true;hint(pages||failed?instructions:'Sammy macht sich bereit …');
    canvas.focus({preventScroll:true})
+ }
+ reset();
+ const dispose=typeof Image==='function'?loadPractice(images=>{
+   r.pages=pages=images;hint(r.pose.queued?'Sammy legt die Eichel ein …':instructions)
+ },()=>{failed=r.pose.simple=true;hint('Einfache Ansicht · '+instructions)}):()=>{};
+ function finish(){
+   if(closed)return;
+   closed=true;dispose();r.pages=pages=null;
+   canvas.onpointermove=canvas.onpointerdown=canvas.onpointerup=canvas.onpointercancel=canvas.onlostpointercapture=null;
+   replay.onclick=null;leave?.()
+ }
+ function close(){
+   if(closed)return;
+   if(!pages||calm||r.pose.t===0||r.pose.closing){finish();return}
+   pointer=null;r.aim=null;
+   if(r.pose.phase==='release')r.pose.phase='pull';
+   stow(r.pose);hint('Sammy steckt die Zwille ein.')
  }
  function aim(e){
    const b=canvas.getBoundingClientRect();
    r.aim={x:clamp((e.clientX-b.left)/b.width,0,1),y:clamp((e.clientY-b.top)/b.height,0,1)}
  }
- function release(){
-   if(r.aim&&fire(r,r.aim.x,r.aim.y)){sound(null);score();hint('Die Eichel fliegt …')}
+ function launch(){
+   if(r.aim&&fire(r,r.aim.x,r.aim.y)){
+     r.releaseTurn=r.pose.turn;sound(null);score();hint('Die Eichel fliegt …')
+   }
  }
+ function release(){
+   if(!r.aim)return;
+   if(failed)launch();
+   else if(cue(r.pose))hint(r.pose.t<35?'Sammy holt eine Eichel …':'Sammy spannt die Zwille …')
+ }
+ const busy=()=>closed||pointer!==null||r.flight||r.hits===3||r.pose.closing||r.pose.queued;
  canvas.onpointerdown=e=>{
-   if(pointer!==null||r.flight||r.hits===3||e.button>0)return;
-   e.preventDefault();pointer=e.pointerId;canvas.setPointerCapture(pointer);aim(e)
+   if(busy()||e.button>0)return;
+   e.preventDefault();pointer=e.pointerId;canvas.setPointerCapture(pointer);
+   canvas.focus({preventScroll:true});aim(e);hint('Zum Schießen loslassen')
  };
  canvas.onpointermove=e=>{if(pointer===e.pointerId)aim(e)};
- canvas.onpointerup=e=>{if(pointer===e.pointerId){aim(e);pointer=null;release()}};
- canvas.onpointercancel=canvas.onlostpointercapture=e=>{if(pointer===e.pointerId){r.aim=null;pointer=null}};
- replay.onclick=reset;reset();
+ canvas.onpointerup=e=>{
+   if(pointer!==e.pointerId)return;
+   aim(e);pointer=null;release()
+ };
+ canvas.onpointercancel=canvas.onlostpointercapture=e=>{
+   if(pointer===e.pointerId){r.aim=null;pointer=null;hint(instructions)}
+ };
+ replay.onclick=reset;
  return {
+   close,
    key(e){
      if(e.code==='Tab'){
        e.preventDefault();
        const order=[$('closeRange'),canvas,...(replay.hidden?[]:[replay])];
        order[(order.indexOf(e.target)+(e.shiftKey?-1:1)+order.length)%order.length].focus();return
      }
-     if(e.target!==canvas||pointer!==null||r.flight||r.hits===3||!rect)return;
+     if(e.target!==canvas||busy())return;
      const k=e.code,shoot=k==='Space'||k==='Enter';
      if(!shoot&&!k.startsWith('Arrow'))return;
      e.preventDefault();
+     if(shoot&&e.repeat)return;
      if(!shoot)current=k==='ArrowUp'?1:k==='ArrowLeft'?0:k==='ArrowRight'?2:current===0?2:0;
-     const t=targets(r,rect.width,rect.height)[current];
-     r.aim={x:t.x/rect.width,y:t.y/rect.height};
-     if(shoot&&!e.repeat)release()
+     const bounds=rect||canvas.getBoundingClientRect(),t=targets(r,bounds.width,bounds.height)[current];
+     r.aim={x:t.x/bounds.width,y:t.y/bounds.height};
+     if(shoot)release();else hint('Leertaste zum Schießen')
    },
    tick(dt){
+     if(closed)return;
      rect=canvas.getBoundingClientRect();
      const {width:w,height:h}=rect;if(!w||!h)return;
      const ratio=Math.min(2,window.devicePixelRatio||1);
      if(canvas.width!==Math.round(w*ratio)||canvas.height!==Math.round(h*ratio)){
-       canvas.width=Math.round(w*ratio);canvas.height=Math.round(h*ratio);c.setTransform(ratio,0,0,ratio,0,0)
+       canvas.width=Math.round(w*ratio);canvas.height=Math.round(h*ratio)
      }
+     c.setTransform(canvas.width/w,0,0,canvas.height/h,0,0);
      const hit=advance(r,dt,w,h);
      if(hit!==null){
        sound(hit);score();
-       if(r.hits===3){
-         hint('Alle drei Scheiben getroffen!');replay.hidden=false;replay.focus({preventScroll:true})
-       }else{
-         current=r.hit.indexOf(false);
-         hint(hit?'Treffer! Ziele auf die nächste rote Scheibe.':'Versuch es noch einmal. Ziele auf eine rote Scheibe.')
+       if(!r.pose.closing){
+         if(r.hits===3)hint('Alle drei Scheiben getroffen!');
+         else{
+           current=r.hit.indexOf(false);
+           hint(hit?'Treffer! Ziele auf die nächste rote Scheibe.':'Versuch es noch einmal. Ziele auf eine rote Scheibe.')
+         }
        }
+     }
+     if(pages){
+       const event=animate(r.pose,dt,r.aim,r.hits===3);
+       if(event==='launch')launch();
+       else if(event)foley(event);
+       if(r.pose.closing&&r.pose.phase==='stored'){finish();return}
+     }else if(failed&&r.pose.queued){r.pose.queued=false;launch()}
+     if(r.hits===3&&replay.hidden&&(!pages||r.pose.phase==='stored')){
+       replay.hidden=false;replay.focus({preventScroll:true})
      }
      drawRange(c,r,w,h)
    }
  }
 }
-

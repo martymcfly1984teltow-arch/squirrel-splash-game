@@ -222,7 +222,7 @@ function carry(s,n,at,from,to){
  const d=delta(Math.atan2(from.ty,from.tx),Math.atan2(to.ty,to.tx));
  const c=Math.cos(d),a=Math.sin(d);
  n.pathDir=s.pathDir;n.pullAction=s.pullAction;
- for(const key of ['walk','time','gait','drive','still','creep','coast','rapid','lead','sway','damp','plume','plumeSpeed',
+ for(const key of ['walk','time','gait','strideFactor','strideTurn','drive','still','creep','coast','rapid','lead','sway','damp','plume','plumeSpeed',
    'tailBase','tailBaseRate','tailTip','tailTipRate','furFlow','furRate','ruffSway','ruffRate',
    'braking','anticipate','bank','bankRate','bagSwing','bagVelocity','heave','heaveRate','touchTime','touchForce','compression','wetPaws','tailBits',
    'shakeAt','shakeDue','listen','callAt','poise','rest','reverse','spin','speed','steer','duck','crouch','sky','album','camera','gentle'])
@@ -934,13 +934,19 @@ export const padPhase=(front,slow)=>.11+(front?0:mix(.564,.48,slow));
 export const strideLength=(slow,rapid)=>mix(mix(1.43,.88,slow),1.94,rapid);
 export const gripPhase=(front,side)=>(front?0:.482)+(side===1?(front?.132:.082):0);
 export const GRIP_STRIDE=.76;
+// Separate the pulses made by the two pairs of paws from the steady
+// progress of the climb. Only the latter should drive the camera.
+const gripOffset=(u,pull)=>{
+ const phase=TAU*(u-.71);
+ return (pull*Math.sin(phase)+.091*Math.sin(2*phase))/TAU
+};
 // Integrate time per metre, then invert it. A planted pair pulls in
 // two pulses per cycle. The stronger hind push on ascent changes to
 // braking on descent without letting the paws slide when FPS changes.
 export function climbDistance(gait,metres){
  const direction=Math.sign(metres),pull=direction>0?.16:-.097;
  const phase=u=>TAU*(u-.71);
- const clock=u=>u-(pull*Math.sin(phase(u))+.091*Math.sin(2*phase(u)))/TAU;
+ const clock=u=>u-gripOffset(u,pull);
  const goal=clock(gait)+Math.abs(metres)/GRIP_STRIDE;
  let u=gait+Math.abs(metres)/GRIP_STRIDE;
  for(let j=0;j<4;j++){
@@ -948,6 +954,15 @@ export function climbDistance(gait,metres){
    u-=(clock(u)-goal)/rate
  }
  return (u-gait)*direction*GRIP_STRIDE
+}
+// Ease into a chosen foothold without creeping indefinitely towards it.
+// Integrate v * sqrt(gap/radius) for the part of a step inside the brake zone.
+function brakeAtHold(metres,gap){
+ const distance=Math.abs(metres),radius=.28;
+ if(!distance||gap>radius+distance)return metres;
+ const left=gap>=radius?gap+radius:2*Math.sqrt(radius*gap);
+ const u=Math.max(0,left-distance);
+ return Math.sign(metres)*(u<.001?gap:gap-u*u/(4*radius))
 }
 export function footing(s){
  if(s.ascent||s.region?.id===2)return 'bark';
@@ -980,7 +995,7 @@ function createBase(){
    intent:null,holdStill:false,buffer:0,ladder:-1,
    flight:null,turn:0,entry:0,wait:0,dig:null,depth:0,elapsed:0,
    waterDir:1,pace:0,blend:0,bridge:false,pref:0,passed:false,shift:0,drink:null,lifting:null,
-   vx:0,vz:0,yaw:0,spin:0,reverse:0,drive:0,rest:1,gait:.5,steer:0}
+   vx:0,vz:0,yaw:0,spin:0,reverse:0,drive:0,rest:1,gait:.5,steer:0,strideTurn:0,strideFactor:1,climbFloat:0}
 }
 // A sideways pose, a dig or a half-finished turn is not the route heading.
 // Older saves contain only the pose and still use the original inference.
@@ -1700,6 +1715,14 @@ export function crossingRoom(s){
  const reach=landingDistance(s.tree,s.band,s.toBand),t=s.elapsed-s.launch;
  return smooth((reach-2.37)/1.77)*smooth((t+LOAD)/.32)*(1-smooth(t/(.57*s.duration)))
 }
+// Keep a lower receiving bough in sight over the shoulder through
+// the crest of a jump. Settle the lens before the first paw lands.
+export function landingView(s){
+ if(s.mode!=='swing'||s.gentle||s.photo||s.toBand>=s.band)return 0;
+ const t=s.elapsed-s.launch;
+ const free=1-smooth(Math.hypot(s.orbit?.pan||0,s.orbit?.tilt||0)/.32);
+ return free*smooth((s.band-s.toBand)/2)*smooth((t+LOAD)/(LOAD+.11))*smooth((.96-t/s.duration)/.46)
+}
 // The tip springs back freely once the rear pads leave the bark.
 export function branchRelease(flex,elapsed){
  return elapsed>0?.034*flex*Math.sin(22*elapsed/Math.sqrt(flex))*Math.exp(-6*elapsed):0
@@ -1949,8 +1972,10 @@ function canopy(s,dt,i,emit){
  if(x)s.azimuth=wrapAngle(s.azimuth+travel);
  s.traverse=mix(s.traverse,x,1-Math.exp(-dt*11));
  if(z){
-   const rise=z*2.65*dt;
-   s.alt=clamp(s.alt+mix(climbDistance(s.gait,rise),rise,smooth(Math.abs(x))),0,HEIGHT)
+   const stop=s.ladder>=0&&s.turn?branchHeight(s.tree,s.ladder):z>0?HEIGHT:0;
+   const rise=z*2.65*dt*(1-.6*smooth((Math.abs(angle)-1.12)/1.66));
+   const pull=mix(climbDistance(s.gait,rise),rise,smooth(Math.abs(x)));
+   s.alt=clamp(s.alt+brakeAtHold(pull,Math.abs(stop-s.alt)),0,HEIGHT)
  }
  if(s.ladder>=0&&s.turn&&(s.alt-branchHeight(s.tree,s.ladder))*s.turn>=-.00001){
    s.alt=branchHeight(s.tree,s.ladder);
@@ -2152,8 +2177,9 @@ function move(s,dt,i,emit){
    if(dz)s.gripTarget=dz<0?Math.PI:0;
    s.grip+=clamp(delta(s.gripTarget,s.grip)*(1-Math.exp(-dt*17)),-dt*11,dt*11);
    const transport=1-.73*smooth(Math.abs(delta(s.gripTarget,s.grip))/2.4);
-   s.alt=clamp(s.alt+climbDistance(s.gait,dz*dt*(i.sprint?3.62:2.38)*transport),.24,12);
-   s.rise=clamp((s.alt-start)/dt,-1,1);
+   const pull=climbDistance(s.gait,dz*dt*(i.sprint?3.62:2.38)*transport);
+   s.alt=clamp(start+brakeAtHold(pull,Math.abs((dz>0?12:.24)-start)),.24,12);
+   s.rise=mix(s.rise,clamp((s.alt-start)/dt,-1,1),1-Math.exp(-dt*11));
    s.speed=Math.abs(s.alt-start)/dt;s.walk+=s.speed*dt;s.groom=0;
    // Stop the opening sweep at the user's chosen angle during a pan.
    if(!s.gentle&&!s.photo&&!s.orbit.hold&&!s.orbit.pan&&!s.orbit.tilt)
@@ -2462,12 +2488,25 @@ export function step(s,dt,i,emit){
  s.creep=clamp(s.creep+(slow?1:-1)*dt*9.5,0,1);
  const sprint=striding&&s.speed>3.32&&!s.bound&&!s.duck;
  s.rapid=clamp(s.rapid+(sprint?1:-1)*dt*8,0,1);
- const terrain=s.mode==='walk'&&!s.bound?1-.081*s.braking-.032*Math.abs(s.bank||0)+.017*Math.sin(s.walk*1.53):1;
- const stride=s.mode==='climb'||s.ascent?GRIP_STRIDE:strideLength(Math.max(s.crouch,s.creep),s.rapid)*terrain;
+ // Match the length of the planted stroke to the distance measured on
+ // the terrain. Short steps at a tip and on a descent keep the paws close.
+ const ground=s.mode==='walk'&&!s.bound&&!s.ascent&&!s.transit;
+ const limb=s.perch===1&&(s.mode==='top'||runningUp(s));
+ const slope=ground&&!s.homeRun&&!s.bridge&&dist?(elevation(s.z+.4)-elevation(s.z-.4))/.8*Math.cos(s.yaw):0;
+ const terrain=ground?1-.081*s.braking-.045*Math.abs(s.bank||0)-.091*smooth(Math.abs(slope)/.8)-.052*smooth(-slope/.78):
+   limb?1-.155*(1-smooth(woodLeft(s)/.72))-.138*Math.abs(s.wrap||0)/Math.PI:1;
+ s.strideFactor=mix(s.strideFactor,terrain,1-Math.exp(-dt*17));
+ const turnRate=ground?s.spin+(s.homeRun&&!s.region?s.vz/(HOME_RADIUS-s.x):0):0;
+ const curve=clamp(.12*turnRate/Math.max(1.05,s.speed),-.18,.18);
+ s.strideTurn=mix(s.strideTurn,curve,1-Math.exp(-dt*16));
+ const climbing=s.mode==='climb'||s.ascent;
+ const stride=climbing?GRIP_STRIDE:strideLength(Math.max(s.crouch,s.creep),s.rapid)*s.strideFactor;
  // Smaller steps across the grain keep two diagonal pads planted.
  const transverse=high(s)?smooth(Math.abs(s.sideStep||0)*2):0;
- const advance=dist/mix(stride,.397,transverse);
+ const advance=dist*Math.hypot(1,slope)/mix(stride,.397,transverse);
  s.gait=(s.gait+advance)%1;
+ s.climbFloat=climbing?-GRIP_STRIDE*gripOffset(s.gait,s.rise>0?.16:-.097)*s.rise*(1-smooth(Math.abs(s.traverse||0))):
+   s.climbFloat*Math.exp(-dt*17);
  contacts(s,advance);
  // Collect only at the actual trunk or on one of its two lower limbs.
  // A flight over the same horizontal position must not collect either.
@@ -2496,7 +2535,11 @@ function followCoat(s,dt,landing){
  // The existing spring chain carries the impulse out to the lighter tip.
  const launch=s.elapsed-s.launch;
  const sweep=s.mode==='swing'?.226*launchCompression(launch)-.187*Math.sin(Math.PI*clamp(launch/.314,0,1))**2:0;
- const base=free*clamp(.74*s.braking-.31*s.heave-.38*landing+.097*windward+sweep,-.48,.93);
+ // Lift the brush before the front pads touch, then let its lighter tip
+ // follow through while the hind legs absorb the remaining momentum.
+ const contact=s.impact?SETTLE-s.impact:s.mode==='swing'?launch-s.duration:-1;
+ const flare=(.4+.4*(s.impact?s.catchForce:s.landingForce||0))*smooth((contact+.26)/.204)*(1-smooth((contact-.03)/.221));
+ const base=free*clamp(.74*s.braking-.31*s.heave-.38*landing+.097*windward+sweep+flare,-.48,.93);
  const draw=free*clamp(s.drive*(.47+.39*s.rapid)+.24*s.heave-.36*s.braking+.26*windward,-.46,1);
  // Lateral inertia is independent of running speed. The short hairs
  // follow a turn before the brush catches up. Moisture damps the return.

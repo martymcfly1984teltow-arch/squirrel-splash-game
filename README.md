@@ -1,10 +1,10 @@
-# Sammy Waldlauf V32
+# Sammy Waldlauf V33
 
 Eigenständiges Waldabenteuer im Hochformat, Stand 1. Januar 2027. Spielbar sind **Level 0 · Wilde Pfade**, der Kobel, die Eichenrunde und der Aufstieg zur Aussicht. Alle künftigen Waldlauf-Fassungen gehören in den Zweig `sammy-waldlauf`.
 
 ## Spielen
 
-Öffne [Sammy Waldlauf V32](https://sammy-waldlauf.enthusiastichelix.chatgpt.site/?v=32) und wähle **In den Wald**. Auf dem Startbildschirm erkennst du die Fassung an der roten **V32**. Auf dem Handy kannst du das Spiel über das Teilen- oder das Browsermenü zum Home-Bildschirm hinzufügen.
+Öffne [Sammy Waldlauf V33](https://sammy-waldlauf.enthusiastichelix.chatgpt.site/?v=33) und wähle **In den Wald**. Auf dem Startbildschirm erkennst du die Fassung an der roten **V33**. Auf dem Handy kannst du das Spiel über das Teilen- oder das Browsermenü zum Home-Bildschirm hinzufügen.
 
 Finde die zehn verschiedenen Waldschätze und kehre zur alten Eiche zurück. Unterwegs kannst du auch die fünf Teile für Sammys Werkbank suchen. Mit **Weitergehen** bleiben alle Funde und der Baufortschritt erhalten. Bei einem bestätigten Neustart liegen Schätze, Werkzeuge, Werkbankteile und die Eicheln aus der Tasche wieder im Wald. Der eingelagerte Vorrat bleibt erhalten.
 
@@ -54,6 +54,23 @@ Der Browser speichert den Weg, die Sammlung und den Abschluss auf diesem Gerät.
 - Wähle **Pause → Spielstand → Sicherung speichern**, um den aktuellen Waldlauf als kleine JSON-Datei zu sichern. Die Sicherung enthält nur Spielwerte.
 - Öffne auf dem Zielgerät **Pause → Spielstand → Datei auswählen**. Vergleiche Tag und Anzahl der Schätze. Erst **Spielstand ersetzen** übernimmt die Daten. Eine laufende Sprung- oder Grabbewegung startet beim letzten sicheren Stand.
 - Sichere bei Bedarf zuerst den Stand des Zielgeräts. Die Daten bleiben lokal. Ton- und Anzeigeeinstellungen gehören zum jeweiligen Gerät.
+
+## Neu in V33
+
+Unter **Sammy drehen → Nahansicht** siehst du die feineren Wangen, die dunkleren Augenränder und die hellen Härchen an den Ohrspitzen. Der buschigere Schwanz gleicht Bewegungen aus. Beim Landen schwingt seine Spitze etwas später zurück.
+
+Beim Laufen passt Sammy seine Schritte an Kurven und Steigungen an. Beim Klettern folgt die Kamera der gleichmäßigen Aufwärtsbewegung. Vor der Landung bleibt der nächste Ast oberhalb der Tasten sichtbar.
+
+### Über die Schulter zielen
+
+Baue die Zwille wie in V32 beschrieben. Öffne am Boden **Zwille** oder drücke **Z**. Sammy zieht sie aus dem Gurthalter, hebt die Taschenklappe und nimmt eine Eichel heraus. Dann schwenkt die Kamera über seine Schulter.
+
+- Tippe direkt auf eine Scheibe oder halte den Finger auf dem Bild, ziehe zum Zielen und lass los. Du kannst dein Ziel schon beim Vorbereiten wählen.
+- Mit **←**, **↑** oder **→** wählst du eine Scheibe. Die **Leertaste** löst den Schuss aus. Mit **Esc** kommst du zurück.
+- Beim Loslassen federt Sammy mit dem Körper nach. Wählst du gleich die nächste Scheibe, greift er zur Tasche. Nach einer Pause oder am Ende der Runde steckt er die Zwille wieder an den Gurt.
+- Bei reduzierter Bewegung bleiben die Scheiben ruhig. Die Übung verbraucht keine Vorräte.
+
+Die Nahansicht hat eine eigene Grafikeinstellung, die sich an die verfügbare Leistung anpasst. Der Waldlauf und alle bisherigen Funde bleiben beim Aktualisieren erhalten.
 
 ## Neu in V32
 
@@ -360,6 +377,10 @@ Am Controller hältst du A und bewegst den linken Stick für jede Stufe einmal n
 
 ## Entwickeln und prüfen
 
+Nach einer Änderung der Hauptversion oder der Modulliste aktualisiert `node design/release.mjs` die Versionsangaben der Browser- und Worker-Einstiege sowie die Importzuordnung. `npm run check` prüft diese Angaben vor der Veröffentlichung.
+
+`node design/zwille.mjs` erzeugt die Schulteransichten aus dem aktuellen 3D-Modell und den Pfotenpositionen in `design/range-pose.mjs`. Die Zielübung lädt diese Bildfolgen erst beim Öffnen. Die Prüfsummen in den Dateinamen ändern sich mit dem Bildinhalt.
+
 `dist/` ist die vollständige Spielwurzel für statisches HTTPS-Hosting. Ein Build oder eine externe JavaScript-Bibliothek ist zum Spielen nicht erforderlich. Zum lokalen Test einen HTTP-Server mit diesem Verzeichnis als Wurzel verwenden. Mit Node.js 24 laufen die Prüfungen ohne Installation von Paketen.
 
 ```sh
@@ -382,7 +403,7 @@ npm run bench
 | Darstellung ohne WebGL 2 | `dist/scene.js` und die gemeinsam genutzten Animationsseiten |
 | Auslieferungsprüfung, Spieltests und Leistungsmessung | `tests/`, `tests/performance.mjs` |
 
-Für eine neue Kachelnummer gibt es das Originalmotiv in `design/sammy.webp` und den Generator `design/kachel.cjs`. Der Generator benutzt `@napi-rs/canvas` 0.1.100 nur für die Erstellung der Symbole. Mit `node design/kachel.cjs 32` entstehen die V32-Dateien. Bei einer neuen Version Dateinamen, Anzeigen, Manifest, Sicherungsnamen und Prüfungen gemeinsam anpassen. Die Kennung der installierten App sowie die Spielstandschlüssel bleiben versionsübergreifend gleich.
+Für eine neue Kachelnummer gibt es das Originalmotiv in `design/sammy.webp` und den Generator `design/kachel.cjs`. Der Generator benutzt `@napi-rs/canvas` 0.1.100 nur für die Erstellung der Symbole. Mit `node design/kachel.cjs 33` entstehen die V33-Dateien. Bei einer neuen Version Dateinamen, Anzeigen, Manifest, Sicherungsnamen und Prüfungen gemeinsam anpassen. Die Kennung der installierten App sowie die Spielstandschlüssel bleiben versionsübergreifend gleich.
 
 Mit `node design/lauf.mjs` werden die Ansichten für Bewegung, Ruhe und Drehung erzeugt. Für eine einzelne Serie lässt sich `motion`, `fast`, `leap` oder `portrait` als Argument angeben. Mit `node design/reaktionen.mjs` entstehen die Gesten in `dist/wild-4.webp` bis `dist/wild-11.webp`. Die Reihenfolge folgt `reactions` in `dist/reactions.js`. Beide Generatoren verwenden `design/raster.mjs` und dasselbe Zeichenpaket wie die Kachel.
 

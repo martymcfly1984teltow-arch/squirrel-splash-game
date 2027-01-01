@@ -219,7 +219,7 @@ import {createForestProgress,forestStorage} from './progress.js';
    }catch{}
  }
  const instructions=`<div class="instructions">
-   <p><strong>Zwille</strong> · Wähle auf der Karte „Bauen“ und „Eiche erklimmen“. Klettere auf 12 m und nimm den Bauplan mit. Die vier Teile erscheinen dann auf der Karte. Bring sie zur fertigen Werkbank. Über „Zwille“ oder Z kannst du mit Eicheln auf drei Holzscheiben zielen. Dein Vorrat bleibt erhalten.</p>
+   <p><strong>Zwille</strong> · Wähle auf der Karte „Bauen“ und „Eiche erklimmen“. Klettere auf 12 m und nimm den Bauplan mit. Die vier Teile erscheinen dann auf der Karte. Bring sie zur fertigen Werkbank. Über „Zwille“ oder Z kannst du mit Eicheln auf drei Holzscheiben zielen. Ziehe über eine Scheibe und lass los. Nach dem Schuss hängt Sammy die Zwille wieder an den Gurt. Dein Vorrat bleibt erhalten.</p>
    <p>Finde <strong>alle zehn Waldschätze</strong> und kehre zur alten Eiche zurück. Du kannst mehrere Runden gehen.</p>
    <p>Wähle auf der Karte <strong>Zum Korb</strong> und dann <strong>Ablegen</strong> oder drücke E. Das Holzschild zählt die eingelagerten Eicheln. Über den Vorplatz erreichst du auch den Kobel und die Werkbank.</p>
    <p><strong>Ziehen oder tippen</strong> · Ziehe auf der linken Bildhälfte oder am Stick. Mit kurzen Bewegungen schleicht Sammy. Ziehe weiter zum Laufen und bis zum Rand zum Rennen. Tippe auf markierte Bäume, Eicheln, Erdhügel oder einen Eingang. Lenke selbst, um den Weg abzubrechen.</p>
@@ -365,7 +365,7 @@ import {createForestProgress,forestStorage} from './progress.js';
    if(pet.portrait){
      $('nestTitle').hidden=true;$('exhibitName').hidden=false;
      $('nest').dataset.inspect='false';$('sleep').hidden=$('sleep').disabled=false;
-     setText('daylight','Waldlauf · V32');setText('exhibitName','Sammy');
+     setText('daylight','Waldlauf · V33');setText('exhibitName','Sammy');
      setText('harvest','Zum Drehen wischen · Sammy antippen');
      setText('night','Überraschung');setText('leaveNest','Zurück');
      setText('nestStatus','');
@@ -640,14 +640,19 @@ import {createForestProgress,forestStorage} from './progress.js';
      if(hit==null){rustle(.035,0,.1,2640);tone(393,145,.13,.025)}
      else if(hit){tone(655,917,.12,.021);tone(880,1100,.22,.022,.1)}
      else rustle(.034,0,.17,425)
+   },finishRange,phase=>{
+     if(phase==='belt'||phase==='draw'){rustle(.021,0,.1,640);tone(730,480,.062,.009)}
+     else if(phase==='pocket')rustle(.022,0,.17,1400);
+     else if(phase==='taut')tone(290,530,.069,.012)
    })
  }
  $('takePlan').onclick=takePlan;
  $('sling').onclick=shoot;
- $('closeRange').onclick=()=>{
+ $('closeRange').onclick=()=>range?.close();
+ function finishRange(){
    if(mode!=='range')return;
    range=null;set('play');expiry=0;hud();$('sling').focus({preventScroll:true})
- };
+ }
  $('copy').onclick=e=>{
    const patternAction=e.target.closest?.('[data-pattern]')?.dataset?.pattern;
    if(patternAction==='open'){pattern();return}
@@ -766,7 +771,7 @@ import {createForestProgress,forestStorage} from './progress.js';
  function backupInfo(message=''){
    candidate=null;
    const note=message?'<p role="alert">'+message+'</p>':'';
-   dialog('backup','Sammy Waldlauf · V32','Spielstand',
+   dialog('backup','Sammy Waldlauf · V33','Spielstand',
      note+'<p>Tag '+book.day+' · '+Trail.collection(state).length+' von '+total+' Waldschätzen</p>'+
      '<p>Eine Sicherung enthält deinen Weg, den Kobel, den Wintervorrat und deine Funde. Sie bleibt auf deinem Gerät.</p>','Zur Pause')
  }
@@ -1913,7 +1918,7 @@ import {createForestProgress,forestStorage} from './progress.js';
    if(requested==='nest')visit(true);else if(requested==='way'){start();wayfinder()}else start()
  }
  Scene.ready.then(()=>{loaded=true;$('model').hidden=false;if(requested&&!blocked())openRequest()}).catch(()=>{
-   requested=false;error=true;dialog('error','Sammy Waldlauf · V32','Wald nicht geladen','<p>Ein Bild fehlt. Prüfe deine Verbindung und lade das Spiel erneut.</p>','Neu laden')
+   requested=false;error=true;dialog('error','Sammy Waldlauf · V33','Wald nicht geladen','<p>Ein Bild fehlt. Prüfe deine Verbindung und lade das Spiel erneut.</p>','Neu laden')
  });
  home();
  if(['#spielen','#zuhause','#wegweiser'].includes(location.hash)){

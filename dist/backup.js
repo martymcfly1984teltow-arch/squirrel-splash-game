@@ -56,7 +56,7 @@ export function restart(store,book,completed,paceId){
 export function download(data){
  const link=document.createElement('a');
  const url=URL.createObjectURL(new Blob([data],{type:'application/json'}));
- link.href=url;link.download='Sammy-Waldlauf-V32-Spielstand.json';
+ link.href=url;link.download='Sammy-Waldlauf-V33-Spielstand.json';
  document.body.append(link);link.click();link.remove();
  setTimeout(()=>URL.revokeObjectURL(url),30000)
 }

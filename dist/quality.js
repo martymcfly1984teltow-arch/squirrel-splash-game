@@ -1,9 +1,17 @@
 // Sample real presentation intervals, never the fixed physics tick. Give
 // sustained slow frames priority, with a much longer recovery window.
-export function renderingBudget(compact=false){
+export function renderingBudget(compact=false,portrait=false){
  const ceiling=compact?460000:890000,floor=246000;
- let estimate=1/60,missed=0,slow=0,spare=0,cooldown=0;
- const settings={ceiling,budget:ceiling,fine:!compact,sample};
+ let limit=ceiling,estimate=1/60,missed=0,slow=0,spare=0,cooldown=0;
+ const settings={ceiling,budget:ceiling,fine:portrait||!compact,sample,fit};
+ // On a low-DPI phone the native buffer can be much smaller than the
+ // hardware cap. Start the very first reduction from pixels we render.
+ function fit(pixels){
+   const next=Math.max(floor,Math.min(ceiling,Math.round(pixels)));
+   if(next===limit)return;
+   settings.budget=settings.budget===limit?next:Math.min(next,settings.budget);
+   limit=next
+ }
  function sample(dt){
    if(!(dt>0&&dt<=.11))return;
    estimate+=(Math.min(dt,.067)-estimate)*(1-Math.exp(-dt*3.65));
@@ -13,13 +21,16 @@ export function renderingBudget(compact=false){
    slow=estimate>.0217?slow+dt:Math.max(0,slow-dt*2);
    spare=estimate<.0178?spare+dt:0;
    if(missed>=9||slow>(estimate>.032?.54:1.04)){
-     if(settings.fine&&estimate>.028)settings.fine=false;
+     // Portraits have no forest behind them. Keep the high-detail face
+     // and whiskers until reducing the fill rate alone has failed.
+     if(!portrait&&settings.fine&&estimate>.028)settings.fine=false;
      else if(settings.budget>floor)settings.budget=Math.max(floor,Math.round(settings.budget*.78));
      else settings.fine=false;
      missed=slow=spare=0;cooldown=.47
    }else if(spare>2.32){
-     if(settings.budget===ceiling)settings.fine=!compact;
-     else settings.budget=Math.min(ceiling,Math.ceil(settings.budget*1.24));
+     if(portrait&&!settings.fine)settings.fine=true;
+     else if(settings.budget===limit)settings.fine=portrait||!compact;
+     else settings.budget=Math.min(limit,Math.ceil(settings.budget*1.24));
      slow=spare=0;cooldown=.66
    }
  }

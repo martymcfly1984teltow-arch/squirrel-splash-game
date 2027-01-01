@@ -177,7 +177,7 @@ export const Scene=(()=>{
        if(!prior.complete)prior.removeAttribute('src');
        recent.delete(oldest);delete img[oldest]
      }
-     a=img[key]=new Image();a.decoding='async';a.src=key
+     a=img[key]=new Image();a.decoding='async';a.src=key+'?v=33'
    }
    recent.set(key,a);
    return a.complete&&a.naturalWidth>0
@@ -845,9 +845,12 @@ export const Scene=(()=>{
  // Four paws on bark. The offline camera follows the back of the body.
  // Twelve directions have their own lighting, limb foreshortening and gravity.
  // Rotate only the residual angle between two 30° projections.
+ // Keep an even cadence between adjacent samples, with a slight ease
+ // near either pose so each planted wrist still reads at low frame rates.
+ const poseFraction=t=>t+.28*(smooth(t)-t);
  function cling(s,x,y,size,alpha,side,profile){
    const f=s.gait*16,step=Math.round(s.grip*12/TAU),index=1440+step%12*16;
-   const mix=smooth((f%1-.25)*2);
+   const mix=poseFraction(f%1);
    ctx.save();ctx.translate(x,y);
    ctx.save();ctx.rotate(s.grip-step*TAU/12);
    shadow(size*.05,0,size*.9,size*1.93,.84*alpha);
@@ -982,7 +985,7 @@ export const Scene=(()=>{
    if(air){
      const t=s.transit?.t??s.bound?.t??s.vault?.t??s.flight?.t??(s.mode==='swing'?phase:clamp(.5-s.vy/8.4,0,1));
      const p=clamp(t,0,1)*9;
-     frame=24+floor(p);next=min(33,frame+1);blend=smooth(p%1)
+     frame=24+floor(p);next=min(33,frame+1);blend=poseFraction(p%1)
    }else if(s.plant>0&&(!moving||s.mode==='water')){
      frame=s.plant>.11?5:s.plant>.064?7:8
    }else if(Math.abs(s.spin)>3.6&&s.rest<.22){
@@ -1002,7 +1005,7 @@ export const Scene=(()=>{
        if(w>.995){ctx.globalAlpha=1;return}
        opacity*=1-w*w
      }
-     const p=s.gait*16;frame=floor(p)%16;next=(frame+1)%16;blend=smooth((p%1-.29)/.42)
+     const p=s.gait*16;frame=floor(p)%16;next=(frame+1)%16;blend=poseFraction(p%1)
    }
    if((Math.abs(s.spin)>.4||s.openingPose>0&&s.openingPose<1)&&Math.abs(a-Math.round(a))>.065){
      const r=smooth((a%1-.11)/.78);
@@ -1725,7 +1728,7 @@ export const Scene=(()=>{
    return contact
  }
  function trackedPose(n,x,y,u,sign){
-   const p=floor(n),d=smooth(n-p);
+   const p=floor(n),d=poseFraction(n-p);
    ctx.save();ctx.translate(x,y);ctx.scale(sign,1);
    pose(LEAPS+p,0,0,u/96,1-d*d);
    if(d>.001)pose(LEAPS+p+1,0,0,u/96,d);
@@ -1745,7 +1748,7 @@ export const Scene=(()=>{
    const phase=rig.fly&&rig.dt>=0?24+9*rig.t:leaving?8-3*rig.load:5+3*smooth(rig.land*4);
    const n=floor(phase),next=min(33,n+1);
    const yaw=Math.round((1-rig.chase)*6.5*rig.side*(leaving?1:-1));
-   const idx=(yaw+40)%40,fade=smooth(phase-n);
+   const idx=(yaw+40)%40,fade=poseFraction(phase-n);
    pose(n*40+idx,x,y,size/96,1-fade*fade);
    if(fade)pose(next*40+idx,x,y,size/96,fade);
    ctx.globalAlpha=1
@@ -2351,10 +2354,11 @@ export const Scene=(()=>{
  }
  function climbOak(s){
    const h=s.alt,top=smooth((h-11.2)/.8),spin=s.photo?.yaw??s.orbit.pan;
-   const u=min(W*.313,H*.19)*Math.exp((s.lensZoom||0)+.072*top*discoveryZoom(s)),root=H*.566+u*h;
+   const rise=(s.climbFloat||0)*(1-top);
+   const u=min(W*.313,H*.19)*Math.exp((s.lensZoom||0)+.072*top*discoveryZoom(s)),root=H*.566+u*(h+rise);
    const x=W*.48-u*(1.71*top+.32*sin(spin));
-   const tilt=s.photo?.pitch??s.orbit.tilt,y=H*.566+tilt*.18*H;
-   landscape(ctx,img,W,H,2,spin+.1*h,h*.21);
+   const tilt=s.photo?.pitch??s.orbit.tilt,y=H*.566+tilt*.18*H+rise*u;
+   landscape(ctx,img,W,H,2,spin+.1*(h+rise),(h+rise)*.21);
    if(h>9.6){
      ctx.save();ctx.globalAlpha=smooth((h-9.6)/2.4);
      valley(ctx,W,H,spin,tilt);ctx.restore()
