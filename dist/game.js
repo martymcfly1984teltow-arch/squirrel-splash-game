@@ -182,8 +182,8 @@ import {createForestProgress,forestStorage} from './progress.js';
    <p><strong>Umschauen</strong> · Wische im 3D-Wald auf der rechten Bildhälfte, auch während du links läufst. Lass los, damit die Kamera von selbst zurückkehrt. Ein kurzer Tipp wählt weiterhin ein Ziel.</p>
    <p><strong>Am Teich</strong> · Im 3D-Wald sitzt ein blau-oranger Eisvogel auf einem Zweig über dem Wasser. Tippe ihn an und beobachte seinen Sturzflug.</p>
    <p><strong>Zu Hause</strong> · Öffne „Zuhause“ oben links. Im Kobel kannst du schlafen und deine Funde im Regal antippen. Wähle „Vor die Tür“ und dann „Rundweg“, um die alte Eiche zu umrunden.</p>
-   <p><strong>Eichenrunde</strong> · Du erreichst den breiten Rundweg auch am Start über „Rundweg“ (F) oder auf der Karte. Halte vorwärts oder rückwärts, um ganz um den Baum zu laufen. An vier Abzweigen kannst du mit F auf einen neuen Weg wechseln. Am Kobel führt „Klettern“ zum Aussichtspunkt. Über „Zum Wald“ kehrst du an deine letzte Stelle im Wald zurück.</p>
-   <p><strong>Wegweiser</strong> · Wähle auf der Karte oder am Wegweiser vor der Tür eines der vier Gebiete. Sammle an jedem Weg fünf Funde für den Wintervorrat. Hinter Farnen und Wurzeln zweigt bei 11 und 33 m ein Geheimpfad ab. Halte dich links oder wähle „Nebenweg“. Von den Wipfeln springt Sammy mit gedrückter Sprungtaste besonders weit.</p>
+   <p><strong>Eichenrunde</strong> · Du erreichst den breiten Rundweg auch am Start über „Rundweg“ (F) oder auf der Karte. Halte vorwärts oder rückwärts, um ganz um den Baum zu laufen. Die vier Seitenwege sind mit Holzzäunen gesperrt. Am Kobel führt „Klettern“ zum Aussichtspunkt. Über „Zum Wald“ kehrst du an deine letzte Stelle im Wald zurück.</p>
+   <p><strong>Wegweiser</strong> · Wähle „Zum Wald“, um den Waldlauf fortzusetzen. Auf dem Rundweg kannst du die alte Eiche umrunden oder zur Aussicht hinaufklettern.</p>
    <p><strong>Im Kobel</strong> · Tippe auf den Boden oder lenke mit den Pfeiltasten. Am Fenster siehst du die Tageszeit und den Regen. Schlafen beginnt einen neuen Spieltag mit einem neuen Auftrag.</p>
    <p><strong>Fotos</strong> · Wähle in der Pause den Fotomodus oder drücke B. Wische, um Sammy zu umkreisen. Mit +, − oder Mausrad zoomst du. Tippe auf „Ausblenden“ und anschließend ins Bild, um die Tasten wieder zu sehen. „Foto speichern“ sichert das Bild ohne Tasten.</p>
    <p><strong>Waldschätze</strong> · Achte auf Sammys Nase und das Funkeln am Weg. Tippe auf Fundstücke oder laufe zu ihnen. „Suchen“ zeigt dir die Spur zu einem fehlenden Schatz. Wähle im Kobel unter „Schätze“ einen leeren Platz. Die Karte markiert dein Ziel. Im 3D-Wald zeigen dir kleine Lichter den Weg. Tippe auf einen deiner Funde und wische, um ihn von allen Seiten anzusehen. Erst mit allen zehn verschiedenen Schätzen kannst du die Runde an der alten Eiche abschließen.</p>
@@ -450,17 +450,19 @@ import {createForestProgress,forestStorage} from './progress.js';
    return '<p class="task"><strong>Tag '+book.day+' · '+a.title+'</strong><small>'+a.count+' / '+a.goal+' · '+(a.count===a.goal?'3 Eicheln im Vorrat abgelegt':'Belohnung für heute · 3 Eicheln')+'</small></p>'
  }
  function destinations(){
-   return '<div class="wayGrid">'+Trail.regions.map(r=>
-     '<button data-trip="'+r.id+'"><b>'+r.name+'</b><span>'+r.length+' m</span><small>'+r.item+' · '+Trail.tally(state,r)+'/5</small></button>').join('')+
-     '</div><div class="pathButtons"><button class="viewChoice" data-trip="tree">Eiche erklimmen</button><button class="viewChoice" data-trip="ring">Rundweg</button></div>'
+   return '<div class="wayGrid">'+
+     '<button data-trip="forest"><b>Zum Wald</b><span>Wilde Pfade</span></button>'+
+     '<button data-trip="ring"><b>Rundweg</b><span>Um die alte Eiche</span></button>'+
+     '<button data-trip="tree"><b>Eiche erklimmen</b><span>Ausblick in 12 m Höhe</span></button></div>'
  }
  function wayfinder(){
    if(!state||blocked()||!['play','pause','nest'].includes(mode))return;
    routeOrigin=mode;write();
-   dialog('way','Alte Eiche','Wegweiser',destinations()+daily()+'<p>Fünf Funde pro Weg. Einer liegt in einer versteckten Höhle.</p>','Zurück')
+   dialog('way','Alte Eiche','Wegweiser',destinations()+daily()+'<p>Die vier Seitenwege sind noch gesperrt.</p>','Zurück')
  }
  $('waypost').onclick=$('directions').onclick=$('atlas').onclick=wayfinder;
  function go(id){
+   if(id==='forest'){returnToForest();return}
    const next=id==='tree'?Trail.oakClimb(state):id==='ring'?Trail.courtyard(state):Trail.journey(state,Number(id));
    if(next===state)return;
    pet=null;state=next;progress=-1;expiry=0;stepClock=nextWater=0;nextSave=1;
@@ -509,11 +511,12 @@ import {createForestProgress,forestStorage} from './progress.js';
    const stop=active?'<button class="viewChoice endTrail" data-find="'+active.id+'">'+magnifier+landmark(active)+' · Spur beenden</button>':'';
    const walk=!!state.homeRun;
    const route='<button class="viewChoice ringRoute" data-circuit="yes">'+(walk?'Zum Wald':'Zum Rundweg')+'</button>';
+   const oak=state.ascent?'<button class="viewChoice" data-trip="ring">Zum Rundweg</button>':'<button class="viewChoice" data-trip="tree">Eiche erklimmen</button>';
    const metres=(n)=>n.toLocaleString('de-DE',{maximumFractionDigits:1})+' m';
    const line=state.region?metres(state.z)+' von '+metres(state.region.length):state.ascent?'Baumhöhe · 12 m':walk?metres(Math.abs(state.homeDistance))+' von '+metres(Trail.HOME_LENGTH):metres(Trail.HOME_LENGTH)+' um die alte Eiche';
    dialog('map','Wintervorrat · '+stash(Trail.stock(state)),state.region?.name||(walk?'Die Eichenrunde':'Die Waldacht'),
-     '<div class="toRing">'+route+'<span>'+line+'</span></div>'+stop+destinations()+daily()+(state.region?'<p>'+state.region.hint+' Der gepunktete Weg führt zur Höhle.</p>':profile(state.homeRun||state)+hammerNote()+
-     '<div class="legend"><span><i></i>Sammy</span><span><i class="oakRing"></i>Kobel</span><span><i class="tree"></i>Kletterbaum</span><span><i class="nut"></i>Eichel</span><span><i class="dig"></i>Erdhügel</span><span><i class="curio"></i>Waldschatz</span><span><i class="den"></i>Baumhöhle</span><span><i class="linkway"></i>Steg</span></div><p>Der goldene Kreis links führt um Sammys Zuhause. Die farbigen Punkte markieren die Abzweige in die vier Gebiete.</p><p>Gold markiert Höhenwege, Mint die Senken und Blau den Teichpfad.</p>'),'Weiter');
+     '<div class="toRing">'+route+'<span>'+line+'</span></div>'+stop+'<div class="pathButtons">'+oak+'</div>'+daily()+(state.region?'<p>'+state.region.hint+' Der gepunktete Weg führt zur Höhle.</p>':profile(state.homeRun||state)+hammerNote()+
+     '<div class="legend"><span><i></i>Sammy</span><span><i class="oakRing"></i>Kobel</span><span><i class="tree"></i>Kletterbaum</span><span><i class="nut"></i>Eichel</span><span><i class="dig"></i>Erdhügel</span><span><i class="curio"></i>Waldschatz</span><span><i class="den"></i>Baumhöhle</span><span><i class="linkway"></i>Steg</span></div><p>Der goldene Kreis links führt um Sammys Zuhause. Querbalken markieren die gesperrten Seitenwege.</p><p>Gold markiert Höhenwege, Mint die Senken und Blau den Teichpfad.</p>'),'Weiter');
    const map=$('overview'),c=map.getContext('2d');
    c.clearRect(0,0,map.width,map.height);
    c.drawImage($('radar'),0,0,map.width,map.height);
@@ -780,6 +783,7 @@ import {createForestProgress,forestStorage} from './progress.js';
          if(s.charging){right=Trail.plan(s).range.toFixed(1).replace('.',',')+' m';txt='Zum Springen loslassen'}
          else if(s.groom)txt=Trail.reactionText(s);
          else if(!txt)txt=exit?'Abzweig · '+exit.destination.name:
+           s.x<-.92&&Trail.homeGate(s)?'Seitenweg gesperrt · Bleib auf dem Rundweg':
            s.walk<1.46?'Vorwärts oder rückwärts um die Eiche laufen':
            entrance?'An der Tür geht’s in den Kobel':Math.abs(Trail.homeGap(s.z,0))<1.6?'Hier beginnt der Waldlauf':'';
          break

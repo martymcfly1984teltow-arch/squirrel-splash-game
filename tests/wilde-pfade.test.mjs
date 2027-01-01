@@ -459,9 +459,12 @@ test('Controller responds to the new gestures and keys, cancels held jumps and c
  b.press('KeyH');b.press('KeyH',false);b.frames(3);assert.equal(b.s.mode,'nest');
  b.press('KeyH');b.press('KeyH',false);b.frames(3);assert.equal(b.s.z,18);
  const way=await boot({link:'#wegweiser',reduced:false});
- assert.match(way.el('copy').innerHTML,/Winterwald/);
+ assert.match(way.el('copy').innerHTML,/Seitenwege sind noch gesperrt/);
+ assert.doesNotMatch(way.el('copy').innerHTML,/data-trip="[0-9]"|Pilzwald|Winterwald|Wasserfalltal|Baumwipfelwald/);
  way.el('copy').onclick({target:{closest:q=>q==='[data-trip]'?{dataset:{trip:'3'}}:null}});
- way.frames(3);assert.equal(way.s.region.name,'Winterwald');
+ way.frames(3);assert.equal(way.el('stage').dataset.state,'way');
+ way.el('copy').onclick({target:{closest:q=>q==='[data-trip]'?{dataset:{trip:'forest'}}:null}});
+ way.frames(3);assert.equal(way.s.z,18);assert.ok(!way.s.region);
  const direct=await boot({link:'#zuhause',reduced:false});
  assert.ok(direct.s.outside&&direct.s.entering);direct.frames(114);
  assert.equal(direct.s.mode,'nest');assert.ok(!direct.s.outside);assert.equal(direct.s.fade,0);
@@ -494,18 +497,30 @@ test('Controller responds to the new gestures and keys, cancels held jumps and c
  visit.touch('drop',15,30);visit.lift('drop');visit.frames(2);
  assert.equal(visit.s.homeRun,original);
  visit.el('waypost').onclick();visit.frames(3);
- assert.match(visit.el('copy').innerHTML,/Wasserfalltal/);
+ assert.match(visit.el('copy').innerHTML,/Eiche erklimmen/);
  const route=id=>visit.el('copy').onclick({target:{closest:query=>query==='[data-trip]'?{dataset:{trip:id}}:null}});
- route('1');visit.frames(5);assert.equal(visit.s.region.id,1);
- visit.press('KeyW');visit.frames(146);visit.press('KeyW',false);visit.frames(9);
- assert.ok(visit.s.z>5);
+ for(const e of Trail.exits){
+   route(String(e.id));assert.equal(visit.el('stage').dataset.state,'way')
+ }
+ route('ring');visit.frames(5);assert.equal(visit.s.homeRun,original);
+ for(const gate of Trail.exits){
+   const ring=visit.s;
+   Object.assign(ring,{z:gate.z,x:-1.77,vx:0,vz:0});visit.frames(4);
+   assert.ok(visit.el('drop').hidden);
+   visit.press('KeyF');visit.press('KeyF',false);visit.frames(2);
+   visit.press('KeyA');visit.frames(28);visit.press('KeyA',false);visit.frames(5);
+   assert.equal(visit.s,ring);assert.ok(!visit.s.region);assert.equal(visit.s.x,-Trail.HOME_LIMIT)
+ }
  visit.press('KeyB');visit.frames(5);
  const frozenTime=visit.s.time;
  visit.touch('game',44,25);visit.el('game').onpointermove({pointerId:1,clientX:104,clientY:7});visit.lift('game');
  visit.el('closer').onclick();visit.frames(72);
  assert.ok(visit.s.photo.yaw!==0&&visit.s.lensZoom>0);assert.equal(visit.s.time,frozenTime);
  visit.press('Escape');visit.frames(4);assert.ok(!visit.s.photo);assert.equal(visit.s.lensZoom,0);
- visit.el('compass').onclick();visit.frames(4);route('tree');visit.frames(4);
+ visit.el('compass').onclick();visit.frames(4);
+ assert.doesNotMatch(visit.el('copy').innerHTML,/data-trip="[0-9]"|Pilzwald|Winterwald|Wasserfalltal|Baumwipfelwald/);
+ route('0');assert.equal(visit.el('stage').dataset.state,'map');
+ route('tree');visit.frames(4);
  visit.press('ArrowUp');visit.frames(344);visit.press('ArrowUp',false);visit.frames(2);
  assert.equal(visit.s.alt,12);
  visit.press('KeyE');visit.press('KeyE',false);visit.frames(3);

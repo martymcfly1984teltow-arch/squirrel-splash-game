@@ -1956,8 +1956,12 @@ export const Scene=(()=>{
          const px=x+b*side,py=y+d*side;
          ctx.lineWidth=.138*u;ctx.strokeStyle='#5e351c';ctx.beginPath();
          ctx.moveTo(px,py);ctx.lineTo(px,py-u*1.34);ctx.stroke();
-         ctx.fillStyle=o.destination.color;ctx.beginPath();ctx.arc(px,py-u*1.36,u*.122,0,TAU);ctx.fill();
-         stamp(glow,px,py-u, .69*u,.69*u,.81)
+         ctx.fillStyle=o.destination.open?o.destination.color:"#edbb78";ctx.beginPath();ctx.arc(px,py-u*1.36,u*.122,0,TAU);ctx.fill();
+         if(o.destination.open)stamp(glow,px,py-u,.69*u,.69*u,.81)
+       }
+       if(!o.destination.open)for(const h of [.48,.91])for(const [v,col] of [[.17,'#51321a'],[.11,'#aa7446'],[.033,'#e1bd79']]){
+         ctx.lineWidth=v*u;ctx.strokeStyle=col;ctx.beginPath();
+         ctx.moveTo(x-1.19*b,y-1.19*d-u*h);ctx.lineTo(x+1.19*b,y+1.19*d-u*h);ctx.stroke()
        }
        ctx.restore();continue
      }

@@ -1,6 +1,6 @@
 # Sammy Waldlauf V11
 
-Eigenständiges Waldabenteuer im Hochformat, Stand 1. Januar 2027. Von **Level 0 · Wilde Pfade** aus führen vier weitere Wege in den Wald. Alle künftigen Waldlauf-Fassungen gehören in den Zweig `sammy-waldlauf`.
+Eigenständiges Waldabenteuer im Hochformat, Stand 1. Januar 2027. Spielbar sind **Level 0 · Wilde Pfade**, der Kobel, die Eichenrunde und der Aufstieg zur Aussicht. Alle künftigen Waldlauf-Fassungen gehören in den Zweig `sammy-waldlauf`.
 
 ## Spielen
 
@@ -25,7 +25,7 @@ Finde die zehn verschiedenen Waldschätze und kehre zur alten Eiche zurück. Das
 [Direkt zum Kobel](https://sammy-waldlauf.enthusiastichelix.chatgpt.site/#zuhause) oder oben links **Zuhause** wählen. Das funktioniert schon auf dem Startbildschirm. Im 3D-Wald hüpft Sammy die Stufen hoch. **Direkt hinein** überspringt die Bewegung. Unterwegs öffnet die Taste den Kobel sofort. Am Gamepad drückst du den rechten Stick.
 
 - **Vor die Tür** zeigt die alte Eiche. Wähle **Rundweg**, um loszulaufen, oder **Hinein**, um in den Kobel zurückzukehren.
-- Halte den Stick vor oder zurück, um die Eiche in beiden Richtungen zu umrunden. Die Karte zeigt vier offene Abzweige. Folge einem der Wege oder wähle am Wegweiser direkt ein Ziel. Am Start führt auch ein Schritt über den rechten Wegrand auf den Rundweg. Die Taste F öffnet dort den Rundweg, vor der Haustür öffnet sie den Kobel.
+- Halte den Stick vor oder zurück, um die Eiche in beiden Richtungen zu umrunden. Vier Holzzäune sperren die Seitenwege. Auf der Karte erkennst du sie an den Querbalken. Am Start führt auch ein Schritt über den rechten Wegrand auf den Rundweg. Die Taste F öffnet dort den Rundweg, vor der Haustür öffnet sie den Kobel.
 - Im Kobel kannst du Schätze im Regal antippen und drehen. Wenn du Sammy antippst, reagiert er auch zu Hause. **Schlafen** beginnt einen neuen Waldtag.
 - Mit **Zum Wald** geht es an derselben Stelle weiter. Du kannst einen Astsprung für einen Besuch unterbrechen und anschließend fortsetzen. Der Besuch zählt nicht als Rundenziel.
 - Bei reduzierter Bewegung öffnet der Innenraum direkt. Auch ohne WebGL 2 kannst du das Regal antippen und die Eiche umrunden.
@@ -48,8 +48,8 @@ Der Browser speichert den Weg, die Sammlung und den Abschluss auf diesem Gerät.
 
 [Zum Wegweiser](https://sammy-waldlauf.enthusiastichelix.chatgpt.site/#wegweiser) oder im Spiel **Zuhause → Vor die Tür → Wegweiser** wählen.
 
-- Der Pilzwald (60 m), das Wasserfalltal (72 m), der Baumwipfelwald (81 m) und der Winterwald (66 m) haben je fünf eigene Funde. Ein Nebenweg führt jeweils zu einer versteckten Höhle. Am Abzweig nach links lenken oder **Nebenweg** wählen. Überbrücke im Baumwipfelwald die Lücken mit aufgeladenen Sprüngen und plane auf Eis einen längeren Bremsweg ein.
-- **Zur Eiche** führt zum passenden Abzweig, **Zum Wald** weiter auf die ursprüngliche Strecke. Die 20 neuen Funde und der aktuelle Ausflug bleiben gespeichert. Die bisherigen zehn Waldschätze behalten ihre Plätze im Regal.
+- Der Wegweiser führt zum Waldlauf, auf den Rundweg und zum Aussichtspunkt. Die vier zusätzlichen Strecken bleiben gesperrt und spielen für die Tagesaufgaben keine Rolle.
+- Ein früherer Spielstand auf einem gesperrten Weg setzt Sammy vor die Tür des Kobels. **Zum Wald** setzt die ursprüngliche Runde fort. Bereits gesammelte Funde und der Wintervorrat bleiben erhalten.
 - Im Kobel läuft Sammy zu einer angetippten Stelle auf dem Boden. Alternativ steuerst du ihn mit den Pfeiltasten oder WASD. Beim Schlafen beginnt der nächste Spieltag mit einer neuen Aufgabe. Bei Erfüllung kommen einmalig drei Eicheln zum Vorrat.
 - **Eiche erklimmen** führt zum Ausblick in zwölf Metern Höhe. Steuere nach oben oder unten.
 - **Pause → Fotomodus** oder **B** hält die Bewegung an. Ziehen dreht die Kamera. Plus, Minus oder Mausrad ändern den Zoom. Du kannst die Bedienelemente ausblenden oder die Aufnahme als PNG speichern.

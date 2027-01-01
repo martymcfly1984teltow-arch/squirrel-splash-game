@@ -8,7 +8,7 @@ export const regions=[
  ['Wasserfalltal','Bachkiesel','Tal',72,0x80dcff,'Folge dem Bach über die Hängebrücken.'],
  ['Baumwipfelwald','Goldfedern','Wipfel',81,0xffbb4e,'Halte Springen für die Lücken zwischen den Ästen.'],
  ['Winterwald','Froststerne','Winter',66,0xe5faff,'Auf dem Eis rutscht Sammy weiter. Suche im Schnee.']
-].map(([name,item,short,length,tint,hint],id)=>({name,item,short,length,tint,hint,id,
+].map(([name,item,short,length,tint,hint],id)=>({name,item,short,length,tint,hint,id,open:false,
  color:'#'+tint.toString(16).padStart(6,'0'),
  finds:[{x:0,z:5},{x:-.16,z:22,hidden:true},{x:.57,z:35},{x:-.54,z:length-14},{x:0,z:length-2}].map((p,i)=>({...p,i,bit:1<<(id*5+i)}))
 }));
@@ -98,7 +98,7 @@ export function stepRegion(s,prev,oldX,dt,emit){
 }
 export const dayTask=album=>{
  const day=album.day;
- const [goal,kind,title]=[[3,'land','Lande drei Sprünge'],[1,'homeLap','Umrunde die alte Eiche'],[1,'hidden','Erkunde einen Geheimpfad'],[1,'lookout','Klettere zum Aussichtspunkt'],[1,'summit','Erreiche ein Wegende']][(day-1)%5];
+ const [goal,kind,title]=[[3,'land','Lande drei Sprünge'],[1,'homeLap','Umrunde die alte Eiche'],[1,'enter','Laufe in eine Baumhöhle'],[1,'lookout','Klettere zum Aussichtspunkt'],[1,'crown','Klettere in eine Baumkrone']][(day-1)%5];
  return {goal,kind,title,count:album.taskDay===day?min(goal,album.task||0):0}
 };
 export function recordTask(album,kind){

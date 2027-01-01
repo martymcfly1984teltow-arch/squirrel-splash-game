@@ -136,7 +136,7 @@ export function mapView(map){
    if(s.album)for(const o of curios)if(!owns(s,o)){
      dot(o.z,o.side,7.6,'#153734',o.x);dot(o.z,o.side,5.5,'#90e8f9',o.x)
    }
-   // The three unconnected paths end in wooden crossbars. The main
+   // Closed paths end in wooden crossbars. The main
    // junction stays open and the dot at the sill marks the way inside.
    const ring=(z,x=0)=>mapXY(homePoint(z,x));
    const stroke=(pts,ink,width)=>{
@@ -146,7 +146,12 @@ export function mapView(map){
    };
    for(const {z,destination} of exits){
      stroke([ring(z),ring(z,-3.18)],'#d6c6a1',9);
-     mc.fillStyle=destination.color;mc.beginPath();mc.arc(...ring(z,-3.18),8,0,TAU);mc.fill()
+     if(!destination.open){
+       const rail=[ring(z-.62,-3.18),ring(z+.62,-3.18)];
+       stroke(rail,'#35230e',10);stroke(rail,'#f6bd65',5)
+     }else{
+       mc.fillStyle=destination.color;mc.beginPath();mc.arc(...ring(z,-3.18),8,0,TAU);mc.fill()
+     }
    }
    const loop=Array.from({length:81},(_,i)=>ring(i*HOME_LENGTH/80));
    stroke(loop,'#132315',24);stroke(loop,'#ffde97',19);stroke(loop,'#8e5b29',12);

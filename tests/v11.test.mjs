@@ -12,12 +12,17 @@ const quiet=()=>{};
 function run(s,frames=1,z=1,emit=quiet,x=0){
  for(let j=0;j<frames;j++)T.step(s,1/120,{z,x},emit)
 }
+// Reproduce pre-closure data for the existing route and save regression
+// tests. No test switch or alternate entry point ships with the game.
+function legacyTrip(run,id){
+ return Object.assign(T.aroundHome(run),{region:T.regions[id],z:0,x:0,secret:false})
+}
 function jump(s,dir){
  assert.ok(T.prepare(s));run(s,88,dir);T.release(s,quiet)
 }
-for(const r of T.regions)test(r.name+' can be traversed in both directions with its own reward and secret path',()=>{
+for(const r of T.regions)test('Archived route data and collectibles · '+r.name,()=>{
  const orig=T.create({v:1,z:2,x:.18,realm:'wild',found:[1]});
- const a=T.journey(orig,r.id);
+ const a=legacyTrip(orig,r.id);
  const events=[],emit=(k)=>events.push(k);
  for(const dir of [1,-1]){
    const end=dir===1?r.length:0;
@@ -40,30 +45,51 @@ for(const r of T.regions)test(r.name+' can be traversed in both directions with 
  assert.equal(T.backToRun(a),orig);assert.equal(orig.z,2);
  assert.deepEqual(orig.found,[1]);assert.equal(orig.album.items,0)
 });
-test('Restoring an outing preserves the paused forest save, fork and collection',()=>{
- const s=T.journey(T.create(),0);run(s,481);T.selectPath(s);run(s,520);
- assert.ok(s.secret);assert.equal(T.tally(s),2);
- const record=Backup.decode(Backup.encode(T.snapshot(s),s.album,false,false));
- const p=T.create(record.checkpoint);
- assert.equal(p.region.id,0);assert.equal(p.z,s.z);assert.equal(p.secret,true);assert.equal(T.tally(p),2);
- const oak=T.oakClimb(s);run(oak,423);
- assert.equal(T.create(T.snapshot(oak)).alt,oak.alt);
- const invalid=T.create({...T.snapshot(s),outing:{id:99,x:0,z:30}});
- assert.ok(!invalid.homeRun&&!invalid.region)
+test('Closed paths cannot be entered. Previous saves and backups return to the oak without losing the run',()=>{
+ for(const r of T.regions){
+   const orig=T.create({v:1,z:2,x:.18,realm:'wild',found:[1]});
+   const ring=T.aroundHome(orig);ring.z=T.exits[r.id].z;
+   assert.equal(T.journey(orig,r.id),orig);
+   assert.equal(T.journey(ring,r.id),ring);
+   assert.equal(T.homeBranch(ring),null);
+   const old=legacyTrip(orig,r.id);
+   Object.assign(old,{z:22,secret:true});
+   old.album.gems=r.finds[1].bit;old.album.pantry=14;old.album.items=9;
+   const before=T.snapshot(old);
+   const decoded=Backup.decode(Backup.encode(before,old.album,false,false));
+   for(const save of [before,decoded.checkpoint]){
+     const p=T.create(save);
+     assert.ok(!p.region&&!p.ascent&&p.homeRun);
+     assert.equal(p.z,T.HOME_GATE);assert.equal(p.x,0);
+     assert.equal(p.album.gems,old.album.gems);assert.equal(p.album.pantry,14);assert.equal(p.album.items,9);
+     assert.equal(T.snapshot(p).outing,undefined);
+     const main=T.backToRun(p);
+     assert.equal(main.z,2);assert.equal(main.x,.18);assert.deepEqual(main.found,[1]);
+   }
+   const invalid=T.create({...before,outing:{id:99,x:0,z:30}});
+   assert.ok(!invalid.homeRun&&!invalid.region)
+ }
+});
+test('Oak ascent stays available across reloads',()=>{
+ const oak=T.oakClimb(T.create());run(oak,423);
+ const p=T.create(T.snapshot(oak));
+ assert.equal(p.alt,oak.alt);assert.ok(p.ascent&&!p.region);
+ assert.equal(T.homeBranch(p),null);assert.equal(T.homeGate(p),null)
 });
 test('Gaps require real support, the ice retains momentum and lower logs allow a running vault',()=>{
- const s=T.journey(T.create(),2);
+ const s=legacyTrip(T.create(),2);
  run(s,507);assert.equal(s.z,9);jump(s,1);run(s,160);assert.ok(s.z>10.7);
- const winter=T.journey(T.create(),3),dry=T.journey(T.create(),0);
+ const winter=legacyTrip(T.create(),3),dry=legacyTrip(T.create(),0);
  for(const a of [winter,dry]){a.z=14.1;run(a,130)}
  for(const a of [winter,dry]){const was=a.z;run(a,75,0);a.drift=a.z-was}
  assert.ok(winter.drift>dry.drift+.4);
- const p=T.journey(T.create(),0);run(p,318);assert.ok(p.h>0&&p.bound?.auto);
+ const p=legacyTrip(T.create(),0);run(p,318);assert.ok(p.h>0&&p.bound?.auto);
 });
 test('Game days advance through night and pay each assignment once, including after reload',()=>{
  const s=T.create();
  for(let day=1;day<=5;day++){
    const {kind,goal}=T.dayTask(s.album);
+   assert.equal(kind,['land','homeLap','enter','lookout','crown'][day-1]);
    for(let i=1;i<=goal;i++)assert.equal(T.recordTask(s.album,kind),i===goal);
    s.album=T.archive(JSON.parse(JSON.stringify(s.album)));
    assert.equal(T.recordTask(s.album,kind),false);
@@ -101,7 +127,7 @@ test('Meshes, hero poses and camera orbits are finite on every route',()=>{
      assert.ok(a.count&&a.vertices().every(Number.isFinite));
      assert.ok(a.triangles().every(i=>i<a.n))
    });
-   const s=T.journey(T.create(),r.id);
+   const s=legacyTrip(T.create(),r.id);
    for(const z of [0,5,21,r.length]){
      s.z=z;s.photo={yaw:3*z,pitch:.23};s.lensZoom=.4;
      const f=lensView(camera(s,.5),s,.5);

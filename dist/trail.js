@@ -94,7 +94,12 @@ export const HOME_GATE=HOME_LENGTH-3.65;
 export const exits=[.156,.335,.527,.708].map((turn,id)=>({id,z:turn*HOME_LENGTH,destination:regions[id]}));
 export const wrapHome=z=>((z%HOME_LENGTH)+HOME_LENGTH)%HOME_LENGTH;
 export const homeGap=(z,target)=>wrapHome(z-target+HOME_LENGTH/2)-HOME_LENGTH/2;
-export const homeBranch=s=>!s.region&&!s.ascent&&exits.find(b=>Math.abs(homeGap(s.z,b.z))<1.6);
+// A closed gate still has a place in the forest, but never offers travel.
+export const homeGate=s=>s.region||s.ascent?null:exits.find(b=>Math.abs(homeGap(s.z,b.z))<1.6);
+export function homeBranch(s){
+ const gate=homeGate(s);
+ return gate?.destination.open?gate:null
+}
 export const homeJunction=s=>!s.homeRun&&s.mode==='walk'&&!s.bound&&!s.h&&!s.charging&&!s.intent&&
  (s.z<.5||s.z>LENGTH-3.3);
 export const homeCentre=routePoint(0,0,HOME_RADIUS+2.18);
@@ -115,7 +120,7 @@ export function aroundHome(run,atDoor=true){
    yaw:facing<0?Math.PI:0,reverse:+(facing<0),dz:facing,homeDistance:0})
 }
 export function journey(run,id){
- if(!Number.isInteger(id)||!regions[id])return run;
+ if(!Number.isInteger(id)||!regions[id]?.open)return run;
  const trip=aroundHome(backToRun(run));
  trip.region=regions[id];trip.z=0;trip.x=0;trip.secret=false;
  return trip
@@ -468,7 +473,10 @@ export function create(save=null){
      const s=oakClimb(run);s.alt=clamp(p.alt,.24,12);return s
    }
    if(!Number.isInteger(p.id)||!regions[p.id]||!Number.isFinite(p.z)||!Number.isFinite(p.x))return run;
+   // Before the gates were closed, a save could point inside a side trail.
+   // Return to the front door and keep the original run and album intact.
    const s=journey(run,p.id);
+   if(s===run)return courtyard(run);
    s.z=clamp(p.z,0,s.region.length);s.x=clamp(p.x,-1.7,1.7);
    if(p.id===2)for(const [a,b] of gaps)if(s.z>a&&s.z<b)s.z=a;
    s.secret=p.secret===true&&s.z>=8.9&&s.z<=35.1;
