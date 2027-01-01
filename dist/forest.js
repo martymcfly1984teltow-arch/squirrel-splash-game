@@ -977,14 +977,16 @@ function courtyard(m){
  const r=random(12742),R=T.HOME_RADIUS,edge=T.HOME_WIDTH/2;
  // A continuous band of path, dappled moss at both edges and skirts
  // under the outer woodland. UVs meet at the forest junction.
- m.grid(88,16,(u,v)=>{
-   const z=T.HOME_LENGTH*u,x=3.2-v*6.4,p=homeTrack(z,x);
-   const fringe=T.smooth((abs(x)-edge+.48)/.93);
+ m.grid(108,20,(u,v)=>{
+   const z=T.HOME_LENGTH*u,extra=T.outerLimit(z)-T.HOME_LIMIT;
+   const x=3.2-v*6.4-extra*max(0,2*v-1),p=homeTrack(z,x);
+   const apron=x<0?extra:1.55*(1-T.smooth((abs(T.homeGap(z,T.bench.z))-2.05)/1.13));
+   const fringe=T.smooth((abs(x)-apron-edge+.48)/.93);
    const join=T.smooth((abs(T.homeGap(z,0))-2.28)/1.98);
    const height=fringe*(.14+.078*sin(2*z+x)+.093*sin(4*z-x));
-   p[1]=.021+height*(x<0?join:1)-T.smooth((abs(x)-2.96)/.24)*.22;
+   p[1]=.021+height*(x<0?join:1)-T.smooth((abs(x)-(x<0?extra:0)-2.96)/.24)*.22;
    m.vertex(p,U,mix([1.13,1.1,1.02],[.64,.79,.43],fringe*(x<0?join:1)),
-     T.clamp(.5-x/(edge*2.35),.02,.98),u*7,M.trail)
+     T.clamp(.5-x/((edge+apron)*2.35),.02,.98),u*7,M.trail)
  });
  m.grid(48,6,(u,v)=>{
    const z=T.HOME_LENGTH*u,d=.1+v*13.8,gap=Math.abs(T.homeGap(z,0));
@@ -994,6 +996,7 @@ function courtyard(m){
  });
  for(let j=0;j<90;j++){
    const z=j*T.HOME_LENGTH/90,inside=j%3===0;
+   if(abs(T.homeGap(z,T.bench.z))<2.15)continue;
    if(inside?abs(T.homeGap(z,T.HOME_GATE))<2.6:
      abs(T.homeGap(z,0))<3.96||T.homeGate({z}))continue;
    const p=homeTrack(z,(inside?1:-1)*(2.33+r()*.37),.038);
@@ -1038,11 +1041,25 @@ function oldOak(m){
  const a=homeTree.at;
  m.tube([a(.11,10.32,-.64),a(.05,11.67,-.64),a(.25,12.72,-.56)],[.245,.205,.137],0xe6bc89,M.oak,14);
  m.tube([a(.05,11.52,-.64),a(1.22,11.62,-.64),a(2.42,11.75,-.78)],[.394,.362,.192],0xe6bd89,M.oak,13);
- m.ell(a(1.35,11.919,-.64),[1.21,.08,.56],0x92ad47,M.moss,16,homeTree.right,U,homeTree.front);
- leaves(m,a(-1.4,13.61,-1.7),3.7,r);
+ m.ell(a(1.43,11.874,-.64),[1.39,.116,.64],0x92ad47,M.moss,22,homeTree.right,U,homeTree.front);
+ // Split oak slats sit flush with the moss, tied to the supporting limb.
+ for(let j=0;j<7;j++){
+   const x=.72+.29*j,span=.624+.036*cos(j*2.7);
+   m.ell(a(x,11.956,-.64),[.173,.044,span],j%2?0xd0904d:0xe9aa64,M.wood,14,homeTree.right,U,homeTree.front);
+   for(const side of [-1,1]){
+     m.ell(a(x,11.982,-.64+.417*side),[.024,.012,.024],0x714621,M.wood,6);
+     m.ell(a(x,11.927,-.64+.557*side),[.19,.084,.144],j%3?0x748f37:0xb8b741,M.velour,8)
+   }
+ }
+ for(const x of [.67,2.38])for(const side of [-1,1]){
+   const p=a(x,11.91,-.64+side*.49);
+   m.tube([p,a(x,11.51,-.64+side*.25),a(x,11.43,-.64)],[.035,.035,.032],0xc99851,M.wood,7)
+ }
+ leaves(m,a(-1.94,12.76,-1.28),2.25,r);
+ const shop=unit(sub(homeTrack(T.bench.z),oldOakRoot));
  for(let i=0;i<13;i++){
    const a=i/13*TAU,dir=[cos(a),0,sin(a)];
-   if(distance(dir,front)>.826){
+   if(distance(dir,front)>.826&&distance(dir,shop)>.57){
      const n=cross(U,dir);
      m.tube([add(p,U,1.96+.48*sin(i)),add(add(p,U,.68),dir,1.27),
        add(add(add(p,U,.21),dir,1.87),n,.43*sin(i)),add(p,dir,2.52)],
@@ -1051,8 +1068,10 @@ function oldOak(m){
    const from=add(p,U,3.98+.414*i);
    const elbow=add(add(from,dir,1.31),U,.34*sin(i*7.7));
    const tip=add(add(from,dir,2.51+.483*r()),U,1.55+1.67*r());
+   const open=T.smooth((tip[1]-8.2)/2.8);
+   tip[1]-=1.35*open;
    m.tube([from,elbow,mix(elbow,tip,.423),tip],[.41,.331,.17,.052],0xe9cea5,M.oak,9);
-   leaves(m,tip,3.98,r);
+   leaves(m,tip,3.98-1.56*open,r);
    spray(m,mix(tip,elbow,.45),dir,.78,r)
  }
 }

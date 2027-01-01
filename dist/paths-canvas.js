@@ -2,7 +2,7 @@
 // gaps and cameras come from the same world coordinates as the GPU version.
 import {ridgeCamera,lensView} from './expedition.js';
 import {groundAt,bend,spanAt,gaps,pathWidth,taken,lowLogs} from './districts.js';
-import {plan} from './trail.js';
+import {plan,parts,delivered,smooth,strike} from './trail.js';
 import {camera as chase,project} from './follow.js';
 import {track,homeTree} from './forest.js';
 import {sub,cross,dot,unit,U} from './mesh.js';
@@ -19,6 +19,87 @@ export function landscape(c,img,w,h,id,horizontal,vertical=0){
  const n=img.reviere.width/2-3,zoom=1.145;
  const s=max(h*zoom,w*zoom);
  c.drawImage(img.reviere,(id%2)*(n+3)+1.5,floor(id/2)*(n+3)+1.5,n,n,(w-s)*(.5+.29*sin(horizontal)),(h-s)*(.43+.4*sin(vertical)),s,s)
+}
+// The canvas fallback uses the trail's part IDs and animation times.
+function board(c,x,y,w,h,light='#de9142'){
+ c.fillStyle='#552815';c.fillRect(x-.008,y-.008,w+.016,h+.033);
+ c.fillStyle=light;c.fillRect(x,y,w,h);
+ c.fillStyle='#ffd475';c.fillRect(x,y,w,.012);
+ c.fillStyle='#7d391b80';c.fillRect(x+w*.16,y+.58*h,w*.58,.011)
+}
+function timber(c,id){
+ if(id<2){
+   for(const j of [-1,1])board(c,.207*j-.052,-.24,.104,.48,'#a95727');
+   for(const y of [-.22,.076])board(c,-.29,y,.58,.087);
+ }else if(id===2)board(c,-.55,-.06,1.1,.12);
+ else{
+   const w=id===3?.79:1.04;
+   for(let j=-1;j<=1;j++)board(c,-w/2,j*.113-.047,w,.104,j?'#ea9f50':'#c57432')
+ }
+}
+export function woodBundle(c,o,x,y,u,tilt){
+ c.save();c.translate(x,y);c.rotate(tilt);c.scale(u,u);
+ timber(c,o.id);
+ const depth=[.254,.254,.082,.182,.182][o.id];
+ for(const side of [-1,1]){
+   const a=side*(o.id<2?.13:.272);
+   c.fillStyle='#123e37';c.fillRect(a-.032,-depth,.064,2*depth+.018);
+   c.fillStyle='#3b8c80';c.fillRect(a-.023,-depth,.022,2*depth);
+   oval(c,a,-.38*depth,.024,.024,'#ffd472')
+ }
+ c.restore()
+}
+export function workDrawing(c,s,x,y,u){
+ c.save();c.translate(x,y);c.scale(u,u);
+ oval(c,0,0,.91,.23,'#24160977');
+ board(c,-.8,-.028,1.6,.045);
+ for(const j of [-1,1])board(c,j*.747-.035,-.08,.07,.155);
+ board(c,.6,-.99,.062,.96);
+ board(c,.44,-1,.4,.296);
+ c.fillStyle='#205e51';c.fillRect(.458,-.98,.364,.239);
+ line(c,{x:.54,y:-.788},{x:.702,y:-.919},.035,'#ffc460');
+ line(c,{x:.66,y:-.96},{x:.746,y:-.857},.064,'#ffecb4');
+ let stack=0;
+ for(let i=parts.length-1;i>=0;i--){
+   if(!delivered(s,parts[i]))continue;
+   const t=s.album.built?1:smooth(((s.assembly?.time||0)-[.08,.22,.71,.88,1.38][i])/.48);
+   const leg=i<2;
+   c.save();c.translate(leg?(i?1:-1)*(.33+.19*t):0,-(.082+stack)*(1-t)-[.33,.33,.365,.202,.694][i]*t-.22*sin(PI*t));
+   c.scale(1+(leg?-.53:i===4?.42:.2)*t,leg?.21+1.06*t:i===2?1:.34+.35*t);
+   timber(c,i);c.restore();
+   if(i!==1||!delivered(s,parts[0]))stack+=.126
+ }
+ if(s.album.built){
+   board(c,-.29,-.595,.2,.102,'#995327');
+   line(c,{x:-.19,y:-.66},{x:-.19,y:-.395},.021,'#ffd57f')
+ }
+ c.restore()
+}
+export function swingHammer(c,s,x,y,u){
+ if(!s.assembly||!s.assembly.time)return;
+ c.save();c.translate(x,y);c.scale(u,u);c.rotate(-.16-strike(s)*1.13);
+ board(c,-.083,-.03,.49,.056,'#8a4622');
+ board(c,.299,-.146,.146,.271,'#91a0a9');
+ board(c,.281,.091,.18,.056,'#ffc061');c.restore()
+}
+export function valley(c,w,h,spin,tilt){
+ const top=h*(.25-.18*tilt),sky=c.createLinearGradient(0,0,0,top+.29*h);
+ sky.addColorStop(0,'#80bee7');sky.addColorStop(.55,'#ffebaf');sky.addColorStop(1,'#ffeeab00');
+ c.fillStyle=sky;c.fillRect(0,0,w,h);
+ const sx=w*(.64+.47*sin(spin));
+ const sun=c.createRadialGradient(sx,top*.66,0,sx,top*.66,h*.156);
+ sun.addColorStop(0,'#fffdec');sun.addColorStop(.17,'#ffffdab3');sun.addColorStop(1,'#ffe69400');
+ c.fillStyle=sun;c.fillRect(0,0,w,h);
+ for(let j=0;j<3;j++){
+   const y=top+j*.054*h,g=c.createLinearGradient(0,y-.06*h,0,y+.142*h);
+   g.addColorStop(0,['#719294','#416f74','#284d42'][j]);g.addColorStop(1,'#ffecb000');
+   c.fillStyle=g;c.beginPath();c.moveTo(-2,h);
+   for(let x=-2;x<=w+3;x+=3){
+     const a=spin*(1.9+j)+j*41+x/h*8;
+     c.lineTo(x,y+h*(.021*sin(a)+.008*sin(3.2*a)+.005*cos(a*8)+.002*j*sin(a*37)))
+   }
+   c.lineTo(w,h);c.fill()
+ }
 }
 const textures=new Map();
 function material(type,img,spr){

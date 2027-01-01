@@ -42,12 +42,30 @@ export function traceItem(s,id){
 const limit=(v,min,max)=>Math.min(max,Math.max(min,v));
 const ease=t=>(t=limit(t,0,1),t*t*(3-2*t));
 const integer=(v,max=1e7)=>Number.isInteger(v)&&v>=0&&v<=max?v:0;
+// Stable IDs are shared by the map, the pieces on the back of the pack
+// and the five joints at the oak. A delivery is a bit, never a counter.
+export const parts=[
+ ['Linker Bock','Bachweg',.68,14.23,0],
+ ['Rechter Bock','Farnweg',.82,61.65,-1],
+ ['Querstrebe','Pilzpfad',-.82,79.7,1],
+ ['Ablage','Sonnenhang',.72,106.24,0],
+ ['Werkplatte','Wipfelsteg',-.72,143.45,0]
+].map(([name,place,x,z,side],id)=>({name,place,x,z,side,id,bit:1<<id,kind:'part'}));
+export const ALL_PARTS=(1<<parts.length)-1;
+export const cargo=s=>parts[s.album?.cargo-1]||null;
+export const delivered=(s,o)=>!!(s.album?.delivered&o.bit);
+export const partCount=s=>parts.filter(o=>delivered(s,o)).length;
+export const inForest=(s,o)=>!delivered(s,o)&&cargo(s)!==o;
 export function archive(input={}){
  const safe=input||{};
  const items=integer(safe.items,(1<<curios.length)-1);
  const id=safe.tracked;
  const tracked=Number.isInteger(id)&&id>=0&&id<curios.length&&!(items&(1<<id))?id:null;
- return {...(safe.gems?{gems:integer(safe.gems,1048575)}:{}),
+ const delivered=integer(safe.delivered,ALL_PARTS),load=integer(safe.cargo,parts.length);
+ return {...(delivered?{delivered}:{}),
+   ...(load&&!(parts[load-1].bit&delivered)?{cargo:load}:{}),
+   ...(delivered===ALL_PARTS&&safe.built===true?{built:true}:{}),
+   ...(safe.gems?{gems:integer(safe.gems,1048575)}:{}),
    ...(safe.taskDay?{taskDay:integer(safe.taskDay),task:integer(safe.task,3)}:{}),items,tracked,gold:integer(safe.gold,255),
    day:integer(safe.day)||1,pantry:integer(safe.pantry),weather:integer(safe.weather,3),
    clock:Number.isFinite(safe.clock)&&safe.clock>=0&&safe.clock<DAY?safe.clock:0}
@@ -104,7 +122,9 @@ export function trailLife(s,dt,emit,finds,tool,onPath){
  const o=s.orbit;
  if(s.aimBand!=null||s.groom||s.intent||s.flight||s.vault||s.bound||s.charging||s.transit||s.mode==='swing'||s.mode==='digging'||s.mode==='fork')turnBack(s);
  o.hold=Math.max(0,o.hold-dt*(s.speed>.2?3:1));
- if(!o.hold)turnBack(s);
+ // Let the player take in a chosen view from the platform. As soon as
+ // the descent starts the regular climbing camera eases back into place.
+ if(!o.hold&&!(s.ascent&&s.alt===12))turnBack(s);
  const rate=1-Math.exp(-dt*(o.hold?18:s.mode==='swing'||s.transit?19:5.7));
  o.pan+=(o.yaw-o.pan)*rate;o.tilt+=(o.pitch-o.tilt)*rate;
  if(Math.abs(o.pan)<.0001&&!o.yaw)o.pan=0;

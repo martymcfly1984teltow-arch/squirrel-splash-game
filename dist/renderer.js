@@ -108,7 +108,7 @@ export function renderer(gl,images){
    gl.uniform3fv(uniforms.portrait,[0,0,0]);
    const r=frame.region;
    gl.uniform4fv(uniforms.landscape,r?[r.id,Math.min(.73,.86*gl.drawingBufferWidth/gl.drawingBufferHeight),
-     .116*Math.sin(pet.z*.14+(pet.photo?.yaw||0)+pet.orbit.pan),0]:[-1,0,0,0]);
+     .116*Math.sin(pet.z*.14+(pet.photo?.yaw||0)+pet.orbit.pan),0]:[-1,0,0,frame.summit||0]);
    gl.uniform4fv(uniforms.opening,[0,0,0,0]);
    upload(actors,m,gl.STREAM_DRAW);draw(actors);
    if(frame.portal){

@@ -41,7 +41,7 @@ test('All 384 locomotion poses and 22 sequences of 32 frames fit in their textur
 
 test('Only Level 0 remains. Existing saves are isolated',async()=>{
  const html=await file('index.html');
- assert.match(html,/<title>Sammy Waldlauf V16<\/title>/);
+ assert.match(html,/<title>Sammy Waldlauf V17<\/title>/);
  assert.doesNotMatch(html,/level[123]|id="(?:pace|duck|skills|groom|toMap)"|\.\.\//);
  for(const id of ['drop','leap','branch','power','model'])assert.match(html,new RegExp('id="'+id+'"'));
  for(const name of ['cover.webp','props.webp','woodland.webp','dens.webp','sammy.js','water.wav','canopy.webp','brook.webp','bark.webp','cascade.webp']){
@@ -626,7 +626,31 @@ test('Controller responds to the new gestures and keys, cancels held jumps and c
  visit.touch('act',20,10);visit.lift('act');visit.frames(2);
  assert.equal(visit.s,original);
  visit.press('KeyD');visit.frames(90);visit.press('KeyD',false);visit.frames(3);
- assert.equal(visit.s.homeRun,original)
+ assert.equal(visit.s.homeRun,original);
+
+ // Final delivery with the actual on-screen controls. Verify both
+ // checkpoints so a refresh between the last two taps is safe.
+ const firstPart=Trail.parts[0],book=Trail.archive({delivered:30});
+ mem.setItem(Trail.SAVE,JSON.stringify({...at(firstPart.z,firstPart.x),album:book,hammer:true}));
+ mem.setItem(Trail.NEST,JSON.stringify(book));
+ const build=await boot();
+ const act=()=>{build.touch('act',8,8);build.lift('act');build.frames(4)};
+ assert.equal(build.el('what').textContent,'Mitnehmen');act();
+ assert.equal(Trail.cargo(build.s),firstPart);
+ assert.equal(build.el('waypost').hidden,false);
+ assert.equal(build.el('waypost').textContent,'Bauplatz');
+ build.el('waypost').onclick();build.frames(4);
+ assert.equal(build.el('what').textContent,'Ablegen');act();
+ assert.equal(Trail.readNest(mem).delivered,31);
+ assert.equal(build.el('what').textContent,'Bauen');act();
+ assert.ok(build.s.assembly);build.frames(172);
+ assert.equal(Trail.readNest(mem).built,true);
+ assert.equal(build.el('what').textContent,'Zum Wald');act();
+ assert.equal(build.s.z,firstPart.z);assert.equal(build.s.album.built,true);
+ build.el('compass').onclick();build.frames(4);
+ assert.match(build.el('copy').innerHTML,/Zur Werkbank/);
+ const again=await boot();
+ assert.equal(again.s.album.built,true);assert.equal(Trail.cargo(again.s),null)
 });
 
 test('The shoreline and log are both continuous walking routes, including the opposite bank',()=>{

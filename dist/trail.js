@@ -1,6 +1,6 @@
 import {regions,stepRegion,tripPlan,slippery,spanAt,gaps} from './districts.js';
 export * from './districts.js';
-import {field,archive,sky,trailLife,owns,curios,splash,tracking} from './seasons.js';
+import {field,archive,sky,trailLife,owns,curios,splash,tracking,parts,cargo,inForest,ALL_PARTS} from './seasons.js';
 import {react,repertoire,lowerPaws,RELEASE} from './reactions.js';
 import {LENGTH,LEGACY_LENGTH,OVER,UNDER,HALF_DECK,WATER,BANK,MERGE,CHANNEL,LOG_START,LOG_END,spans,dens,station} from './course.js';
 export * from './course.js';
@@ -101,6 +101,13 @@ export const HOME_GATE=HOME_LENGTH-3.65;
 export const exits=[.156,.335,.527,.708].map((turn,id)=>({id,z:turn*HOME_LENGTH,destination:regions[id]}));
 export const wrapHome=z=>((z%HOME_LENGTH)+HOME_LENGTH)%HOME_LENGTH;
 export const homeGap=(z,target)=>wrapHome(z-target+HOME_LENGTH/2)-HOME_LENGTH/2;
+// A bay between the last gate and the front steps. Its extra walking
+// space, terrain edge, planting and jump limit all follow the same curve.
+export const bench={kind:'bench',z:HOME_GATE-3.08,x:2.55};
+export const apron=z=>1-smooth((Math.abs(homeGap(z,bench.z+.32))-1.04)/1.04);
+export const outerLimit=z=>HOME_LIMIT+1.57*apron(z);
+export const byBench=s=>!!s.homeRun&&!s.ascent&&!s.region&&s.mode==='walk'&&
+ Math.abs(homeGap(s.z,bench.z))<1.38&&s.x>-.16;
 // A closed gate still has a place in the forest, but never offers travel.
 export const homeGate=s=>s.region||s.ascent?null:exits.find(b=>Math.abs(homeGap(s.z,b.z))<1.6);
 export function homeBranch(s){
@@ -322,6 +329,10 @@ export function courtyard(s){
  circle.z=s.region?exits[s.region.id].z:HOME_GATE;
  return circle
 }
+export function workshop(run){
+ const s=courtyard(run);
+ return Object.assign(s,{z:bench.z+.42,x:1.55,yaw:1.8,dx:Math.sin(1.8),dz:Math.cos(1.8)})
+}
 export function oakClimb(run){
  const s=courtyard(run);s.ascent=true;s.alt=.24;s.rise=0;
  return s
@@ -499,6 +510,52 @@ const mix=(a,b,p)=>a+(b-a)*p;
 export const river=(s)=>s.mode==='water';
 export const high=(s)=>s.mode==='climb'||s.mode==='top'||s.mode==='swing';
 export const canDig=(s)=>s.mode==='walk'&&!s.h&&!s.bound&&!s.charging;
+const free=s=>s.status==='play'&&canDig(s)&&!s.intent&&!s.transit&&!s.assembly&&!s.seekDoor&&!s.headToTrail;
+export function nearbyPart(s){
+ if(!free(s)||s.homeRun||s.bridge)return null;
+ return parts.find(o=>onPath(s,o)&&inForest(s,o)&&dist(s,o)<1.33)||null
+}
+export const readyToBuild=s=>s.album.delivered===ALL_PARTS&&!cargo(s)&&!s.album.built&&!!s.hammer;
+export function workAction(s){
+ if(!free(s))return '';
+ if(byBench(s))return cargo(s)?'deposit':readyToBuild(s)?'build':'';
+ return !cargo(s)&&nearbyPart(s)?'take':''
+}
+function work(s,emit){
+ const key=workAction(s);
+ if(!key)return false;
+ const part=key==='take'?nearbyPart(s):cargo(s);
+ s.duck=false;s.groom=0;s.align=null;
+ if(key==='take'){
+   s.album.cargo=part.id+1;emit('pickup',part)
+ }else if(key==='deposit'){
+   s.album.delivered=(s.album.delivered||0)|part.bit;
+   delete s.album.cargo;s.unload={part,at:s.time};emit('deposit',part)
+ }else{
+   // Walk to the front vice before lifting the hammer. The saved state
+   // stays at five loose pieces until the last pin has been driven in.
+   s.vx=s.vz=s.speed=s.buffer=0;s.assembly={time:0}
+ }
+ return true
+}
+export const BUILD_TIME=2.24;
+export const strike=s=>s.assembly?Math.sin(Math.PI*clamp((s.assembly.time-.21)/.57,0,3))**2:0;
+function assemble(s,dt,emit){
+ const build=s.assembly;
+ if(!byBench(s)||!readyToBuild(s)){s.assembly=null;return}
+ const gap=homeGap(bench.z+.42,s.z),dx=1.65-s.x,d=Math.hypot(gap,dx);
+ if(d>.001){
+   const k=Math.min(1,dt*2.7/d);
+   s.z+=gap*k;s.x+=dx*k;s.dx=dx/d;s.dz=gap/d;
+   s.speed=(d*k)/dt;s.walk+=d*k;return
+ }
+ s.speed=0;s.dx=Math.sin(1.83);s.dz=Math.cos(1.83);
+ const before=build.time;build.time+=dt;
+ for(const t of [.78,1.35,1.92])if(before<t&&build.time>=t)emit('knock');
+ if(build.time>=BUILD_TIME){
+   s.album.built=true;s.assembly=null;emit('built')
+ }
+}
 // One pass per search. When Sammy turns around, look back down the trail
 // as well, so previously missed finds remain discoverable on the way home.
 export function closestFind(s){
@@ -520,6 +577,7 @@ export function near(s){
 export function place(s){
  if(s.region)return s.secret&&s.z>16&&s.z<28?'Versteckte Höhle':s.region.name;
  if(s.ascent)return s.alt===12?'Aussichtspunkt':'Alte Eiche · '+Math.floor(s.alt)+' m';
+ if(byBench(s))return s.album.built?'Werkbank':'Bauplatz';
  if(s.homeRun)return Math.abs(homeGap(s.z,HOME_GATE))<1.68?'Vor dem Kobel':'Eichenrunde';
  if(s.mode==='drop')return s.transit.t<1?'Im Sprung':'Gelandet';
  if(s.mode==='link')return 'Waldsteg';
@@ -686,7 +744,7 @@ export function create(save=null){
  }
  if(save?.homeWalk){
    const {homeWalk:p,...main}=save,run=create(main);
-   if(!Number.isFinite(p.z)||p.z<0||p.z>=HOME_LENGTH||!Number.isFinite(p.x)||Math.abs(p.x)>HOME_LIMIT)return run;
+   if(!Number.isFinite(p.z)||p.z<0||p.z>=HOME_LENGTH||!Number.isFinite(p.x)||p.x>HOME_LIMIT||p.x< -outerLimit(p.z))return run;
    const yaw=Number.isFinite(p.yaw)?p.yaw:0;
    return Object.assign(aroundHome(run),{x:p.x,z:p.z,yaw,dx:Math.sin(yaw),dz:Math.cos(yaw),
      reverse:+(Math.cos(yaw)<-.2),homeDistance:Number.isFinite(p.distance)?p.distance%HOME_LENGTH:0})
@@ -886,7 +944,7 @@ export function aimJump(s,aim){
  if(!aim.cancel){s.dx=aim.x;s.dz=aim.z}
 }
 export function prepare(s){
- if(s.ascent)return false;
+ if(s.ascent||s.assembly)return false;
  if(s.mode!=='walk'||s.h||s.bound||s.wait||s.charging||s.status!=='play')return false;
  s.intent=null;s.takeoff=s.speed;s.groom=0;s.duck=false;s.align=null;
  s.charging=true;s.dragAim=null;s.charge=0;s.vz=s.vx=s.speed=0;
@@ -942,9 +1000,10 @@ export function plan(s){
  let lift=.32+.32*run+.68*pressure;
  if(s.region)return tripPlan(s,ux,uz,range,lift,pressure);
  if(s.homeRun){
-   if(ux)range=Math.min(range,Math.max(0,(Math.sign(ux)*HOME_LIMIT-s.x)/ux));
-   const toX=clamp(s.x+ux*range,-HOME_LIMIT,HOME_LIMIT);
+   if(ux)range=Math.min(range,Math.max(0,((ux>0?HOME_LIMIT:-outerLimit(s.z))-s.x)/ux));
+   let toX=s.x+ux*range;
    const toZ=s.z+range*uz*HOME_RADIUS/(HOME_RADIUS-(s.x+toX)/2);
+   toX=clamp(toX,-outerLimit(toZ),HOME_LIMIT);
    return {x:s.x,z:s.z,toX,toZ,range,lift,duration:Math.sqrt(8*lift/14.2),t:0}
  }
  const direct=directed(s,ux,uz,range,run,pressure);
@@ -1170,10 +1229,11 @@ export function pointTo(s,obj,emit){
    }
    s.duck=!obj.leap;if(s.duck)emit('duck');return true
  }
- if(!['oak','dig','nut','curio'].includes(obj.kind))return false;
+ if(!['oak','dig','nut','curio','part'].includes(obj.kind))return false;
+ if(obj.kind==='part'&&(!parts.includes(obj)||cargo(s)||!inForest(s,obj)))return false;
  if(obj.kind==='curio'&&(!curios.includes(obj)||owns(s,obj)))return false;
  if(dens.some(d=>s.z<=d.z&&obj.z>d.z||s.z>=d.end&&obj.z<d.end))return false;
- if(obj.kind!=='oak'&&obj.kind!=='curio'&&s.found.includes(obj.id))return false;
+ if((obj.kind==='dig'||obj.kind==='nut')&&s.found.includes(obj.id))return false;
  s.intent={obj,stalled:0};s.align=null;s.groom=0;s.duck=false;return true
 }
 function approach(s,i,dt,emit){
@@ -1193,6 +1253,10 @@ function approach(s,i,dt,emit){
    return {x:clamp(dx*2,-1,1),z:clamp(dz*1.52,-1,1)}
  }
  const door=o.kind==='door'||o.kind==='roof';
+ if(o.kind==='part'&&dist(s,o)<.91){
+   s.intent=null;if(nearbyPart(s)===o)work(s,emit);
+   return i
+ }
  if(o.kind==='door'&&o.leap&&Math.abs(s.z-o.z)<2.06){
    if(!s.bound&&Math.abs(s.x)<.9){
      s.bound=directed(s,0,task.dir,2.09,0,0);
@@ -1389,7 +1453,8 @@ function ascend(s){
  s.holdStill=false;s.ladder=k<0?2:k;s.perched=false;s.turn=1;s.mode='climb';s.landed=false
 }
 export function action(s,key,emit,automatic=false){
- if(s.status!=='play'||s.transit||s.mode==='digging')return;
+ if(s.status!=='play'||s.transit||s.mode==='digging'||s.assembly)return;
+ if(key==='act'&&!automatic&&work(s,emit))return;
  if(s.mode==='roof'){
    if(key==='pace'){s.paceId=(s.paceId+1)%3;emit('tempo');return}
    if(!s.vault&&(key==='jump'||key==='act'||key==='drop'))roofLeap(s,emit,key!=='jump');
@@ -1529,6 +1594,7 @@ function move(s,dt,i,emit){
  s.overlook=s.mode==='roof'?1:Math.max(0,(s.overlook||0)-dt*.62);
  s.impact=Math.max(0,s.impact-dt);s.plant=Math.max(0,s.plant-dt);s.wait=Math.max(0,s.wait-dt);s.blend=Math.max(0,s.blend-dt);
  if(s.transit){transit(s,dt,emit,i);return}
+ if(s.assembly){assemble(s,dt,emit);return}
  if(s.ascent){
    const start=s.alt;
    const dz=clamp(i.z,-1,1);
@@ -1646,7 +1712,7 @@ function move(s,dt,i,emit){
  }else if(s.region){
    s.x+=s.vx*dt;s.z=clamp(s.z+s.vz*dt,0,s.region.length)
  }else if(s.homeRun){
-   s.x=clamp(s.x+s.vx*dt,-HOME_LIMIT,HOME_LIMIT);
+   s.x=clamp(s.x+s.vx*dt,-outerLimit(s.z),HOME_LIMIT);
    s.z+=s.vz*dt*HOME_RADIUS/(HOME_RADIUS-(oldX+s.x)/2)
  }else{
    s.x=clamp(s.x+s.vx*dt,-2.35,s.z>=WATER&&!s.bridge&&s.z<BANK?1.4:2.35);
@@ -1675,6 +1741,7 @@ function move(s,dt,i,emit){
  if(s.homeRun){
    const dz=homeGap(s.z,prev);
    s.z=wrapHome(s.z);
+   if(!s.bound)s.x=Math.max(s.x,-outerLimit(s.z));
    const d=Math.hypot(s.x-oldX,dz*(1-(oldX+s.x)/(2*HOME_RADIUS)));
    s.walk+=d;s.speed=d/dt;s.homeDistance+=dz;
    if(Math.abs(s.homeDistance)>=HOME_LENGTH){

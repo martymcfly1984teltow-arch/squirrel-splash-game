@@ -40,7 +40,12 @@ export function targets(s,frame,w,h,nearby){
  }
  if(s.mode==='digging'||s.mode==='swing'||s.transit||s.vault||s.bound)return list;
  if(s.homeRun){
-   if(!s.charging){
+   if(!s.charging&&!s.assembly){
+     if(!s.region&&!s.ascent&&abs(T.homeGap(s.z,T.bench.z))<4.2){
+       const p=homeTrack(T.bench.z,T.bench.x,.46);
+       offer(add(p,U,.61),T.bench,s.album.built?'Werkbank':'Bauplatz · '+T.partCount(s)+'/5',39,8,true);
+       offer(p,T.bench,'',33,4)
+     }
      if(!s.region&&!s.ascent&&abs(T.homeGap(s.z,T.HOME_GATE))<5.4)offer(threshold,{kind:'nest'},'Kobel',32,6);
      offerSammy(7)
    }
@@ -93,6 +98,14 @@ export function targets(s,frame,w,h,nearby){
      offer(p,o,'',29,4)
    }
    for(const [p,o] of nearby){
+     if(o.kind==='part'){
+       const ahead=(o.z-s.z)*dir;
+       if(ahead>=-1.28&&ahead<8.5&&!s.charging&&s.intent?.obj!==o&&T.inForest(s,o)){
+         offer(add(p,U,.36),o,'Teil '+(o.id+1),32,8,true);
+         offer(p,o,'',29,4)
+       }
+       continue
+     }
      if(o.species==='kingfisher'){
        // Keep him easy to tap between the reeds, behind route choices.
        if(s.mode==='walk'||s.mode==='water')offer(p,o,'',29,2.5);
@@ -210,7 +223,7 @@ export function marks(ctx,frame,w,h,items,s){
  for(const item of items){
    if(!item.label)continue;
    const {label,x,y,px,py,rx}=item;
-   const gold=['landing','roof','dig','hammer','axe'].includes(item.item.kind);
+   const gold=['landing','roof','dig','hammer','axe','bench','part'].includes(item.item.kind);
    const target=preview&&item.item.kind==='landing'&&item.item.band===s.aimBand;
    if(preview&&!target&&item.item.kind!=='landing')continue;
    const accent=gold?'#ffdb8a':'#abfadd';

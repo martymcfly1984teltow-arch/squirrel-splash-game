@@ -1,6 +1,6 @@
 import {curios,owns,tracking,high,crownPosition,spanX,offset,station,HALF_DECK,routePoint,TAU,FORK,JOIN,LENGTH,WATER,MERGE,OVER,STEPS,LINKS,trees,partner,dens,finds} from './trail.js';
 import {bend,gaps,taken} from './districts.js';
-import {homePoint,homeCentre,HOME_LENGTH,HOME_GATE,exits} from './trail.js';
+import {homePoint,homeCentre,HOME_LENGTH,HOME_GATE,exits,parts,inForest,bench} from './trail.js';
 const {min,max,PI}=Math,lerp=(a,b,t)=>a+(b-a)*t;
 const mapXY=q=>[411+7.61*q.x,171+7.72*q.y];
 export function mapView(map){
@@ -51,7 +51,7 @@ export function mapView(map){
    const marker=high(s)?crownPosition(s):s;
    const lane=s.bridge?offset(s)*.53+s.x+s.shift:marker.x;
    const run=s.homeRun||s;
-   const terrain=[!!s.homeRun,Math.floor(run.z),run.side,s.visited,s.found.length,s.album?.items,s.album?.tracked].join('|');
+   const terrain=[!!s.homeRun,Math.floor(run.z),run.side,s.visited,s.found.length,s.album?.items,s.album?.tracked,s.album?.cargo,s.album?.delivered].join('|');
    const key=[terrain,Math.round(marker.z*4),s.bridge,Math.round(lane*4),Math.round(s.yaw*21),s.reverse>.5].join('|');
    if(lastMap===key)return;lastMap=key;
    if(terrainKey!==terrain||mc===paint){drawTerrain(paint,run);terrainKey=terrain}
@@ -163,6 +163,14 @@ export function mapView(map){
    stroke([[hx-12,hy],[hx,hy-11],[hx+12,hy]],'#563213',5);
    mc.fillStyle='#ffe9aa';mc.fillRect(hx-3,hy+3,6,8);
    mc.beginPath();mc.arc(...ring(HOME_GATE,1.52),5,0,TAU);mc.fill()
+   const bay=[-.9,0,.9].map(n=>ring(bench.z+n,-.74));
+   stroke(bay,'#25160e',26);stroke(bay,'#ffc777',17);
+   mc.save();mc.textAlign='center';mc.textBaseline='middle';mc.font='bold 22px DM,sans-serif';
+   for(const o of parts)if(inForest(s,o)){
+     dot(o.z,o.side,16,'#362419',o.x);dot(o.z,o.side,13.3,'#ffca79',o.x);
+     mc.fillStyle='#351909';mc.fillText(String(o.id+1),...point(o.z,o.side,o.x))
+   }
+   mc.restore();
    const find=tracking(s);
    if(find){
      const [x,y]=point(find.z,find.side,find.x);

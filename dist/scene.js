@@ -3,7 +3,8 @@ import {jumpGuide} from './jump-guide.js';
 import {digIcon} from './badges.js';
 import {carePose} from './reactions.js';
 import {roomMark} from './districts.js';
-import {hike,landscape,orbitGrove} from './paths-canvas.js';
+import {hike,landscape,orbitGrove,woodBundle,workDrawing,swingHammer,valley} from './paths-canvas.js';
+import {bench,parts,inForest,cargo} from './trail.js';
 import {roomLife,atmosphere,thresholdLife} from './habitat.js';
 import {mapView} from './map.js';
 import {meadows,createGlade,flutter,butterfly} from './glade.js';
@@ -366,7 +367,7 @@ export const Scene=(()=>{
      deco.push({kind:'fern',x:10.47+.4*cos(z*2.1),z,w:1.64,ratio:.83})
    }
    for(let z=BANK;z<=BANK+3;z+=.62)deco.push({kind:'fern',x:3.72,z,w:1.41,ratio:.8});
-   deco.push(...meadows,...trees,...curios,...finds.filter(o=>o.kind==='nut'||o.kind==='dig'));
+   deco.push(...meadows,...trees,...curios,...parts,...finds.filter(o=>o.kind==='nut'||o.kind==='dig'));
    for(const d of dens)for(const z of [d.z,d.end]){
      deco.push({kind:'door',den:d.id,x:d.x,z,side:0})
    }
@@ -571,7 +572,22 @@ export const Scene=(()=>{
      }
    }
    if(k==='door'||k==='vault'){wildProps(o,x,y,u,a);return}
-   if(k==='curio'){
+   if(k==='part'){
+     const item=parts[o.id];
+     if(s.mode!=='walk'||s.bridge||o.side!==s.side||!inForest(s,item))return;
+     shadow(x,y,u*.86,u*.23,.84*a);
+     ctx.save();ctx.globalAlpha=a;
+     woodBundle(ctx,item,x,y-.18*u,u*.87,-.19);
+     if(d<8.5&&d>-1.28&&!s.bound&&!s.charging){
+       const cy=y-u*.71,r=clamp(.17*u,11*scale,21*scale);
+       offer(item,x,cy,r,r,.81);offer(item,x,y-u*.21,u*.47,u*.28,.39);
+       ctx.fillStyle='#194838';ctx.strokeStyle='#ffcb70';ctx.lineWidth=2*scale;
+       ctx.beginPath();ctx.arc(x,cy,r,0,TAU);ctx.fill();ctx.stroke();
+       ctx.fillStyle='#ffe9ae';ctx.textAlign='center';ctx.textBaseline='middle';
+       ctx.font='bold '+r*1.28+'px sans-serif';ctx.fillText(String(o.id+1),x,cy)
+     }
+     ctx.restore();twinkle(x,y-u*.19,.45*u,a)
+   }else if(k==='curio'){
      if(!owns(s,o)){
        if(d<9&&d>-.5&&s.mode==='walk'&&!s.bridge&&!s.bound&&(!o.side||s.side===o.side))
          offer(curios[o.id],x,y-.14*u,.34*u,.32*u,.29);
@@ -689,7 +705,17 @@ export const Scene=(()=>{
    if(q>.001)pose(base+next*40,x,y,k,q);
    ctx.globalAlpha=1
  }
+ function pack(s,x,y,u,angle=0,climb=0){
+   const o=cargo(s);
+   if(!o||s.portrait||s.nap)return;
+   const side=sin(angle),bob=reduce?0:.026*sin(TAU*s.gait);
+   woodBundle(ctx,o,x-u*.285*side,y-u*(.5+.125*(s.poise||0)+bob)*(1-climb),.84*u,-.156-.48*side)
+ }
  function animal(x,y,u,dx,dz,moving,air,mode,phase,opacity=1,heading=null){
+   bodyPose(x,y,u,dx,dz,moving,air,mode,phase,opacity,heading);
+   if(opacity>.5)pack(world,x,y,u,heading??world.yaw)
+ }
+ function bodyPose(x,y,u,dx,dz,moving,air,mode,phase,opacity,heading){
    const s=world;
    const k=u/96*.977;
    if(mode==='dig'){
@@ -1105,6 +1131,7 @@ export const Scene=(()=>{
      else pose(16*40+angle,cx,y,u/96)
    }
    ctx.globalAlpha=1;
+   pack(s,cx,y-u*s.h,u,dir*PI/2);
    if(!reduce&&s.plant>0&&d>LOG_END+.2){
      const t=1-s.plant/.16;
      for(let j=0;j<15;j++){
@@ -1574,7 +1601,7 @@ export const Scene=(()=>{
    }
    shadow(x,y+u*(t<.29?s.h-b.height:s.h),1.29*u,.25*u,
      max(1-smooth(t/.23),smooth(1-s.h/1.82)));
-   dropPose(s,x,y,.97*u,direction)
+   dropPose(s,x,y,.97*u,direction);pack(s,x,y,u,direction*PI/2)
  }
  // Lightweight height markers attach to the same projections as the moss.
  // Each marker is also a generous touch target for a climb in either direction.
@@ -1818,6 +1845,7 @@ export const Scene=(()=>{
        trackedPose(.94+.94*cos(s.time*2.35),px,py,size*breath,side)
      }else trackedPose(0,px,py,size,side)
    }
+   pack(s,px,py,size,side*1.12*v,1-v);
    if(!reduce&&rest>0){
      for(let j=0;j<10;j++){
        const q=j*2.35+s.tree.id;
@@ -1926,10 +1954,11 @@ export const Scene=(()=>{
    const porch=min(H*.63,W*1.47);
    if(walk&&!walk.doorRoute.fromRing)s={...s,drive:walk.drive,reverse:walk.doorRoute.back,yaw:walk.doorRoute.back*PI};
    const R=HOME_RADIUS,atDoor=1-smooth((Math.abs(homeGap(s.z,HOME_GATE))-.7)/3.3);
-   const twist=(.39-.35*atDoor*(1-.84*s.drive))*cos(PI*smooth(s.reverse))+(s.photo?.yaw??s.orbit.pan);
+   const shop=walk||s.photo?0:(1-smooth((Math.abs(homeGap(s.z,bench.z))-.61)/1.52))*smooth((s.x+.16)/1.45)*(1-.82*s.drive);
+   const twist=lerp((.39-.35*atDoor*(1-.84*s.drive))*cos(PI*smooth(s.reverse)),1.24,shop)+(s.photo?.yaw??s.orbit.pan);
    const camera=s.z/R-twist,angle=PI/2-twist;
    const u=lerp(porch/5.08,min(W*.225,H*.126)*(1+(s.camera||0)*.62)*Math.exp(s.lensZoom||0),spread),tilt=clamp(.51+(s.photo?.pitch??s.orbit.tilt)*.4,.3,.86);
-   const cx=lerp(W*(.5-(walk?.doorRoute.look||0)*.34),W*.5+sin(twist)*u*(s.photo?R-s.x:3.48),spread);
+   const cx=lerp(W*(.5-(walk?.doorRoute.look||0)*.34),W*.5+sin(twist)*u*(s.photo?R-s.x:3.48-.63*shop),spread);
    const cy=lerp(H*.841-1.93*u,H*floorLine-(R-s.x)*cos(twist)*u*tilt,spread);
    const point=(z,x=0)=>{
      const a=z/R-camera;
@@ -1940,6 +1969,10 @@ export const Scene=(()=>{
    if(walk){ctx.save();ctx.globalAlpha=smooth(spread*3)}
    ctx.save();ctx.translate(cx,cy);ctx.scale(1,tilt);ctx.rotate(-camera);
    ctx.drawImage(img.rundweg,-11*u,-11*u,22*u,22*u);
+   ctx.save();ctx.rotate(bench.z/R);ctx.translate(0,5*u);
+   const bay=ctx.createRadialGradient(0,0,.7*u,0,0,3.98*u);
+   bay.addColorStop(0,'#a78252');bay.addColorStop(.64,'#986f3ddd');bay.addColorStop(1,'#67462500');
+   ctx.fillStyle=bay;ctx.fillRect(-4*u,-4*u,8*u,8*u);ctx.restore();
    for(const e of exits){
      ctx.save();ctx.rotate(e.z/R);ctx.globalAlpha=.89;
      ctx.drawImage(img.trail,-1.47*u,6.34*u,2.94*u,4.2*u);
@@ -1956,6 +1989,7 @@ export const Scene=(()=>{
    const props=[];
    for(let j=0;j<68;j++){
      const z=j*HOME_LENGTH/68,near=j%3===0;
+     if(Math.abs(homeGap(z,bench.z))<2.15)continue;
      if(near?Math.abs(homeGap(z,HOME_GATE))<3.12:Math.abs(homeGap(z,0))<1.44||exits.some(e=>Math.abs(homeGap(e.z,z))<1.12))continue;
      const p=point(z,near?2.54:-2.57-.29*cos(j*56));
      const h=.52+.36*sin(7*j+.3)**2;
@@ -1985,7 +2019,7 @@ export const Scene=(()=>{
        }
        for(let j=0;j<10;j++){
          const z=j*HOME_LENGTH/10,p=point(z,2.61);
-         if(p.y<cy||Math.abs(homeGap(z,HOME_GATE))<2.66)continue;
+         if(p.y<cy||Math.abs(homeGap(z,HOME_GATE))<2.66||Math.abs(homeGap(z,bench.z))<2.1)continue;
          stamp(j%3?spr.fern:spr.shrooms,p.x,p.y+.28*u,1.24*u,.93*u)
        }
        continue
@@ -2012,6 +2046,11 @@ export const Scene=(()=>{
      shadow(x,y,w,.29*w,.72);
      stamp(o.pic,x,y+.09*w,w,w*(o.tree?2.83:.79),o.tree?.89:1)
    }
+   if(!walk&&Math.abs(homeGap(s.z,bench.z))<5){
+     const q=point(bench.z,bench.x);
+     workDrawing(ctx,s,q.x,q.y,u);
+     offer(bench,q.x,q.y-.44*u,.84*u,.6*u,.65)
+   }
    if(s.charging||s.bound?.aimed){
      jumpGuide(ctx,s,W,H,(x,z,height)=>{
        const p=point(z,x);p.y-=u*height;return p
@@ -2030,15 +2069,21 @@ export const Scene=(()=>{
    shadow(x,hero.y,1.77*u,.4*u,.89/(1+s.h*1.6));
    const yaw=s.yaw-angle;
    offer({kind:'sammy'},x,y-u*.41,u*.61,u*.48,.86);
-   if(!s.groom&&!s.bound&&s.poise>.84&&!s.duck&&!s.charging)turntable(s,x,y,u,PI-yaw);
-   else animal(x,y,u,s.dx,s.dz,s.speed>.02,!!s.bound,'walk',s.gait,1,yaw)
+   if(!s.groom&&!s.bound&&s.poise>.84&&!s.duck&&!s.charging){
+     turntable(s,x,y,u,PI-yaw);pack(s,x,y,u,yaw)
+   }else animal(x,y,u,s.dx,s.dz,s.speed>.02,!!s.bound,'walk',s.gait,1,yaw);
+   swingHammer(ctx,s,x+.29*u,y-.46*u,u)
  }
  function climbOak(s){
    const h=s.alt,top=smooth((h-11.2)/.8),spin=s.photo?.yaw??s.orbit.pan;
    const u=min(W*.313,H*.19)*Math.exp(s.lensZoom||0),root=H*.566+u*h;
-   const x=W*.48-u*(.83*top+.32*sin(spin));
-   const y=H*.566+(s.photo?.pitch??s.orbit.tilt)*.18*H;
+   const x=W*.48-u*(1.71*top+.32*sin(spin));
+   const tilt=s.photo?.pitch??s.orbit.tilt,y=H*.566+tilt*.18*H;
    landscape(ctx,img,W,H,2,spin+.1*h,h*.21);
+   if(h>9.6){
+     ctx.save();ctx.globalAlpha=smooth((h-9.6)/2.4);
+     valley(ctx,W,H,spin,tilt);ctx.restore()
+   }
    const v=1-top*.47;
    trunk(x-.23*u,v*u,root,u,spin,0,1);
    for(let j=1;j<=6;j++){
@@ -2048,10 +2093,21 @@ export const Scene=(()=>{
      stamp(spr.fern,x+1.61*u*cos(a),p-.24*u,.85*u,.61*u,.92)
    }
    const edge=y+(h-12)*u;
-   if(edge>-.4*u)stamp(spr.limb,x+u,edge+.659*u,3.54*u,1.4*u);
-   const px=x+.32*u*cos(spin)+.764*u*top;
+   if(edge>-.4*u)stamp(spr.limb,x+1.23*u,edge+.89*u,3.54*u,1.4*u);
+   const px=x+.32*u*cos(spin)+1.62*u*top;
+   if(edge>-.4*u){
+     ctx.save();ctx.translate(x+1.42*u,edge);ctx.scale(u,u);ctx.transform(1,-.068,.3,.43,0,0);
+     for(let j=-3;j<=3;j++){
+       ctx.fillStyle='#5e351d';ctx.fillRect(j*.327,-.36,.33,1.05);
+       ctx.fillStyle=j%2?'#b66a34':'#dc934e';ctx.fillRect(j*.327,-.4,.31,.89);
+       ctx.fillStyle='#985327';ctx.fillRect(j*.327+.19,-.29,.013,.53);
+       ctx.fillStyle='#623518';ctx.fillRect(j*.327+.141,.28,.052,.086)
+     }
+     ctx.restore()
+   }
    if(top<.5)cling(s,px,y,u,1,-1,.16+.34*sin(spin)**2);
    else{shadow(px,y,1.28*u,.262*u,.88);turntable(s,px,y,u,.65-spin)}
+   pack(s,px,y,u,.65-spin,1-top)
  }
  function shelfPiece(item,x,y,side){
    const a=item.id;

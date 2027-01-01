@@ -5,6 +5,7 @@ import {doorPanel} from './homestead.js';
 import {track,along,across,cachePoint,toolPoint,capPoint,homeTree,nectar} from './forest.js';
 import {collectionView,dust,hearth} from './cabinet.js';
 import {sammy} from './animal.js';
+import {materials,worksite} from './carpentry.js';
 import {discoveries,outdoors,pawprints} from './undergrowth.js';
 import {outside} from './follow.js';
 const {cos,sin,abs}=Math;
@@ -164,6 +165,7 @@ export function moving(m,s,frame,detail=true,effects=[]){
  const shade=frame.joints=s.exhibit?null:new Float32Array(27);
  const animal=()=>sammy(m,frame.hearth?{...s,atHearth:true}:s,frame.body,detail,shade);
  if(frame.porch){
+   worksite(m,s,frame);
    if(frame.portal)innerOak(m,s,frame.portal);
    doorPanel(m,homeTree,s.entering||s.doorRoute?s.doorTime:0);
    animal();
@@ -178,7 +180,9 @@ export function moving(m,s,frame,detail=true,effects=[]){
  if(frame.region){animal();movingGrove(m,s);return pick}
  if(distance(p,homeTree.door)<18)doorPanel(m,homeTree,0);
  const hands=animal();
+ worksite(m,s,frame);
  if(s.homeRun){pawprints(m,s);return pick}
+ materials(m,s,pick);
  discoveries(m,s,frame,pick);
  outdoors(m,s,frame,detail,pick);
  for(const o of T.finds){

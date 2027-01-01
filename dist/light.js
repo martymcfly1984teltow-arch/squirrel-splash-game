@@ -166,11 +166,29 @@ vec3 sky(vec3 d){
  // Horizontal cloud coordinates avoid a visible seam where the camera
  // circles a tree. Keep the low woodland horizon in the shaded valley.
  float opening=smoothstep(8.,12.16,hero.y)*smoothstep(-.076,.086,d.y);
- if(opening<.001)return hills;
+ if(opening<.001&&landscape.w<.001)return hills;
  vec2 layer=d.xz/(.34+max(d.y,0.))+.0015*time*vec2(.8,.32);
  float cloud=noise(layer*2.7)*.68+noise(layer*6.8)*.22+noise(layer*17.)*.10;
  vec3 zenith=mix(vec3(.807,.909,.94),vec3(.243,.568,.844),smoothstep(-.04,.63,d.y));
- return mix(hills,mix(zenith,vec3(1.,.992,.947),.85*smoothstep(.46,.79,cloud)),opening);
+ vec3 skyColour=mix(hills,mix(zenith,vec3(1.,.992,.947),.85*smoothstep(.46,.79,cloud)),opening);
+ if(landscape.w<.001)return skyColour;
+ // Three continuous ridgelines in viewing direction. Circular noise
+ // coordinates keep the view seamless across the full turn at the oak.
+ vec2 az=d.xz/max(length(d.xz),.001);
+ float rim=.053*noise(az*5.7)+.033*noise(az*17.6)+.012*noise(az*58.);
+ float high=.008+rim,mid=.026*noise(az*13.)+.023*noise(az*29.)-.013;
+ float low=.031*noise(az*22.)+.017*noise(az*97.)-.068;
+ float solar=max(0.,dot(d,normalize(vec3(.308,.152,-.94))));
+ float sunlit=pow(solar,48.)*(1.-.86*skyState.x);
+ vec3 distanceBlue=mix(vec3(.48,.647,.66),vec3(.785,.825,.784),smoothstep(.0,.075,high-d.y));
+ vec3 sunMist=vec3(.98,.751,.402)*sunlit;
+ vec3 halo=mix(skyColour,vec3(1.,.884,.623),.73*sunlit)+sunMist*(.158+.29*pow(solar,361.));
+ vec3 view=mix(halo,distanceBlue+sunMist*.36,1.-smoothstep(high-.004,high+.004,d.y));
+ view=mix(view,mix(vec3(.283,.495,.474),vec3(.632,.755,.658),smoothstep(.0,.059,mid-d.y))+sunMist*.21,
+          1.-smoothstep(mid-.003,mid+.003,d.y));
+ view=mix(view,mix(vec3(.19,.349,.26),a,smoothstep(.0,.121,low-d.y))+sunMist*.15,
+          1.-smoothstep(low-.003,low+.003,d.y));
+ return mix(skyColour,view,landscape.w);
 }
 // Only the cabin pass is defocused. The coat, whiskers and eyes stay
 // on the focal plane throughout the change in magnification.
@@ -286,7 +304,12 @@ void main(){
  bool animal=(kind>=12&&kind<=18&&kind!=16)||hide;
  // The valley bridges and high branches carry the player. Reserve the
  // forest obstruction test for the original course and the home oak.
- if(landscape.x<0.&&!home&&!animal && kind!=14 && kind!=20&&kind!=28){
+ // Joinery travels on the pack. It must remain visible when branches
+ // between the camera and Sammy are culled.
+ if(landscape.x<0.&&!home&&!animal && kind!=14 && kind!=20&&kind!=28&&kind!=47){
+   // Above the oak the valley panorama continues beyond the outer edge
+   // of the flat woodland floor. Keep the floor for steep downward views.
+   if(kind==3&&landscape.w>.95&&P.y< -3.95&&v.y<.71)discard;
    if(gate.w<0.&&gate.w> -1.5&&dist<2.77&&kind!=1&&kind!=16)discard;
    vec3 line=hero-eye;
    float along=dot(P-hero,normalize(line));
@@ -375,7 +398,7 @@ void main(){
    float nail=length(vec2(abs(uv.x)-1.29,v-.061));
    albedo=mix(albedo,vec3(.15,.095,.051)+.37*smoothstep(.011,.026,nail),1.-smoothstep(.021,.028,nail));
    lambert*=.92+.08*grain;
- }else if(kind==2||kind==10||kind==11||kind==23||kind==26||kind==33){
+ }else if(kind==2||kind==10||kind==11||kind==23||kind==26||kind==33||kind==47){
    vec3 b=texture(bark,uv).rgb;
    if(kind==26||kind==23||kind==2){
      // Long broken furrows, shallow grey ridges. Filter narrow fissures
@@ -394,7 +417,7 @@ void main(){
      lambert=clamp(lambert+detail*(.12*lip-.15*crack),0.,1.);
      b=mix(b,vec3(.85,.96,.93)*dot(b,vec3(.34,.55,.11)),.214*nearWood);
    }
-   if(kind==10){
+   if(kind==10||kind==47){
      float grain=noise(uv*vec2(7.,4.));
      float rings=sin(uv.y*112.+grain*6.+1.8*noise(uv*vec2(16.,13.)));
      float fibre=sin(uv.y*251.+grain*15.+rings*1.24);
@@ -468,7 +491,13 @@ void main(){
      // Fade oblique clusters before the foliage flattens into a line.
      // A neighbouring fan carries the silhouette from this angle.
      float face=abs(dot(n,v));
-     float alpha=smoothstep(.196,.412,face);
+     float alpha=smoothstep(.196,.412,face-.158*landscape.w);
+     // Narrow the fans continuously around the summit. Their outline
+     // follows the leaf texture instead of a screen-space noise mask.
+     if(landscape.w>0.){
+       float clear=smoothstep(9.42,12.11,P.y)*(1.-smoothstep(8.,16.,dist));
+       alpha*=1.-landscape.w*clear;
+     }
      if(alpha<.007)discard;
      n=normalize(vec3(.29*n.x,1.,.29*n.z));
      vec2 local=(uv-vec2(.748,.732))*vec2(3.99,5.25);
@@ -626,10 +655,10 @@ void main(){
    albedo*=(.71+.97*leather)*(.87+.22*noise(uv*vec2(56.,95.)));
    if(uv.y>=2.){
      float edge=min(uv.x,1.-uv.x);
-     float row=1.-smoothstep(.012,.06,abs(edge-.145));
+     float row=1.-smoothstep(.014,.069,abs(edge-.137));
      float stitch=1.-smoothstep(.254,.43,abs(fract(uv.y*82.)-.5));
      float visible=1.-smoothstep(.037,.24,fwidth(uv.x));
-     albedo=mix(albedo,vec3(.727,.398,.156),.73*row*stitch*visible);
+     albedo=mix(albedo,vec3(.836,.525,.253),.81*row*stitch*visible);
    }
  }
  vec2 projected=P.xz-P.y*sun.xz/sun.y;
@@ -719,7 +748,7 @@ void main(){
        float silk=smoothstep(.22,.96,uv.y)*(1.-smoothstep(2.2,6.,dist));
        result*=.936+.039*uv.y;
        result+=vec3(.104,.082,.054)*reflection*silk*lightEdge;
-       result+=vec3(.29,.145,.037)*silk*rim*(.29+translucence)*(.53+key);
+       result+=vec3(.37,.191,.043)*silk*rim*(.35+translucence)*(.53+key);
      }
    }
    if(kind==13||kind==17||kind==15){
@@ -731,7 +760,9 @@ void main(){
        float shine=smoothstep(.03,.41,reflected.y);
        result=albedo*(1.12-.25*inside)+grove*shine*.152+spec*.14+rim*vec3(.074,.042,.024);
        float catchLight=pow(max(0.,dot(reflected,normalize(vec3(-.32,.56,.73)))),124.);
-       result+=vec3(.85,.96,1.)*catchLight*(1.-inside*.74);
+       float fleck=pow(max(0.,dot(reflected,normalize(vec3(.21,.41,.89)))),212.);
+       result+=vec3(.92,.98,1.)*(catchLight+.41*fleck)*(1.-inside*.74);
+       result+=vec3(.089,.033,.004)*smoothstep(.06,.32,albedo.r)*(1.-shine);
      }
    }
  }else{

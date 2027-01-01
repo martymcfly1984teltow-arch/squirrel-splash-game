@@ -297,6 +297,17 @@ main:not([data-state="title"]) #menuNest{display:none}
  .wayGrid [data-trip="tree"] b{font-size:.84rem}
 }
 .pathButtons{display:flex;gap:8px;flex-wrap:wrap;justify-content:center}
+.buildList{margin:14px auto;padding:13px;border-radius:17px;border:1px solid #edc17a66;background:#0b211a99}
+.buildList strong{color:#ffdc95;font:700 1.15rem Fraunces,serif}
+#copy .buildList p{margin:6px 0 10px;line-height:1.32}
+.buildList ol{list-style:none;padding:0;margin:6px 0}
+.buildList li{display:flex;gap:7px;align-items:center;text-align:left;padding:5px 0;font-size:.88rem;border-top:1px solid #fbe4b41c}
+.buildList b{width:21px;height:21px;line-height:21px;text-align:center;border-radius:50%;background:#ffc777;color:#432307}
+.buildList span{margin-left:auto;color:#ffda99;text-align:right}
+.buildList .done span{color:#b4edaf}
+.buildList .done b{background:#b4edaf}
+.buildList .loaded span{color:#fff;font-weight:bold}
+#copy .buildList button{margin:5px 0 0;min-height:44px;background:#ffe1a0;color:#372307}
 #copy .pathButtons button{margin:0;flex:auto;padding:7px 10px;min-height:42px}
 #copy .task{color:#ffdc94;font-size:.95rem;margin:.75em 0;line-height:1.45}
 #copy .task small{display:block;color:#e3efdb;font-size:.9rem}

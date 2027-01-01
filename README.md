@@ -1,18 +1,19 @@
-# Sammy Waldlauf V16
+# Sammy Waldlauf V17
 
 Eigenständiges Waldabenteuer im Hochformat, Stand 1. Januar 2027. Spielbar sind **Level 0 · Wilde Pfade**, der Kobel, die Eichenrunde und der Aufstieg zur Aussicht. Alle künftigen Waldlauf-Fassungen gehören in den Zweig `sammy-waldlauf`.
 
 ## Spielen
 
-Öffne [Sammy Waldlauf](https://sammy-waldlauf.enthusiastichelix.chatgpt.site/) und wähle **In den Wald**. Auf dem Handy kannst du die Seite über das Teilen- oder das Browsermenü zum Home-Bildschirm hinzufügen. Das neue Symbol zeigt Sammy und die rote Aufschrift **V16**. Ein bereits gespeichertes Symbol für das frühere Gesamtspiel behält seine eigene Adresse.
+Öffne [Sammy Waldlauf](https://sammy-waldlauf.enthusiastichelix.chatgpt.site/) und wähle **In den Wald**. Auf dem Handy kannst du die Seite über das Teilen- oder das Browsermenü zum Home-Bildschirm hinzufügen. Das neue Symbol zeigt Sammy und die rote Aufschrift **V17**. Ein bereits gespeichertes Symbol für das frühere Gesamtspiel behält seine eigene Adresse.
 
-Finde die zehn verschiedenen Waldschätze und kehre zur alten Eiche zurück. Mit **Weitergehen** bleiben dein Fundstand und beide Werkzeuge erhalten. Bei einem bestätigten Neustart kehren die Schätze, die Werkzeuge und die Eicheln in den Wald zurück.
+Finde die zehn verschiedenen Waldschätze und kehre zur alten Eiche zurück. Unterwegs kannst du auch die fünf Teile für Sammys Werkbank suchen. Mit **Weitergehen** bleiben alle Funde und der Baufortschritt erhalten. Bei einem bestätigten Neustart liegen Schätze, Werkzeuge, Werkbankteile und Eicheln wieder im Wald.
 
 | Aktion | Auf dem Handy | Mit Tastatur |
 | --- | --- | --- |
 | Gehen, laufen, rennen | Links kurz bis weit ziehen | Pfeiltasten oder WASD, Umschalt zum Rennen |
 | Umschauen | Rechts wischen | Mit der Maus rechts ziehen |
 | Suchen, graben, klettern | Objekt antippen oder Aktion rechts wählen | E |
+| Werkbank bauen | **Mitnehmen**, am Stamm **Ablegen**, zum Schluss **Bauen** | E für die angezeigte Aktion |
 | Springen | Tippen, halten oder von **Springen** nach oben und seitlich ziehen | Leertaste halten, mit den Pfeiltasten zielen und loslassen |
 | Sprung abbrechen | **Abbrechen** antippen oder beim Astsprung zur Bildmitte ziehen und loslassen | Esc oder E |
 | Zum Nachbarbaum springen | Von **Springen** zur goldenen Höhe ziehen und loslassen oder die Höhe antippen | Leertaste halten und ↓ oder ↑ drücken, alternativ 1, 2 oder 3 |
@@ -44,6 +45,33 @@ Der Browser speichert den Weg, die Sammlung und den Abschluss auf diesem Gerät.
 - Wähle **Pause → Spielstand → Sicherung speichern**, um den aktuellen Waldlauf als kleine JSON-Datei zu sichern. Die Sicherung enthält nur Spielwerte.
 - Öffne auf dem Zielgerät **Pause → Spielstand → Datei auswählen**. Vergleiche Tag und Anzahl der Schätze. Erst **Spielstand ersetzen** übernimmt die Daten. Eine laufende Sprung- oder Grabbewegung startet beim letzten sicheren Stand.
 - Sichere bei Bedarf zuerst den Stand des Zielgeräts. Die Daten bleiben lokal. Ton- und Anzeigeeinstellungen gehören zum jeweiligen Gerät.
+
+## Neu in V17
+
+### Eine Werkbank an der alten Eiche
+
+Die Karte zeigt fünf goldene Nummern und den Fortschritt am Bauplatz. Du kannst die Teile in beliebiger Reihenfolge holen. Die zehn Waldschätze bleiben ein eigenes Ziel.
+
+| Nr. | Werkteil | Fundort |
+| --- | --- | --- |
+| 1 | Linker Bock | Am Bachweg, gleich hinter der Hohlen Eiche |
+| 2 | Rechter Bock | Auf dem Farnweg hinter dem ersten Steg |
+| 3 | Querstrebe | Auf dem Pilzpfad hinter dem zweiten Steg |
+| 4 | Ablage | Am Sonnenhang hinter der Moosgrotte |
+| 5 | Werkplatte | Auf dem Wipfelsteg |
+
+1. Tippe auf ein Teil oder wähle in der Nähe **Mitnehmen**. Auf Sammys Rücken ist Platz für ein Werkteil.
+2. Lauf zum verbreiterten Platz am Stamm oder wähle **Bauplatz**. Drücke dort **Ablegen**. Mit **Zum Wald** geht es an der Stelle weiter, an der du den Waldlauf verlassen hast.
+3. Grabe in der Moosgrotte den Hammer aus. Du kannst ihn auch schon vor der letzten Lieferung mitnehmen. Die Axt steckt weiterhin als Fundstück im Rucksack, sobald du sie in der Hohlen Eiche ausgegraben hast. Holz hacken kommt später.
+4. Wenn alle fünf Teile am Stamm liegen und Sammy den Hammer hat, wähle **Bauen**. Nach drei Hammerschlägen steht die Werkbank. Unterbrichst du den Bau, bleiben die Teile für den nächsten Versuch am Stamm.
+
+Ein Spielstand aus V16 behält seine Funde. Ab V17 werden auch das Teil auf dem Rücken, die Lieferungen und die fertige Werkbank gespeichert.
+
+### Hoch über den Wipfeln
+
+Wähle auf der Karte **Eiche erklimmen** und klettere bis auf zwölf Meter. Von der neuen Holzplattform aus siehst du über die Baumkronen bis zu den Hügeln. Wische rechts, um dich umzusehen. Bis zum Abstieg bleibt dein Blick in der gewählten Richtung.
+
+In **Sammy drehen** siehst du die Änderungen am 3D-Modell aus der Nähe. Sammy hat längere Ohrpinsel, hellere Wangen, glänzende Augen, einen volleren Schwanz und gekreuzte Lederriemen mit Messingschnallen.
 
 ## Neu in V16
 

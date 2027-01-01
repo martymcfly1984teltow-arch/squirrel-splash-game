@@ -39,19 +39,26 @@ export const lookout=(tree,h)=>{
 export function oakCamera(s,aspect,tree){
  const right=tree.right,front=tree.front,top=ease((s.alt-11.27)/.73);
  const rod=lookout(tree,s.alt);
- const root=add(rod,right,.02+1.08*top);
+ const root=add(rod,right,.02+1.63*top);
  const axis=unit(mix(U,times(right,-1),top));
  const lateral=unit(cross(U,right)),up=unit(cross(lateral,axis));
  // Pivot in the climbing plane. The front paws lead on the way down.
  const turn=(s.grip||0)*(1-top);
  const z=add(times(axis,cos(turn)),lateral,sin(turn)),x=unit(cross(z,up));
  const body={origin:root,x,y:up,z,tree:1-top,air:0,load:0,scale:1.04,angle:0,pivot:0,arcTime:-1,twig:[...rod,0]};
- const a=-.64-.9*top+s.orbit.pan;
+ // Rise past the fork before turning back across the valley. Keep the
+ // horizon in the upper third, with Sammy and the mossy ledge below it.
+ const summit=ease((s.alt-10.38)/1.62);
+ const a=-.64+2.64*ease((s.alt-9.56)/2.44)+s.orbit.pan;
  const d=add(times(right,cos(a)),front,-sin(a));
- const eye=add(add(root,d,(3.9+.9*top)*(1-(s.camera||0))*clip(.46/aspect,.91,1.2)),U,.1+1.64*top+1.78*s.orbit.tilt);
- const focus=add(add(root,right,.26),U,.31+.53*top);
- const frame=setup(s,aspect,body,eye,focus,57,[...root,top]);
- frame.ascent=true;return frame
+ const radius=(3.9+.69*summit)*(1-(s.camera||0))*clip(.46/aspect,.91,1.2);
+ const offset=add(times(right,.26*(1-summit)),cross(U,d),-.28*summit);
+ const lift=.31+.845*summit;
+ const focus=add(add(root,offset),U,lift);
+ const pitch=blend(-.21,1.04,summit)+s.orbit.tilt*(1.78+1.38*summit);
+ const eye=add(add(root,d,radius),U,lift+pitch);
+ const frame=setup(s,aspect,body,eye,focus,57+4*summit,[...root,top]);
+ frame.ascent=true;frame.summit=summit;return frame
 }
 export function lensView(frame,s,aspect){
  const photo=s.photo,zoom=s.lensZoom||0;

@@ -329,6 +329,16 @@ function courtyardCamera(s,aspect,previous,dt){
  const radius=(4.64+.36*s.lead+.55*show)*(1-(s.camera||0))*clamp(.467/aspect,.89,1.28);
  let focus=add(add(p,U,.55+.36*show-.36*s.h),direction,.86+.48*show);
  let eye=add(add(p,direction,-radius),U,2.42+.32*s.lead+.13*show-.42*s.h+1.91*s.orbit.tilt);
+ // Look across both shoulders at the bench. A head-on view would hide
+ // the handle behind the ears and the loose parts behind the brush.
+ const nearShop=1-smooth((abs(T.homeGap(s.z,T.bench.z))-.61)/1.52);
+ const view=nearShop*smooth((s.x+.16)/1.45)*(1-smooth(s.h/.64))*(1-.82*s.drive);
+ if(view){
+   const centre=mix(p,homeTrack(T.bench.z,T.bench.x),.49);
+   const look=rotate(along,inward,.47+pan*.69);
+   focus=mix(focus,add(centre,U,.58),view);
+   eye=mix(eye,add(add(centre,look,-radius*.904),U,1.86+1.35*s.orbit.tilt),view)
+ }
  // At the opening use the same tangent and shoulder as the forest lens.
  // The camera is still free to swing to the outside of the circular path.
  const open=(1-smooth((abs(T.homeGap(s.z,0))-.55)/4.3))*(1-smooth((s.x+.66)/1.94));
