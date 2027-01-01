@@ -1026,14 +1026,14 @@ void main(){
      float comb=noise(lay*vec2(67.,8.5))-.5;
      float pass=noise(vec2(93.*lay.x+5.*wave,11.*lay.y+2.*comb))-.5;
      // Multiply by the local variation in actual short guard hairs.
-     vec2 q=1.-abs(fract(lay*vec2(1.57,.79))*2.-1.);
+     vec2 q=1.-abs(fract(lay*vec2(1.57,.79)+vec2(.042*wave,.049*comb))*2.-1.);
      vec3 thread=texture(sammyMap,(vec2(361.,1014.)+vec2(97.,189.)*q)/1254.).rgb;
      float fiber=clamp(dot(thread,vec3(1.51,1.37,.79)),.725,1.365);
      // The darker valleys and narrow sunlit edges follow the same
      // lock, even as the arm bends. Fade subpixel strands first.
      float broad=1.-smoothstep(.74,2.4,fwidth(lay.x)*67.);
      float nap=.84+.317*grain+.227*comb*broad+.21*pass*distanceFade;
-     albedo*=nap*(.56+.448*fiber);
+     albedo*=nap*(.674+.338*fiber);
      albedo+=vec3(.065,.033,.014)*max(0.,comb+grain)*broad;
    }else{
      float fibre=noise(uv*vec2(5.,1.4));

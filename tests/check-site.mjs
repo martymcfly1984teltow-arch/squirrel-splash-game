@@ -62,6 +62,7 @@ assert.equal(ids.length,new Set(ids).size);
 assert.match(html,/apple-touch-icon".*sammy-v29-180\.png/);
 assert.match(html,/apple-mobile-web-app-title" content="Sammy V29"/);
 assert.match(html,/id="version".*>V29</);
+assert.match(html,/id="game" aria-label="[^"]*vier Moosstufen/);
 for(const [,id] of (await content('game.js')).matchAll(/\$\('([^']+)'\)/g))assert.ok(ids.includes(id),id);
 for(const [,id] of html.matchAll(/<use href="#(.*?)"/g))assert.ok(ids.includes(id),id);
 for(const size of [32,180,192,512,'maskable']){

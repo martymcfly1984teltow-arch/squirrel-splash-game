@@ -200,7 +200,13 @@ function brush(m,p,x,s,pose,seat,drive,phase,low,detail,gesture,drink){
      if(i&&previous!==undefined)m.quad(previous+i-1,previous+i,ring+i,ring+i-1)
    }
    previous=ring;
-   if(j<rows)m.joint(bands[j],center,b,h,f,scale*bundle)
+   if(j<rows){
+     // Look ahead two rings along the moving brush. Long hairs follow
+     // the curve of its crest instead of sticking past it in a straight line.
+     const chord=unit(sub(curve[min(rows,j+2)],center));
+     const lay=unit(mix(f,chord,.79));
+     m.joint(bands[j],center,b,h,lay,scale*bundle)
+   }
  }
  return curve
 }
@@ -506,7 +512,7 @@ function sleeve(front,detail){
      u<.38?radius*(front?1:.85+.15*u/.38):lerp(radius,.036,(u-.38)/.62);
    const tangent=cross(n,Z),q=add(times(n,w),Z,u);
    const guard=i%5===0,lap=.008*sin(6*a+u*3.7);
-   const end=add(add(add(q,n,.003+.008*r()+(guard?.005:0)),Z,.087+.108*r()),tangent,lap);
+   const end=add(add(add(q,n,(upper?.007:.003)+.008*r()+(guard?.005:0)),Z,.087+.108*r()),tangent,lap);
    const c=times(copper,.93-.069*u+.063*sin(a*7-u*3)+(guard?.233:0));
    lock(mesh,q,null,end,tangent,n,times(c,.811+.401*r()),guard?.00146:.00221,false)
  }

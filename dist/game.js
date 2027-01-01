@@ -523,7 +523,7 @@ import {createForestProgress,forestStorage} from './progress.js';
  const whereabouts={
    hazel:'Vor der hohlen Eiche',walnut:'Am Teichanfang',
    amber:'Hinter dem Teich',morel:'Farnweg am ersten Steg',
-   feather:'Ende des Farnwegs',drift:'Erste Moosstufe'
+   feather:'Ende des Farnwegs',drift:'Vor der ersten Moosstufe'
  };
  const landmark=o=>whereabouts[o.key]||Trail.place({mode:'walk',z:o.z,side:o.side});
  function showPiece(item){
