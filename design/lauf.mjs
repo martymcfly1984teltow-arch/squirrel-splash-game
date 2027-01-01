@@ -134,6 +134,24 @@ function frame(index,family){
  sammy(mesh.clear(),s,pose,true);
  return mesh
 }
+// Keep the public frame numbers stable. The Canvas renderer needs every
+// direction of three basic poses immediately, then a whole stride at one
+// heading, not all forty headings for each successive step.
+function packingOrder(family,count){
+ const order=new Set();
+ if(family==='motion'){
+   for(const first of [8*40,28*40,2104]){
+     for(let i=first;i<first+40;i++)order.add(i)
+   }
+   order.add(1440);
+   for(let j=0;j<40;j++){
+     const yaw=j%2?40-(j+1)/2:j/2;
+     for(let frame=0;frame<24;frame++)order.add(frame*40+yaw)
+   }
+ }
+ for(let i=0;i<count;i++)order.add(i);
+ return order
+}
 function pack(family,count,unit=96){
  const near=family==='detail',portrait=family==='portrait'||family==='hearth'||family==='sill'||near;
  const cx=near?Math.ceil(1.59*unit):2*unit,cy=near?Math.ceil(1.38*unit):2*unit;
@@ -145,13 +163,13 @@ function pack(family,count,unit=96){
  const width=family==='hearth'?1624:portrait?1950:1370;
  const limit=family==='hearth'?2020:portrait?1920:1440;
  const data=new Uint8ClampedArray(width*limit*4);
- let x=2,y=2,line=0;
+ let x=2,y=2,line=0,packed=0;
  function flush(){
    const height=y+line+2;
    const paper=createCanvas(width,height),ctx=paper.getContext('2d');
    const bitmap=ctx.createImageData(width,height);bitmap.data.set(data.subarray(0,width*height*4));
    ctx.putImageData(bitmap,0,0);
-   let quality=near?94:portrait?89:82,encoded;
+   let quality=near?94:portrait?87:77,encoded;
    do{encoded=paper.toBuffer('image/webp',quality);quality-=4}while(encoded.length>=798000&&quality>=69);
    if(encoded.length>=800000)throw Error('Oversized page '+prefix+' '+sheets.length);
    // A change in one pose can repack an entire page. Never let a browser
@@ -159,10 +177,10 @@ function pack(family,count,unit=96){
    const tag='-'+createHash('sha256').update(encoded).digest('hex').slice(0,12);
    const key=prefix+'-'+sheets.length+tag+'.webp';
    writeFileSync('dist/'+key,encoded);sheets.push([key,width,height]);
-   console.log(key,frames.length,encoded.length);
+   console.log(key,packed,encoded.length);
    data.fill(0);x=y=2;line=0
  }
- for(let i=0;i<count;i++){
+ for(const i of packingOrder(family,count)){
    if(family==='sill'&&i===23&&line)flush();
    const model=frame(i,family);
    let l=w,r=0,t=h,b=0;
@@ -183,7 +201,7 @@ function pack(family,count,unit=96){
      const j=((v+t)*w+l)*4;
      data.set(pixels.data.subarray(j,j+a*4),((y+v)*width+x)*4)
    }
-   frames.push([sheets.length,x,y,a,d,l-cx,t-cy]);line=max(line,d);x+=a+3
+   frames[i]=[sheets.length,x,y,a,d,l-cx,t-cy];packed++;line=max(line,d);x+=a+3
  }
  if(line)flush();
  const used=new Set(sheets.map(([key])=>key));

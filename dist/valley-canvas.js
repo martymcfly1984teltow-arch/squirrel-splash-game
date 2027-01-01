@@ -152,14 +152,10 @@ function crystal(c,x,y,r){
  }
 }
 // Look up a baked pose without blocking the valley while it decodes.
-function riverPose(c,img,index,hero){
- const [page,x,y,w,h,dx,dy]=frames[index],name=sheets[page][0];
- if(!img[name]){
-   const sheet=img[name]=new Image();
-   sheet.decoding='async';sheet.src=name
- }
- const a=img[name];
- if(!a.complete||!a.naturalWidth)return false;
+function riverPose(c,img,index,hero,sheet){
+ const [page,x,y,w,h,dx,dy]=frames[index];
+ const a=sheet?sheet(sheets[page]):img[sheets[page][0]];
+ if(!a?.complete||!a.naturalWidth)return false;
  const k=hero.u/96;
  c.drawImage(a,x,y,w,h,hero.x+k*dx,hero.y+k*dy,w*k,h*k);return true
 }
@@ -181,6 +177,29 @@ function raft(c,p,t,oval){
  c.restore()
 }
 
+// Quarter-metre strips are fixed in the world. Build their corners once
+// as they come into view. Only the moving deck can change shape. These
+// two arrays are bounded by the path length and retain no drawing state.
+const strips=[[],[]];
+function strip(region,z,secret,bridge){
+ const row=strips[+secret],i=z*4,q=z-.125;
+ const deck=by(q,...V.bridge),lift=deck?1-bridge:0;
+ if(row[i]?.lift===lift)return row[i];
+ const pool=V.swimWater(q),log=by(q,...V.log);
+ const wid=V.width(q,secret)+(deck||log?0:.65);
+ const p=(z,x,y=0)=>{
+   if(lift>0){
+     const angle=lift*1.21,dz=7-abs(z-45);
+     return groundAt(region,z+(z<=45?1:-1)*dz*(cos(angle)-1),x,false,y+dz*sin(angle))
+   }
+   return groundAt(region,z,x,secret,y+(pool?V.waterLevel(z):0))
+ };
+ return row[i]={
+   lift,pool,deck,log,mid:p(q,0),
+   a:p(z-.25,-wid),b:p(z-.25,wid),d:p(z,-wid),e:p(z,wid),
+   rails:deck?[-wid,wid].map(x=>[p(z,x,.74),p(z-.25,x,.74)]):null
+ }
+}
 export function valleyTrail(s,c,w,h,img,spr,art,tools){
  const {tri,material,landscape,valley,line,oval}=tools;
  const {stamp,twinkle,shadow}=art;
@@ -210,22 +229,15 @@ export function valleyTrail(s,c,w,h,img,spr,art,tools){
  wash(c,0,h*.22,w,h*.78,cave?['#09182800','#091935a4','#071625']:['#17535000','#205552a9','#062522']);
  const bed=(z,secret)=>{
    const q=z-.125;
-   const pool=V.swimWater(q),deck=by(q,...V.bridge),log=by(q,...V.log);
    if(by(q,...V.ravine))return;
-   const wid=V.width(q,secret)+(deck||log?0:.65);
-   const p=(z,x,y=0)=>{
-     if(deck&&v.bridge<1){
-       const angle=(1-v.bridge)*1.21;
-       const dz=7-abs(z-45);
-       return at(z+(z<=45?1:-1)*dz*(cos(angle)-1),x,y+dz*sin(angle))
-     }
-     return at(z,x,y+(pool?V.waterLevel(z):0),secret)
-   };
-   const a=p(z-.25,-wid),b=p(z-.25,wid),d=p(z,-wid),e=p(z,wid);
-   if(!a||!b||!d||!e||min(a.y,b.y,d.y,e.y)>h||max(a.y,b.y,d.y,e.y)<0)return;
+   const face=strip(s.region,z,secret,v.bridge);
+   const a=pos(face.a);if(!a)return;
+   const {pool,deck,log}=face;
+   const b=pos(face.b),d=pos(face.d),e=pos(face.e);
+   if(!b||!d||!e||min(a.y,b.y,d.y,e.y)>h||max(a.y,b.y,d.y,e.y)<0)return;
    const row=(((z*4+1600)%16)+16)%16*32;
    const tex=pool?img.brook:material(deck?'deck':log?'bark':'trail',img,spr);
-   add(p(q,0),()=>{
+   add(pos(face.mid),()=>{
      const shift=pool?400+(row+.65*t*32)%384:row;
      tri(c,tex,a,b,d,shift,32,false);tri(c,tex,e,d,b,shift,32,true);
      if(pool||by(z,102,124)){
@@ -238,11 +250,12 @@ export function valleyTrail(s,c,w,h,img,spr,art,tools){
      }
      if(deck||log){line(c,a,d,.072*a.u,'#402916');line(c,b,e,.066*b.u,'#734021')}
    },.34);
-   if(deck)for(const sign of [-1,1]){
-     const top=p(z,wid*sign,.74),post=sign<0?d:e;
+   if(deck)for(let j=0;j<2;j++){
+     const [here,there]=face.rails[j];
+     const top=pos(here),post=j?e:d;
      add(top,()=>{
        if(z%1===0)line(c,top,post,.092*top.u,'#633511');
-       const next=p(z-.25,wid*sign,.74);
+       const next=pos(there);
        line(c,top,next,.058*top.u,'#582616');line(c,top,next,.027*top.u,'#fdb44e')
      })
    }
@@ -364,7 +377,7 @@ export function valleyTrail(s,c,w,h,img,spr,art,tools){
  const index=v.swim?8*facing+floor(t*8.6*8/TAU)%8:v.swing!=null?64+Math.round(v.swing*15):
     v.shake>0&&!s.gentle?80+min(11,floor(12*(1-v.shake)))+(cos(angle)<0?12:0):-1;
  if(v.climbing)art.cling(s,x,y,u,1,1,0);
- else if(index<0||!riverPose(c,img,index,hero))
+ else if(index<0||!riverPose(c,img,index,hero,art.sheet))
    art.animal(x,y,u,s.dx,s.dz,s.speed>.02,!!s.bound,'walk',s.gait,1,angle);
  c.restore();
  if(v.swim||v.raft){

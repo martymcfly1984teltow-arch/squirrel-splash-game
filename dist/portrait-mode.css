@@ -1,10 +1,10 @@
 html{margin:0;width:100%;height:100%;overflow:hidden;background:#0d1d15}
-html[data-framed]{background:linear-gradient(#051609be,#04120eda),url(cover.webp) center/cover no-repeat}
+html[data-framed]{background:linear-gradient(#051609be,#04120eda),url(assets/abendlicht.webp) center/cover no-repeat}
 html body{box-sizing:border-box;position:relative;inset:auto;margin:0 auto;width:var(--play-width,100%);height:var(--play-height,100%);contain:layout paint;isolation:isolate;overflow:hidden}
 html[data-framed] body{box-shadow:0 0 90px #0009}
 #portrait-note{display:none}
 html[data-turn] body{width:100%;height:100%;background:#10241d}
 html[data-turn] body>:not(#portrait-note){visibility:hidden!important;pointer-events:none!important}
-html[data-turn] #portrait-note{display:flex;position:absolute;inset:0;align-items:center;justify-content:center;flex-direction:column;gap:12px;padding:12px;background:linear-gradient(#051d12b8,#061810e8),url(cover.webp) center/cover;color:#fff7d9;text-align:center;font:1rem/1.35 system-ui,sans-serif}
+html[data-turn] #portrait-note{display:flex;position:absolute;inset:0;align-items:center;justify-content:center;flex-direction:column;gap:12px;padding:12px;background:linear-gradient(#051d12b8,#061810e8),url(assets/abendlicht.webp) center/cover;color:#fff7d9;text-align:center;font:1rem/1.35 system-ui,sans-serif}
 html[data-turn] #portrait-note strong{font:700 clamp(1.45rem,6vh,2.4rem)/1.1 Georgia,serif}
 html[data-turn] #portrait-note svg{width:clamp(44px,17vh,84px);height:auto;fill:none;stroke:#ffda8b;stroke-width:3;stroke-linecap:round;stroke-linejoin:round}

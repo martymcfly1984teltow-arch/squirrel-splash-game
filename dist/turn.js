@@ -1,11 +1,11 @@
 export const sheets=[
-["turn-0-8cbb6ebdf9ae.webp",1950,1821],
-["turn-1-50ec08a2b6d0.webp",1950,1827],
-["turn-2-79421f6cc5dc.webp",1950,1813],
-["turn-3-cbea0e9887d8.webp",1950,1799],
-["turn-4-ebc25578e35d.webp",1950,899],
-["focus-0-bb7730d99383.webp",1950,814],
-["hearth-0-87ac5d1814a3.webp",1624,1868]
+["turn-0-374023ea8337.webp",1950,1821],
+["turn-1-97aa31af12c8.webp",1950,1827],
+["turn-2-43add2c94af5.webp",1950,1813],
+["turn-3-241a8abc5abc.webp",1950,1799],
+["turn-4-a9d00f0719c9.webp",1950,899],
+["focus-0-4a3b4a6fc8df.webp",1950,814],
+["hearth-0-4b036074e339.webp",1624,1868]
 ];
 export const frames=[
 [0,2,2,363,446,-115,-442],

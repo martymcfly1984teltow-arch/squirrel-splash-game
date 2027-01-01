@@ -1,25 +1,33 @@
+import {upload as uploadTexture} from './textures.js';
 import {growRegion,skyDome} from './groves.js';
 import {growValley} from './valley-forest.js';
 import {vertex,fragment,samplers} from './light.js';
 import {STRIDE,packStatic} from './static-mesh.js';
-import {forest,track,arch} from './forest.js';
+import {forest,track,arch,bounds} from './forest.js';
 import {WATER,BANK,stops,spanX,OVER,dens,bench,homePoint,partCount,smooth,trees} from './trail.js';
-import {Mesh} from './mesh.js';
+import {Mesh,INSTANCE_FLOATS} from './mesh.js';
 import {cupboard,hearth,portraitPerch} from './cabinet.js';
-import {visible} from './follow.js';
+import {visible,outside} from './follow.js';
 import {packWaves,MAX_WAVES,FISH,sampleShoal} from './water.js';
 
-export function renderer(gl,images,terrain=null){
+// Submit both stages at once so the driver can compile and link while
+// the worker builds the terrain. Query the result once, at first use.
+export function prepareProgram(gl){
  const program=gl.createProgram();
  function attach(type,code){
    const shader=gl.createShader(type);
    gl.shaderSource(shader,code);gl.compileShader(shader);
-   if(!gl.getShaderParameter(shader,gl.COMPILE_STATUS))throw Error(gl.getShaderInfoLog(shader));
    gl.attachShader(program,shader);gl.deleteShader(shader)
  }
  attach(gl.VERTEX_SHADER,vertex);attach(gl.FRAGMENT_SHADER,fragment);
  gl.linkProgram(program);
- if(!gl.getProgramParameter(program,gl.LINK_STATUS))throw Error(gl.getProgramInfoLog(program));
+ return program
+}
+export function renderer(gl,images,terrain=null,program=prepareProgram(gl)){
+ if(!gl.getProgramParameter(program,gl.LINK_STATUS)){
+   const log=gl.getProgramInfoLog(program);
+   gl.deleteProgram(program);throw Error(log||'WebGL-Programm konnte nicht geladen werden.')
+ }
  gl.useProgram(program);
  const loc=name=>gl.getUniformLocation(program,name);
  const uniforms=Object.fromEntries(['vp','eye','hero','shadow','gate','grotto','time','twig','skyState','furWind','damp','bodyScale','portrait','landscape','pressureBoard','opening'].map(name=>[name,loc(name)]));
@@ -30,15 +38,10 @@ export function renderer(gl,images,terrain=null){
  const shoal=loc('pondFish[0]'),fish=new Float32Array(4*FISH);
  const reflectedHead=loc('reflectedHead'),faceAxis=new Float32Array(4);
  let wet=false;
- images.forEach((image,i)=>{
-   const target=gl.TEXTURE_2D;
-   gl.activeTexture(gl.TEXTURE0+i);gl.bindTexture(target,gl.createTexture());
-   gl.texImage2D(target,0,gl.RGBA,gl.RGBA,gl.UNSIGNED_BYTE,image);
-   gl.texParameteri(target,gl.TEXTURE_MIN_FILTER,gl.LINEAR_MIPMAP_LINEAR);
-   gl.texParameteri(target,gl.TEXTURE_MAG_FILTER,gl.LINEAR);
-   gl.texParameteri(target,gl.TEXTURE_WRAP_S,gl.MIRRORED_REPEAT);gl.texParameteri(target,gl.TEXTURE_WRAP_T,gl.MIRRORED_REPEAT);
-   gl.generateMipmap(target);gl.uniform1i(loc(samplers[i]),i)
- });
+ // Browser clients stream while terrain is built. Standalone renderers can
+ // still supply their own decoded images instead of prepared texture units.
+ const units=images.handles||images.map((image,i)=>uploadTexture(gl,i,image));
+ for(let i=0;i<units.length;i++)gl.uniform1i(loc(samplers[i]),i);
  function buffer(staticForest=false){
    const vao=gl.createVertexArray();gl.bindVertexArray(vao);
    const v=gl.createBuffer(),i=gl.createBuffer();
@@ -56,20 +59,63 @@ export function renderer(gl,images,terrain=null){
    // Forest sections and both coat presets normally fit in 16 bits.
    // Keep one scratch array for moving meshes and fall back for large ones.
    let indices=m.triangles();
-   buf.type=gl.UNSIGNED_INT;
    if(m.n<=65535){
      if(hint===gl.STREAM_DRAW){
+       // A step changes positions but normally leaves topology intact.
+       // Compare every index, not just the count, before reusing the VAO.
+       if(buf.type===gl.UNSIGNED_SHORT&&buf.count===m.count){
+         let j=0;
+         while(j<m.count&&buf.packed[j]===indices[j])j++;
+         if(j===m.count)return
+       }
        if(!buf.packed||buf.packed.length<m.count)buf.packed=new Uint16Array(Math.ceil(m.count*1.25));
        buf.packed.set(indices);
        indices=buf.packed.subarray(0,m.count)
      }else indices=new Uint16Array(indices);
      buf.type=gl.UNSIGNED_SHORT
-   }
+   }else buf.type=gl.UNSIGNED_INT;
    gl.bufferData(gl.ELEMENT_ARRAY_BUFFER,indices,hint);
    buf.count=m.count
  }
  function draw(buf){
    gl.bindVertexArray(buf.vao);gl.drawElements(gl.TRIANGLES,buf.count,buf.type,0)
+ }
+ function release(buf){
+   gl.deleteVertexArray(buf.vao);gl.deleteBuffer(buf.v);gl.deleteBuffer(buf.i)
+ }
+ // Keep the sphere and instance data in separate buffers. Only the small
+ // rows with divisor one change between frames, even in a pollen cloud.
+ const spheres=new Map();
+ function ellipsoids(k,{data,count}){
+   if(!count)return;
+   let buf=spheres.get(k);
+   if(!buf){
+     const sphere=new Mesh((k+1)*(Math.max(4,k>>1)+1));
+     sphere.ell([0,0,0],[1,1,1],0xffffff,-1,k);
+     buf=buffer();upload(buf,sphere,gl.STATIC_DRAW);
+     buf.instances=gl.createBuffer();
+     gl.bindBuffer(gl.ARRAY_BUFFER,buf.instances);
+     for(let j=0;j<5;j++){
+       gl.enableVertexAttribArray(j+4);
+       gl.vertexAttribPointer(j+4,j<4?4:3,gl.FLOAT,false,INSTANCE_FLOATS*4,j*16);
+       gl.vertexAttribDivisor(j+4,1)
+     }
+     spheres.set(k,buf)
+   }else{
+     gl.bindVertexArray(buf.vao);
+     gl.bindBuffer(gl.ARRAY_BUFFER,buf.instances)
+   }
+   gl.bufferData(gl.ARRAY_BUFFER,data.subarray(0,count*INSTANCE_FLOATS),gl.STREAM_DRAW);
+   gl.drawElementsInstanced(gl.TRIANGLES,buf.count,buf.type,0,count)
+ }
+ function rig(m,key){
+   let batch=coats.get(key);
+   if(!batch||batch.parts.length!==m.used||batch.parts.some((p,i)=>p!==m.parts[i])){
+     batch={buf:batch?.buf||buffer(),parts:m.parts.slice(0,m.used)};
+     upload(batch.buf,m.bindPose(),gl.STATIC_DRAW);coats.set(key,batch)
+   }
+   gl.uniform4fv(bones,m.bones);
+   draw(batch.buf)
  }
  gl.uniform4fv(roomCrop,identity);
  // Pond approach, then the pair growing on the two creek banks.
@@ -91,7 +137,7 @@ export function renderer(gl,images,terrain=null){
  }))));
  const chunks=[],nearby=[],actors=buffer();
  let cabin,key,activeRegion,dome,perch,riverMesh;
- const river=new Map();
+ const river=new Map(),free=[];
  const parts=[];
  if(terrain?.length){
    for(const {vertices,indices,...section} of terrain){
@@ -157,19 +203,16 @@ export function renderer(gl,images,terrain=null){
    gl.uniform4fv(uniforms.landscape,r?[r.id,Math.min(.73,.86*gl.drawingBufferWidth/gl.drawingBufferHeight),
      .116*Math.sin(pet.z*.14+(pet.photo?.yaw||0)+pet.orbit.pan),0]:[-1,0,0,frame.summit||0]);
    gl.uniform4fv(uniforms.opening,[0,0,0,0]);
-   if(m.used){
-     // The first tail band identifies the detail preset. Validate the rest
-     // so a change of costume cannot reuse a mismatched vertex layout.
-     const first=m.parts[0];
-     let coat=coats.get(first);
-     if(!coat||coat.parts.length!==m.used||coat.parts.some((p,i)=>p!==m.parts[i])){
-       coat={buf:coat?.buf||buffer(),parts:m.parts.slice(0,m.used)};
-       upload(coat.buf,m.bindPose(),gl.STATIC_DRAW);coats.set(first,coat)
-     }
-     gl.uniform4fv(bones,m.bones);
-     draw(coat.buf)
-   }
+   // The first tail band identifies Sammy's detail preset. Use one extra
+   // buffer for moveable props, even after repeated inventory changes.
+   if(m.used)rig(m,m.parts[0]);
+   if(m.props?.used)rig(m.props,'props');
    if(m.count){upload(actors,m,gl.STREAM_DRAW);draw(actors)}
+   if(m.spheres)for(const [k,batch] of m.spheres)ellipsoids(k,batch);
+   if(!frame.valley&&river.size){
+     for(const part of river.values())release(part.buf);
+     river.clear();riverMesh=null
+   }
    if(frame.portal){
      const {root,front}=frame.portal;
      gl.uniform4fv(uniforms.opening,[root[0],root[2],front[0],front[2]])
@@ -183,17 +226,30 @@ export function renderer(gl,images,terrain=null){
        // can resume at any station without building the other 140 m.
        const first=Math.max(-10,Math.floor((pet.z-22)/10)*10);
        const last=Math.min(160,Math.floor((pet.z+22)/10)*10);
-       riverMesh??=new Mesh(16000);
+       // Retain one neighbour past each end so rocking around a boundary
+       // does not repeatedly rebuild a slice. Recycle the oldest VAOs.
+       for(const [z,part] of river){
+         if(z>=first-10&&z<=last+10)continue;
+         river.delete(z);free.push(part.buf)
+       }
+       riverMesh??=new Mesh(18000);
        for(let start=first;start<=last;start+=10)if(!river.has(start)){
          growValley(mesh=>{
-           const buf=buffer(true);upload(buf,mesh,gl.STATIC_DRAW);river.set(start,buf)
+           const buf=free.pop()||buffer(true);
+           upload(buf,mesh,gl.STATIC_DRAW);
+           river.set(start,{buf,...bounds(mesh)})
          },start,start,riverMesh)
        }
+       while(free.length)release(free.pop());
        // Over a submerged animal, blend the translucent ripples on
        // top of its paws. Always keep depth writes on to hide the sky.
        const swim=frame.valley[3]>0&&gl.blendFunc;
        if(swim){gl.enable(gl.BLEND);gl.blendFunc(gl.SRC_ALPHA,gl.ONE_MINUS_SRC_ALPHA)}
-       for(let start=first;start<=last;start+=10)draw(river.get(start));
+       for(let start=first;start<=last;start+=10){
+         const {middle,extent,buf}=river.get(start);
+         // The deck swings well beyond the bounds of its lowered pose.
+         if(start===40||!outside(frame.vp,middle,extent))draw(buf)
+       }
        if(swim)gl.disable(gl.BLEND);
        draw(dome);return
      }

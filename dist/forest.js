@@ -1351,7 +1351,7 @@ function oldOak(m){
 }
 // Conservative bounds include leaf sway and a loaded branch. Compute
 // them once on upload, keeping the per-frame work independent of polycount.
-function bounds(m){
+export function bounds(m){
  const low=[Infinity,Infinity,Infinity],high=[-Infinity,-Infinity,-Infinity];
  for(let i=0;i<m.n*12;i+=12)for(let j=0;j<3;j++){
    const x=m.v[i+j];if(x<low[j])low[j]=x;if(x>high[j])high[j]=x

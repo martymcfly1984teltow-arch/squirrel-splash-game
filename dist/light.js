@@ -7,9 +7,9 @@ import {WATER} from './course.js';
 import {WAVE_LIFE} from './seasons.js';
 // WebGL 2, all textures are local. UV origin is at the top of the file.
 export const textures=['./assets/trail.webp','bark.webp','props.webp','./assets/trees.webp',
- 'treasures.webp','canopy.webp','./assets/forest.webp','brook.webp','./assets/sammy.jpeg',interior,'./assets/reviere.webp','./assets/waldrand.webp'];
-// The final two samplers are exclusive to the four side trails.
-export const levelTextures=regions.some(r=>r.open&&r.id!==1)?textures:textures.slice(0,regions[1].open?-1:-2);
+ 'treasures.webp','canopy.webp','./assets/forest.webp','brook.webp','./assets/sammy.jpeg',interior,'./assets/reviere.webp'];
+// Only the valley panorama is used by the open trails. Restore design/waldrand.webp before opening the others.
+export const levelTextures=regions[1].open?textures:textures.slice(0,-1);
 // Same travelling pulse for the mesh height and per-pixel reflection.
 // The front spreads out as it loses energy. Its two smaller trailing
 // waves stay behind it even when the current carries the origin away.
@@ -42,6 +42,11 @@ layout(location=0) in vec3 position;
 layout(location=1) in vec4 normal;
 layout(location=2) in vec3 color;
 layout(location=3) in vec3 uvType;
+layout(location=4) in vec4 centreKind;
+layout(location=5) in vec4 axisX;
+layout(location=6) in vec4 axisY;
+layout(location=7) in vec4 axisZ;
+layout(location=8) in vec3 pigment;
 uniform mat4 vp;
 uniform vec4 bones[${4*MAX_JOINTS}];
 uniform vec4 roomCrop;
@@ -55,7 +60,13 @@ flat out int kind;
 ${waves}
 void main(){
  P=position;N=normal.xyz;C=color;uv=uvType.xy;kind=int(uvType.z+.5);
- if(kind>=64){
+ if(uvType.z<-.5){
+   mat3 shape=mat3(axisX.xyz,axisY.xyz,axisZ.xyz);
+   vec3 radius=vec3(axisX.w,axisY.w,axisZ.w);
+   P=centreKind.xyz+shape*(position*radius);
+   N=normalize(shape*(normal.xyz/radius));
+   C=pigment;kind=int(centreKind.w+.5);
+ }else if(kind>=64){
    int b=4*((kind>>6)-1);
    mat3 basis=mat3(bones[b].xyz,bones[b+1].xyz,bones[b+2].xyz);
    P=bones[b+3].xyz+basis*(position*bones[b+3].w);

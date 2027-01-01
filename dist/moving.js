@@ -1,6 +1,6 @@
 import {movingGrove} from './groves.js';
 import * as T from './trail.js';
-import {MAT as M,add,times,mix,U,unit,cross,random,TAU,distance} from './mesh.js';
+import {Mesh,MAT as M,add,times,mix,U,unit,cross,random,TAU,distance} from './mesh.js';
 import {doorPanel} from './homestead.js';
 import {track,along,across,cachePoint,toolPoint,capPoint,homeTree,nectar} from './forest.js';
 import {collectionView,dust,hearth} from './cabinet.js';
@@ -132,7 +132,9 @@ function innerOak(m,s,space){
  const {aspect,scale,zero,front,right,eye}=space;
  const key=[aspect,s.album.items].join('/');
  if(!embedded||roomKey!==key){
-   embedded=hearth(new (m.constructor)(4000),s,aspect);roomKey=key;
+   // The doorway is placed as a single mesh. Its decorations must be
+   // baked into it, rather than queued in the live instance batches.
+   embedded=hearth(new Mesh(4000),s,aspect);roomKey=key;
    // Replace the screen-aligned backdrop with a world-space rear wall.
    const v=T.hearthView(aspect),d=5.45,span=v.span*d/3.8;
    for(let i=0;i<4;i++){

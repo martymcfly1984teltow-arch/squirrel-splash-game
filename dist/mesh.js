@@ -223,3 +223,40 @@ export class ActorMesh extends Mesh{
    return mesh
  }
 }
+
+// Live WebGL2 only. The offline baker still gets the complete CPU mesh.
+// One ellipsoid now costs a centre, a material, three axes with radii,
+// and a pigment. All instances of the same tessellation share one sphere.
+export const INSTANCE_FLOATS=19;
+export class RenderMesh extends ActorMesh{
+ spheres=new Map();
+ // Furniture and tools already have immutable local geometry. Keep their
+ // transforms separate so changes of equipment cannot evict Sammy's coat.
+ props=new ActorMesh(1);
+ clear(){
+   this.props?.clear();
+   if(this.spheres)for(const batch of this.spheres.values())batch.count=0;
+   return super.clear()
+ }
+ place(src,origin,x,y,z,scale){
+   if(src.n<220||this.props.used===MAX_JOINTS)return super.place(src,origin,x,y,z,scale);
+   this.props.joint(src,origin,x,y,z,scale)
+ }
+ ell(p,r,c,m=0,k=10,x=X,y=U,z=Z){
+   let batch=this.spheres.get(k);
+   if(!batch){
+     batch={count:0,data:new Float32Array(16*INSTANCE_FLOATS)};
+     this.spheres.set(k,batch)
+   }
+   const j=batch.count++*INSTANCE_FLOATS;
+   if(j===batch.data.length){
+     const a=new Float32Array(2*j);a.set(batch.data);batch.data=a
+   }
+   const a=batch.data,tint=rgb(c);
+   a[j]=p[0];a[j+1]=p[1];a[j+2]=p[2];a[j+3]=m;
+   a[j+4]=x[0];a[j+5]=x[1];a[j+6]=x[2];a[j+7]=r[0];
+   a[j+8]=y[0];a[j+9]=y[1];a[j+10]=y[2];a[j+11]=r[1];
+   a[j+12]=z[0];a[j+13]=z[1];a[j+14]=z[2];a[j+15]=r[2];
+   a[j+16]=tint[0];a[j+17]=tint[1];a[j+18]=tint[2]
+ }
+}

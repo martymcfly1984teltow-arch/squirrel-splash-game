@@ -1,12 +1,13 @@
+import {prepareTextures} from './textures.js';
 import {renderingBudget} from './quality.js';
-import {ActorMesh,U,add} from './mesh.js';
+import {RenderMesh,U,add} from './mesh.js';
 import {levelTextures} from './light.js';
 import {moving} from './moving.js';
 import {atmosphere,roomLife,thresholdLife} from './habitat.js';
 import {lensView} from './expedition.js';
 import {camera,project} from './follow.js';
 import {waterHit,stirWater} from './water.js';
-import {renderer} from './renderer.js';
+import {prepareProgram,renderer} from './renderer.js';
 import {targets,hit,marks} from './targets.js';
 import {track} from './forest.js';
 import {mapView} from './map.js';
@@ -19,7 +20,7 @@ function prepareTerrain(report){
  const ready=new Promise(resolve=>{
    if(typeof Worker!=='function')return resolve(null);
    let worker;
-   try{worker=new Worker(new URL('./forest-worker.js?v=34',import.meta.url),{type:'module'})}
+   try{worker=new Worker(new URL('./forest-worker.js?v=35',import.meta.url),{type:'module'})}
    catch{return resolve(null)}
    const sections=[];
    const timer=setTimeout(()=>finish(null),15000);
@@ -48,39 +49,57 @@ function createScene(){
  const ctx=canvas.getContext('2d',{alpha:true}),map=mapView(document.getElementById('radar'));
  const compact=(navigator.deviceMemory||8)<=4;
  const reduce=matchMedia('(prefers-reduced-motion: reduce)').matches;
- const actors=new ActorMesh(compact?24576:36864);
+ const actors=new RenderMesh(compact?16384:24576);
  // A dense canopy and Sammy's turntable have very different costs.
  // Neither view should inherit the other's drops or recovery history.
  const forest=renderingBudget(compact),portrait=renderingBudget(compact,true);
- let render,frame=null,presented=null,points=[],effects=[],lastPick,previous=0,images,current;
+ let render,frame=null,presented=null,points=[],effects=[],lastPick,previous=0,hearth,current;
  surface.id='glForest';surface.setAttribute('aria-hidden','true');
  canvas.before(surface);
- let loaded=0,sections=0,lost=false;
- const update=()=>{progress=Math.floor(72*loaded/levelTextures.length+Math.min(24,sections*.46))};
- const terrain=prepareTerrain(n=>{sections=n;update()});
- const pictures=Promise.all(levelTextures.map(path=>new Promise((resolve,reject)=>{
-   const image=new Image();
-   image.decoding='async';
-   image.onload=()=>{image.onload=image.onerror=null;loaded++;update();resolve(image)};image.onerror=reject;image.src=path
- })));
- const ready=Promise.all([pictures,terrain.ready]).then(([data,sections])=>{
-   images=data;
-   if(!lost)render=renderer(gl,data,sections);
-   progress=100;
-   document.getElementById('stage').dataset.spatial='true'
- }).catch(error=>{
-   console.warn('3D-Wald nicht verfügbar',error);
-   terrain.cancel();images=null;surface.remove();return legacy()
- });
- surface.addEventListener('webglcontextlost',event=>{
-   event.preventDefault();lost=true;render=null;
-   if(document.getElementById('stage').dataset.state==='play')document.getElementById('pause').click()
- });
- surface.addEventListener('webglcontextrestored',()=>{
-   lost=false;
-   if(!images)return;
-   render=renderer(gl,images);frame=null;
-   if(current)draw(current)
+ let active,restored,retired=false;
+ async function build(){
+   let loaded=0,sections=0;
+   const update=()=>{progress=Math.floor(72*loaded/levelTextures.length+Math.min(24,sections*.46))};
+   const terrain=prepareTerrain(n=>{sections=n;update()});
+   const batch=prepareTextures(gl,levelTextures,compact?2:4,n=>{loaded=n;update()});
+   const job=active={cancel(){batch.cancel();terrain.cancel()}};
+   try{
+     const program=prepareProgram(gl);
+     const [textures,chunks]=await Promise.all([batch.ready,terrain.ready]);
+     if(job!==active||!textures)return;
+     hearth=textures.hearth;
+     render=renderer(gl,textures,chunks,program);
+     progress=100;frame=null;
+     document.getElementById('stage').dataset.spatial='true';
+     if(current)draw(current)
+   }catch(error){
+     if(job!==active)return;
+     console.warn('3D-Wald nicht verfügbar',error);
+     retired=true;job.cancel();hearth=null;render=null;surface.remove();
+     delete document.getElementById('stage').dataset.spatial;
+     gl.getExtension?.('WEBGL_lose_context')?.loseContext?.();
+     await legacy();
+     if(current)fallback.draw(current,current.time)
+   }finally{if(active===job)active=null}
+ }
+ // Losing a context invalidates the entire job, including callbacks already
+ // queued by an image decoder. Restore from the HTTP cache, not a second
+ // permanent copy of each decoded image.
+ const ready=new Promise((resolve,reject)=>{
+   function rebuild(){
+     const task=build();
+     task.then(()=>{if(task===restored)resolve()},reject);
+     restored=task;
+     return task
+   }
+   surface.addEventListener('webglcontextlost',event=>{
+     if(retired)return;
+     event.preventDefault();
+     restored=null;active?.cancel();active=null;render=hearth=null;
+     if(document.getElementById('stage').dataset.state==='play')document.getElementById('pause').click()
+   });
+   surface.addEventListener('webglcontextrestored',()=>{if(!retired)return rebuild()});
+   rebuild()
  });
  function frameTime(dt){
    if(fallback)return fallback.frameTime(dt);
@@ -89,8 +108,9 @@ function createScene(){
  }
  function draw(s,time){
    if(fallback)return fallback.draw(s,time);
-   if(!s||!render)return;
+   if(!s)return;
    current=s;
+   if(!render)return;
    const view=globalThis.portraitView;
    const w=view?.width||innerWidth,h=view?.height||innerHeight;
    const quality=s.portrait?portrait:forest;
@@ -128,13 +148,13 @@ function createScene(){
        const back=add(eye,front,-5.45*scale),height=hearthView(aspect).span*scale*5.45/3.8;
        const corner=k=>project(active,add(add(back,U,-k*height),right,k*height*aspect),w,h);
        const a=corner(-.5),b=corner(.5);
-       if(a&&b)thresholdLife(ctx,s,w,h,images[9],a.x,a.y,b.x-a.x,b.y-a.y)
+       if(a&&b)thresholdLife(ctx,s,w,h,hearth,a.x,a.y,b.x-a.x,b.y-a.y)
      }
      return
    }
    if(frame.room){
      ctx.clearRect(0,0,w,h);
-     if(frame.hearth)roomLife(ctx,s,w,h,images[9]);
+     if(frame.hearth)roomLife(ctx,s,w,h,hearth);
      points=targets(s,frame,w,h,nearby);
      return
    }

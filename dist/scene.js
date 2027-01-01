@@ -45,7 +45,7 @@ export const Scene=(()=>{
    if(W===nextW&&H===nextH)return;
    scale=density;
    W=canvas.width=nextW;H=canvas.height=nextH;
-   previous=landingLayer=null;lastZone='';hit.length=0;branchTarget=null;
+   previous=retire(previous);landingLayer=retire(landingLayer);lastZone='';hit.length=0;branchTarget=null;
    // Keep the feet clear of the lower action row, including on short phones.
    floorLine=clamp(1-(max(44,h*.059)+2*max(46,h*.0645)+max(14,h*.024)+53)/h,.506,.657);
    shade=ctx.createRadialGradient(W/2,H*.43,H*.13,W/2,H*.45,Math.hypot(W/2,H*.6));
@@ -94,10 +94,6 @@ export const Scene=(()=>{
  function bake(){
    slice('oak0','trees',1,20,208,347,true);slice('oak1','trees',212,20,211,344,true);
    slice('oak2','trees',424,20,205,344,true);slice('fern','trees',0,407,209,196);
-   if(img.waldrand){
-     slice('spruce','waldrand',1,1,313,312);slice('snow','waldrand',316,1,313,280);
-     slice('mooncap','waldrand',1,316,313,313);slice('hare','waldrand',316,316,313,301)
-   }
    slice('roots','trees',1,211,208,156,true);
    slice('moss','trees',210,410,202,192);slice('bush','trees',421,398,208,206);
    slice('log','items',13,9,604,181);slice('rock','items',12,440,341,169);
@@ -123,7 +119,11 @@ export const Scene=(()=>{
      ['toadstools',21,429,344,382],['snail',425,524,404,217],['filix',835,433,414,373],
      ['slate',13,899,400,302],['bonnet',430,867,388,360],['pebbles',835,901,403,285]
    ])take(key,'treasures',x,y,w,h);
-   bakeOak();const tiles=bakeTrail();
+   bakeOak();
+   // The cut-out sprites now own their pixels. Do not retain the six
+   // source bitmaps during the much larger terrain composition pass.
+   for(const name of ['trees','items','woodland','props','bark','treasures'])delete img[name];
+   const tiles=bakeTrail();
    for(let i=0;i<80;i++)dust.push({x:random(),y:random(),r:random(),a:random()*PI*2});
    return tiles
  }
@@ -161,59 +161,60 @@ export const Scene=(()=>{
  const light=typeof navigator!=='undefined'&&(navigator.connection?.saveData||
    navigator.deviceMemory&&navigator.deviceMemory<=4||
    matchMedia('(pointer:coarse)').matches&&min(innerWidth,innerHeight)<510);
- // The fallback has hundreds of reaction frames. Fetch only the current
- // sheet and retain at most one neighbour for repeated taps. A slow or
- // missing sheet leaves Sammy looking at the player, never invisible.
- const recent=new Map();
+ // Keep a grounded, airborne and seated pose for every heading, the
+ // default climbing grip and a complete forward stride. The atlas packs
+ // these together, followed by full cycles grouped by heading.
+ const resident=new Set();
+ const pin=n=>resident.add(base[ordinary[n][0]][0]);
+ for(const first of [8*40,28*40,2104]){
+   for(let i=first;i<first+40;i++)pin(i)
+ }
+ pin(1440);
+ for(let i=0;i<24;i++)pin(i*40);
+ // One shared budget for *decoded* optional sheets. A large portrait
+ // displaces several small motions, and river frames can be retired
+ // after leaving the valley. Keep only the resident poses on reset.
+ const pagesByUse=new Map(),limit=(light?12:16)*1024*1024;
+ let pixels=0,latest;
+ function dropPage(key){
+   const image=img[key];
+   pixels-=pagesByUse.get(key);
+   pagesByUse.delete(key);delete img[key];
+   image.onload=null;
+   if(!image.complete)image.removeAttribute?.('src');
+   if(latest===key)latest=null
+ }
+ function sheet([key,w,h],gesture=false){
+   if(resident.has(key)||latest===key)return img[key];
+   const area=w*h;
+   latest=key;
+   let a=img[key];
+   if(a){
+     pagesByUse.delete(key);pagesByUse.set(key,area);
+     return a
+   }
+   while(pagesByUse.size&&pixels+area>limit)dropPage(pagesByUse.keys().next().value);
+   pixels+=area;pagesByUse.set(key,area);
+   a=img[key]=new Image();
+   // A photograph has no animation loop to pick up newly loaded poses.
+   a.onload=()=>{
+     a.onload=null;
+     if(img[key]===a&&world?.photo)draw(world,world.time)
+   };
+   if(gesture){a.decoding='async';a.src=key+'?v=35'}
+   else{a.decoding='async';a.src=key}
+   return a
+ }
  function gesturePage(s){
    const index=clip.start+clip.steps*max(0,gestures.indexOf(s.gesture?.id));
-   const key=extra[more[index][0]][0];
-   let a=recent.get(key);
-   if(a)recent.delete(key);
-   else{
-     if(recent.size===2){
-       const oldest=recent.keys().next().value;
-       const prior=recent.get(oldest);
-       if(!prior.complete)prior.removeAttribute('src');
-       recent.delete(oldest);delete img[oldest]
-     }
-     a=img[key]=new Image();a.decoding='async';a.src=key+'?v=34'
-   }
-   recent.set(key,a);
+   const a=sheet(extra[more[index][0]],true);
    return a.complete&&a.naturalWidth>0
  }
- // Keep the walk, the start of the sit and one full turn in mid-air
- // resident. Prefetch the upright pose as the haunches lower. The optional
- // pages are several MB each when decoded. Limit those independently of
- // the portraits and reactions, which have their own tiny working sets.
- const resident=new Set();
- for(let i=0;i<ordinary.length;i++){
-   if(i<24*40||i>=1944&&i<1984||i>=28*40&&i<29*40||i===1440)
-     resident.add(base[ordinary[i][0]][0])
- }
- const poses=new Set();
  function requestPose(n){
-   const key=sheets[frames[n][0]][0];
-   if(resident.has(key))return img[key];
-   poses.delete(key);poses.add(key);
-   if(poses.size>8){
-     const oldest=poses.values().next().value;
-     poses.delete(oldest);delete img[oldest]
-   }
-   if(!img[key]){
-     const page=img[key]=new Image();
-     page.decoding='async';
-     page.onload=()=>{
-       page.onload=null;
-       if(img[key]===page&&world?.photo)draw(world,world.time)
-     };
-     page.src=key
-   }
-   const page=img[key];
+   const page=sheet(sheets[frames[n][0]]);
    return page.complete&&page.naturalWidth?page:null
  }
  const sources=['reviere','kobel','regal','wohneiche','hinterseite','rundweg','forest','trail','trees','items','props','brook','canopy','bark','dens','woodland','cascade','treasures',...resident];
- if(exits.some(e=>e.id!==1&&e.destination.open))sources.push('waldrand');
  let arrived=0,baked=0,complete=false;
  sources.push('axe.svg');
  const ready=Promise.all(sources.map(key=>new Promise((resolve,reject)=>{
@@ -221,11 +222,9 @@ export const Scene=(()=>{
    i.decoding='async';
    i.onload=()=>{arrived++;i.onload=i.onerror=null;resolve()};
    i.onerror=()=>reject(new Error(key));
-   i.src=key.endsWith('.webp')||key.endsWith('.svg')?key:(['reviere','waldrand','forest','trail','trees','items','kobel','regal','wohneiche','hinterseite','rundweg'].includes(key)?'./assets/':'')+key+'.webp'
+   i.src=key.endsWith('.webp')||key.endsWith('.svg')?key:(['reviere','forest','trail','trees','items','kobel','regal','wohneiche','hinterseite','rundweg'].includes(key)?'./assets/':'')+key+'.webp'
  }))).then(async()=>{
    await bake();
-   // These sheets have been sliced into reusable sprites. Keep only the slices.
-   for(const name of ['trees','items','woodland','props','bark','treasures','waldrand'])delete img[name];
    // Freeze the composed terrain pages so each draw samples pixels only.
    // Canvas stays usable in engines without bitmap snapshots.
    if(typeof createImageBitmap==='function'){
@@ -285,7 +284,7 @@ export const Scene=(()=>{
  async function buildTerrain(){
    for(let page=0;page<pages;page++){
      const tile=surface(32*texels,block+1),c=tile.getContext('2d');
-     c.drawImage(turf,0,0,tile.width,block+1);
+     c.drawImage(turf,0,0);
      for(let y=0;y<=block;y++){
        const z=page*stride+(block-y)/texels,u=texels,x=tile.width/2;
        const n=rows/block,v=min(rows-n,n*y),dy=1,a=1,fork=split(z);
@@ -338,8 +337,12 @@ export const Scene=(()=>{
      c.save();c.translate(x,y+(flip?864:0));c.scale(1,flip?-1:1);
      c.drawImage(floorTex,0,0,1024,1024,0,0,560,864);c.restore()
    }
-   turf=surface(sz,rows);
+   // The mirrored grass never appears larger than the destination tile.
+   // Paint at its final size and copy it 1:1, instead of holding a
+   // 3072 x 1728 intermediate and downscaling it eleven times.
+   turf=surface(32*texels,block+1);
    const c=turf.getContext('2d');
+   c.scale(turf.width/sz,turf.height/rows);
    for(let j=0;j<2;j++)for(let i=0;i<32;i++){
      c.save();c.translate((i+i%2)*96,(j+j%2)*864);c.scale(i%2?-1:1,j?-1:1);
      c.drawImage(floorTex,0,0,154,1024,0,0,97,865);c.restore()
@@ -828,15 +831,12 @@ export const Scene=(()=>{
    // with the right heading and contact point, including on a trunk.
    if((n<EXTRA+clip.start||n>=LEAPS)&&!requestPose(n)){
      if(n>=LEAPS)n=n-LEAPS>=202&&n-LEAPS<250?1440:28*40+10;
-     else if(n>=EXTRA)n=40*Math.floor((n-EXTRA)%192/16)+Math.round((n-EXTRA)%16*2.5)%40;
-     else if(n>=1944){
-       const yaw=(n-1944)%40;
-       n=(n>=2024&&requestPose(2104+yaw)?2104:1944)+yaw
-     }
-     else if(n>=1704)n=40*Math.floor((n-1704)/20)+2*((n-1704)%20);
+     else if(n>=EXTRA)n=8*40+Math.round((n-EXTRA)%16*2.5)%40;
+     else if(n>=1944)n=2104+(n-1944)%40;
+     else if(n>=1704)n=8*40+2*((n-1704)%20);
      else if(n>=1632&&n<1648)n=8*40+10;
      else if(n>=1440)n=1440;
-     else n=(n>=1360?8:28)*40+n%40
+     else n=(n>=24*40&&n<34*40?28:8)*40+n%40
    }
    const [page,l,t,w,h,dx,dy]=frames[n];
    const [key,sw,sh]=sheets[page],a=img[key],k=a.width/sw,m=a.height/sh;
@@ -908,7 +908,7 @@ export const Scene=(()=>{
    const beat=s.time%6.21;
    const base=1944+idx;
    const p=4*smooth(v);
-   if(p<4)requestPose(2104+idx);
+   if(p<4)requestPose(base+(floor(p)+1)*40);
    const shift=reduce?0:sin(s.time*1.34+.85)*sin(s.time*2.35);
    const n=p<4?floor(p):4,blink=!reduce&&beat>4.22&&beat<4.337;
    const next=p<4?n+1:blink?7:shift>0?5:6;
@@ -1925,7 +1925,7 @@ export const Scene=(()=>{
        landingLayer??=surface(W,H);
        ctx=landingLayer.getContext('2d');
        ctx.clearRect(0,0,W,H)
-     }else landingLayer=null;
+     }else landingLayer=retire(landingLayer);
      point=walk(world,{t:b.t,u:rig.unit,y:rig.cy,h:s.h})
    }finally{
      ctx=old;world=s;hit.length=0
@@ -2129,26 +2129,7 @@ export const Scene=(()=>{
  }
  // Pre-rendered views use the same camera axis as the live skeleton.
  // They load only on a visit and never hold up a walk or the title.
- const turnCache=new Set();
- function turnPage(page,pages=turnSheets){
-   const [key]=pages[page];
-   turnCache.delete(key);turnCache.add(key);
-   if(turnCache.size>2){
-     const oldest=turnCache.values().next().value;
-     turnCache.delete(oldest);delete img[oldest]
-   }
-   if(!img[key]){
-     const image=img[key]=new Image();
-     // A paused view doesn't have another animation frame to pick up a
-     // newly decoded photograph. Ignore superseded or closed requests.
-     image.onload=()=>{
-       image.onload=null;
-       if(img[key]===image&&world?.photo)draw(world,world.time)
-     };
-     image.decoding='async';image.src=key
-   }
-   return img[key]
- }
+ function turnPage(page,pages=turnSheets){return sheet(pages[page])}
  function turntable(s,cx,feet,span,angle){
    const count=turnFrames.length;
    const i=(Math.round(angle/TAU*count)%count+count)%count;
@@ -2530,15 +2511,24 @@ export const Scene=(()=>{
    stamp(flare,ax,ay+.18*W,.36*W,.36*W,.15+.04*sin(s.time*1.74)+s.veil*.51);
    pollen(s.time);roomLife(ctx,s,W,H,img.kobel,true)
  }
+ function retire(layer){
+   if(layer)layer.width=1;
+   return null
+ }
+ let primed=0;
  function draw(s,time){
    if(!s){ctx.clearRect(0,0,W,H);if(glow)pollen(time);return}
-   if(s.mode==='swing')requestPose(LEAPS+closeFrames.length);
-   if(s.charging||s.bound||s.flight){
-     for(let i=24*40;i<34*40;i+=40)requestPose(i)
-   }
-   if(s.mode==='climb'||s.transit?.kind==='bough'){
-     requestPose(LEAPS+202);requestPose(LEAPS+226);
-     for(let i=1440;i<1632;i+=48)requestPose(i)
+   // Prime once on transition. Refreshing several protected pages every
+   // frame would evict the actual pose for a different camera angle.
+   const group=s.mode==='swing'?1:s.mode==='climb'||s.transit?.kind==='bough'?2:
+     s.charging||s.bound||s.flight?3:0;
+   if(primed!==group){
+     primed=group;
+     if(group===1)requestPose(LEAPS+closeFrames.length);
+     else if(group===2){
+       requestPose(LEAPS+202);requestPose(LEAPS+226);
+       for(let i=1440;i<1632;i+=48)requestPose(i)
+     }else if(group===3)for(let i=24*40;i<34*40;i+=40)requestPose(i)
    }
    if(s.mode==='roof')s={...s,mode:'walk',den:null,h:Math.max(0,s.vault?.roof?s.h:2.44+s.h)};
    if(!s.photo&&s.lensZoom&&!s.homeRun)s={...s,camera:clamp((s.camera||0)+s.lensZoom*.68,-.31,.68)};
@@ -2552,11 +2542,13 @@ export const Scene=(()=>{
    viewDir=facing;
    if(turn)turnedAt=s.time;else if(zone!==lastZone)turnedAt=-1;
    if(!reduce&&(turn||zone!==lastZone&&lastZone&&s.blend>0)){
-     previous=surface(W,H);previous.getContext('2d').drawImage(canvas,0,0)
+     previous??=surface(W,H);
+     const layer=previous.getContext('2d');
+     layer.globalCompositeOperation='copy';layer.drawImage(canvas,0,0)
    }
    lastZone=zone;
    if(s.photo&&!s.homeRun)orbitGrove(s,ctx,W,H,img,spr,{animal,stamp,shadow,cover,cling});
-   else if(s.region)hike(s,ctx,W,H,img,spr,{animal,stamp,twinkle,shadow,offer,cling});
+   else if(s.region)hike(s,ctx,W,H,img,spr,{animal,stamp,twinkle,shadow,offer,cling,sheet});
    else if(s.ascent)climbOak(s);
    else if(s.homeRun)courtyard(s);else if(high(s)||s.transit?.kind==='bough')canopy(s);else if(s.mode==='drop')descent(s);else if(inDen(s))tunnel(s);else walk(s);
    if(!inDen(s)){
@@ -2575,7 +2567,7 @@ export const Scene=(()=>{
    const fade=max(s.blend/.43,1-(s.time-turnedAt)/.16);
    if(fade>0&&previous){
      ctx.globalAlpha=smooth(fade);ctx.drawImage(previous,0,0,W,H);ctx.globalAlpha=1
-   }else previous=null;
+   }else if(previous)previous=retire(previous);
    if(!inDen(s)&&s.sky){
      const {rain,fog,dusk}=s.region?.id===3?{...s.sky,rain:0}:s.sky;
      if(rain||fog||dusk){
@@ -2597,5 +2589,10 @@ export const Scene=(()=>{
  }
  let previous=null,lastZone='',turnedAt=-1;
  resize();addEventListener('resize',resize);
- return {ready,chart:map.chart,get progress(){return complete?100:Math.floor(arrived*74/sources.length+22*baked)},draw,emit,atLog,atBranch,pick,stir,frameTime,reset:()=>{glade.reset();hit.length=wakes.length=0;map.clear();bursts.length=0;world=previous=branchTarget=landingLayer=null;lastZone='';turnedAt=-1}};
+ return {ready,chart:map.chart,get progress(){return complete?100:Math.floor(arrived*74/sources.length+22*baked)},draw,emit,atLog,atBranch,pick,stir,frameTime,reset:()=>{
+   glade.reset();hit.length=wakes.length=0;map.clear();bursts.length=0;
+   world=branchTarget=null;lastZone='';turnedAt=-1;primed=0;
+   previous=retire(previous);landingLayer=retire(landingLayer);
+   for(const key of pagesByUse.keys())dropPage(key)
+ }};
 })();

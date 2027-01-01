@@ -1,7 +1,8 @@
 // Bake the animated WebGL rig for Canvas devices. Run from the project root
 // with node design/reaktionen.mjs. Nothing in this file runs on a phone.
 import {createRequire} from 'node:module';
-import {writeFileSync} from 'node:fs';
+import {pages} from './trim.mjs';
+import {readFileSync,writeFileSync} from 'node:fs';
 import {sammy} from '../dist/animal.js';
 import {Mesh} from '../dist/mesh.js';
 import {raster} from './raster.mjs';
@@ -11,10 +12,8 @@ import {clip} from '../dist/atlas.js';
 const {createCanvas}=createRequire(import.meta.url)('@napi-rs/canvas');
 const {width:w,height:h,cols,rows,steps}=clip;
 const mesh=new Mesh(52000),{draw,depth,scale,W,H}=raster(clip);
-const {cos,sin,floor,ceil}=Math;
+const {cos,sin}=Math;
 const s=visitor(create());
-const sheet=createCanvas(w*cols,h*rows),out=sheet.getContext('2d');
-out.imageSmoothingQuality='high';
 const ids=Object.keys(reactions);
 function frame(id,t){
  const angle=({listen:2.43,reach:2.67,wash:2.33,wink:2.96,peek:2.93,warm:2.71,yawn:2.48,sneeze:2.41,wave:3.26,brush:2.88,stretch:2.24,pack:2.02,bow:2.53,startle:2.8,no:3.01,watch:2.95,cuddle:2.56,joy:2.87})[id]||2.1;
@@ -34,22 +33,19 @@ if(process.argv[2]==='--inspect'){
  }
  writeFileSync('design/reaktionen.png',strip.toBuffer('image/png'))
 }else{
- let page=0,index=0;
+ const pack=pages('wild',w,h,cols,rows,78);
  for(const id of ids)for(let f=0;f<steps;f++){
    const t=.16+f*(GROOM-.28)/(steps-1);
    const image=frame(id,t);
    for(let i=0;i<depth.length;i++)if(depth[i]>-Infinity&&
        (i%W<scale||i%W>=W-scale||i<W*scale||i>=W*(H-scale)))throw Error('Clipped '+id+' '+f);
-   out.drawImage(image,(index%cols)*w,floor(index/cols)*h,w,h);
-   if(++index===cols*rows){
-     const key='dist/wild-'+(4+page++)+'.webp';
-     writeFileSync(key,sheet.toBuffer('image/webp',82));
-     index=0;out.clearRect(0,0,sheet.width,sheet.height)
-   }
+   pack.push(image)
  }
- if(index){
-   const last=createCanvas(w*cols,ceil(index/cols)*h);
-   last.getContext('2d').drawImage(sheet,0,0);
-   writeFileSync('dist/wild-'+(4+page)+'.webp',last.toBuffer('image/webp',82))
- }
+ const {frames,sheets}=pack.finish();
+ const atlas='dist/atlas.js',start=readFileSync(atlas,'utf8').split('// Additional Canvas poses')[0];
+ const list=frames.map(([page,x,y,l,t,a,b])=>[page,x,y,a,b,l-clip.cx,t-clip.cy]);
+ writeFileSync(atlas,start+'// Additional Canvas poses from design/reaktionen.mjs.\n'+
+   'export const clip={start:frames.length,width:194,height:160,cx:97,cy:148,size:91,steps:32,cols:8,rows:12};\n'+
+   'const initial=sheets.length;\nsheets.push(...'+JSON.stringify(sheets)+');\n'+
+   'for(const [page,...cell] of [\n'+list.map(row=>JSON.stringify(row)).join(',\n')+'\n])frames.push([initial+page,...cell]);\n')
 }

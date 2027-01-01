@@ -203,7 +203,7 @@ test('The actual level entry mounts the WebGL canvas behind the touch surface an
    assert.equal(Scene.pick(a.x,a.y).kind,a.item.kind)
  }
  handlers.webglcontextlost({preventDefault:silent});assert.equal(stage.dataset.state,'pause');
- handlers.webglcontextrestored();
+ await handlers.webglcontextrestored();
  tick(s,1,0,50);Scene.frameTime(.0167);Scene.draw(s,s.time);
  assert.ok(Scene.progress>95);
  const inside=T.visitor(s);

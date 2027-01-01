@@ -1,6 +1,6 @@
 export const sheets=[
-["sill-0-fc08fcdf4d24.webp",1950,1229],
-["sill-1-7f63bb1105a8.webp",1950,1167]
+["sill-0-c8056dcc0c52.webp",1950,1229],
+["sill-1-27aa350bc933.webp",1950,1167]
 ];
 export const frames=[
 [0,2,2,249,290,-71,-283],

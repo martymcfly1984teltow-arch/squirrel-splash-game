@@ -1,7 +1,8 @@
-// Rebuild the install icons with node design/kachel.cjs 34. Only for artwork updates.
+// Rebuild the install icons with node design/kachel.cjs 35. Only for artwork updates.
 const {createCanvas,loadImage,GlobalFonts}=require('@napi-rs/canvas')
+const sharp=require('sharp')
 const fs=require('node:fs')
-const version=process.argv[2]||'34'
+const version=process.argv[2]||'35'
 if(!/^[0-9]{2}$/.test(version)) throw Error('Bitte zweistellige Version verwenden')
 GlobalFonts.registerFromPath('dist/assets/ui.woff2','DM')
 async function build(){
@@ -27,7 +28,7 @@ async function build(){
   c.fillStyle=c.strokeStyle='#ca1020';c.lineWidth=6;c.strokeText(text,x,y);c.fillText(text,x,y)
   const out=createCanvas(n,n),context=out.getContext('2d')
   context.imageSmoothingQuality='high';context.drawImage(master,0,0,n,n)
-  fs.writeFileSync('dist/icons/sammy-v'+version+'-'+size+'.png',out.toBuffer('image/png'))
+  fs.writeFileSync('dist/icons/sammy-v'+version+'-'+size+'.png',await sharp(out.toBuffer('image/png')).png({palette:true,dither:.55,effort:8}).toBuffer())
  }
 }
 build().catch(e=>{console.error(e);process.exitCode=1})

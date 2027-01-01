@@ -3,26 +3,29 @@
 import {performance} from 'node:perf_hooks';
 import * as T from '../dist/trail.js';
 import {camera} from '../dist/follow.js';
-import {ActorMesh} from '../dist/mesh.js';
+import {RenderMesh} from '../dist/mesh.js';
 import {moving} from '../dist/moving.js';
 import {renderer} from '../dist/renderer.js';
 import {levelTextures} from '../dist/light.js';
 let stream=0,constant=0,calls=0;
 const gl=new Proxy({
  drawingBufferWidth:390,drawingBufferHeight:844,STATIC_DRAW:35044,STREAM_DRAW:35040,
+ UNSIGNED_SHORT:5123,UNSIGNED_INT:5125,ARRAY_BUFFER:34962,ELEMENT_ARRAY_BUFFER:34963,
  createVertexArray:()=>({}),createBuffer:()=>({}),getUniformLocation:(p,n)=>n,
  bufferData:(target,bytes,kind)=>{if(kind===35040)stream+=bytes.byteLength;else constant+=bytes.byteLength},
  drawElements:()=>{calls++},
+ drawElementsInstanced:()=>{calls++},
  uniform4fv:(n,data)=>{if(n==='bones[0]')stream+=data.byteLength}
 },{get:(o,k)=>o[k]??(()=>true)});
-const m=new ActorMesh(56000);
+const m=new RenderMesh(24576);
 const render=renderer(gl,levelTextures);
 console.log('Static buffers (bytes)',constant);
 for(const detail of [true,false]){
  const walk=Object.assign(T.create(),{z:61.5,side:-1,openingPose:0,walk:1,drive:.9,rapid:.45});
  const bench=T.atBasket(T.create());bench.album.pantry=78;bench.album.built=true;bench.album.delivered=31;
  const view=Object.assign(T.visitor(T.create()),{portrait:true,turntable:.299,zoom:.42});
- for(const [scene,s] of Object.entries({walk,bench,view})){
+ const valley=Object.assign(T.journey(T.create(),1),{z:87,walk:1,drive:.9});
+ for(const [scene,s] of Object.entries({walk,bench,view,valley})){
    const samples=[],bytes=[],draws=[];
    let f;
    for(let i=0;i<180;i++){

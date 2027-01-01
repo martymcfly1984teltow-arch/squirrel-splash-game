@@ -5,7 +5,7 @@ import {practicePose} from '../design/range-pose.mjs';
 import {sammy} from '../dist/animal.js';
 import {Mesh,X,U,distance} from '../dist/mesh.js';
 import * as T from '../dist/trail.js';
-import {frames,sheets,width,height} from '../dist/practice.js';
+import {frames,sheets,width,height,sizes} from '../dist/practice.js';
 import {shotPose,animate,cue,stow,frameNumber} from '../dist/practice-motion.js';
 import {openRange,targets,newRound} from '../dist/zwille.js';
 import {release,revision} from '../design/release.mjs';
@@ -43,8 +43,9 @@ test('The belt, paws and nut stay on the same articulated rig from draw to recoi
 test('Every reachable gesture has a complete cell and an in-bounds projectile anchor',()=>{
  const used=new Set();
  for(let side=-4;side<=4;side++)for(let n=0;n<=76;n++){
-   const index=frameNumber(n,side/4),[page,x,y,u,v]=frames[index];used.add(index);
-   assert.ok(sheets[page]);assert.ok(x>0&&x+width<=4*(width+4)&&y>0&&y+height<=4*(height+4));
+   const index=frameNumber(n,side/4),[page,x,y,u,v,l,t,a,b]=frames[index];used.add(index);
+   assert.ok(sheets[page]);assert.ok(x>0&&x+a<=sizes[page][0]&&y>0&&y+b<=sizes[page][1]);
+   assert.ok(l>=0&&t>=0&&a>0&&b>0&&l+a<=width&&t+b<=height);
    assert.ok(u>0&&v>0&&u<width&&v<height)
  }
  assert.equal(used.size,frames.length)
@@ -96,7 +97,7 @@ function rangeFixture(t,{calm=false,failed=false,w=390,h=640,trip=null}={}){
    const target=targets(newRound(calm,objects),w,h)[i],e=point(target.x/w,target.y/h);
    canvas.onpointerdown(e);canvas.onpointerup(e)
  };
- const load=()=>{for(const image of pages)failed?image.onerror():image.onload()};
+ const load=()=>{for(const image of pages)failed?image.onerror?.():image.onload?.()};
  const key=code=>range.key({code,target:canvas,preventDefault:noop});
  return {canvas,range,frame,$,pages,sounds,cues,paints,click,load,key,point,get closed(){return closed}}
 }

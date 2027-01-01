@@ -73,30 +73,40 @@ export function animate(p,dt,aim,complete=false){
 // Each entry holds one projection of the fully posed mesh. Load these
 // pages only during training, leaving the forest's texture budget intact.
 export function loadPractice(onReady,onFail){
- const pages=[];
+ const pages=[],pending=new Set();
  let disposed=false,loaded=0;
+ function release(){
+   disposed=true;
+   for(const image of pending){
+     image.onload=image.onerror=null;
+     image.removeAttribute?.('src')
+   }
+   pending.clear();pages.length=0
+ }
  function load(index){
    const image=new Image();
+   pending.add(image);image.decoding='async';
    image.onload=()=>{
      if(disposed)return;
+     pending.delete(image);image.onload=image.onerror=null;
      pages[index]=image;
      if(++loaded===sheets.length)onReady(pages);
      else if(index+2<sheets.length)load(index+2)
    };
-   image.onerror=()=>{if(!disposed){disposed=true;onFail()}};
+   image.onerror=()=>{if(!disposed){release();onFail()}};
    image.src=sheets[index]
  }
- load(0);load(1);
- return ()=>{disposed=true;pages.length=0}
+ load(0);if(!disposed&&sheets.length>1)load(1);
+ return release
 }
 export function shoulderView(c,r,w,h){
  const {pose:p,pages}=r;
- const [sheet,x,y,u,v]=frames[frameNumber(p.t,p.turn)];
+ const [sheet,x,y,u,v,l,t,a,b]=frames[frameNumber(p.t,p.turn)];
  const scale=Math.min(1.16*w/width,Math.max(w/width,h*.55/height),h*.67/height);
  const dw=width*scale,dh=height*scale;
  const left=(w-dw)*.5,top=h-dh;
  c.save();
- c.drawImage(pages[sheet],x,y,width,height,left,top,dw,dh);
+ c.drawImage(pages[sheet],x,y,a,b,left+l*scale,top+t*scale,a*scale,b*scale);
  c.restore();
  const spot=at=>[left+at[3]*scale,top+at[4]*scale];
  return {cup:[left+u*scale,top+v*scale],launch:spot(frames[frameNumber(64,r.releaseTurn||0)]),radius:scale*17}

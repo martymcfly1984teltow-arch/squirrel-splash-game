@@ -79,9 +79,9 @@ export function practicePose(t,aim=0){
      const normal=unit(cross(side,axis));
      const cup=add(add(grip,axis,.209+.034*tension),normal,.016+.197*tension);
      carved(m,grip,axis,side,normal,cup);
-     const resting=[-.157,.236,-.199];
+     const resting=[-.08,.399,-.19];
      const left=arc(resting,add(grip,normal,.008),reach,[-.136,-.022,0]);
-     const start=[.153,.234,-.201],lip=add(bag,[.025,.093,.003]);
+     const start=[.08,.399,-.19],lip=add(bag,[.025,.093,.003]);
      const carry=arc(lip,[.371,.598,-.033],pick,[.058,.047,0]);
      const nut=add(cup,normal,-.009);
      const acorn=arc(carry,nut,feed,[.094,.018,-.112]);
