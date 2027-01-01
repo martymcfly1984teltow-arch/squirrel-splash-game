@@ -88,14 +88,15 @@ test('Both old tree IDs still load at the same height without entering a fork',(
  }
 });
 
-test('All four side routes stay blocked on the new day',()=>{
+test('Only Wasserfalltal remains accessible on the new day',()=>{
  const s=at(12.5),p=T.visitor(s);p.nap=.001;T.visit(s,p,T.NAP);
  const ring=T.aroundHome(s);
  assert.equal(T.exits.length,4);
  for(const gate of T.exits){
    ring.z=gate.z;
-   assert.equal(T.homeBranch(ring),null);
-   assert.equal(T.journey(ring,gate.id),ring);
+   assert.equal(T.homeBranch(ring),gate.id===1?gate:null);
+   if(gate.id===1)assert.equal(T.journey(ring,gate.id).region,gate.destination);
+   else assert.equal(T.journey(ring,gate.id),ring);
    assert.ok(!ring.region)
  }
 });

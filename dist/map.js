@@ -1,3 +1,4 @@
+import {paintValley} from './valley-guide.js';
 import {bearing,branchMarker,chart,flagMark,waymarks} from './field-map.js';
 import {mapTarget,targetLane,targetPoint} from './trail.js';
 import {curios,owns,high,crownPosition,spanX,offset,station,HALF_DECK,routePoint,TAU,FORK,JOIN,LENGTH,WATER,MERGE,OVER,STEPS,LINKS,trees,partner,dens,finds} from './trail.js';
@@ -19,9 +20,16 @@ export function mapView(map){
    return mapXY(q)
  };
  function area(s){
-   const r=s.region,bg=[r.id,s.album.gems].join(':'),key=bg+'-'+[Math.round(s.z*4),s.secret,Math.round(s.x*5),s.reverse>.5].join('-');
+   const r=s.region,bg=[r.id,s.album.gems,s.album.valley].join(':'),key=bg+'-'+[Math.round(s.z*4),s.secret,Math.round(s.x*5),s.reverse>.5].join('-');
    if(lastMap===key)return;
    lastMap=key;
+   if(s.valley){
+     if(terrainKey!==bg||mc===paint){
+       paintValley(paint,s,'base');terrainKey=bg
+     }
+     if(mc!==paint)mc.clearRect(0,0,720,342);
+     paintValley(mc,s,'marker');return
+   }
    const at=(z,secret=false,x=0)=>[37+644*z/r.length,195+bend(r,z,secret)*22+x*14+38*Math.sin(z*.12+r.id)];
    if(terrainKey!==bg||mc===paint){
      paint.clearRect(0,0,720,342);terrainKey=bg;

@@ -19,7 +19,7 @@ function prepareTerrain(report){
  const ready=new Promise(resolve=>{
    if(typeof Worker!=='function')return resolve(null);
    let worker;
-   try{worker=new Worker(new URL('./forest-worker.js?v=33',import.meta.url),{type:'module'})}
+   try{worker=new Worker(new URL('./forest-worker.js?v=34',import.meta.url),{type:'module'})}
    catch{return resolve(null)}
    const sections=[];
    const timer=setTimeout(()=>finish(null),15000);
@@ -112,7 +112,7 @@ function createScene(){
      ctx.setTransform(cw/w,0,0,ch/h,0,0)
    }
    const dt=clamp(s.time-previous,0,.1);previous=s.time;
-   if(!frame||dt>0||frame.aspect!==w/h||!!frame.room!==(s.mode==='nest'&&!s.outside)||!!frame.porch!==!!s.outside){
+   if(!frame||dt>0||frame.aspect!==w/h||frame.region!==(s.region||undefined)||!!frame.room!==(s.mode==='nest'&&!s.outside)||!!frame.porch!==!!s.outside){
      frame=camera(s,w/h,frame,dt);frame.aspect=w/h
    }
    while(effects.length&&s.time-effects[0].time>=.82)effects.shift();

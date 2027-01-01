@@ -177,7 +177,7 @@ export const Scene=(()=>{
        if(!prior.complete)prior.removeAttribute('src');
        recent.delete(oldest);delete img[oldest]
      }
-     a=img[key]=new Image();a.decoding='async';a.src=key+'?v=33'
+     a=img[key]=new Image();a.decoding='async';a.src=key+'?v=34'
    }
    recent.set(key,a);
    return a.complete&&a.naturalWidth>0
@@ -213,7 +213,7 @@ export const Scene=(()=>{
    return page.complete&&page.naturalWidth?page:null
  }
  const sources=['reviere','kobel','regal','wohneiche','hinterseite','rundweg','forest','trail','trees','items','props','brook','canopy','bark','dens','woodland','cascade','treasures',...resident];
- if(exits.some(e=>e.destination.open))sources.push('waldrand');
+ if(exits.some(e=>e.id!==1&&e.destination.open))sources.push('waldrand');
  let arrived=0,baked=0,complete=false;
  sources.push('axe.svg');
  const ready=Promise.all(sources.map(key=>new Promise((resolve,reject)=>{
@@ -2556,7 +2556,7 @@ export const Scene=(()=>{
    }
    lastZone=zone;
    if(s.photo&&!s.homeRun)orbitGrove(s,ctx,W,H,img,spr,{animal,stamp,shadow,cover,cling});
-   else if(s.region)hike(s,ctx,W,H,img,spr,{animal,stamp,twinkle,shadow,offer});
+   else if(s.region)hike(s,ctx,W,H,img,spr,{animal,stamp,twinkle,shadow,offer,cling});
    else if(s.ascent)climbOak(s);
    else if(s.homeRun)courtyard(s);else if(high(s)||s.transit?.kind==='bough')canopy(s);else if(s.mode==='drop')descent(s);else if(inDen(s))tunnel(s);else walk(s);
    if(!inDen(s)){

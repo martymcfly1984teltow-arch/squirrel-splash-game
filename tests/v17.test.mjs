@@ -108,7 +108,7 @@ test('A wider bay is confined to the construction site. Walking and reloading pr
  const again=restore(dock);
  assert.equal(again.x,dock.x);assert.equal(T.cargo(again),T.parts[2]);
  assert.ok(!T.byBench(T.oakClimb(again)));
- assert.ok(T.exits.every(e=>!e.destination.open))
+ assert.deepEqual(T.exits.filter(e=>e.destination.open).map(e=>e.id),[1])
 });
 
 test('Portable saves from before the workshop start empty and invalid combinations are rejected',()=>{

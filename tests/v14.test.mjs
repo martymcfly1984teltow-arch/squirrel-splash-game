@@ -44,8 +44,9 @@ test('Bed, rug, three root steps, clearing, clockwise return, door and bed are o
  for(let i=0;i<237;i++)T.visit(route,home,dt);
  assert.equal(home.sleep,1);assert.equal(home.unpack,1);assert.equal(T.roomMark(home).nap,1);
  for(const gate of T.exits){
-   assert.equal(gate.destination.open,false);
-   assert.equal(T.journey(route,gate.id),route)
+   assert.equal(gate.destination.open,gate.id===1);
+   if(gate.id===1)assert.equal(T.journey(route,gate.id).region,gate.destination);
+   else assert.equal(T.journey(route,gate.id),route)
  }
 });
 

@@ -57,7 +57,16 @@ function leap(s,pose,i){
 function frame(index,family){
  const s={...base,time:1.75,drive:0},pose={origin:[0,0,0],tree:0,air:0,angle:0,load:0,scale:1,arcTime:-1,pivot:0};
  let yaw=index%40*TAU/40,pitch=0;
- if(family==='leap'){
+ if(family==='river'){
+   // Slim the wet brush and pose the real rig for swimming and hanging.
+   // Keep the 8-way swim in its own pages, loaded only at a pool.
+   const swim=index<64,grasp=index>=64&&index<80;
+   const shake=index>=80,wet=grasp?0:1;
+   s.valley={wet,swim,dive:0,swing:grasp?(index-64)/15:null,shake:shake?1-(index%12)/12:0};
+   s.drive=swim?.78:0;
+   s.time=swim?(index%8)/8*TAU/8.6:1.75+index*.018;
+   yaw=swim?floor(index/8)*PI/4:grasp||index<92?0:PI
+ }else if(family==='leap'){
    ({yaw,pitch}=leap(s,pose,index))
  }else if(family==='sill'){
    // Near the moving camera a full stride covers several hundred pixels.
@@ -130,7 +139,7 @@ function pack(family,count,unit=96){
  const cx=near?Math.ceil(1.59*unit):2*unit,cy=near?Math.ceil(1.38*unit):2*unit;
  const w=2*cx,h=near?Math.ceil(unit*1.6):2*cy;
  const {draw,pixels}=raster({width:w,height:h,cx,cy,size:unit,portrait},2);
- const frames=[],sheets=[],prefix=family==='sill'?'sill':family==='hearth'?'hearth':family==='fast'?'wild-run':near?'focus':portrait?'turn':family==='leap'?'leap':'motion';
+ const frames=[],sheets=[],prefix=family==='river'?'river':family==='sill'?'sill':family==='hearth'?'hearth':family==='fast'?'wild-run':near?'focus':portrait?'turn':family==='leap'?'leap':'motion';
  // Three seated poses per row keep all twelve hearth frames together,
  // including the longer ear tufts, on a single page under 2048 px.
  const width=family==='hearth'?1624:portrait?1950:1370;
@@ -162,6 +171,9 @@ function pack(family,count,unit=96){
      l=min(l,a);r=max(r,a);t=min(t,d);b=max(b,d)
    }
    l=floor(l)-1;t=floor(t)-1;r=Math.ceil(r)+2;b=Math.ceil(b)+2;
+   // A folded hind paw may sit just above the bottom of the projection.
+   // Keep the pivot inside each landing frame as the camera turns.
+   if(family==='leap'&&i>=330)b=max(b,cy+1);
    if(l<1||r>w||t<1||b>h||!Number.isFinite(l+t+r+b))throw Error('Clipped '+family+' '+i+' '+[l,r,t,b]);
    const a=r-l,d=b-t;
    if(x+a+2>width){y+=line+3;line=0;x=2}
@@ -211,4 +223,5 @@ if(!process.argv[2]||process.argv[2]==='fast'){
  writeFileSync('dist/atlas.js',original.split('export const sheets')[0]+pack('fast',384)+'\n'+original.slice(original.indexOf('// Additional Canvas poses')));
  for(let i=1;i<=3;i++)if(readdirSync('dist').includes('wild-'+i+'.webp'))unlinkSync('dist/wild-'+i+'.webp')
 }
+if(!process.argv[2]||process.argv[2]==='river')writeFileSync('dist/river-poses.js',pack('river',104));
 if(!process.argv[2]||process.argv[2]==='motion')writeFileSync('dist/sammy.js',pack('motion',2264));

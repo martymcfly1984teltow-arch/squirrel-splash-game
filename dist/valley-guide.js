@@ -1,0 +1,120 @@
+import {stage,sections,status,props,available,point,visible} from './valley.js';
+import {taken,tally} from './districts.js';
+
+export function valleyHint(s){
+ const item=point(s),aim=available(s)[0];
+ if(s.valley.swing!=null)return 'Halte dich an der Ranke fest';
+ if(s.valley.dive)return 'Gleich geht es zurück an die Oberfläche';
+ if(aim)return 'Zwille · '+aim.name;
+ if(item?.hint)return item.hint;
+ if(s.valley.climbing)return 'Am Fels nach oben oder unten klettern';
+ if(s.valley.raft)return 'Lenke das Floß zum anderen Ufer';
+ if(s.valley.shake>.1)return 'Sammy schüttelt das Wasser ab';
+ if(s.z<4)return 'Folge dem Bach und finde fünf Bachkiesel';
+ if(s.z>164)return 'Talblick · '+tally(s)+' von 5 Bachkieseln';
+ if(s.z>78&&s.z<102&&!status(s).plan)return 'Hinter dem Wasserfall liegt eine Truhe';
+ if(s.z>52&&s.z<63)return 'Auf dem Stamm die Mitte halten';
+ if(s.z>102&&s.z<126&&!status(s).built)return nextPart(s);
+ return ''
+}
+function nextPart(s){
+ const a=status(s);
+ if(!a.plan)return 'Öffne die Truhe bei 104 m';
+ if(a.built)return 'Dein Floß wartet am Gebirgsbach und am Höhlensee.';
+ const next=props.find(p=>['wood','wood2','vine'].includes(p.id)&&!a[p.id]);
+ return next?next.name+' bei '+next.z.toLocaleString('de-DE')+' m':'Baue dein Floß am Ufer bei 122 m'
+}
+export function journal(s){
+ const a=status(s);
+ const entry=(item,found)=>'<li'+(found?' class="kept"':'')+'><b>'+item.name+'</b><span>'+(found?'✓ Gefunden':item.z+' m')+'</span></li>';
+ const current=stage(s);
+ const found=tally(s),loot=s.region.finds.map((p,i)=>entry({...p,name:'Kiesel '+(i+1)+(p.hidden?' · Geheimweg':'')},taken(s,p))).join('');
+ return '<div class="valleyBook pattern"><div class="toRing"><strong>'+current.name+'</strong><span>'+Math.round(s.z)+' / '+s.region.length+' m</span></div>'+
+ '<div class="pathButtons"><button class="viewChoice" data-trip="ring">Zur Eiche</button><button class="viewChoice" data-trip="forest">Zum Wald</button></div>'+
+ '<h3>'+(a.built?'Floß gebaut':a.plan?'Bauplan · Floß':'Hinter dem Wasserfall')+'</h3>'+
+ '<p>'+nextPart(s)+'</p>'+
+ (a.plan?'<button class="viewChoice" data-raft="open">Bauplan ansehen</button>':'')+
+ '<h3>Bachkiesel · '+found+' / 5</h3><ul>'+loot+'</ul>'+
+ '<h3>Weg durchs Tal</h3><ol>'+sections.map(p=>'<li'+(current.z===p.z?' class="here"':'')+'>'+p.name+'<span>'+p.z+' m</span></li>').join('')+'</ol>'+
+ '<p>Am Bach und im See kannst du schwimmen und tauchen. Die Ranke trägt dich über die Schlucht. Am Fels kletterst du mit dem Stick.</p>'+
+ '<h3>Zwille · '+a.targets+' / 3 Scheiben</h3><p>'+(s.album.sling?'Lege die Zwille an, sobald das Ziel in Reichweite ist.':'Mit Sammys Zwille kannst du im Tal auch Ziele treffen. Du kannst die Brücke am Hebel öffnen und den Weg ohne Zwille erkunden.')+'</p>'+
+ '<ul>'+[['Frucht',a.fruit,11],['Hängebrücke',a.bridge,38],['Verborgener Kiesel',a.gem,92],['Geheimweg',a.secret,121]].map(([name,ok,z])=>entry({name,z},ok)).join('')+'</ul></div>'
+}
+export function raftCard(s){
+ const a=status(s);
+ return '<div class="pattern"><canvas width="720" height="286" aria-label="Bauzeichnung für ein Floß aus Treibholz und Ranken"></canvas><ul>'+
+  props.filter(p=>['wood','wood2','vine'].includes(p.id)).map(p=>'<li class="'+(a[p.id]?'kept':'')+'"><b>'+p.name+'</b><span>'+(a[p.id]?'✓ Gefunden':p.z.toLocaleString('de-DE')+' m')+'</span></li>').join('')+
+  '</ul><p>'+nextPart(s)+'</p><p>Auf dem Floß kannst du den Höhlensee und den Gebirgsbach befahren. Steuere mit dem Stick oder den Pfeiltasten.</p></div>'
+}
+export function paintRaft(canvas){
+ const c=canvas?.getContext('2d');if(!c?.createLinearGradient)return;
+ const ink='#613617',grad=(y,h,a,b,d)=>{
+   const g=c.createLinearGradient(0,y,0,y+h);g.addColorStop(0,a);g.addColorStop(.52,b);g.addColorStop(1,d);return g
+ };
+ c.save();c.scale(2,2);
+ c.fillStyle=grad(0,143,'#efc581','#ffe9b2','#daa364');c.fillRect(0,0,360,143);
+ const line=(x,y,X,Y,col,w=1)=>{c.strokeStyle=col;c.lineWidth=w;c.beginPath();c.moveTo(x,y);c.lineTo(X,Y);c.stroke()};
+ for(let j=0;j<360;j+=12){line(j,0,j,143,'#75442122');line(0,j,360,j,'#75442122')}
+ c.lineCap='round';c.strokeStyle='#90562788';c.strokeRect(5,5,350,133);
+ for(const x of [126,242])line(x-42,80,x+15,31,ink,10);
+ for(let i=0;i<6;i++){
+   const x=126-i*10+(i%2)*3,y=34+i*11;
+   line(x,y,x+153,y+23,ink,17);
+   line(x,y,x+153,y+23,'#b87138',14);
+   line(x,y-4,x+153,y+19,'#ecb062',3);
+   line(x,y+3,x+153,y+26,'#904324',1);
+   c.beginPath();c.ellipse(x,y,7,8,.35,0,Math.PI*2);c.fillStyle='#ffcc85';c.fill();c.strokeStyle=ink;c.stroke();
+   c.beginPath();c.ellipse(x,y,3,4,.35,0,Math.PI*2);c.strokeStyle='#ae612b';c.stroke();
+   for(const at of [22,132]){
+     const h=y+at*.15;
+     line(x+at+5,h-6,x+at-5,h+6,'#40321b',7);
+     line(x+at+5,h-6,x+at-5,h+6,'#829134',4);
+     line(x+at+4,h-6,x+at-6,h+6,'#ced96b',1)
+   }
+ }
+ c.setLineDash([3,3]);line(32,42,113,62,ink);line(307,95,246,74,ink);c.setLineDash([]);
+ for(const [x,y,t] of [[35,42,'1'],[310,95,'2']]){
+   c.fillStyle=ink;c.beginPath();c.arc(x,y,11,0,Math.PI*2);c.fill();c.fillStyle='#fff7c0';c.font='bold 14px DM, sans-serif';c.textAlign='center';c.fillText(t,x,y+5)
+ }
+ c.restore()
+}
+// Draw the same course on the small compass and in the full-size field journal.
+export function paintValley(c,s,layer='all'){
+ if(!c.createLinearGradient)return;
+ const chart=(z,alt=false)=>[36+648*z/s.region.length,181+49*Math.sin(z*.078-.65)+23*Math.sin(z*.16)+(alt?-59*Math.sin(Math.PI*(z-121)/16):0)];
+ function ribbon(from,to,w,col,alt=false){
+   c.lineWidth=w;c.strokeStyle=col;c.beginPath();
+   for(let z=from;z<=to;z+=.5)c.lineTo(...chart(z,alt));
+   c.stroke()
+ }
+ function dot(x,y,r,fill,border='#122d23'){
+   c.fillStyle=fill;c.strokeStyle=border;c.lineWidth=4;c.beginPath();c.arc(x,y,r,0,Math.PI*2);c.fill();c.stroke()
+ }
+ c.save();c.lineCap='round';c.lineJoin='round';
+ if(layer!=='marker'){
+   const g=c.createLinearGradient(0,0,0,342);g.addColorStop(0,'#1d4b37');g.addColorStop(1,'#112e29');
+   c.fillStyle=g;c.fillRect(0,0,720,342);
+   c.save();c.translate(0,-180);
+   for(let i=0;i<30;i++){ribbon(0,168,1.5,'#c7e99116');c.translate(0,12)}
+   c.restore();
+   ribbon(0,168,80,'#122c23');ribbon(0,168,66,'#457061');
+   for(const [a,b] of [[10,53],[66,76],[80,124]]){
+     ribbon(a,b,62,'#298795');ribbon(a,b,47,'#40b8b8');ribbon(a,b,26,'#23899d')
+   }
+   ribbon(0,168,18,'#452e20');ribbon(0,168,10,'#f3d09a');
+   c.setLineDash([5,12]);ribbon(121,137,8,'#d7c6ff',true);c.setLineDash([]);
+   for(const p of s.region.finds){
+     const [x,y]=chart(p.z,p.hidden);dot(x,y,14,taken(s,p)?'#236656':'#dcffff','#0d403d');
+     if(taken(s,p)){c.lineWidth=4;c.strokeStyle='#fffadc';c.beginPath();c.moveTo(x-6,y);c.lineTo(x-1,y+5);c.lineTo(x+7,y-6);c.stroke()}
+   }
+   c.textAlign='center';c.font='bold 25px DM, sans-serif';c.fillStyle='#f6edd1';
+   for(const [z,y,name] of [[22,61,'Gebirgsbach'],[61,297,'Schlucht'],[96,59,'Wasserfall'],[116,306,'Höhlensee'],[148,60,'Talblick']])c.fillText(name,chart(z)[0],y);
+   for(const p of props)if(visible(s,p)){
+     const [x,y]=chart(p.z);dot(x,y+23,7,p.id==='chest'?'#ffcf55':'#f59051')
+   }
+ }
+ if(layer==='base'){c.restore();return}
+ const [x,y]=chart(s.z,s.secret);c.translate(x,y);
+ if(s.reverse>.5)c.rotate(Math.PI);
+ c.fillStyle='#ff943f';c.strokeStyle='#311f0d';c.lineWidth=5;c.beginPath();c.moveTo(24,0);c.lineTo(-14,-16);c.lineTo(-7,0);c.lineTo(-14,16);c.closePath();c.fill();c.stroke();c.restore()
+}

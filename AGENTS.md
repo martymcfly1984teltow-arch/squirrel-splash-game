@@ -2,7 +2,7 @@
 
 Arbeite im Zweig `sammy-waldlauf` am eigenständigen Sammy Waldlauf. Der erste Stand ist V01. Im Mittelpunkt stehen die Grafik, die Bewegungen und das flüssige Spielen von Level 0 im Hochformat.
 
-Die vier neuen Strecken Pilzwald, Wasserfalltal, Baumwipfelwald und Winterwald sind weiterhin gesperrt. Lass sie bei weiteren Arbeiten außen vor, bis der Nutzer sie ausdrücklich freigibt. Der Waldlauf mit seinen bestehenden Abzweigungen, der Kobel, sein Rundweg und die Klettereiche bleiben spielbar.
+Seit V34 ist das Wasserfalltal freigegeben. Die Strecke bleibt höchstens 200 m lang. Der einzige neue Bauplan im Tal ist das Floß. Pilzwald, Baumwipfelwald und Winterwald bleiben gesperrt, bis der Nutzer sie ausdrücklich freigibt. Der Waldlauf mit seinen bestehenden Abzweigungen, der Kobel, sein Rundweg und die Klettereiche bleiben spielbar.
 
 Liefere im Chat nur den eigenständigen Waldlauf mit seiner eigenen Spieladresse. Halte die rote Versionsnummer auf der Home-Bildschirm-Kachel und den Titel der aktuellen Fassung synchron. Bewahre die App-Kennung und die Spielstände bei Updates.
 

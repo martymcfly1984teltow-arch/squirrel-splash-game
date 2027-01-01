@@ -1,4 +1,5 @@
 import {growRegion,skyDome} from './groves.js';
+import {growValley} from './valley-forest.js';
 import {vertex,fragment,samplers} from './light.js';
 import {STRIDE,packStatic} from './static-mesh.js';
 import {forest,track,arch} from './forest.js';
@@ -23,7 +24,7 @@ export function renderer(gl,images,terrain=null){
  const loc=name=>gl.getUniformLocation(program,name);
  const uniforms=Object.fromEntries(['vp','eye','hero','shadow','gate','grotto','time','twig','skyState','furWind','damp','bodyScale','portrait','landscape','pressureBoard','opening'].map(name=>[name,loc(name)]));
  const joints=loc('joints[0]'),workLight=loc('workLight'),shop=homePoint(bench.z,bench.x);
- const roomCrop=loc('roomCrop'),identity=[1,1,0,0];
+ const roomCrop=loc('roomCrop'),identity=[1,1,0,0],valley=loc('valley');
  const bones=loc('bones[0]'),coats=new Map();
  const impulses=loc('impulses[0]'),waves=new Float32Array(8*MAX_WAVES);
  const shoal=loc('pondFish[0]'),fish=new Float32Array(4*FISH);
@@ -89,7 +90,8 @@ export function renderer(gl,images,terrain=null){
    return [p[0],p[2],.196,i+side]
  }))));
  const chunks=[],nearby=[],actors=buffer();
- let cabin,key,activeRegion,dome,perch;
+ let cabin,key,activeRegion,dome,perch,riverMesh;
+ const river=new Map();
  const parts=[];
  if(terrain?.length){
    for(const {vertices,indices,...section} of terrain){
@@ -135,7 +137,8 @@ export function renderer(gl,images,terrain=null){
    // Stream the tips in body space. Wet hair clumps and lifts less.
    const flow=pet?.furFlow||0,axis=frame.body.z,side=frame.body.x;
    const turn=pet?.ruffSway||0;
-   const freedom=pet?.gentle||frame.room?0:1-.74*(pet?.damp||0);
+   const moisture=Math.max(pet?.damp||0,pet?.valley?.wet||0);
+   const freedom=pet?.gentle||frame.room?0:1-.81*moisture;
    gl.uniform4fv(uniforms.furWind,[axis[0]*flow+side[0]*turn,axis[1]*flow+side[1]*turn,axis[2]*flow+side[2]*turn,freedom]);
    const age=pet?.time-(pet?.plankAt??-10);
    let pressure=[0,0,0,0];
@@ -147,9 +150,10 @@ export function renderer(gl,images,terrain=null){
    gl.uniform4fv(uniforms.pressureBoard,pressure);
    if(frame.joints)gl.uniform3fv(joints,frame.joints);
    gl.uniform1f(uniforms.bodyScale,frame.joints?frame.body.scale:0);
-   gl.uniform1f(uniforms.damp,pet?.damp||0);
+   gl.uniform1f(uniforms.damp,moisture);
    gl.uniform3fv(uniforms.portrait,[0,0,0]);
    const r=frame.region;
+   if(frame.valley)gl.uniform4fv(valley,frame.valley);
    gl.uniform4fv(uniforms.landscape,r?[r.id,Math.min(.73,.86*gl.drawingBufferWidth/gl.drawingBufferHeight),
      .116*Math.sin(pet.z*.14+(pet.photo?.yaw||0)+pet.orbit.pan),0]:[-1,0,0,frame.summit||0]);
    gl.uniform4fv(uniforms.opening,[0,0,0,0]);
@@ -173,6 +177,25 @@ export function renderer(gl,images,terrain=null){
    if(r){
      if(!dome){
        dome=buffer();const board=new Mesh(8);skyDome(board);upload(dome,board,gl.STATIC_DRAW)
+     }
+     if(frame.valley){
+       // Stage the visible ten-metre slices on demand. A saved game
+       // can resume at any station without building the other 140 m.
+       const first=Math.max(-10,Math.floor((pet.z-22)/10)*10);
+       const last=Math.min(160,Math.floor((pet.z+22)/10)*10);
+       riverMesh??=new Mesh(16000);
+       for(let start=first;start<=last;start+=10)if(!river.has(start)){
+         growValley(mesh=>{
+           const buf=buffer(true);upload(buf,mesh,gl.STATIC_DRAW);river.set(start,buf)
+         },start,start,riverMesh)
+       }
+       // Over a submerged animal, blend the translucent ripples on
+       // top of its paws. Always keep depth writes on to hide the sky.
+       const swim=frame.valley[3]>0&&gl.blendFunc;
+       if(swim){gl.enable(gl.BLEND);gl.blendFunc(gl.SRC_ALPHA,gl.ONE_MINUS_SRC_ALPHA)}
+       for(let start=first;start<=last;start+=10)draw(river.get(start));
+       if(swim)gl.disable(gl.BLEND);
+       draw(dome);return
      }
      if(activeRegion!==r){
        let index=0;

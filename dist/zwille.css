@@ -22,3 +22,5 @@ main:not([data-state="play"]) #sling,main[data-state="range"] #tools{display:non
  .pattern canvas{animation:unfold .38s ease-out both}
  @keyframes unfold{from{clip-path:inset(45% 0)}to{clip-path:inset(0)}}
 }
+#range:is([data-scene=secret],[data-scene=bridge],[data-scene=gem]){background-image:linear-gradient(#0e363ddd,transparent 42%,#0a1c0c99 65%,#0b1c12),url(./cascade.webp)}
+#range[data-scene=secret]{background-image:linear-gradient(#042432da,#16284895,#0a1c22ed),url(./dens.webp)}

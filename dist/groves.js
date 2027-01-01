@@ -1,7 +1,10 @@
+import {growValley,riverMotion} from './valley-forest.js';
+import {movingValley} from './valley-life.js';
+import {visible} from './valley.js';
 import {Mesh,MAT as M,U,X,Z,add,sub,cross,unit,random,TAU} from './mesh.js';
-import {groundAt,spanAt,gaps,pathWidth,lowLogs,taken} from './districts.js';
+import {groundAt,gaps,pathWidth,lowLogs,taken} from './districts.js';
 const {sin,cos,max,abs,PI}=Math;
-const SKY=38,FROST=39,ICE=40,PLUME=41,SPOTS=42;
+const SKY=38,FROST=39,ICE=40,SPOTS=42;
 export function skyDome(m){
  m.grid(1,1,(u,v)=>m.vertex([2*u-1,2*v-1,0],Z,0xffffff,u,1-v,SKY))
 }
@@ -26,29 +29,17 @@ function fir(m,p,h){
  prop(m,add(p,U,-.16),2.88,1.96,1)
 }
 function walk(m,r,start,end,secret){
- const tree=r.id===2,water=r.id===1,winter=r.id===3;
+ const tree=r.id===2,winter=r.id===3;
  const rand=random(13131+start*441+r.id),base=(z,x,h=0)=>groundAt(r,z,x,secret,h);
  const pos=z=>pathWidth(r,z,secret);
  const terrain=(z,x,v)=>{
    const w=pos(z),outside=max(0,abs(x)-w);
-   const lift=water&&spanAt(z)&&!secret?0:outside*(.12+.05*sin(.67*z+x*.27));
+   const lift=outside*(.12+.05*sin(.67*z+x*.27));
    return base(z,x,lift+v)
  };
  for(let i=start;i<end;i+=.25){
    const z=i+.125;
    if(tree&&gaps.some(([a,b])=>z>a&&z<b))continue;
-   if(water&&!secret&&spanAt(z)){
-     const a=base(i,0,-.07),b=base(i+.248,0,-.07);
-     m.grid(1,1,(u,v)=>m.vertex(base(i+u*.233,2.34*(v-.5),0),U,(i*4)%3?0xffbe75:0xcb9258,v*2,u,M.wood));
-     m.tube([add(a,X,-1.15),add(a,X,1.15)],[.098,.097],0xcb894d,M.wood,7);
-     for(const side of [-1,1]){
-       const p=add(a,X,side*1.12),q=add(b,X,side*1.12);
-       if(i%1===0)m.tube([add(p,U,-.16),add(p,U,.84)],[.057,.042],0xfed491,M.wood,6);
-       m.tube([add(p,U,.73),add(q,U,.73)],[.035,.035],0xdea45f,M.wood,5);
-       m.tube([p,q],[.058,.061],0xa67142,M.wood,5)
-     }
-     continue
-   }
    if(tree){
      const a=base(i,0,-.82),b=base(i+.26,0,-.82);
      const width=pos(i);
@@ -60,7 +51,7 @@ function walk(m,r,start,end,secret){
      continue
    }
    const ice=winter&&!secret&&(z>14&&z<29||z>41&&z<54);
-   const width=secret?2:water?2.45:5.2;
+   const width=secret?2:5.2;
    m.grid(16,1,(u,v)=>{
      const x=(u-.5)*2*width,d=i+v*.25;
      const inside=abs(x)<pos(z);
@@ -70,7 +61,7 @@ function walk(m,r,start,end,secret){
    })
  }
  for(let z=start+.53;z<end;z+=.91){
-   if(tree&&gaps.some(([a,b])=>z>a&&z<b)||!secret&&water&&spanAt(z))continue;
+   if(tree&&gaps.some(([a,b])=>z>a&&z<b))continue;
    for(const side of [-1,1]){
      if(!secret&&side<0&&z>10&&z<34)continue;
      const w=pos(z),x=side*(w+(tree?-.04:rand()*.37));
@@ -117,21 +108,10 @@ function walk(m,r,start,end,secret){
        else mushroom(m,p,height,false,rand)
      }
      if(winter){fir(m,p,4.2+rand()*6.4);continue}
-     if(water){
-       m.ell(add(p,U,-1),[1.1,1.22,1.36],0x4c564b,M.stone,8);
-       if(rand()>.51)continue
-     }
      const foot=add(p,U,tree?-15:-1.4);
      m.tube([foot,p,add(p,U,4.7),add(p,[.67,10,0])],[1.14,.77,.54,.43],tree?0xb77134:0x9d8b63,M.oak,9);
      m.card(add(p,U,tree?-2:-.1),5.18,4,0,[626,685,625,454],M.leaves,tree?0xeaa566:0xa4ad7e);
      if(tree)m.tube([add(p,U,-.66),base(z,0,-.98)],[.62,.31],0xe8b870,M.oak,9)
-   }
- }
- if(water){
-   m.grid(2,5,(u,v)=>m.vertex([27*(u-.5),-1.09,-start-(end-start)*v],U,0x5ca7a1,u*2,v*2,M.water));
-   for(const z of [6,29,53,71])if(z>=start&&z<end){
-     const p=base(z,3.98);
-     m.grid(10,12,(u,v)=>m.vertex(add(p,[2.64*(u-.5),6.5*v-1.1,1.2*(1-v)**3]),Z,0xd1ffff,u,v,PLUME))
    }
  }
  if(r.id===0||winter)for(const z of lowLogs)if(z>=start&&z<end){
@@ -140,6 +120,7 @@ function walk(m,r,start,end,secret){
  }
 }
 export function growRegion(r,store){
+ if(r.id===1)return growValley(store);
  const m=new Mesh(28000);
  for(let j=-10;j<=r.length+6;j+=10){
    m.clear();walk(m,r,j,j+10,false);store(m,j,j+10)
@@ -148,6 +129,10 @@ export function growRegion(r,store){
 }
 export function movingGrove(m,s){
  const r=s.region,t=s.time;
+ if(r.id===1){
+   riverMotion(m,s);
+   if(s.valley)movingValley(m,s)
+ }
  if(r.id===3||r.id===0)for(const z of [5,36,55]){
    if(abs(z-s.z)>16)continue;
    const o=groundAt(r,z,1.53,false,.026);
@@ -155,7 +140,7 @@ export function movingGrove(m,s){
    m.ell(o,[.35,.014,.15],0x56493a,M.solid,8)
  }
  for(const p of r.finds){
-   if(taken(s,p)||abs(p.z-s.z)>16)continue;
+   if(abs(p.z-s.z)>16||taken(s,p)||r.id===1&&!visible(s,p))continue;
    const o=groundAt(r,p.z,p.x,!!p.hidden,.34+.046*sin(t*3+p.i));
    if(r.id===0)mushroom(m,add(o,U,-.17),.296,true,random(p.i+12));
    if(r.id===1)m.ell(o,[.162,.116,.14],0x79dbee,M.gloss,15);
@@ -173,6 +158,7 @@ export function movingGrove(m,s){
      m.ell(add(o,[cos(a)*.223,.3*sin(a*2+t),sin(a)*.207]),[.016,.031,.016],0xffed94,M.light,5)
    }
  }
+ if(s.valley?.swim||s.valley?.raft)return;
  for(const v of s.traces){
    const k=1-(s.time-v.at)/7;if(k<.06)continue;
    const p=groundAt(r,v.z,v.x+v.paw*.105,!!v.secret,.035);

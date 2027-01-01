@@ -1,4 +1,5 @@
 import {jumpGuide,runGuide} from './jump-guide.js';
+import * as Valley from './valley.js';
 import {digIcon} from './badges.js';
 import * as T from './trail.js';
 import {seatOf} from './cabinet.js';
@@ -41,6 +42,19 @@ export function targets(s,frame,w,h,nearby){
  }
  if(s.mode==='digging'||s.mode==='swing'||s.transit||s.vault||s.bound)return list;
  if(s.homeRun){
+   if(s.valley&&!s.charging&&s.valley.swing==null&&!s.valley.diveTime){
+     for(const p of Valley.props){
+       if(!Valley.visible(s,p)||abs(p.z-s.z)>5)continue;
+       const h=({chest:.39,bench:.62,lever:.9})[p.id]??.11;
+       const position=T.groundAt(s.region,p.z,p.x,false,p.h+h);
+       const pos=point(position);
+       const next=Valley.point(s),id=({chest:'plan',lever:'bridge',bench:'built'})[p.id]||p.id;
+       const edge=next?.id===id&&pos&&(pos.x<23||pos.x>w-23);
+       offer(position,{kind:'valleyProp',id:p.id},edge?p.name:'',31,10,edge)
+     }
+     for(const p of Valley.available(s))if(Valley.framed(s,p))
+       offer(T.groundAt(s.region,p.z,p.x,false,p.h),{kind:'valleyShot',id:p.id},'',28,9);
+   }
    for(const [p,o] of nearby)if(o.kind==='plan')offer(p,o,'',39,9);
    if(!s.charging&&!s.assembly){
      if(!s.region&&!s.ascent&&abs(T.homeGap(s.z,T.basket.z))<4.2){

@@ -415,3 +415,18 @@ main:not([data-state="title"]) #menuNest{display:none}
  .mapNote,.mapMeta,.mapFollow{font-size:.81rem}
  .mapFollow{padding:6px 9px}.mapMeta{margin-bottom:3px}
 }
+
+/* The valley remains a second entrance, even on a short phone. */
+#valleyStart{width:min(100%,328px);min-height:clamp(44px,5.7vh,54px);border:1px solid #afe6db;border-radius:32px;background:linear-gradient(175deg,#1d645c,#0d3d39);box-shadow:0 3px #072923,0 6px 19px #06120d5e;color:#fff4d6;font-size:1.07rem}
+#valleyStart svg{color:#b6f9ee;width:27px;height:27px}
+#stage[data-valley=true] #act{white-space:normal;line-height:1.06;font-size:clamp(.89rem,calc(var(--vw)*4.15),1.1rem)}
+#stage[data-valley=true] #location{white-space:normal;line-height:1.06;min-height:var(--tool);text-align:center}
+@media(max-height:700px){.actions{gap:6px}.actions .subnav{margin-top:-2px}}
+@media(max-width:370px){#stage[data-valley=true] #act svg{display:none}}
+#copy .wayGrid [data-trip="1"]{grid-column:1/-1;border-color:#76d5d4}
+.wayGrid [data-trip="1"]:before{background-image:url(./cascade.webp)}
+#copy .valleyLink{border-color:#85d4d2;color:#dbffff;background:#115348;width:100%;margin:0 0 8px}
+.valleyBook h3{margin:12px 0 4px;color:#ffdd97;font:700 1.17rem Fraunces,serif}
+.valleyBook ol{list-style:none;padding:0}
+.valleyBook .here{font-weight:bold;color:#87f0eb}
+.valleyBook .toRing{color:#aaece7;gap:12px}

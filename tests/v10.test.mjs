@@ -15,7 +15,7 @@ const quiet=()=>{},walk=(p,n,z=1,x=0,emit=quiet)=>{
  for(let j=0;j<n;j++)T.step(p,1/120,{z,x},emit)
 };
 const sizes=[[320,740],[390,844],[390,650],[768,1024]];
-test('The junction is tangent to the forest, the doorstep and the four fenced spurs use the same oak',()=>{
+test('The junction is tangent to the forest, the doorstep and the four spurs use the same oak',()=>{
  const r=T.routePoint(0,0,2.18),start=T.homePoint(0);
  for(const key of ['x','y','tx','ty'])assert.ok(Math.abs(start[key]-r[key])<1e-8);
  assert.ok(distance(homeTrack(T.HOME_GATE),homeTree.at(0,0,T.HOME_RADIUS))<1e-6);
@@ -23,7 +23,8 @@ test('The junction is tangent to the forest, the doorstep and the four fenced sp
  assert.equal(T.exits.length,4);
  for(const gate of T.exits){
    assert.equal(gate.destination,T.regions[gate.id]);assert.equal(T.homeGate(gate),gate);
-   assert.equal(gate.destination.open,false);assert.equal(T.homeBranch(gate),null);
+   assert.equal(gate.destination.open,gate.id===1);
+   assert.equal(T.homeBranch(gate),gate.id===1?gate:null);
    assert.ok(T.homeGap(gate.z+T.HOME_LENGTH,gate.z)<1e-6)
  }
  assert.ok(T.HOME_WIDTH>=4);

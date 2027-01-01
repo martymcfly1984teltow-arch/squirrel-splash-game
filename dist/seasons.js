@@ -1,6 +1,7 @@
 // The wildlife clock is game time. Pauses, hidden tabs and saved games never
 // advance the weather or take resources away from the animal.
 import {station,LENGTH,UNDER,OVER,HALF_DECK,BANK,MERGE,WATER,LOG_START,LOG_END} from './course.js';
+import {validate as validValley} from './valley.js';
 export const DAY=240, NEST='sammy-waldlauf.nest.1', NAP=5.6;
 export const DIVE_LENGTH=3.24, DIVE_CONTACT=.363;
 export const weatherNames=['Wechselnd','Sonne','Nieselregen','Morgennebel'];
@@ -66,6 +67,7 @@ export function archive(input={}){
  const plan=safe.plan===true,kit=plan?integer(safe.kit,15):0;
  const built=delivered===ALL_PARTS&&safe.built===true;
  const sling=kit===15&&built&&safe.sling===true;
+ const valley=validValley(safe.valley);
  const mark=safe.marker;
  const marker=tracked==null&&typeof mark==='string'&&(/^(part[0-4]|axe|hammer|nut\d{1,3})$/.test(mark)||
    plan&&/^kit[0-3]$/.test(mark)&&!(kit&(1<<Number(mark.at(-1)))))?mark:null;
@@ -77,6 +79,7 @@ export function archive(input={}){
    ...(load&&!(parts[load-1].bit&delivered)?{cargo:load}:{}),
    ...(built?{built:true}:{}),
    ...(safe.gems?{gems:integer(safe.gems,1048575)}:{}),
+   ...(valley?{valley}:{}),
    ...(safe.taskDay?{taskDay:integer(safe.taskDay),task:integer(safe.task,3)}:{}),items,tracked,gold:integer(safe.gold,255),
    day:integer(safe.day)||1,pantry:integer(safe.pantry),weather:integer(safe.weather,3),
    clock:Number.isFinite(safe.clock)&&safe.clock>=0&&safe.clock<DAY?safe.clock:0}
@@ -118,6 +121,7 @@ export function sky(album){
 }
 export function newDay(s){
  s.album.day++;s.album.clock=0;s.sky=sky(s.album);s.traces.length=0;s.splashes.length=0;s.rings.length=0;s.leaves.length=0;s.damp=s.wetPaws=s.tailBits=0;s.shakeDue=false;s.shakeAt=-10;
+ if(s.valley&&!s.valley.swim)Object.assign(s.valley,{wet:0,soaked:false,shake:0});
  if(s.homeRun)Object.assign(s.homeRun,{damp:0,wetPaws:0,tailBits:0,shakeDue:false,shakeAt:-10});
  s.trailStep=s.walk;s.scent=null;s.listen=0
 }
@@ -189,10 +193,10 @@ export function trailLife(s,dt,emit,finds,tool,onPath,kit){
  s.sky=sky(s.album);
  // The undercoat takes several seconds to soak through. Shelter stops
  // new droplets, while drying in moving air takes longer than getting wet.
- const sheltered=!s.homeRun&&!s.region&&Math.abs(s.z-UNDER)<2.06;
+ const sheltered=s.valley?s.z>=102&&s.z<=126:!s.homeRun&&!s.region&&Math.abs(s.z-UNDER)<2.06;
  const exposure=sheltered||s.region?.id===3||s.secret&&s.z>=17&&s.z<=27?0:s.mode==='den'?0:s.sky.rain;
  const change=exposure>s.damp?.58:.039+.015*s.sky.wind;
- s.damp+=(exposure-s.damp)*(1-Math.exp(-dt*change));
+ if(!s.valley)s.damp+=(exposure-s.damp)*(1-Math.exp(-dt*change));
  const ground=s.mode==='walk'&&!s.h&&!s.bridge&&!s.bound;
  const shore=s.bridge&&s.z>BANK&&s.z<=MERGE&&s.mode==='walk';
  const deck=!s.homeRun&&Math.abs(s.z-OVER)<HALF_DECK;
@@ -275,7 +279,7 @@ export function splash(s,contact){
 export function visitor(s){
  return {...s,mode:'nest',doorRoute:null,anticipate:0,braking:0,homeCare:s.damp>.2||s.tailBits>.15?0:-1,wake:-1,unpack:0,pillow:0,roomX:0,roomZ:0,roomYaw:.53,roomTarget:null,still:0,bagSwing:0,bagVelocity:0,heave:0,bank:0,bankRate:0,compression:0,touchTime:1,touchForce:0,time:0,groom:0,gesture:null,releasePose:null,walk:0,tree:null,h:0,impact:0,dig:null,den:null,duck:false,
   aimBand:null,sight:0,depression:0,idleGroom:0,sniffing:0,listen:0,drive:0,sway:0,spin:0,plume:0,plumeSpeed:0,traverse:0,plant:0,creep:0,poise:1,
-  exhibit:null,spinAt:0,turntable:0,closeUp:false,zoom:0,
+  exhibit:null,spinAt:0,turntable:0,closeUp:false,zoom:0,region:null,valley:null,
   outside:false,entering:false,turnIn:false,outlook:0,doorTime:0,fade:0,openingPose:0,crouch:0,sleep:0,veil:0,nap:0,look:1,charging:false,flight:null,bound:null,transit:null,vault:null,transfer:null,vista:0,rise:0,rapid:0,vy:0,speed:0}
 }
 export function visit(s,pet,dt){
@@ -320,6 +324,7 @@ export function visit(s,pet,dt){
    pet.damp*=Math.exp(-dt*.82);
    pet.tailBits=Math.max(0,pet.tailBits-dt*.72);
    s.damp=pet.damp;s.tailBits=pet.tailBits;
+   if(s.valley&&!s.valley.swim)s.valley.wet=pet.damp;
    s.shakeDue=false;
    if(pet.homeCare>3.32)pet.homeCare=-1
  }

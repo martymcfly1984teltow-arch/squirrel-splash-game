@@ -1,4 +1,5 @@
 import {regions,stepRegion,tripPlan,slippery,spanAt,gaps} from './districts.js';
+import * as Valley from './valley.js';
 import {BUILD_TIME,cues,mark} from './assembly.js';
 export {BUILD_TIME,buildLabel,buildView} from './assembly.js';
 export * from './districts.js';
@@ -336,7 +337,7 @@ export function travel(s,dt,input,emit){
    }
  }
  const reverse=s.pathDir!=null?s.pathDir<0:input.z<-.16||Math.abs(input.z)<=.16&&s.reverse>.5;
- const mirror=!steer&&reverse&&!s.region&&!s.ascent&&['walk','den','roof','fork'].includes(s.mode);
+ const mirror=!steer&&reverse&&(!s.region||s.valley)&&!s.ascent&&['walk','den','roof','fork'].includes(s.mode);
  const i=mirror?{...input,x:-input.x}:input;
  // A sustained reach into the mouth of a crosswalk commits the crossing.
  // An ordinary diagonal correction must still leave room to run past it.
@@ -419,6 +420,7 @@ export function journey(run,id){
  if(!Number.isInteger(id)||!regions[id]?.open)return run;
  const trip=aroundHome(backToRun(run));
  trip.region=regions[id];trip.z=0;trip.x=0;trip.secret=false;
+ if(id===1)Valley.enter(trip);
  return trip
 }
 export function courtyard(s){
@@ -672,7 +674,7 @@ export function craftSling(s,emit){
  s.album.sling=true;s.discovery={at:s.time};s.groom=s.speed=0;
  emit('crafted');return true
 }
-export const canShoot=s=>hasSling(s)&&free(s)&&!s.region&&!s.ascent&&!s.vault;
+export const canShoot=s=>hasSling(s)&&free(s)&&(!s.region||Valley.available(s).length>0)&&!s.ascent&&!s.vault;
 export function nearbyPart(s){
  if(!free(s)||s.homeRun||s.bridge)return null;
  return parts.find(o=>onPath(s,o)&&inForest(s,o)&&dist(s,o)<1.33)||null
@@ -762,6 +764,7 @@ export function near(s){
    trees.find(o=>onPath(s,o)&&dist(o,s)<1.46)||null
 }
 export function place(s){
+ if(s.valley)return s.secret?'Geheimgang':Valley.stage(s).name;
  if(s.region)return s.secret&&s.z>16&&s.z<28?'Versteckte Höhle':s.region.name;
  if(s.ascent)return s.alt===12?'Aussichtspunkt':'Alte Eiche · '+Math.floor(s.alt)+' m';
  if(byBasket(s))return 'Eichelkorb';
@@ -965,6 +968,7 @@ function brakeAtHold(metres,gap){
  return Math.sign(metres)*(u<.001?gap:gap-u*u/(4*radius))
 }
 export function footing(s){
+ if(s.valley)return s.valley.raft||spanAt(s.z)||s.z>=54&&s.z<=63?'wood':s.z>=102?'stone':'mud';
  if(s.ascent||s.region?.id===2)return 'bark';
  if(s.region?.id===1)return spanAt(s.z)?'wood':'mud';
  if(s.region?.id===3)return 'mud';
@@ -976,6 +980,7 @@ export function footing(s){
  return Math.abs(s.x)>.87?'leaves':'earth'
 }
 function contacts(s,advance){
+ if(s.valley&&(s.valley.swim||s.valley.raft||s.valley.swing!=null))return;
  if(advance<=0||s.speed<.18||s.charging||s.groom||s.bound||s.flight||s.vault||s.impact||
     s.touchTime<.078||s.mode==='swing'&&s.elapsed>=s.launch-LOAD||s.h>0&&!high(s)&&s.mode!=='link')return;
  const bark=s.mode==='climb',slow=Math.max(s.creep,s.crouch);
@@ -1020,9 +1025,10 @@ export function create(save=null){
    // Return to the front door and keep the original run and album intact.
    const s=journey(run,p.id);
    if(s===run)return courtyard(run);
-   s.z=clamp(p.z,0,s.region.length);s.x=clamp(p.x,-1.7,1.7);
+   s.z=clamp(p.z,0,s.region.length);s.x=clamp(p.x,-2.27,2.27);
    if(p.id===2)for(const [a,b] of gaps)if(s.z>a&&s.z<b)s.z=a;
    s.secret=p.secret===true&&s.z>=8.9&&s.z<=35.1;
+   if(p.id===1)Valley.enter(s,p);
    s.yaw=Number.isFinite(p.yaw)?p.yaw:0;s.dx=Math.sin(s.yaw);s.dz=Math.cos(s.yaw);s.reverse=+(s.dz<-.2);
    return s
  }
@@ -1107,7 +1113,8 @@ export function create(save=null){
 }
 export function snapshot(s){
  if(s.region||s.ascent)return {...snapshot(s.homeRun),album:{...s.album},paceId:s.paceId,
-   outing:s.ascent?{oak:true,alt:s.alt}:{id:s.region.id,z:s.bound?.toZ??s.z,x:s.bound?.toX??s.x,secret:s.secret,yaw:s.yaw}};
+   outing:s.ascent?{oak:true,alt:s.alt}:{id:s.region.id,z:s.bound?.toZ??s.z,x:s.bound?.toX??s.x,secret:s.secret,yaw:s.yaw,
+     ...(s.valley?Valley.checkpoint(s):{})}};
  if(s.homeRun)return {...snapshot(s.homeRun),album:{...s.album},paceId:s.paceId,
    damp:s.damp,wetPaws:s.wetPaws,tailBits:s.tailBits,homeWalk:{z:s.z,x:s.x,yaw:s.yaw,...(s.pathDir?{pathDir:s.pathDir}:{}),distance:s.homeDistance}};
  const album={...s.album};
@@ -1306,7 +1313,7 @@ export function aimJump(s,aim){
  if(!aim.cancel){s.dx=aim.x;s.dz=aim.z}
 }
 export function prepare(s){
- if(s.ascent||s.assembly)return false;
+ if(s.ascent||s.assembly||s.valley&&!Valley.canJump(s))return false;
  if(s.mode!=='walk'||s.h||s.bound||s.wait||s.charging||s.status!=='play')return false;
  s.intent=null;s.takeoff=s.speed;s.groom=0;s.duck=false;s.align=null;
  s.charging=true;s.dragAim=null;s.charge=0;s.vz=s.vx=s.speed=0;
@@ -2011,6 +2018,10 @@ function ascend(s){
 }
 export function action(s,key,emit,automatic=false){
  if(s.status!=='play'||s.transit||s.mode==='digging'||s.assembly)return;
+ if(s.valley){
+   if(key==='act'){if(!automatic)Valley.act(s,emit);return}
+   if(key!=='pace'&&key!=='jump')return
+ }
  if(key==='act'&&!automatic&&runningUp(s)){
    s.mode='top';s.elapsed=s.launch=s.speed=0;s.toBand=s.band;
    s.alt=branchHeight(s.tree,s.band);s.holdStill=true;
@@ -2171,6 +2182,7 @@ function move(s,dt,i,emit){
  s.impact=Math.max(0,s.impact-dt);s.plant=Math.max(0,s.plant-dt);s.wait=Math.max(0,s.wait-dt);s.blend=Math.max(0,s.blend-dt);
  if(s.transit){transit(s,dt,emit,i);return}
  if(s.assembly){assemble(s,dt,emit);return}
+ if(s.valley&&Valley.tick(s,dt,emit))return;
  if(s.ascent){
    const start=s.alt;
    const dz=clamp(i.z,-1,1);
@@ -2268,7 +2280,8 @@ function move(s,dt,i,emit){
  // Plant the hind paws for a U-turn before accelerating in the new direction.
  const forward=Math.sin(s.yaw)*ax+Math.cos(s.yaw)*az;
  const swivel=.14+.86*smooth((forward+.71)/1.04);
- const pace=s.duck?1.19:i.analog&&!s.intent?mix(speeds[1],speeds[2],i.sprint?1:smooth((len-.81)/.19)):speeds[i.sprint?2:s.paceId];
+ const pace=(s.duck?1.19:i.analog&&!s.intent?mix(speeds[1],speeds[2],i.sprint?1:smooth((len-.81)/.19)):speeds[i.sprint?2:s.paceId])*
+   (s.valley?Valley.pace(s):1);
  const v=Math.min(1,len)*swivel*pace/Math.max(1,Math.hypot(ax+az*bend,az));
  // Ease into full speed. Keep a short stopping distance for a precise
  // approach to a cache or the lip of a log.
@@ -2499,7 +2512,7 @@ export function step(s,dt,i,emit){
  const turnRate=ground?s.spin+(s.homeRun&&!s.region?s.vz/(HOME_RADIUS-s.x):0):0;
  const curve=clamp(.12*turnRate/Math.max(1.05,s.speed),-.18,.18);
  s.strideTurn=mix(s.strideTurn,curve,1-Math.exp(-dt*16));
- const climbing=s.mode==='climb'||s.ascent;
+ const climbing=s.mode==='climb'||s.ascent||s.valley?.climbing;
  const stride=climbing?GRIP_STRIDE:strideLength(Math.max(s.crouch,s.creep),s.rapid)*s.strideFactor;
  // Smaller steps across the grain keep two diagonal pads planted.
  const transverse=high(s)?smooth(Math.abs(s.sideStep||0)*2):0;

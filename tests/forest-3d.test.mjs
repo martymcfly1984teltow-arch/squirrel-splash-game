@@ -181,7 +181,10 @@ test('The actual level entry mounts the WebGL canvas behind the touch surface an
  const {Scene}=await import('../dist/forest3d.js?test');
  Scene.reset();await Scene.ready;
  assert.deepEqual(requests,levelTextures);assert.equal(stage.dataset.spatial,'true');
- assert.deepEqual(requests,textures.slice(0,10));
+ // V34 loads the valley panorama, but not the closed trails' border atlas.
+ assert.deepEqual(requests,textures.slice(0,11));
+ assert.equal(requests.at(-1),'./assets/reviere.webp');
+ assert.ok(!requests.includes('./assets/waldrand.webp'));
  assert.deepEqual(layers,[surface]);
  const s=T.create();
  Scene.draw(s,0);

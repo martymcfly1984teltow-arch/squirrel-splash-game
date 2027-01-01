@@ -1,7 +1,7 @@
 // Interleaved position, unit normal, pigment, UV and surface type. The same
 // triangle format is used for static forest sections and the articulated rig.
 export const U=[0,1,0], X=[1,0,0], Z=[0,0,1], TAU=Math.PI*2;
-export const COPPER=0xb8501f;
+export const COPPER=0xb46230;
 export const add=(a,b,t=1)=>[a[0]+t*b[0],a[1]+t*b[1],a[2]+t*b[2]],
  sub=(a,b)=>add(a,b,-1), times=(a,t)=>[a[0]*t,a[1]*t,a[2]*t],
  mix=(a,b,t)=>[a[0]+(b[0]-a[0])*t,a[1]+(b[1]-a[1])*t,a[2]+(b[2]-a[2])*t],

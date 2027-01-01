@@ -1,5 +1,7 @@
 import {test} from 'node:test';
 import * as Atlas from '../dist/field-guide.js';
+import * as Valley from '../dist/valley.js';
+import * as Guide from '../dist/valley-guide.js';
 import {revision} from '../design/release.mjs';
 import assert from 'node:assert/strict';
 import {readFile,stat} from 'node:fs/promises';
@@ -45,7 +47,7 @@ test('All 384 locomotion poses and 22 sequences of 32 frames fit in their textur
 
 test('Only Level 0 remains. Existing saves are isolated',async()=>{
  const html=await file('index.html');
- assert.match(html,/<title>Sammy Waldlauf V33<\/title>/);
+ assert.match(html,/<title>Sammy Waldlauf V34<\/title>/);
  assert.doesNotMatch(html,/level[123]|id="(?:pace|duck|skills|groom|toMap)"|\.\.\//);
  for(const id of ['drop','leap','branch','power','model'])assert.match(html,new RegExp('id="'+id+'"'));
  for(const name of ['cover.webp','props.webp','woodland.webp','dens.webp','sammy.js','water.wav','canopy.webp','brook.webp','bark.webp','cascade.webp']){
@@ -190,7 +192,7 @@ test('Controller responds to the new gestures and keys, cancels held jumps and c
       stir:o=>{if(o.kind!=='meadow')return false;stirs.push(o);return true}
    };
    el('stage').dataset.spatial='true';
-   runInNewContext(controller,{Trail,Zwille,Backup,Atlas,...Controls,Scene,navigator:{getGamepads:()=>pads},innerWidth:100,innerHeight:216,createForestProgress,forestStorage:()=>mem,matchMedia:q=>({matches:!q.includes('reduced-motion')||reduced}),
+   runInNewContext(controller,{Trail,Zwille,Backup,Atlas,Valley,Guide,...Controls,Scene,navigator:{getGamepads:()=>pads},innerWidth:100,innerHeight:216,createForestProgress,forestStorage:()=>mem,matchMedia:q=>({matches:!q.includes('reduced-motion')||reduced}),
      document:{getElementById:el,addEventListener},window:{addEventListener,portraitView},requestAnimationFrame:cb=>raf=cb,history:{replaceState(){}},location:{hash:link,pathname:'/',search:'',replace:p=>routes.push(p)}});
    await Promise.resolve();
    const frames=n=>{for(let i=0;i<n;i++)raf(clock+=1000/60)};
@@ -685,7 +687,8 @@ test('Controller responds to the new gestures and keys, cancels held jumps and c
  b.press('KeyH');b.press('KeyH',false);b.frames(3);assert.equal(b.s.z,18);
  const way=await boot({link:'#wegweiser',reduced:false});
  assert.match(way.el('copy').innerHTML,/Seitenwege sind noch gesperrt/);
- assert.doesNotMatch(way.el('copy').innerHTML,/data-trip="[0-9]"|Pilzwald|Winterwald|Wasserfalltal|Baumwipfelwald/);
+ assert.match(way.el('copy').innerHTML,/data-trip="1".*Wasserfalltal/);
+ assert.doesNotMatch(way.el('copy').innerHTML,/data-trip="[023]"|Pilzwald|Winterwald|Baumwipfelwald/);
  way.el('copy').onclick({target:{closest:q=>q==='[data-trip]'?{dataset:{trip:'3'}}:null}});
  way.frames(3);assert.equal(way.el('stage').dataset.state,'way');
  way.el('copy').onclick({target:{closest:q=>q==='[data-trip]'?{dataset:{trip:'forest'}}:null}});
@@ -734,13 +737,21 @@ test('Controller responds to the new gestures and keys, cancels held jumps and c
  visit.el('waypost').onclick();visit.frames(3);
  assert.match(visit.el('copy').innerHTML,/Eiche erklimmen/);
  const route=id=>visit.el('copy').onclick({target:{closest:query=>query==='[data-trip]'?{dataset:{trip:id}}:null}});
- for(const e of Trail.exits){
+ for(const e of Trail.exits.filter(e=>e.id!==1)){
    route(String(e.id));assert.equal(visit.el('stage').dataset.state,'way')
  }
  route('ring');visit.frames(5);assert.equal(visit.s.homeRun,original);
  for(const gate of Trail.exits){
    const ring=visit.s;
    Object.assign(ring,{z:gate.z,x:-1.77,vx:0,vz:0});visit.frames(4);
+   if(gate.id===1){
+     assert.ok(!visit.el('drop').hidden);
+     visit.press('KeyF');visit.press('KeyF',false);visit.frames(3);
+     assert.equal(visit.s.region?.name,'Wasserfalltal');
+     visit.press('KeyE');visit.press('KeyE',false);visit.frames(4);
+     assert.ok(visit.s.homeRun&&!visit.s.region);
+     continue
+   }
    assert.ok(visit.el('drop').hidden);
    visit.press('KeyF');visit.press('KeyF',false);visit.frames(2);
    visit.press('KeyA');visit.frames(28);visit.press('KeyA',false);visit.frames(5);
@@ -754,7 +765,8 @@ test('Controller responds to the new gestures and keys, cancels held jumps and c
  visit.press('Escape');visit.frames(4);assert.ok(!visit.s.photo);assert.equal(visit.s.lensZoom,0);
  visit.el('compass').onclick();visit.frames(4);
  visit.el('mapTabs').onclick(data('page',4));
- assert.doesNotMatch(visit.el('copy').innerHTML,/data-trip="[0-9]"|Pilzwald|Winterwald|Wasserfalltal|Baumwipfelwald/);
+ assert.match(visit.el('copy').innerHTML,/data-trip="1">Wasserfalltal/);
+ assert.doesNotMatch(visit.el('copy').innerHTML,/data-trip="[023]"|Pilzwald|Winterwald|Baumwipfelwald/);
  route('0');assert.equal(visit.el('stage').dataset.state,'map');
  route('tree');visit.frames(4);
  visit.press('ArrowUp');visit.frames(344);visit.press('ArrowUp',false);visit.frames(2);
@@ -827,7 +839,34 @@ test('Controller responds to the new gestures and keys, cancels held jumps and c
  assert.ok(Trail.nearHomeDoor(saved.s));assert.equal(saved.s.homeRun.z,63);
  saved.el('waypost').onclick();saved.frames(4);
  saved.el('copy').onclick({target:{closest:q=>q==='[data-trip]'?{dataset:{trip:'bench'}}:null}});
- saved.frames(4);assert.ok(Trail.byBench(saved.s));assert.equal(saved.s.album.pantry,22)
+ saved.frames(4);assert.ok(Trail.byBench(saved.s));assert.equal(saved.s.album.pantry,22);
+
+ // Direct link, map and the action pad all use the real controller. A
+ // previous forest save remains attached throughout the valley visit.
+ const valley=await boot({link:'#wasserfalltal'});
+ assert.ok(valley.s.valley);assert.equal(valley.s.homeRun.z,63);
+ assert.equal(valley.s.album.pantry,22);
+ const pressE=()=>{valley.press('KeyE');valley.press('KeyE',false);valley.frames(5)};
+ valley.s.z=36;valley.frames(5);assert.equal(valley.el('what').textContent,'Hebel ziehen');
+ pressE();valley.frames(70);assert.equal(valley.s.valley.bridge,1);
+ valley.s.z=104;valley.frames(5);assert.equal(valley.el('what').textContent,'Truhe öffnen');
+ valley.touch('act',8,8);valley.lift('act');valley.frames(3);
+ assert.equal(valley.el('stage').dataset.state,'blueprint');
+ assert.equal(valley.el('heading').textContent,'Floß');
+ assert.match(valley.el('copy').innerHTML,/Treibholz/);
+ valley.el('resume').onclick();valley.frames(3);
+ for(const z of [105.6,112.8,117,122]){
+   valley.s.z=z;valley.frames(6);pressE()
+ }
+ assert.equal(Valley.status(valley.s).built,true);
+ valley.el('compass').onclick();valley.frames(4);
+ assert.match(valley.el('copy').innerHTML,/Floß gebaut/);
+ assert.match(valley.el('copy').innerHTML,/Geheimweg/);
+ valley.el('copy').onclick(data('raft','open'));
+ assert.equal(valley.el('heading').textContent,'Floß');
+ const againValley=await boot({menu:true});againValley.el('valleyStart').onclick();againValley.frames(5);
+ assert.ok(againValley.s.valley);assert.ok(Valley.status(againValley.s).built);
+ assert.equal(againValley.s.z,122);assert.equal(againValley.s.homeRun.z,63)
 });
 
 test('The shoreline and log are both continuous walking routes, including the opposite bank',()=>{

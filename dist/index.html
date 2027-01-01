@@ -4,23 +4,23 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,user-scalable=no">
 <meta name="theme-color" content="#13261b">
-<title>Sammy Waldlauf V33</title>
-<meta name="description" content="Klettere mit Sammy auf die alte Eiche, finde den Bauplan und baue eine Zwille an der Werkbank. Entdecke zehn Waldschätze auf den Wilden Pfaden.">
+<title>Sammy Waldlauf V34</title>
+<meta name="description" content="Erkunde mit Sammy die Wilden Pfade und das Wasserfalltal. Schwimme durch den Gebirgsbach und entdecke den Floßbauplan hinter dem großen Wasserfall.">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
-<meta name="apple-mobile-web-app-title" content="Sammy V33">
-<meta property="og:title" content="Sammy Waldlauf V33">
-<meta property="og:image" content="https://sammy-waldlauf.enthusiastichelix.chatgpt.site/icons/sammy-v33-512.png">
-<link rel="manifest" href="./manifest.webmanifest?v=33">
-<link rel="apple-touch-icon" sizes="180x180" href="./icons/sammy-v33-180.png">
-<link rel="icon" type="image/png" sizes="32x32" href="./icons/sammy-v33-32.png">
+<meta name="apple-mobile-web-app-title" content="Sammy V34">
+<meta property="og:title" content="Sammy Waldlauf V34">
+<meta property="og:image" content="https://sammy-waldlauf.enthusiastichelix.chatgpt.site/icons/sammy-v34-512.png">
+<link rel="manifest" href="./manifest.webmanifest?v=34">
+<link rel="apple-touch-icon" sizes="180x180" href="./icons/sammy-v34-180.png">
+<link rel="icon" type="image/png" sizes="32x32" href="./icons/sammy-v34-32.png">
 <link rel="preload" href="./assets/abendlicht.jpeg" as="image">
-<link rel="stylesheet" href="trail.css?v=33">
-<link rel="stylesheet" href="atlas.css?v=33">
-<link rel="stylesheet" href="zwille.css?v=33">
-<link rel="stylesheet" href="./portrait-mode.css?v=33">
-<script src="./portrait-mode.js?v=33"></script>
+<link rel="stylesheet" href="trail.css?v=34">
+<link rel="stylesheet" href="atlas.css?v=34">
+<link rel="stylesheet" href="zwille.css?v=34">
+<link rel="stylesheet" href="./portrait-mode.css?v=34">
+<script src="./portrait-mode.js?v=34"></script>
 </head>
 <body>
 <svg style="position:absolute;width:0;height:0;overflow:hidden" aria-hidden="true" xmlns="http://www.w3.org/2000/svg"><defs>
@@ -58,13 +58,14 @@
       <p id="mission">Finde alle zehn Waldschätze und kehre zur alten Eiche zurück.</p>
       <p id="record" hidden></p>
       <button id="start" class="primary"><svg><use href="#go"/></svg><span>In den Wald</span></button>
+      <button id="valleyStart"><svg aria-hidden="true" viewBox="0 0 32 32"><path d="M2 5h10q5 0 5 5v9M5 10h5q2 0 2 3v6M20 5q2 2 2 7v5M6 22q2-3 5-1t6 0 6 0 6 0M3 27q2-3 5-1t6 0 6 0 6 0" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"/></svg>Wasserfalltal</button>
       <div class="subnav">
         <button id="help" class="link"><svg><use href="#book"/></svg>Spielhilfe</button>
         <button id="model" class="link" hidden><svg><use href="#paw"/></svg>Sammy drehen</button>
       </div>
     </div>
   </div>
-  <span id="version" aria-label="Version 33">V33</span>
+  <span id="version" aria-label="Version 34">V34</span>
   <button id="menuNest" type="button" title="Sammys Zuhause öffnen (H)"><svg aria-hidden="true"><use href="#oakHome"/></svg>Zuhause</button>
   <div id="tools">
     <button id="sound" class="circle" aria-label="Ton einschalten" title="Ton einschalten"><svg><use href="#mute"/></svg></button>
@@ -179,60 +180,68 @@
 </main>
 <script type="importmap">{
  "imports": {
-  "./animal.js": "./animal.js?v=33",
-  "./assembly.js": "./assembly.js?v=33",
-  "./atlas-controls.js": "./atlas-controls.js?v=33",
-  "./atlas.js": "./atlas.js?v=33",
-  "./backup.js": "./backup.js?v=33",
-  "./badges.js": "./badges.js?v=33",
-  "./basket.js": "./basket.js?v=33",
-  "./bough.js": "./bough.js?v=33",
-  "./cabinet.js": "./cabinet.js?v=33",
-  "./camera-math.js": "./camera-math.js?v=33",
-  "./carpentry.js": "./carpentry.js?v=33",
-  "./controls.js": "./controls.js?v=33",
-  "./course.js": "./course.js?v=33",
-  "./districts.js": "./districts.js?v=33",
-  "./expedition.js": "./expedition.js?v=33",
-  "./field-guide.js": "./field-guide.js?v=33",
-  "./field-map.js": "./field-map.js?v=33",
-  "./follow.js": "./follow.js?v=33",
-  "./forest.js": "./forest.js?v=33",
-  "./forest3d.js": "./forest3d.js?v=33",
-  "./game.js": "./game.js?v=33",
-  "./glade.js": "./glade.js?v=33",
-  "./groves.js": "./groves.js?v=33",
-  "./habitat.js": "./habitat.js?v=33",
-  "./hearth.js": "./hearth.js?v=33",
-  "./homestead.js": "./homestead.js?v=33",
-  "./jump-guide.js": "./jump-guide.js?v=33",
-  "./jump-poses.js": "./jump-poses.js?v=33",
-  "./kingfisher.js": "./kingfisher.js?v=33",
-  "./light.js": "./light.js?v=33",
-  "./map.js": "./map.js?v=33",
-  "./mesh.js": "./mesh.js?v=33",
-  "./moving.js": "./moving.js?v=33",
-  "./paths-canvas.js": "./paths-canvas.js?v=33",
-  "./practice-motion.js": "./practice-motion.js?v=33",
-  "./practice.js": "./practice.js?v=33",
-  "./progress.js": "./progress.js?v=33",
-  "./quality.js": "./quality.js?v=33",
-  "./reactions.js": "./reactions.js?v=33",
-  "./renderer.js": "./renderer.js?v=33",
-  "./sammy.js": "./sammy.js?v=33",
-  "./scene.js": "./scene.js?v=33",
-  "./seasons.js": "./seasons.js?v=33",
-  "./sling-art.js": "./sling-art.js?v=33",
-  "./sling-wood.js": "./sling-wood.js?v=33",
-  "./static-mesh.js": "./static-mesh.js?v=33",
-  "./targets.js": "./targets.js?v=33",
-  "./threshold.js": "./threshold.js?v=33",
-  "./trail.js": "./trail.js?v=33",
-  "./turn.js": "./turn.js?v=33",
-  "./undergrowth.js": "./undergrowth.js?v=33",
-  "./water.js": "./water.js?v=33",
-  "./zwille.js": "./zwille.js?v=33"
+  "./animal.js": "./animal.js?v=34",
+  "./assembly.js": "./assembly.js?v=34",
+  "./atlas-controls.js": "./atlas-controls.js?v=34",
+  "./atlas.js": "./atlas.js?v=34",
+  "./backup.js": "./backup.js?v=34",
+  "./badges.js": "./badges.js?v=34",
+  "./basket.js": "./basket.js?v=34",
+  "./bough.js": "./bough.js?v=34",
+  "./cabinet.js": "./cabinet.js?v=34",
+  "./camera-math.js": "./camera-math.js?v=34",
+  "./carpentry.js": "./carpentry.js?v=34",
+  "./controls.js": "./controls.js?v=34",
+  "./course.js": "./course.js?v=34",
+  "./districts.js": "./districts.js?v=34",
+  "./expedition.js": "./expedition.js?v=34",
+  "./field-guide.js": "./field-guide.js?v=34",
+  "./field-map.js": "./field-map.js?v=34",
+  "./follow.js": "./follow.js?v=34",
+  "./forest.js": "./forest.js?v=34",
+  "./forest3d.js": "./forest3d.js?v=34",
+  "./game.js": "./game.js?v=34",
+  "./glade.js": "./glade.js?v=34",
+  "./groves.js": "./groves.js?v=34",
+  "./habitat.js": "./habitat.js?v=34",
+  "./hearth.js": "./hearth.js?v=34",
+  "./homestead.js": "./homestead.js?v=34",
+  "./jump-guide.js": "./jump-guide.js?v=34",
+  "./jump-poses.js": "./jump-poses.js?v=34",
+  "./kingfisher.js": "./kingfisher.js?v=34",
+  "./light.js": "./light.js?v=34",
+  "./map.js": "./map.js?v=34",
+  "./mesh.js": "./mesh.js?v=34",
+  "./moving.js": "./moving.js?v=34",
+  "./paths-canvas.js": "./paths-canvas.js?v=34",
+  "./practice-motion.js": "./practice-motion.js?v=34",
+  "./practice.js": "./practice.js?v=34",
+  "./progress.js": "./progress.js?v=34",
+  "./quality.js": "./quality.js?v=34",
+  "./reactions.js": "./reactions.js?v=34",
+  "./renderer.js": "./renderer.js?v=34",
+  "./river-poses.js": "./river-poses.js?v=34",
+  "./sammy.js": "./sammy.js?v=34",
+  "./scene.js": "./scene.js?v=34",
+  "./seasons.js": "./seasons.js?v=34",
+  "./sling-art.js": "./sling-art.js?v=34",
+  "./sling-wood.js": "./sling-wood.js?v=34",
+  "./static-mesh.js": "./static-mesh.js?v=34",
+  "./targets.js": "./targets.js?v=34",
+  "./threshold.js": "./threshold.js?v=34",
+  "./trail.js": "./trail.js?v=34",
+  "./turn.js": "./turn.js?v=34",
+  "./undergrowth.js": "./undergrowth.js?v=34",
+  "./valley-canvas.js": "./valley-canvas.js?v=34",
+  "./valley-forest.js": "./valley-forest.js?v=34",
+  "./valley-guide.js": "./valley-guide.js?v=34",
+  "./valley-life.js": "./valley-life.js?v=34",
+  "./valley-light.js": "./valley-light.js?v=34",
+  "./valley-wildlife.js": "./valley-wildlife.js?v=34",
+  "./valley.js": "./valley.js?v=34",
+  "./water.js": "./water.js?v=34",
+  "./zwille.js": "./zwille.js?v=34"
  }
 }</script>
-<script type="module" src="game.js?v=33"></script>
+<script type="module" src="game.js?v=34"></script>
 </body></html>

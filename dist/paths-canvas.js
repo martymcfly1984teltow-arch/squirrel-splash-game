@@ -1,5 +1,6 @@
 // Software projection for phones without WebGL 2. Geometry, forks, jump arcs,
 // gaps and cameras come from the same world coordinates as the GPU version.
+import {valleyTrail} from './valley-canvas.js';
 import {ridgeCamera,lensView} from './expedition.js';
 import {groundAt,bend,spanAt,gaps,pathWidth,taken,lowLogs} from './districts.js';
 import {plan,parts,delivered,smooth} from './trail.js';
@@ -309,6 +310,7 @@ export function orbitGrove(s,c,w,h,img,spr,art){
  else art.animal(hero.x,hero.y,hero.u*body.scale,s.dx,s.dz,s.speed>.02,air,den?'den':'walk',s.gait,1,a)
 }
 export function hike(s,c,w,h,img,spr,art){
+ if(s.valley)return valleyTrail(s,c,w,h,img,spr,art,{tri,material,landscape,valley,line,oval});
  const r=s.region,id=r.id,t=s.time,tree=id===2,water=id===1,winter=id===3;
  const f=lensView(ridgeCamera(s,w/h),s,w/h);
  const yaw=Math.atan2(f.focus[0]-f.eye[0],f.eye[2]-f.focus[2]);

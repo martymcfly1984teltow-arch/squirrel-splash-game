@@ -1,4 +1,5 @@
 import {NAP} from './seasons.js';
+import * as Valley from './valley.js';
 // Distances on the four out-and-back paths are local to each branch. The
 // underlying forest session is kept separately, even at a fork or in midair.
 const {min,max,sin,cos,abs,PI}=Math;
@@ -6,39 +7,37 @@ const limit=(v,a,b)=>min(b,max(a,v));
 const ease=t=>(t=limit(t,0,1),t*t*(3-2*t));
 export const regions=[
  ['Pilzwald','Leuchtsporen','Pilz',60,0x68ece1,'Hinter den großen Hüten leuchtet eine Grotte.'],
- ['Wasserfalltal','Bachkiesel','Tal',72,0x80dcff,'Folge dem Bach über die Hängebrücken.'],
+ ['Wasserfalltal','Bachkiesel','Tal',Valley.length,0x80dcff,'Folge dem Bach zur Hängebrücke. Hinter dem großen Wasserfall liegt der Floßbauplan.'],
  ['Baumwipfelwald','Goldfedern','Wipfel',81,0xffbb4e,'Halte Springen für die Lücken zwischen den Ästen.'],
  ['Winterwald','Froststerne','Winter',66,0xe5faff,'Auf dem Eis rutscht Sammy weiter. Suche im Schnee.']
-].map(([name,item,short,length,tint,hint],id)=>({name,item,short,length,tint,hint,id,open:false,
+].map(([name,item,short,length,tint,hint],id)=>({name,item,short,length,tint,hint,id,open:id===1,
  color:'#'+tint.toString(16).padStart(6,'0'),
- finds:[{x:0,z:5},{x:-.16,z:22,hidden:true},{x:.57,z:35},{x:-.54,z:length-14},{x:0,z:length-2}].map((p,i)=>({...p,i,bit:1<<(id*5+i)}))
+ finds:(id===1?Valley.pebbles:[{x:0,z:5},{x:-.16,z:22,hidden:true},{x:.57,z:35},{x:-.54,z:length-14},{x:0,z:length-2}]).map((p,i)=>({...p,i,bit:1<<(id*5+i)}))
 }));
 export const taken=(s,p)=>!!(s.album.gems&p.bit);
 export const tally=(s,r=s.region)=>r.finds.filter(p=>taken(s,p)).length;
 export const secretOffset=z=>-4.9*ease((z-11)/8)*ease((33-z)/8);
-export const secretGate=s=>s.region&&!s.bound&&!s.charging&&(abs(s.z-11)<2.05||abs(s.z-33)<2.05);
-export const bridges=[[7,17],[36,49],[56,65]];
+export const secretGate=s=>s.valley?Valley.gate(s):s.region&&!s.bound&&!s.charging&&(abs(s.z-11)<2.05||abs(s.z-33)<2.05);
+export const bridges=[Valley.bridge];
 export const gaps=[[9,10.7],[38,40.5],[58,61],[71,73.75]];
 export const spanAt=z=>bridges.find(([lo,hi])=>lo<=z&&z<=hi);
 export const slippery=s=>s.region?.id===3&&!s.secret&&((s.z>14&&s.z<29)||(s.z>41&&s.z<54));
 export const lowLogs=[7.3,36.8,53.7];
 export function pathWidth(r,z,secret=false){
+ if(r.id===1)return Valley.width(z,secret);
  if(secret&&z>=14&&z<=30)return 1.18;
  if(r.id===2)return 1.03+.095*cos(z*1.1);
- if(r.id===1&&spanAt(z))return 1.09;
  return 1.86+.15*cos(.59*z)
 }
 export function ridge(r,z,secret=false){
  const u=r.id;
  let h=.24*sin(z*.32)+.28*sin(z*.14);
- if(u===1){
-   const b=spanAt(z);
-   h=b?-.59*sin(PI*(z-b[0])/(b[1]-b[0])):.14*sin(.37*z)*min(1,...bridges.flat().map(n=>abs(z-n)))
- }
+ if(u===1)return Valley.ridge(z,secret);
  if(u===2)h=.037*z+.38*sin(.3*z);
  return h+(secret?-.12*secretOffset(z):0)
 }
 export function bend(r,z,secret=false){
+ if(r.id===1)return Valley.centre(z,secret);
  return 1.25*sin(z*.184+r.id)+.68*sin(z*.315)+(secret?secretOffset(z):0)
 }
 export const groundAt=(r,z,x=0,secret=false,h=0)=>[bend(r,z,secret)+x,ridge(r,z,secret)+h,-z];
@@ -47,6 +46,7 @@ export function nextGap(s,dir){
  return gaps.find(([a,b])=>dir>0?s.z<=a+.01&&a-s.z<2.1:s.z>=b-.01&&s.z-b<2.1)
 }
 export function tripPlan(s,ux,uz,reach,lift,pressure){
+ if(s.valley)return Valley.jump(s,ux,uz,reach,lift,pressure);
  const r=s.region,g=nextGap(s,uz);
  if(g&&abs(uz)>.68){
    const need=abs((uz>0?g[1]+.27:g[0]-.27)-s.z);
@@ -61,10 +61,12 @@ export function tripPlan(s,ux,uz,reach,lift,pressure){
 }
 export function selectPath(s){
  if(!secretGate(s))return;
+ if(s.valley){Valley.switchPath(s);return}
  s.secret=!s.secret;
  s.x=0;s.sideChoice=true
 }
 export function stepRegion(s,prev,oldX,dt,emit){
+ if(s.valley){Valley.step(s,prev,oldX,dt,emit);return}
  const r=s.region,z=s.z,dir=Math.sign(z-prev);
  if(!s.bound&&dir){
    if(r.id===2){

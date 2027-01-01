@@ -1,10 +1,10 @@
-# Sammy Waldlauf V33
+# Sammy Waldlauf V34
 
-Eigenständiges Waldabenteuer im Hochformat, Stand 1. Januar 2027. Spielbar sind **Level 0 · Wilde Pfade**, der Kobel, die Eichenrunde und der Aufstieg zur Aussicht. Alle künftigen Waldlauf-Fassungen gehören in den Zweig `sammy-waldlauf`.
+Eigenständiges Waldabenteuer im Hochformat, Stand 1. Januar 2027. Spielbar sind **Level 0 · Wilde Pfade**, das **Wasserfalltal**, der Kobel, die Eichenrunde und der Aufstieg zur Aussicht. Alle künftigen Waldlauf-Fassungen gehören in den Zweig `sammy-waldlauf`.
 
 ## Spielen
 
-Öffne [Sammy Waldlauf V33](https://sammy-waldlauf.enthusiastichelix.chatgpt.site/?v=33) und wähle **In den Wald**. Auf dem Startbildschirm erkennst du die Fassung an der roten **V33**. Auf dem Handy kannst du das Spiel über das Teilen- oder das Browsermenü zum Home-Bildschirm hinzufügen.
+Öffne [Sammy Waldlauf V34](https://sammy-waldlauf.enthusiastichelix.chatgpt.site/?v=34) und wähle **Wasserfalltal** oder **In den Wald**. Auf dem Startbildschirm erkennst du die Fassung an der roten **V34**. Auf dem Handy kannst du das Spiel über das Teilen- oder das Browsermenü zum Home-Bildschirm hinzufügen.
 
 Finde die zehn verschiedenen Waldschätze und kehre zur alten Eiche zurück. Unterwegs kannst du auch die fünf Teile für Sammys Werkbank suchen. Mit **Weitergehen** bleiben alle Funde und der Baufortschritt erhalten. Bei einem bestätigten Neustart liegen Schätze, Werkzeuge, Werkbankteile und die Eicheln aus der Tasche wieder im Wald. Der eingelagerte Vorrat bleibt erhalten.
 
@@ -36,7 +36,7 @@ Finde die zehn verschiedenen Waldschätze und kehre zur alten Eiche zurück. Unt
 [Direkt zum Kobel](https://sammy-waldlauf.enthusiastichelix.chatgpt.site/#zuhause) oder oben links **Zuhause** wählen. Das funktioniert schon auf dem Startbildschirm. Im 3D-Wald hüpft Sammy die Stufen hoch. **Direkt hinein** überspringt die Bewegung. Unterwegs öffnet die Taste den Kobel sofort. Am Gamepad drückst du den rechten Stick.
 
 - **Vor die Tür** zeigt die alte Eiche. Wähle **Rundweg**, um loszulaufen, oder **Hinein**, um in den Kobel zurückzukehren.
-- Mit dem Stick nach oben folgst du dem Rundweg. Ziehe ihn einmal nach unten, um die Eiche andersherum zu umrunden. Vier Holzzäune sperren die Seitenwege. Auf der Karte erkennst du sie an den Querbalken. An der Lichtung führt der Weg zur Eiche, wenn du in Richtung Baum lenkst. Lenke vom Baum weg, um dort wieder in den Wald zu laufen. Vor der Tür kannst du Sammy direkt auf den Eingang zusteuern. Die Taste F öffnet dort den Rundweg, vor der Haustür öffnet sie den Kobel.
+- Mit dem Stick nach oben folgst du dem Rundweg. Ziehe ihn einmal nach unten, um die Eiche andersherum zu umrunden. Der türkis markierte Abzweig führt ins Wasserfalltal. Die drei geschlossenen Seitenwege erkennst du auf der Karte an den Querbalken. An der Lichtung führt der Weg zur Eiche, wenn du in Richtung Baum lenkst. Lenke vom Baum weg, um dort wieder in den Wald zu laufen. Vor der Tür kannst du Sammy direkt auf den Eingang zusteuern. Die Taste F öffnet dort den Rundweg, vor der Haustür öffnet sie den Kobel.
 - Im Kobel kannst du Schätze im Regal antippen und drehen. Wenn du Sammy antippst, reagiert er auch zu Hause. **Schlafen** beginnt einen neuen Waldtag.
 - Mit **Zum Wald** läuft Sammy durch die Tür und über die Lichtung zum Waldlauf. Besuchst du den Kobel von einem entfernten Ort aus, bringt dich die Taste wieder dorthin. Selbst ein unterbrochener Sprung lässt sich fortsetzen.
 - Bei reduzierter Bewegung öffnet der Innenraum direkt. Auch ohne WebGL 2 kannst du das Regal antippen und die Eiche umrunden.
@@ -54,6 +54,29 @@ Der Browser speichert den Weg, die Sammlung und den Abschluss auf diesem Gerät.
 - Wähle **Pause → Spielstand → Sicherung speichern**, um den aktuellen Waldlauf als kleine JSON-Datei zu sichern. Die Sicherung enthält nur Spielwerte.
 - Öffne auf dem Zielgerät **Pause → Spielstand → Datei auswählen**. Vergleiche Tag und Anzahl der Schätze. Erst **Spielstand ersetzen** übernimmt die Daten. Eine laufende Sprung- oder Grabbewegung startet beim letzten sicheren Stand.
 - Sichere bei Bedarf zuerst den Stand des Zielgeräts. Die Daten bleiben lokal. Ton- und Anzeigeeinstellungen gehören zum jeweiligen Gerät.
+
+## Neu in V34
+
+[Direkt ins Wasserfalltal](https://sammy-waldlauf.enthusiastichelix.chatgpt.site/?v=34#wasserfalltal) kommst du vom Startbild aus, über **Karte → Wege** oder am türkis markierten Abzweig der Eichenrunde. Unter **Talkarte** siehst du die acht Abschnitte, deine Position und den Stand der fünf Bachkiesel. Wähle **Zur Eiche** oder **Zum Wald**, um das Tal zu verlassen. **Weitergehen** lädt den letzten gespeicherten Standort.
+
+| Strecke | Was Sammy hier tun kann |
+| --- | --- |
+| 0–14 m · Waldeingang | Schau nach dem ersten Bachkiesel und einem Wildapfel. Schüttle den Ast oder schieß den Apfel mit der Zwille herunter. |
+| 14–38 m · Gebirgsbach | Springe von Stein zu Stein oder schwimme. Mit der Aktionstaste taucht Sammy kurz unter. Am Ufer schüttelt er sich. |
+| 38–52 m · Hängebrücke | Betätige den Hebel am Ufer oder triff den Schalter mit der Zwille. Warte, bis die Brücke unten ist. |
+| 52–80 m · Moosschlucht | Balanciere über den Stamm. Wähle an der Kante **Schwingen** oder drücke E. |
+| 80–102 m · Großer Wasserfall | Löse den Kiesel im Moos und gehe durch den Wasservorhang. |
+| 102–126 m · Kristallhöhle | Öffne die Truhe bei 104 m. Die Talkarte zeigt dir jetzt, wo du das Material für dein Floß findest. |
+| 126–151 m · Felsaufstieg | Wähle am Ende des Höhlensees **Tor öffnen** oder triff den violetten Schalter und wähle **Geheimweg**. Der fünfte Kiesel liegt auf diesem Pfad. Klettere mit dem Stick die Felswand hinauf. |
+| 151–168 m · Aussichtspunkt | Mit der Zwille kannst du drei Zielscheiben treffen. Am Ende des Pfades siehst du das Tal im Abendlicht. |
+
+**Floß bauen.** Der einzige neue Bauplan liegt in der Truhe hinter dem Wasserfall. Nimm danach zwei Stücke Treibholz und die Ranken mit. Benutze die Werkbank am Höhlensee bei 122 m. Wähle an einem Ufer **Floß fahren**. Du kannst im Höhlensee und im Gebirgsbach fahren, unterwegs abspringen und am anderen Ufer anlegen. Den vollständigen Weg und alle fünf Bachkiesel erreichst du auch ohne Zwille.
+
+**Sammys Fell.** Kurze, dichter anliegende Deckhaare zeichnen die Gesichtskonturen nach. Die Ohren behalten ihre längeren Büschel. Wasser und Gischt legen das Fell an, färben es dunkler und hinterlassen einzelne Tropfen. Auf dem Trockenen schüttelt sich Sammy. Die Haare richten sich beim Trocknen wieder auf.
+
+**Tiere.** Am Gebirgsbach springen Forellen, Frösche sitzen auf Seerosen, Libellen schwirren über dem Wasser und ein Eisvogel jagt. Achte auf den Fischotter vor der Brücke und auf Feuersalamander am Weg.
+
+**Spielstand.** Ältere Spielstände und Sicherungen bleiben lesbar. Ein bestätigter Neustart setzt auch das Floß, die Zwille und die Funde im Tal zurück. Der Wintervorrat bleibt im Kobel. Pilzwald, Baumwipfelwald und Winterwald bleiben geschlossen.
 
 ## Neu in V33
 
@@ -394,6 +417,7 @@ npm run bench
 | Bereich | Dateien |
 | --- | --- |
 | Start, Installation und Eingabe | `dist/index.html`, `dist/manifest.webmanifest`, `dist/icons/`, `dist/game.js`, `dist/controls.js` |
+| Wasserfalltal | `dist/valley.js`, `dist/valley-guide.js`, `dist/valley-forest.js`, `dist/valley-light.js`, `dist/valley-life.js`, `dist/valley-wildlife.js`, `dist/valley-canvas.js` |
 | Simulation, Funde und Spielstand | `dist/course.js`, `dist/trail.js`, `dist/seasons.js`, `dist/progress.js`, `dist/backup.js` |
 | Bewegung und Kamera | `dist/animal.js`, `dist/reactions.js`, `dist/follow.js`, `dist/camera-math.js` |
 | Teich, Wellen und Bachlauf | `dist/water.js`, `dist/forest.js`, `dist/light.js`, `dist/scene.js` |
@@ -403,7 +427,7 @@ npm run bench
 | Darstellung ohne WebGL 2 | `dist/scene.js` und die gemeinsam genutzten Animationsseiten |
 | Auslieferungsprüfung, Spieltests und Leistungsmessung | `tests/`, `tests/performance.mjs` |
 
-Für eine neue Kachelnummer gibt es das Originalmotiv in `design/sammy.webp` und den Generator `design/kachel.cjs`. Der Generator benutzt `@napi-rs/canvas` 0.1.100 nur für die Erstellung der Symbole. Mit `node design/kachel.cjs 33` entstehen die V33-Dateien. Bei einer neuen Version Dateinamen, Anzeigen, Manifest, Sicherungsnamen und Prüfungen gemeinsam anpassen. Die Kennung der installierten App sowie die Spielstandschlüssel bleiben versionsübergreifend gleich.
+Für eine neue Kachelnummer gibt es das Originalmotiv in `design/sammy.webp` und den Generator `design/kachel.cjs`. Der Generator benutzt `@napi-rs/canvas` 0.1.100 nur für die Erstellung der Symbole. Mit `node design/kachel.cjs 34` entstehen die V34-Dateien. Bei einer neuen Version Dateinamen, Anzeigen, Manifest, Sicherungsnamen und Prüfungen gemeinsam anpassen. Die Kennung der installierten App sowie die Spielstandschlüssel bleiben versionsübergreifend gleich.
 
 Mit `node design/lauf.mjs` werden die Ansichten für Bewegung, Ruhe und Drehung erzeugt. Für eine einzelne Serie lässt sich `motion`, `fast`, `leap` oder `portrait` als Argument angeben. Mit `node design/reaktionen.mjs` entstehen die Gesten in `dist/wild-4.webp` bis `dist/wild-11.webp`. Die Reihenfolge folgt `reactions` in `dist/reactions.js`. Beide Generatoren verwenden `design/raster.mjs` und dasselbe Zeichenpaket wie die Kachel.
 

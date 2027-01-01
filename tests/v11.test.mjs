@@ -20,7 +20,8 @@ function legacyTrip(run,id){
 function jump(s,dir){
  assert.ok(T.prepare(s));run(s,88,dir);T.release(s,quiet)
 }
-for(const r of T.regions)test('Archived route data and collectibles · '+r.name,()=>{
+// V34's expanded valley is now exercised through the real entrance in v34-valley.
+for(const r of T.regions.filter(r=>!r.open))test('Archived route data and collectibles · '+r.name,()=>{
  const orig=T.create({v:1,z:2,x:.18,realm:'wild',found:[1]});
  const a=legacyTrip(orig,r.id);
  const events=[],emit=(k)=>events.push(k);
@@ -46,7 +47,7 @@ for(const r of T.regions)test('Archived route data and collectibles · '+r.name,
  assert.deepEqual(orig.found,[1]);assert.equal(orig.album.items,0)
 });
 test('Closed paths cannot be entered. Previous saves and backups return to the oak without losing the run',()=>{
- for(const r of T.regions){
+ for(const r of T.regions.filter(r=>!r.open)){
    const orig=T.create({v:1,z:2,x:.18,realm:'wild',found:[1]});
    const ring=T.aroundHome(orig);ring.z=T.exits[r.id].z;
    assert.equal(T.journey(orig,r.id),orig);
@@ -127,7 +128,7 @@ test('Meshes, hero poses and camera orbits are finite on every route',()=>{
      assert.ok(a.count&&a.vertices().every(Number.isFinite));
      assert.ok(a.triangles().every(i=>i<a.n))
    });
-   const s=legacyTrip(T.create(),r.id);
+   const s=r.open?T.journey(T.create(),r.id):legacyTrip(T.create(),r.id);
    for(const z of [0,5,21,r.length]){
      s.z=z;s.photo={yaw:3*z,pitch:.23};s.lensZoom=.4;
      const f=lensView(camera(s,.5),s,.5);

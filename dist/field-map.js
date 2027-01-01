@@ -325,7 +325,8 @@ export function chart(c,s,page,view){
  ribbon(points(0,T.HOME_LENGTH,76,ring),ink,gold,13);
  for(const o of T.exits){
    line(c,[ring(o.z),xy(T.homePoint(o.z,-2.16))],ink,5);
-   line(c,[-.72,.72].map(v=>xy(T.homePoint(o.z+v,-2.16))),rust,5)
+   if(o.destination.open)spot(c,...xy(T.homePoint(o.z,-2.16)),7,o.destination.color,ink,2);
+   else line(c,[-.72,.72].map(v=>xy(T.homePoint(o.z+v,-2.16))),rust,5)
  }
  motif(c,0,...xy(T.homeCentre),23);
  const run=s.homeRun||s;

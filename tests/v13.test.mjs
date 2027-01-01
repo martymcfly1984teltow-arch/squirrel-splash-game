@@ -96,13 +96,15 @@ test('V13 · the crosswalk can be entered by steering and exits facing the held 
  }
 });
 
-test('V13 · only intentional radial movement reaches the door and all four other entrances stay fenced',()=>{
+test('V13 · only intentional radial movement reaches the door, independently of the valley entrance',()=>{
  const s=T.aroundHome(T.create());
  for(const dir of directions){
    s.reverse=+(dir<0);s.x=1.69;s.z=T.HOME_GATE;
    assert.ok(T.atDoor(s,{z:0,x:dir}));assert.ok(!T.atDoor(s,{z:dir,x:dir}));
    for(const g of T.exits){
-     s.z=g.z;assert.ok(!T.atDoor(s,{z:0,x:dir}));assert.equal(T.homeBranch(s),null);
+     s.z=g.z;assert.ok(!T.atDoor(s,{z:0,x:dir}));
+     if(g.id===1){assert.equal(T.homeBranch(s),g);assert.equal(T.journey(s,g.id).region,g.destination);continue}
+     assert.equal(T.homeBranch(s),null);
      assert.equal(T.journey(s,g.id),s);assert.ok(!g.destination.open)
    }
  }

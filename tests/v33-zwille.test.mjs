@@ -9,6 +9,7 @@ import {frames,sheets,width,height} from '../dist/practice.js';
 import {shotPose,animate,cue,stow,frameNumber} from '../dist/practice-motion.js';
 import {openRange,targets,newRound} from '../dist/zwille.js';
 import {release,revision} from '../design/release.mjs';
+import * as Valley from '../dist/valley.js';
 
 test('The belt, paws and nut stay on the same articulated rig from draw to recoil',()=>{
  const mesh=new Mesh(68000),marks=new Float32Array(27),s=T.create();
@@ -72,7 +73,7 @@ test('Aiming can be cancelled and reholstered without releasing an acorn',()=>{
  stow(p);for(let i=0;i<80;i++)assert.notEqual(animate(p,1/60,null),'launch');
  assert.equal(p.phase,'stored')
 });
-function rangeFixture(t,{calm=false,failed=false,w=390,h=640}={}){
+function rangeFixture(t,{calm=false,failed=false,w=390,h=640,trip=null}={}){
  const noop=()=>{},pages=[],sounds=[],cues=[],paints=[];
  const ctx=new Proxy({createLinearGradient:()=>({addColorStop:noop}),drawImage:(img,...a)=>paints.push([img.src,...a])},{get:(o,k)=>o[k]??noop});
  const canvas={getContext:()=>ctx,getBoundingClientRect:()=>({width:w,height:h,left:4,top:14}),focus:noop,setPointerCapture:noop};
@@ -84,11 +85,15 @@ function rangeFixture(t,{calm=false,failed=false,w=390,h=640}={}){
  };
  t.after(()=>{delete globalThis.Image;delete globalThis.window});
  let closed=false;
- const range=openRange($,calm,v=>sounds.push(v),()=>closed=true,v=>cues.push(v));
+ const objects=trip?Valley.available(trip):null;
+ const range=openRange($,calm,(v,p)=>{
+   sounds.push(v);
+   if(p&&v)assert.ok(Valley.hit(trip,p.id,noop))
+ },()=>closed=true,v=>cues.push(v),objects);
  const frame=n=>{for(let i=0;i<n;i++)range.tick(1/60)};
  const point=(x,y)=>({clientX:4+x*w,clientY:14+y*h,pointerId:1,button:0,preventDefault:noop});
  const click=i=>{
-   const target=targets(newRound(calm),w,h)[i],e=point(target.x/w,target.y/h);
+   const target=targets(newRound(calm,objects),w,h)[i],e=point(target.x/w,target.y/h);
    canvas.onpointerdown(e);canvas.onpointerup(e)
  };
  const load=()=>{for(const image of pages)failed?image.onerror():image.onload()};
@@ -117,11 +122,34 @@ test('Failed images leave the practice playable and reduced motion can exit imme
  a.click(1);a.load();a.frame(40);assert.deepEqual(a.sounds,[null,true]);
  a.range.close();assert.ok(a.closed)
 });
-test('The V33 client has distinct URLs for the controller, all imports, styles and worker',async()=>{
+test('V34 · The suspended bridge responds only after impact. A miss or a cancelled pull leaves it raised',t=>{
+ const trip=T.journey(T.create(),1);
+ Object.assign(trip.album,{sling:true,plan:true,kit:15,built:true,delivered:31});
+ trip.z=36;
+ const a=rangeFixture(t,{trip});
+ assert.equal(a.$('rangeName').textContent,'Brückenschalter');a.load();
+ const miss=a.point(.1,.2);a.canvas.onpointerdown(miss);a.canvas.onpointerup(miss);a.frame(180);
+ assert.ok(!Valley.status(trip).bridge);
+ const press=a.point(.5,.23);a.canvas.onpointerdown(press);a.canvas.onpointercancel(press);a.frame(70);
+ assert.ok(!Valley.status(trip).bridge);
+ a.click(0);assert.ok(!Valley.status(trip).bridge);a.frame(290);
+ assert.ok(a.closed);assert.ok(Valley.status(trip).bridge);assert.equal(trip.valley.bridge,0);
+ assert.ok(a.cues.includes('belt'));assert.deepEqual(a.sounds,[null,false,null,true]);
+ for(let i=0;i<60;i++)T.step(trip,1/60,{x:0,z:0},()=>{});
+ assert.equal(trip.valley.bridge,1);assert.ok(!T.canShoot(trip))
+});
+test('V34 · Three hilltop targets can be cleared with arrow keys and the pocket returns to rest',t=>{
+ const trip=T.journey(T.create(),1);
+ Object.assign(trip.album,{sling:true,plan:true,kit:15,built:true,delivered:31,valley:32});trip.z=155;
+ const a=rangeFixture(t,{trip,w:320,h:420});
+ a.load();for(const key of ['ArrowLeft','ArrowUp','ArrowRight']){a.key(key);a.key('Space');a.frame(211)}
+ assert.equal(Valley.status(trip).targets,3);assert.equal(trip.album.pantry,3);assert.ok(a.closed)
+});
+test('The client has distinct URLs for the controller, all imports, styles and worker',async()=>{
  const html=await readFile(new URL('../dist/index.html',import.meta.url),'utf8');
  const {imports}=JSON.parse(html.match(/<script type="importmap">([\s\S]*?)<\/script>/)[1]);
  for(const [path,to] of Object.entries(imports))assert.equal(to,path+revision);
- for(const name of ['game','trail','atlas-controls','field-map','animal','scene','practice','zwille'])
+ for(const name of ['game','trail','atlas-controls','field-map','animal','scene','practice','zwille','valley','valley-light','river-poses','valley-canvas'])
    assert.equal(imports['./'+name+'.js'],'./'+name+'.js'+revision);
  for(const [,url] of html.matchAll(/(?:src|href)="([^"]+\.(?:css|js|webmanifest)[^"]*)"/g))assert.ok(url.endsWith(revision));
  for(const [name,expected] of Object.entries(release()))
