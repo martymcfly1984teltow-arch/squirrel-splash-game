@@ -55,7 +55,7 @@ export const Scene=(()=>{
    if(W===nextW&&H===nextH)return;
    scale=density;
    W=canvas.width=nextW;H=canvas.height=nextH;
-   previous=retire(previous);landingLayer=retire(landingLayer);clearGround();lastZone='';hit.length=0;branchTarget=null;
+   previous=retire(previous);landingLayer=retire(landingLayer);clearGround();lastZone='';hit.length=0;branchTarget=orbit=null;
    // Keep the feet clear of the lower action row, including on short phones.
    floorLine=clamp(1-(max(44,h*.059)+2*max(46,h*.0645)+max(14,h*.024)+53)/h,.506,.657);
    shade=ctx.createRadialGradient(W/2,H*.43,H*.13,W/2,H*.45,Math.hypot(W/2,H*.6));
@@ -244,7 +244,7 @@ export const Scene=(()=>{
      a.onload=null;
      if(img[key]===a&&world?.photo)draw(world,world.time)
    };
-   if(gesture){a.decoding='async';a.src=key+'?v=51'}
+   if(gesture){a.decoding='async';a.src=key+'?v=52'}
    else{a.decoding='async';a.src=key}
    return a
  }
@@ -324,10 +324,16 @@ export const Scene=(()=>{
  const depthTo=z=>(z-camZ)*viewDir;
  // On a bend, lead the shoulders slightly into the next projection. Keep
  // the jump, listening pose and special cameras on their own headings.
- const runningWeight=s=>reduce||s.gentle||s.photo||s.bound||s.charging||s.transit||s.groom||s.duck||
-   s.mode!=='walk'||s.homeRun||s.bridge||s.assembly?0:
-   s.drive*(1-s.rest)*(1-s.crouch)*(1-s.openingPose)*smooth(s.touchTime/.16);
- const viewYaw=s=>s.yaw+(reduce?0:2.22*smooth(s.openingPose))-(viewDir<0?PI:0)
+ const freeTrail=s=>!reduce&&!s.gentle&&!s.photo&&!s.bound&&!s.charging&&!s.transit&&!s.groom&&!s.duck&&
+   s.mode==='walk'&&!s.homeRun&&!s.bridge&&!s.assembly;
+ const runningWeight=s=>freeTrail(s)?
+   s.drive*(1-s.rest)*(1-s.crouch)*(1-s.openingPose)*smooth(s.touchTime/.16):0;
+ // The ground has just two depth tables. Keep Sammy on a continuous
+ // viewing angle while changing from the outgoing to the incoming table.
+ let orbit=null;
+ const bearing=s=>orbit?orbit.from+orbit.arc*smooth((s.time-orbit.start)/.33):viewDir<0?PI:0;
+ const trailFade=s=>orbit?1-smooth((s.time-orbit.start)/.18):0;
+ const viewYaw=s=>s.yaw+(reduce?0:2.22*smooth(s.openingPose))-bearing(s)
    +runningWeight(s)*(.083*s.bank+.061*(s.anticipate||0));
  function sample(table,z,local=wrap(z)){
    const f=local*hz,i=floor(f);
@@ -601,7 +607,9 @@ export const Scene=(()=>{
    const junction=smooth(1-Math.abs(z-(viewDir>0?FORK:JOIN))/6);
    const pond=smooth((z-WATER+8)/7)*smooth((MERGE+1-z)/7);
    const portrait=clamp((.88-W/H)*2.65,.45,1);
-   const low=reduce?0:s.crouch,fast=reduce?0:s.lead;
+   // Ease the pull-back off both stops. The filtered lead follows
+   // ground velocity and so never zooms on the individual paw strokes.
+   const low=reduce?0:s.crouch,fast=reduce?0:freeTrail(s)?lerp(s.lead,smooth(s.lead),.55):s.lead;
    const rest=reduce?0:smooth(s.poise),follow=reduce?0:s.sway;
    const look=reduce?0:smooth(s.rest)*s.poise;
    const under=s.bound?.opening?smooth(s.bound.t*1.22):0;
@@ -619,6 +627,11 @@ export const Scene=(()=>{
    const glimpse=smooth((z-SOURCE+4)/6)*smooth((SINK+4-z)/6);
    const notice=reduce||s.photo||s.lensZoom?0:s.notice?.lens||0;
    unit*=(1-.14*glimpse)*(1+.082*notice+.067*discoveryZoom(s));
+   const hold=trailFade(s);
+   if(hold){
+     unit=lerp(unit,orbit.foot.u,hold);
+     span=lerp(span,orbit.foot.y-horizon,hold)
+   }
    D=span/(unit*.47);top=horizon+span*D/(D+32);
    const crossing=s.mode==='link'?s.transit:null;
    const lane=crossing?s.side*(1-2*smooth(crossing.t)):s.side;
@@ -642,6 +655,10 @@ export const Scene=(()=>{
    if(s.bridge){
      // Look across the log when there is room, then follow the far bank.
      slope+=spanSlope(z)*smooth((z-WATER)/1.9)*.73-.21*stones
+   }
+   if(hold){
+     const axis=road(z)+s.side*split(z)+s.x+offset(s)+s.shift;
+     camX=lerp(camX,axis-viewDir*(orbit.foot.x-W*.5)/unit,hold)
    }
    camZ=z
  }
@@ -1067,8 +1084,8 @@ export const Scene=(()=>{
  // Premultiplied weights add to one, even across a turn or a change of gait.
  // Use a single patch, never a screen-sized layer or a pixel readback.
  let patch=null,ink=null,count=0;
- // Four cycles (low, sprint, creep, walk), three cells each, plus two for landing.
- const cells=new Int32Array(14),weights=new Float64Array(14),pictures=new Array(14);
+ // Four cycles, listening, folding haunches, a pivot step, a brace and a landing.
+ const cells=new Int32Array(25),weights=new Float64Array(25),pictures=new Array(25);
  function samplePose(n,w){
    if(w<.002)return;
    const cell=resolvePose(n);
@@ -1113,7 +1130,8 @@ export const Scene=(()=>{
    const target=smooth(.5+(heading-h-.5)*(views===40?1.55:2.6));
    // Keep the angular velocity even during a moving turn. The same three
    // samples still form a single opaque animal in the composition patch.
-   const turn=lerp(target,poseFraction(heading-h),runningWeight(world)*smooth(abs(world.spin)*.68+abs(world.bank)));
+   const active=max(runningWeight(world),freeTrail(world)?world.groundGait?.pivot||0:0);
+   const turn=lerp(target,poseFraction(heading-h),active*smooth(abs(world.spin)*.68+abs(world.bank)));
    samplePose(a+i,(1-max(t,turn))*weight);
    if(t>turn)samplePose(b+i,(t-turn)*weight);
    else samplePose(a+j,(turn-t)*weight);
@@ -1123,6 +1141,29 @@ export const Scene=(()=>{
    if(weight<.002)return;
    const p=gait*12,i=floor(p);
    poseGrid(start+i%12*views,start+(i+1)%12*views,poseFraction(p-i),yawForCycle*views/40,views,weight)
+ }
+ // The four gathering poses share the same ground anchor. During a
+ // pivot keep some weight on the inside hip while the other feet step.
+ function settlePose(s,a,weight,pivot=0){
+   if(weight<.002)return;
+   if(pivot&&s.groundGait.arc){
+     const arc=s.groundGait.arc,brace=(arc.sign<0?34:35)*40;
+     // Change supporting diagonals with each half-step around the hip,
+     // even if the body is turning on the spot and gait is stationary.
+     const t=clamp((s.yaw-arc.from)*arc.sign/arc.length,0,1);
+     const step=(2.5*t+(arc.sign<0?.93:.43))%1;
+     paceCycle(1704,20,step,.28*weight*pivot,a);
+     poseGrid(brace,brace,0,a,40,.72*weight*pivot);
+     weight*=1-pivot
+   }
+   const p=clamp(s.rest*5,0,4);
+   if(p===4&&!reduce){
+     const r=1.5+1.49*sin(s.time*2.39+.32*sin(s.time*3.1));
+     poseGrid((16+floor(r))*40,(17+floor(r))*40,r%1,a,40,weight)
+   }else{
+     const n=floor(p);
+     poseGrid((n===4?16:23-n)*40,(n>=3?16:22-n)*40,p%1,a,40,weight)
+   }
  }
  // Four paws on bark. On the valley wall Sammy backs down the rock,
  // keeping his face uphill. A trunk descent instead turns him headfirst.
@@ -1284,25 +1325,36 @@ export const Scene=(()=>{
      ctx.restore();return
    }
    const yaw=heading??viewYaw(s);
-   if(s.poise>.012&&!s.groom&&!s.charging&&!s.duck&&s.crouch<.03&&s.mode==='walk'&&!air){
-     // Stationary close-ups can afford the 376-pixel model views. Keep
-     // the motion frames for the transition, for blinking and in flight.
-     if(s.photo&&s.poise>.84&&s.speed<.12)turntable(s,x,y,u,PI-yaw);
-     else listen(s,x,y,k,yaw,s.poise);
-     return
-   }
    const a=((yaw*20/PI)%40+40)%40;
+   const motion=mode==='walk'&&!air&&freeTrail(s)&&s.groundGait?.stride!=null?s.groundGait:null;
    let remaining=1;
+   if(s.poise>.012&&!s.groom&&!s.charging&&!s.duck&&s.crouch<.03&&s.mode==='walk'&&!air){
+     if(motion&&(motion.stride||motion.pivot)){
+       // Coming out of a long sit, let the first stride start while
+       // the chest folds down instead of cutting to a half-finished step.
+       const p=4*smooth(s.poise),base=1944+floor(p)*40;
+       remaining=1-s.poise*s.poise;
+       poseGrid(base,min(2104,base+40),smooth(p%1),a,40,1-remaining)
+     }else{
+       if(s.photo&&s.poise>.84&&s.speed<.12)turntable(s,x,y,u,PI-yaw);
+       else listen(s,x,y,k,yaw,s.poise);
+       return
+     }
+   }
    if(!air&&(s.mode==='walk'||mode==='den')&&wildPose(s,x,y,k))return;
    if(!air&&(s.mode==='walk'||s.mode==='log'||mode==='den'||mode==='top')){
      // Keep the first contact frame through touchdown. The recovery
      // advances on simulation time even if a display frame is skipped.
      if(s.plant>0&&s.touchTime<.115){
-       const catchWeight=1-smooth(s.touchTime/.115);
+       const catchWeight=remaining*(1-smooth(s.touchTime/.115));
        poseGrid(33*40,33*40,0,a,40,catchWeight);
        remaining-=catchWeight
      }
-     const low=smooth(s.crouch)*remaining,fast=(remaining-low)*smooth(s.rapid);
+     if(motion){
+       settlePose(s,a,remaining*(1-motion.stride),motion.pivot);
+       remaining*=motion.stride
+     }
+     const low=smooth(s.crouch)*remaining,fast=(remaining-low)*smooth(motion?.rapid??s.rapid);
      paceCycle(EXTRA,16,s.gait,low,a);
      paceCycle(EXTRA+192,16,s.gait,fast,a);
      remaining-=low+fast
@@ -1317,23 +1369,18 @@ export const Scene=(()=>{
    }else if(s.plant>0&&(!moving||s.mode==='water')){
      const p=5+3*smooth(1-s.plant/.16);
      frame=floor(p);next=min(8,frame+1);blend=p%1
-   }else if(!moving&&Math.abs(s.spin)>3.6&&s.rest<.22){
+   }else if(!motion&&!moving&&Math.abs(s.spin)>3.6&&s.rest<.22){
      frame=s.spin<0?34:35
-   }else if(s.rest>.035&&!s.wrap){
-     const p=clamp(s.rest*5,0,4);
-     frame=[23,22,21,20,16][floor(p)];next=[22,21,20,16,16][floor(p)];blend=p%1;
-     if(p===4&&!reduce){
-       const r=1.5+1.49*sin(s.time*2.39+.32*sin(s.time*3.1));
-       frame=16+floor(r);next=frame+1;blend=r%1
-     }
+   }else if(!motion&&s.rest>.035&&!s.wrap){
+     settlePose(s,a,remaining);remaining=0
    }else if(mode==='top'&&s.boughGait){
      // Play the short step backwards on the return trip. Blend down to
      // the standing grip when the last free paw comes to rest.
      const step=smooth(s.drive)*remaining;
      paceCycle(1704,20,s.gait,step,a);
      remaining-=step
-   }else if(moving||s.drive>.1){
-     const creep=smooth(s.creep);
+   }else if(motion||moving||s.drive>.1){
+     const creep=smooth(motion?.slow??s.creep);
      paceCycle(1704,20,s.gait,creep*remaining,a);
      remaining*=1-creep;
      const p=s.gait*16;frame=floor(p)%16;next=(frame+1)%16;blend=poseFraction(p%1)
@@ -1871,20 +1918,25 @@ export const Scene=(()=>{
    // Project each paw using the support clocks of the baked gait. A
    // planted pad travels backwards by the terrain distance. The inside
    // pair take shorter steps on a bend. Keep the shadow on the ground.
-   const stride=runningWeight(s),slow=max(s.creep,s.crouch);
-   const length=strideLength(slow,s.rapid)*s.strideFactor;
+   const path=freeTrail(s)?s.groundGait:null;
+   const stride=runningWeight(s)*(path?.stride??1);
+   const slow=path?.slow??max(s.creep,s.crouch),rapid=path?.rapid??s.rapid;
+   const length=strideLength(slow,rapid)*s.strideFactor;
    let free=stride*(1-slow);
    for(const front of [false,true]){
      if(contact)for(const j of [-1,1]){
-       const {phase:cycle,contact:stance}=padTiming(s.gait,front,j,slow,s.rapid,s.groundGait?.delay);
+       const {phase:cycle,contact:stance}=padTiming(s.gait,front,j,slow,rapid,path?.delay);
        const swing=smooth((cycle-stance)/(1-stance));
        const clear=smooth((cycle-stance)/.095)*smooth((1-cycle)/.095);
        free=min(free,clear);
        const step=length*(1-j*s.strideTurn)*(stance*.5-cycle+swing);
        const along=(front?.2:-.17)+stride*(step+(front?.028:-.043));
        const wide=j*lerp(.126,front?.108:.134,stride);
-       const touch=1-s.drive*lerp(smooth((cycle-.29)/.22)*smooth((1-cycle)/.23),clear,stride);
-       shadow(x+u*(along*dx+wide*cos(yaw)),y+u*(along*dy+.42*wide*dx),
+       const pad=path?.pivot?path.pads[(j<0?0:2)+Number(front)]:null;
+       const angle=pad?yaw+pad.twist*path.pivot:yaw;
+       let touch=1-s.drive*(path?.stride??1)*lerp(smooth((cycle-.29)/.22)*smooth((1-cycle)/.23),clear,stride);
+       if(pad)touch*=1-pad.lift*path.pivot;
+       shadow(x+u*(along*sin(angle)+wide*cos(angle)),y+.42*u*(wide*sin(angle)-along*cos(angle)),
          .29*u,.102*u,.81*contact*touch*(front?1-stand:1))
      }
    }
@@ -1896,7 +1948,7 @@ export const Scene=(()=>{
    }
    // The brief elastic rise happens only after the last hind toes have
    // left the ground and ends before the first forepaw reaches it.
-   return free*(.026+.009*s.rapid)
+   return free*(.026+.009*rapid)
  }
  function questPath(s){
    if(s.bridge||s.homeRun)return;
@@ -1988,7 +2040,14 @@ export const Scene=(()=>{
    if(roof||s.z<dens[0].z)oakWood(s);
    if(camZ>=LOG.start-17&&camZ<LOG.tip+17)
      windfall(ctx,s,spr,at,shadow,depthTo,viewDir,-D*.62,W,H);
+   if(departure?.turning)return at(s.x+offset(s)+s.shift,s.z);
    if(departure)return at(s.x,s.z,departure.feet,0);
+   // Only the two forest projections crossfade. Keep the paw shadows,
+   // the live pose and all interaction markers in front of both views.
+   const fade=trailFade(s);
+   if(fade&&previous){
+     ctx.globalAlpha=fade;ctx.drawImage(previous,0,0,W,H);ctx.globalAlpha=1
+   }
    fieldMouse(s);crossing(s);guide(s);pathTarget(s);questPath(s);
    if(mapTarget(s))trailLights(s,(z,x,h,r)=>{
      if(depthTo(z)<-.68||Math.hypot(s.z-z,s.x-x)<.4)return;
@@ -3172,11 +3231,28 @@ export const Scene=(()=>{
    const zone=s.mode==='drop'&&s.transit?.kind!=='shortcut'?'descent':high(s)?'crowns':den?'den':s.mode==='water'?'brook':'land';
    const facing=s.reverse>.5?-1:1;
    const turn=facing!==viewDir&&zone===lastZone&&!s.homeRun&&!s.region&&!s.ascent&&(zone==='land'||zone==='den'||zone==='brook');
+   const ground=zone==='land'&&freeTrail(s)&&!s.blend;
+   if(orbit&&(!ground||s.time<orbit.start||s.time-orbit.start>=.33)){
+     orbit=null;turnedAt=-1
+   }
+   if(turn&&ground){
+     // Take the outgoing background once, without a second copy of
+     // Sammy. An interrupted turn resumes at the current camera angle.
+     const from=bearing(s),arc=delta(facing<0?PI:0,from),main=ctx;
+     // Keep the outgoing row strips off the visible surface. The two
+     // depth tables can sample the same scanline at different offsets.
+     previous??=surface(W,H);
+     ctx=previous.getContext('2d');
+     ctx.globalCompositeOperation='source-over';ctx.globalAlpha=1;
+     let foot;
+     try{foot=walk(s,null,{turning:true})}finally{ctx=main;hit.length=0}
+     orbit={from,foot,start:s.time,arc:abs(arc)>PI-.001?PI*Math.sign(s.spin||s.steer||1):arc}
+   }
    viewDir=facing;
    if(turn)turnedAt=s.time;else if(zone!==lastZone)turnedAt=-1;
    const caught=s.tree&&s.transfer?.from.bound?.oak;
    if(caught&&landingLayer)landingLayer=retire(landingLayer);
-   if(!reduce&&!caught&&(turn||zone!==lastZone&&lastZone&&s.blend>0)){
+   if(!reduce&&!caught&&(turn&&!ground||zone!==lastZone&&lastZone&&s.blend>0)){
      previous??=surface(W,H);
      const layer=previous.getContext('2d');
      layer.globalCompositeOperation='copy';layer.drawImage(canvas,0,0)
@@ -3200,10 +3276,10 @@ export const Scene=(()=>{
      stamp(glow,W*.5+r*cos(b.theta),H*.63+r*sin(b.theta)-dt*H*.09,sz,sz,1-dt/.76)
    }
    if(!den&&!cave)pollen(s.time);ctx.fillStyle=shade;ctx.fillRect(0,0,W,H);
-   const fade=max(s.blend/.43,1-(s.time-turnedAt)/.16);
-   if(fade>0&&previous){
+   const fade=orbit?trailFade(s):max(s.blend/.43,1-(s.time-turnedAt)/.16);
+   if(fade>0&&previous&&!orbit){
      ctx.globalAlpha=smooth(fade);ctx.drawImage(previous,0,0,W,H);ctx.globalAlpha=1
-   }else if(previous)previous=retire(previous);
+   }else if(previous&&fade<=0)previous=retire(previous);
    if(!den&&!cave&&s.sky){
      const {rain,fog,dusk}=s.region?.id===3?{...s.sky,rain:0}:s.sky;
      if(rain||fog||dusk){
@@ -3228,7 +3304,7 @@ export const Scene=(()=>{
  return {ready,setQuality,chart:map.chart,get progress(){return complete?100:Math.floor(arrived*74/sources.length+22*baked)},draw,emit,atLog,atBranch,pick,stir,frameTime,reset:()=>{
    glade.reset();hit.length=wakes.length=0;map.clear();bursts.length=0;
    patch=retire(patch);ink=null;count=0;
-   world=branchTarget=null;lastZone='';turnedAt=-1;primed=0;
+   world=branchTarget=orbit=null;lastZone='';turnedAt=-1;primed=0;
    previous=retire(previous);landingLayer=retire(landingLayer);clearGround();
    for(const key of pagesByUse.keys())dropPage(key)
  }};

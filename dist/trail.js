@@ -3052,7 +3052,7 @@ export function step(s,dt,i,emit){
  // Countersteer the brush while the body rolls around the branch.
  // Even when stopped on the side, keep weight opposite the lower paws.
  const brace=s.tree&&!s.gentle?-.135*Math.sin(s.wrap||0)-.186*(s.sideStep||0):0;
- const path=stepPath(s,dt),turnRate=s.spin+(path?.turn||0);
+ const path=stepPath(s,dt,paceBefore,error),turnRate=s.spin+(path?.turn||0);
  const counter=clamp(-turnRate*.049-s.traverse*.21-.082*s.bank+balance+brace,-.51,.51);
  s.plumeSpeed+=((counter-s.plume)*106-s.plumeSpeed*13.4)*dt;
  s.plume=clamp(s.plume+s.plumeSpeed*dt,-.59,.59);
@@ -3145,7 +3145,7 @@ export function step(s,dt,i,emit){
  stepCrown(s,dt,inset,wrap,wasHooked,advance);
  const reverseStep=s.boughGait?.reverse||s.valley?.climbing&&s.rise<0;
  s.gait=reverseStep?(s.gait+1-advance%1)%1:(s.gait+advance)%1;
- if(path)stepPads(s,path,advance,slope);
+ if(path)stepPads(s,path,advance,slope,dt);
  s.climbFloat=climbing?-GRIP_STRIDE*gripOffset(s.gait,s.rise>0?.16:-.097)*s.rise*(1-smooth(Math.abs(s.traverse||0))):
    s.climbFloat*Math.exp(-dt*17);
  contacts(s,advance);
@@ -3180,12 +3180,20 @@ function followCoat(s,dt,landing){
  // follow through while the hind legs absorb the remaining momentum.
  const contact=s.impact?SETTLE-s.impact:s.mode==='swing'?launch-s.duration:-1;
  const flare=(.4+.4*(s.impact?s.catchForce:s.landingForce||0))*smooth((contact+.26)/.204)*(1-smooth((contact-.03)/.221));
- const base=free*clamp(.74*s.braking-.31*s.heave-.38*landing+.097*windward+sweep+flare,-.48,.93);
+ const path=s.groundGait;
+ // Gather the brush over the loaded hind legs and raise the thick
+ // part as the forepaws brace. The tip receives the impulse later.
+ const transfer=path ? .23*path.load+.25*path.catch+.16*path.settle : 0;
+ const base=free*clamp(.74*s.braking-.31*s.heave-.38*landing+.097*windward+sweep+flare+transfer,-.48,.93);
  const draw=free*clamp(s.drive*(.47+.39*s.rapid)+.24*s.heave-.36*s.braking+.26*windward,-.46,1);
  // Lateral inertia is independent of running speed. The short hairs
  // follow a turn before the brush catches up. Moisture damps the return.
  const slide=s.tree?.29*(s.sideStep||0):0;
  const across=free*clamp(.113*s.spin+.39*s.bank+slide+.28*wind*Math.sin(1.64*s.time+.23*s.z),-1,1);
+ // On a full reversal the hips swivel under the tail. The brush keeps
+ // its previous bearing for a beat, then follows as the paws replant.
+ const pivot=free*(path?.pivot||0),lag=pivot*clamp(.039*s.spin,-.41,.41);
+ if(path)path.unwind=Math.max(pivot,path.unwind>.001?path.unwind*Math.exp(-dt*5.7):0);
  // Short substeps keep the springs stable at both 30 and 120 Hz.
  const count=Math.ceil(dt*120),h=dt/count;
  for(let i=0;i<count;i++){
@@ -3197,5 +3205,10 @@ function followCoat(s,dt,landing){
    s.furFlow+=h*s.furRate;
    s.ruffRate+=h*((across-s.ruffSway)*(231-66*wet)-(16+4*wet)*s.ruffRate);
    s.ruffSway+=h*s.ruffRate
+   if(path){
+     const q=path.sweep||0,v=path.sweepRate||0;
+     path.sweepRate=v+h*((lag-q)*(438-82*wet)-(31+2*wet)*v);
+     path.sweep=q+h*path.sweepRate
+   }
  }
 }
