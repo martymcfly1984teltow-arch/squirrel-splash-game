@@ -856,6 +856,11 @@ test('Controller responds to the new gestures and keys, cancels held jumps and c
  assert.equal(valley.el('heading').textContent,'Floß');
  assert.match(valley.el('copy').innerHTML,/Treibholz/);
  valley.el('resume').onclick();valley.frames(3);
+ valley.el('pause').onclick();
+ assert.match(valley.el('copy').innerHTML,/Kristallhöhle · Bachkiesel 0\/5/);
+ assert.match(valley.el('copy').innerHTML,/↑ .*Treibholz/);
+ assert.doesNotMatch(valley.el('copy').innerHTML,/Folge dem Bach zur Hängebrücke/);
+ valley.el('resume').onclick();valley.frames(3);
  for(const z of [105.6,112.8,117,122]){
    valley.s.z=z;valley.frames(6);pressE()
  }

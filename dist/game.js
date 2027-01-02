@@ -371,8 +371,11 @@ import {createForestProgress,forestStorage} from './progress.js';
  }
  function pauseInfo(){
    $('weather').textContent='Wetter · '+Trail.weatherNames[book.weather];
+   const count=state.valley?'Bachkiesel '+Trail.tally(state)+'/5':stash(state.found.length);
+   const next=state.valley?Guide.valleyHint(state)||'Alle fünf Bachkiesel gefunden · Dein Kristall leuchtet im Kobel.':
+     state.region?state.region.hint:state.ascent?'Lenke nach oben bis zum Aussichtspunkt.':objective(state);
    dialog('pause','Tag '+book.day+(state.sky.phase==='Tag'?'':' · '+state.sky.phase),'Pause',
-     toolNote()+'<p><strong>'+Trail.place(state)+' · '+stash(state.found.length)+'</strong></p><p>'+(state.region?state.region.hint:state.ascent?'Lenke nach oben bis zum Aussichtspunkt.':objective(state))+'</p>'+daily(),'Weitergehen')
+     toolNote()+'<p><strong>'+Trail.place(state)+' · '+count+'</strong></p><p>'+next+'</p>'+daily(),'Weitergehen')
  }
  // Draw only when the map opens. Sample the same ground curve as the path.
  function profile(s){
@@ -686,7 +689,7 @@ import {createForestProgress,forestStorage} from './progress.js';
    if(next===state)return;
    blendView();pet=null;state=next;progress=-1;expiry=0;stepClock=nextWater=0;nextSave=1;
    Scene.reset();set('play');unlock();
-   if(state.region)say(state.region.hint,3.8);
+   if(state.region)say(state.valley?Guide.valleyHint(state)||'Alle fünf Bachkiesel gefunden':state.region.hint,3.8);
    else if(state.ascent)say('Nach oben klettern · 12 m bis zum Ausblick',3.3);
    tone(493,740,.2,.022);write();hud()
  }

@@ -51,10 +51,10 @@ export function gallery(root){
    const b=tag(parent,'button',text,'viewChoice');b.type='button';b.onclick=handler;
    return b
  }
- function image(parent,item){
+ function image(parent,item,alt=item.place){
    let url=cache.get(item.id);
    if(!url){url=URL.createObjectURL(item.blob);urls.push(url);cache.set(item.id,url)}
-   const pic=tag(parent,'img');pic.alt=item.place;pic.loading='lazy';pic.src=url
+   const pic=tag(parent,'img');pic.alt=alt;pic.loading='lazy';pic.src=url
  }
  function detail(item){
    root.replaceChildren();
@@ -89,7 +89,7 @@ export function gallery(root){
    const grid=tag(root,'div','','pictureGrid');
    for(const item of items){
      const tile=button(grid,'',()=>detail(item));
-     image(tile,item);
+     image(tile,item,'');
      tag(tile,'span',item.place);tag(tile,'small','Tag '+item.day);
      if(item.id===focus)tile.focus()
    }
