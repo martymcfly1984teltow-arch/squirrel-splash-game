@@ -43,7 +43,7 @@ async function inspect(input,group=normal){
    const manifest=JSON.parse(src);
    assert.equal(manifest.display,'standalone');assert.equal(manifest.orientation,'portrait');
    for(const k of ['id','start_url','scope'])assert.equal(manifest[k],'./');
-   assert.equal(manifest.name,'Sammy Waldlauf V38');
+   assert.equal(manifest.name,'Sammy Waldlauf V39');
    assert.equal(manifest.shortcuts[0].url,'./#zuhause');
    for(const action of manifest.shortcuts)for(const icon of action.icons)await inspect(icon.src,group);
    assert.deepEqual(manifest.icons.map(i=>i.purpose),['any','any','maskable']);
@@ -71,14 +71,14 @@ for(const file of files.keys())assert.ok(normal.has(file)||extra.has(file),'Unus
 const html=await content('index.html');
 const ids=[...html.matchAll(/\bid="([^"]+)"/g)].map(m=>m[1]);
 assert.equal(ids.length,new Set(ids).size);
-assert.match(html,/apple-touch-icon".*sammy-v38-180\.png/);
-assert.match(html,/apple-mobile-web-app-title" content="Sammy V38"/);
-assert.match(html,/id="version" aria-label="Version 38">V38</);
+assert.match(html,/apple-touch-icon".*sammy-v39-180\.png/);
+assert.match(html,/apple-mobile-web-app-title" content="Sammy V39"/);
+assert.match(html,/id="version" aria-label="Version 39">V39</);
 assert.match(html,/id="game" aria-label="[^"]*vier Moosstufen/);
 for(const [,id] of (await content('game.js')).matchAll(/\$\('([^']+)'\)/g))assert.ok(ids.includes(id),id);
 for(const [,id] of html.matchAll(/<use href="#(.*?)"/g))assert.ok(ids.includes(id),id);
 for(const size of [32,180,192,512,'maskable']){
- const p=await readFile(join(dir,'icons/sammy-v38-'+size+'.png'));
+ const p=await readFile(join(dir,'icons/sammy-v39-'+size+'.png'));
  const n=size==='maskable'?512:size;assert.equal(p.readUInt32BE(16),n);assert.equal(p.readUInt32BE(20),n)
 }
 for(const [name] of [...base,...wild,...leap,...turn,...watch,...sill])assert.ok(!normal.has(name),'3D cannot depend on '+name);

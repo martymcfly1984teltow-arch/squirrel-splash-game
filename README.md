@@ -1,10 +1,10 @@
-# Sammy Waldlauf V38
+# Sammy Waldlauf V39
 
 Eigenständiges Waldabenteuer im Hochformat, Stand 2. Januar 2027. Spielbar sind **Level 0 · Wilde Pfade**, das **Wasserfalltal**, der Kobel, die Eichenrunde und der Aufstieg zur Aussicht. Alle künftigen Waldlauf-Fassungen gehören in den Zweig `sammy-waldlauf`.
 
 ## Spielen
 
-Öffne [Sammy Waldlauf V38](https://sammy-waldlauf.enthusiastichelix.chatgpt.site/?v=38) und wähle **Wasserfalltal** oder **In den Wald**. Auf dem Startbildschirm erkennst du die Fassung an der roten **V38**. Auf dem Handy kannst du das Spiel über das Teilen- oder das Browsermenü zum Home-Bildschirm hinzufügen.
+Öffne [Sammy Waldlauf V39](https://sammy-waldlauf.enthusiastichelix.chatgpt.site/?v=39) und wähle **Wasserfalltal** oder **In den Wald**. Auf dem Startbildschirm erkennst du die Fassung an der roten **V39**. Auf dem Handy kannst du das Spiel über das Teilen- oder das Browsermenü zum Home-Bildschirm hinzufügen.
 
 Finde die zehn verschiedenen Waldschätze und kehre zur alten Eiche zurück. Unterwegs kannst du auch die fünf Teile für Sammys Werkbank suchen. Mit **Weitergehen** bleiben alle Funde und der Baufortschritt erhalten. Bei einem bestätigten Neustart liegen Schätze, Werkzeuge, Werkbankteile und die Eicheln aus der Tasche wieder im Wald. Der eingelagerte Vorrat bleibt erhalten.
 
@@ -55,6 +55,15 @@ Der Browser speichert den Weg, die Sammlung und den Abschluss auf diesem Gerät.
 - Öffne auf dem Zielgerät **Pause → Spielstand → Datei auswählen**. Vergleiche Tag und Anzahl der Schätze. Erst **Spielstand ersetzen** übernimmt die Daten. Eine laufende Sprung- oder Grabbewegung startet beim letzten sicheren Stand.
 - Sichere bei Bedarf zuerst den Stand des Zielgeräts. Die Daten bleiben lokal. Ton- und Anzeigeeinstellungen gehören zum jeweiligen Gerät.
 
+## Neu in V39
+
+- **Am Teich und im Gebirgsbach** siehst du je nach Blickwinkel mehr vom Grund oder vom Spiegelbild der Baumkronen. Schatten folgen dem liegenden Stamm und den Ufern. Regen zeichnet kleine Ringe auf das Wasser.
+- **Im Wasserfalltal** kräuselt sich die Strömung um die Trittsteine. Wasser fällt in unterschiedlich dichten Strähnen über die Felskanten. Am Fuß der Stufen bilden sich Gischt und Schaum. Auf dem Höhlensee brechen die Wellen das türkise und violette Licht der Kristalle.
+- **Sammy im Wasser** hinterlässt beim Schwimmen und auf dem Floß eine Spur, die von Tempo und Richtung abhängt. Beim Tauchen verschwindet das Spiegelbild. Mit reduzierter Bewegung bleiben die Wasserflächen ruhig.
+- **Wald und Karten** zeigen mehr Tiefe durch gestaffelte Baumkronen und Schatten. Auf beiden Übersichtskarten und den kleinen Karten lassen sich Flussläufe, Ufer und Übergänge besser erkennen.
+- **Sammys Fell** hat feinere Strähnen an Wangen, Ohrpinseln und Schwanz. Nasses Fell glänzt anders als trockenes. Auch die vereinfachte Ansicht nutzt neu berechnete Bilder des Modells.
+- Spielstände und App-Kennung bleiben erhalten. Pilzwald, Baumwipfelwald und Winterwald bleiben geschlossen.
+
 ## Neu in V38
 
 - **48 Sprungäste an 16 Eichen.** Mal wächst der Ast aufwärts, mal senkt er sich. Du findest schlanke Spitzen, kurze Seitenäste, Gabeln und verwitterte Bruchstellen mit Jahresringen. Die bisherigen Landeplätze auf 4, 8 und 12 Metern und alle Sprungziele bleiben erreichbar.
@@ -95,7 +104,7 @@ Unter **Sammy drehen** kannst du dir die kürzeren Vorderarme von der Seite anse
 
 ## Neu in V34
 
-[Direkt ins Wasserfalltal](https://sammy-waldlauf.enthusiastichelix.chatgpt.site/?v=38#wasserfalltal) kommst du vom Startbild aus, über **Karte → Wege** oder am türkis markierten Abzweig der Eichenrunde. Unter **Talkarte** siehst du die acht Abschnitte, deine Position und den Stand der fünf Bachkiesel. Wähle **Zur Eiche** oder **Zum Wald**, um das Tal zu verlassen. **Weitergehen** lädt den letzten gespeicherten Standort.
+[Direkt ins Wasserfalltal](https://sammy-waldlauf.enthusiastichelix.chatgpt.site/?v=39#wasserfalltal) kommst du vom Startbild aus, über **Karte → Wege** oder am türkis markierten Abzweig der Eichenrunde. Unter **Talkarte** siehst du die acht Abschnitte, deine Position und den Stand der fünf Bachkiesel. Wähle **Zur Eiche** oder **Zum Wald**, um das Tal zu verlassen. **Weitergehen** lädt den letzten gespeicherten Standort.
 
 | Strecke | Was Sammy hier tun kann |
 | --- | --- |
@@ -465,7 +474,7 @@ npm run bench
 | Darstellung ohne WebGL 2 | `dist/scene.js`, `dist/limb-art.js` und die gemeinsam genutzten Animationsseiten |
 | Auslieferungsprüfung, Spieltests und Leistungsmessung | `tests/`, `tests/performance.mjs` |
 
-Für eine neue Kachelnummer gibt es das Originalmotiv in `design/sammy.webp` und den Generator `design/kachel.cjs`. Der Generator verwendet `@napi-rs/canvas` und `sharp` für die PNG-Palette. Mit `node design/kachel.cjs 38` entstehen die V38-Dateien. Bei einer neuen Version Dateinamen, Anzeigen, Manifest, Sicherungsnamen und Prüfungen gemeinsam anpassen. Die Kennung der installierten App sowie die Spielstandschlüssel bleiben versionsübergreifend gleich.
+Für eine neue Kachelnummer gibt es das Originalmotiv in `design/sammy.webp` und den Generator `design/kachel.cjs`. Der Generator verwendet `@napi-rs/canvas` und `sharp` für die PNG-Palette. Mit `node design/kachel.cjs 39` entstehen die V39-Dateien. Bei einer neuen Version Dateinamen, Anzeigen, Manifest, Sicherungsnamen und Prüfungen gemeinsam anpassen. Die Kennung der installierten App sowie die Spielstandschlüssel bleiben versionsübergreifend gleich.
 
 Mit `node design/lauf.mjs` werden die Ansichten für Bewegung, Ruhe und Drehung erzeugt. Die Serie `watch` enthält die 24 Posen der sitzenden Rückansicht. Die Serien `motion`, `fast`, `leap` und `river` verwenden 104 Bildpunkte pro Meter und einen gemeinsamen Pfotenanker. Für eine einzelne Serie lässt sich `motion`, `fast`, `leap` oder `portrait` als Argument angeben. Mit `node design/reaktionen.mjs` entstehen die Gesten in acht Bildtafeln mit Dateinamen nach dem Muster `dist/wild-0-<Prüfsumme>.webp`. Die Reihenfolge folgt `reactions` in `dist/reactions.js`. Beide Generatoren verwenden `design/raster.mjs` und dasselbe Zeichenpaket wie die Kachel.
 

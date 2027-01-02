@@ -9,11 +9,19 @@ import {smooth,clamp,drinkPose,bridgeY,elevation,lowRoots,padClearance,WATER,LOG
 const {sin,cos,abs,min,max,PI}=Math;
 // A single copper undercoat. Shadows and sunlit guard hairs vary in
 // brightness, while the throat and muzzle keep their cream markings.
-const copper=rgb(coat),cream=0xffe0b1;
+const copper=rgb(coat),cream=0xffebce;
+const fox=rgb(0xd05d23),umber=rgb(0x63280f),wheat=rgb(0xffcb82);
 const lerp=(a,b,t)=>a+(b-a)*t;
 // A chestnut base, copper mid-coat and honey-coloured guard hairs.
 // The same seven shades are used on both versions of the rig.
-const hairs=[0x753711,0x98431d,0xc96933,0xab5520,0x813c18,0xcf7730,0xa95323].map(rgb);
+const hairs=[0x6d2c10,0x993c15,0xe38141,0xb54919,0x823611,0xd66c24,0xab4020].map(rgb);
+// Neighbouring guard hairs share a parting. A soft ridge and a dark
+// trough run along the plume, separating again near its curled tip.
+// Evaluate the comb only when creating the two reusable coats.
+function parting(theta,a){
+ const t=theta-.41*a+.14*sin(7*a+.62*sin(theta));
+ return .55*sin(6*t+1.12*a)+.28*cos(9*t-3.17*a)+.17*sin(15*t+4.4*a)
+}
 // Use the same tapered volume for the skin and the tips. The thickest
 // part is past the first bend, then the tufts close into a soft point.
 function plumeRadius(a){
@@ -90,11 +98,13 @@ function brushRings(width,rows){
      // An amber edge on the long dorsal locks opens into a paler tip.
      // Carry the darker chestnut roots into the valleys between clumps.
      const sun=smooth((c+.25)/1.21),tip=smooth((a-.76+.036*c)/.24);
-     const band=sin(5*angle-3*a+.57*sin(9*a));
-     const tint=times([1,.895+.108*sun+.17*tip,.802+.157*sun+.264*tip],
-       .798+.119*c+.173*a+.064*band*fullness+.166*tip);
-     const clumps=sin(angle*7-4*a+.57*sin(9*a))+.49*sin(4*angle+8*a);
-     return {c,s,tint,spread:1+fullness*(.04*clumps-.069)}
+     const band=parting(angle,a),ridge=band*fullness;
+     const tint=times([1.049,.846+.136*sun+.224*tip,.733+.194*sun+.319*tip],
+       .798+.119*c+.173*a+.148*ridge+.142*tip);
+     // Carry the texture around the turn too. Both ends of the ring
+     // still address the same texel, including where the curl narrows.
+     const u=i/width+.079*a+.019*sin(8*a)+.012*ridge;
+     return {c,s,tint,u,spread:1+.065*ridge-.064*fullness}
    })
  });
  rings.set(width,sections);
@@ -114,38 +124,42 @@ function brushBands(detail){
    for(let i=0;i<count;i++){
      const theta=(i+r())*TAU/count;
      const n=add(times(b,cos(theta)),h,sin(theta)),w=cross(n,f);
-     const o=add(add(center,f,r()*.065*scale),n,radius*(.861+.058*r()));
-     const tuft=.78*sin(7*theta-2*a+.94*sin(10*a))+.39*cos(4*theta+5*a);
+     const tuft=parting(theta,a);
+     const o=add(add(center,f,r()*.065*scale),n,radius*(.858+.069*r()+.041*tuft));
      // Neighbouring fibres turn together, then separate as they reach
      // the silhouette. Draw the ends back into the curl near the tip.
      const guard=detail&&i%5===0;
-     const fan=guard||i%3===0;
-     const len=scale*(.037+r()*.05+.013*tuft+(guard?.034:fan?.017:0))*(.5+.5*fullness);
+     const fan=guard||i%3===0||i%7===2;
+     const long=guard||i%11===2;
+     const len=scale*(.029+r()*.065+.014*tuft+(long?.049:fan?.026:0))*(.54+.46*fullness);
      // At the outer bend the short nap hugs the changing diameter.
      const taper=clamp((plumeRadius(min(.999,a+.054))-radius)/.085,-.63,.65);
-     const spread=(.276+r()*.143+.074*tuft)*(.6+.4*fullness)+.82*taper;
-     const curl=(r()-.49)*.226+.344*cos(7*theta-2*a+.94*sin(10*a))-.136*fullness;
-     const bend=add(add(add(o,n,len*(spread*.56+.172)),f,.55*len),w,len*curl*.23);
+     const spread=(.293+r()*.178+.086*tuft)*(.6+.4*fullness)+.83*taper;
+     const curl=(r()-.49)*.205+.41*cos(6*theta-2*a+.84*sin(7*a))-.169*fullness;
+     const bend=add(add(add(o,n,len*(spread*.55+.234)),f,.57*len),w,len*curl*.21);
      const tip=add(add(add(o,n,len*spread),f,len),w,len*curl);
      const sunlit=.5+.5*cos(theta+1.6*a);
      // Longer cinnamon guard hairs lie over the darker, softer base.
-     const edge=smooth((len-.055)*19)*(.106+.213*sunlit);
+     const edge=smooth((len-.062)*17)*(.124+.23*sunlit);
      const under=times(hairs[Math.floor(r()*hairs.length)],.81+r()*.129+.129*a+.114*cos(theta)+.07*tuft);
-     const c=mix(under,rgb(0xffbc76),edge+.053*fullness);
+     // Buff-tipped hairs along the outer turn, occasional dark awns
+     // higher than their neighbours. Break up a uniformly bright halo.
+     const c=long&&i%4===0?mix(under,umber,.58):
+       mix(under,wheat,edge+.042*fullness+.11*smooth((a-.81)/.18));
      const tufted=fan;
      const width=(.00058+.00096*r())*scale;
      const across=tufted?unit(add(w,n,.64*sin(theta*15-5*a))):w;
-     lock(m,o,bend,tip,across,n,c,tufted?.010+.004*abs(tuft):width,guard,tufted)
+     lock(m,o,bend,tip,across,n,c,tufted?.009+.006*abs(tuft):width,guard,tufted)
    }
    // A sparse second layer follows the outer contour. Cache it with the
    // undercoat so it costs just a transform when the tail moves.
    if(j>2 && j<21)for(let k=0;k<(detail?16:6);k++){
      const a0=(k+silk())*2.39996+.61*j,n=[cos(a0),sin(a0),0],w=cross(n,f);
-     const o=times(n,.862*radius),l=(.052+silk()*.047)*(.6+.4*fullness);
+     const o=times(n,.872*radius),l=(.055+silk()*.067)*(.6+.4*fullness);
      const end=add(add(add(o,n,l*(.298+silk()*.167-.36*smooth((a-.61)/.36))),f,l),w,.014*cos(a0*6+j*.39));
      const bend=add(mix(o,end,.54),n,.012*fullness);
-     const fan=k%3===1;
-     lock(m,o,bend,end,w,n,mix(copper,rgb(0xffbd70),.081+silk()*.305),fan?.0088:.00073,detail,fan)
+     const fan=k%3!==0;
+     lock(m,o,bend,end,w,n,mix(fox,wheat,.104+silk()*.491),fan?.0093:.00076,detail,fan)
    }
    // Follow the moving outer crest. Tilt the ribbons across the normal
    // so that gaps between the long guard hairs are visible in profile.
@@ -325,12 +339,12 @@ function brush(m,p,x,s,pose,seat,drive,phase,low,detail,gesture,drink,pelvis){
    const radius=scale*bundle*plumeRadius(a)*(.982-.036*fullness);
    const ring=m.n;
    for(let i=0;i<=width;i++){
-     const {c,s,tint,spread}=profile[j][i];
+     const {c,s,tint,spread,u}=profile[j][i];
      for(let k=0;k<3;k++){
        normal[k]=b[k]*c+h[k]*s;
        point[k]=center[k]+normal[k]*(radius*spread)
      }
-     m.vertex(point,normal,tint,i/width,a,M.plume);
+     m.vertex(point,normal,tint,u,a,M.plume);
      if(i&&previous!==undefined)m.quad(previous+i-1,previous+i,ring+i,ring+i-1)
    }
    previous=ring;
@@ -551,9 +565,10 @@ const jacket=[
 ].map(([end,w,d,u])=>({end,w,d,u,bend:sin(PI*u)**2,rest:end+.394*u}));
 function stain(q,h,tint=1){
  const saddle=smooth((h-.32)*1.71)*smooth((q+.22)*5);
- const chest=smooth((-h-.29+.062*sin(q*22))*4.26)*smooth((q+.214)*6.5);
- const sun=1.05-.201*saddle+.055*sin(17*q+2*h);
- return times(mix(times(copper,sun),rgb(cream),chest),tint)
+ const chest=smooth((-h-.248+.047*sin(q*22))*5.16)*smooth((q+.214)*6.5);
+ const sun=1.066-.247*saddle+.063*sin(17*q+2*h);
+ const autumn=smooth((h+.29)*4)*(1-saddle)*smooth((q+.23)*6);
+ return times(mix(times(mix(copper,fox,.461*autumn),sun),rgb(cream),chest),tint)
 }
 const guardRows=new Map();
 function guardRow(width){
@@ -571,9 +586,10 @@ function guides(){
  return flank=Array.from({length:1260},(_,i)=>{
    const j=1+Math.floor(r()*11),v=r(),angle=r()*TAU;
    const c=cos(angle),h=sin(angle),guard=i%6===0;
-   const length=(.015+r()*.021+(guard?.013:0))*(1-.26*smooth((-h-.6)*3));
-   const comb=.13*sin(9*angle+v+j)+.08*cos(4*angle-.65*j);
-   const rise=.093+r()*.089,tint=.82+.302*r()+(guard?.11:0);
+   const ridge=sin(9*angle+.71*(v+j)+.42*cos(4*angle));
+   const length=(.012+r()*.026+(guard?.017:0))*(1-.26*smooth((-h-.6)*3))*(1+.14*ridge);
+   const comb=.174*ridge+.114*cos(4*angle-.65*j);
+   const rise=.086+r()*.137,tint=.734+.412*r()+(guard?.158:0)+.064*ridge;
    const lo=jacket[j],hi=jacket[j+1];
    const shade=stain(lerp(lo.rest,hi.rest,v),h+comb*.54,tint);
    const bend=sin(PI*lerp(lo.u,hi.u,v))**2;
@@ -709,8 +725,13 @@ function skull(detail){
    const jaw=smooth((row-675)/112);
    const mask=smooth((row-490)/52)*smooth((621-row)/65)*smooth((phi-.51)/.37)*(1-back);
    const brow=smooth((row-375)/58)*smooth((474-row)/43)*smooth((phi-.4)/.59)*(1-back);
-   m.vertex(p,n,times([1,.994+.073*brow,.982+.14*brow],
-     .981-.06*back+.052*jaw-.103*mask+.091*brow),tx,ty,M.cheek)
+   // A narrow warm blaze above the nose widens across the forelock.
+   // Darker temples and pale eye rings frame the eyes without drawing
+   // anything on the moving lids or the wet cornea.
+   const blaze=smooth((.5-phi+.062*sin(row*.05))/.44)*smooth((596-row)/97);
+   const pale=jaw+.48*blaze+.82*brow;
+   m.vertex(p,n,times([1.019,.946+.115*pale,.905+.194*pale],
+     .985-.063*back+.046*jaw-.148*mask+.113*brow+.088*blaze),tx,ty,M.cheek)
  });
  // Grow separate tapered guard hairs along the skull. Leave the lids
  // and the muzzle free of long hairs, even on the low detail rig.
@@ -719,16 +740,17 @@ function skull(detail){
    const a=TAU*r(),sn=sin(a),cs=cos(a);
    if(cs>.33&&row>410&&row<577)continue;
    const o=mix(surface(j,a),surface(j+1,a),r()),n=normal(j,a);
-   const bib=smooth((row-559+16*sin(6*a)+11*cos(13*a))/91)*smooth((cs+.31)/.93);
+   const bib=smooth((row-546+16*sin(6*a)+11*cos(13*a))/88)*smooth((cs+.41)/.99);
    const side=abs(sn),fan=side*smooth((row-530)/142);
    const crown=smooth((465-row)/152);
-   const dir=unit([sn*(.17+.28*fan),clamp((519-row)/124,-.66,.72)-.22*side,-.91+.26*fan]);
-   const l=(.007+.012*r())*(.91+.34*fan)*(.44+.56*smooth((1-cs)*2.4)+.19*crown);
-   const tint=mix(times(copper,.858+.124*sin(14*a+.031*row)),rgb(0xffdfaf),bib);
-   const end=add(add(o,n,l*(.141+.257*r()+.07*crown+.139*fan)),dir,l);
+   const comb=.13*sin(8*a+.045*row)+.074*sin(21*a-.021*row);
+   const dir=unit([sn*(.17+.28*fan)+comb,clamp((519-row)/124,-.63,.67)-.26*side,-.91+.26*fan]);
+   const l=(.006+.012*r())*(.94+.28*fan)*(.47+.53*smooth((1-cs)*2.4)+.28*crown);
+   const tint=mix(times(k%3?fox:copper,.83+.17*sin(14*a+.031*row)),rgb(cream),bib);
+   const end=add(add(o,n,l*(.138+.25*r()+.12*crown+.18*fan)),dir,l);
    const w=.00037+.00042*r(),tuft=k%2===0;
    const axis=unit(add(cross(n,dir),n,.43*sin(78*a)));
-   lock(m,o,null,end,axis,n,times(tint,.745+.527*r()),tuft?.0038:w,false,tuft)
+   lock(m,o,null,end,axis,n,times(tint,.72+.577*r()),tuft?.0046:w,false,tuft)
  }
  // Fan cheek fur sideways from the pads, with a much shorter and
  // lighter nap under the chin. Keep a clean edge along each eyelid.
@@ -738,9 +760,9 @@ function skull(detail){
    const length=(.008+.021*r())*(1-.34*smooth((j-16)/3)),h=.09+.31*r()+.34*smooth((j-14)/4);
    const along=unit([side*cos(a),-h,-abs(sin(a))]);
    const tip=add(add(o,along,length),n,.0019+.0051*r()+.0036*smooth((j-16)/4)+.004*abs(sin(a)));
-   const c=mix(copper,rgb(0xffdfa9),smooth((j-10.8+sin(a*8)*.69)/3.5));
+   const c=mix(fox,rgb(cream),smooth((j-10.2+sin(a*8)*.69)/3.2));
    const axis=unit(add(cross(n,along),n,.31*cos(a*8)));
-   lock(m,o,null,tip,axis,n,times(c,.71+.509*r()),i%2?.0004:.004,false,i%2===0)
+   lock(m,o,null,tip,axis,n,times(c,.75+.492*r()),i%2?.00055:.0047,false,i%2===0)
  }
  // The fine orbital hairs turn rigidly with the skull. Only the lids,
  // pupils and highlights need to be rebuilt during a glance. Sammy's
@@ -754,9 +776,9 @@ function skull(detail){
    for(let k=0;k<count;k++){
      const a=TAU*(k+rim())/count,dx=cos(a),dy=sin(a);
      const q=orb(.052*dx,.046*dy+.003*dx,-.002);
-     const tip=orb(.056*dx+.004,.05*dy+.003*dx+.002*rim(),-.005);
-     const c=mix(rgb(0xffe6bd),rgb(0xad4f1b),rim()*(.61-.23*dy));
-     lock(m,q,null,tip,axes(across,vertical,gaze,-j*dy,dx,0),gaze,c,.00112,false)
+     const tip=orb(.058*dx+.006,.051*dy+.003*dx+.003*rim(),-.004);
+     const c=mix(rgb(0xffebcc),rgb(0xab4418),rim()*(.53-.26*dy));
+     lock(m,q,null,tip,axes(across,vertical,gaze,-j*dy,dx,0),gaze,c,.00137,false)
    }
  }
  skulls.set(detail,finishPatch(m));return m
@@ -779,7 +801,7 @@ function pinna(detail,side){
    const z=w*(.87*f-.99*cup)+.014*bow-.038*tip;
    const y=.282*v;
    const n=unit([q*(1-2.27*cup),.56*(2*v-1)+.26*tip*f,f]);
-   const shade=.878-.492*cup-.098*(1-smooth(v/.53))+.223*abs(q)+.197*tip;
+   const shade=.883-.527*cup-.125*(1-smooth(v/.53))+.261*abs(q)+.083*tip;
    return {p:[x,y,z],n,c:times(copper,shade)}
  }
  m.grid(detail?28:20,detail?19:14,(u,v)=>{
@@ -790,25 +812,29 @@ function pinna(detail,side){
  });
  for(let i=0;i<(detail?182:75);i++){
    const a=i%2?TAU*r():.31+2.53*r(),v=.065+r()*.641;
-   const {p,n,c}=shell(a,v),len=.026+.054*r();
-   const tip=shell(a+.028*sin(4*a),v+len).p;
-   const end=add(tip,n,.002+.0031*r());
+   const {p,n,c}=shell(a,v),len=.024+.078*r();
+   const tip=shell(a+.068*sin(4*a),v+len).p;
+   const end=add(tip,n,.002+.005*r());
    const tuft=i%3===0,edge=smooth((abs(cos(a))-.24)/.54);
-   lock(m,p,null,end,[sin(a),0,-cos(a)],n,times(c,.922+.27*r()+.17*edge),tuft?.0053:.00099,false,tuft)
+   const rim=mix(c,wheat,edge*smooth(sin(a)*3)*(.35+.26*tuft));
+   lock(m,p,null,end,[sin(a),0,-cos(a)],n,times(rim,.874+.34*r()+.117*edge),tuft?.006:.00118,false,tuft)
  }
  // Comb the tips backwards in a shallow arc, with an uneven, soft edge.
  const count=detail?191:131;
  for(let i=0;i<count;i++){
    const a=TAU*r(),v=.465+.217*r(),{p,n}=shell(a,v);
-   const fan=(r()-.5)*.041;
-   const sweep=.031*cos(a)+fan;
+   // Unequal plumes taper into several slightly separated pencils.
+   // A short bronze fringe surrounds the darker, longer central tuft.
+   const fan=(r()-.5)*.038;
    const lockWave=sin(a*5+.82*side);
-   const length=.303+.029*r()-.032*smooth(abs(sweep)*18)-.005*abs(sin(a))+.006*lockWave;
+   const sweep=.034*cos(a)+fan+.007*lockWave;
+   const length=.299+.028*r()-.039*smooth(abs(sweep)*16)-.004*abs(sin(a))+.01*lockWave;
    // The two ear crests sweep back, away from their respective rims.
    const flare=smooth((length-.268)/.078);
-   const end=[.005+sweep+.016*flare,length,-.036+.021*sin(a)-.014*r()-.052*flare];
-   const bow=[.017*cos(a)-.009,.007,.017+.009*r()];
-   const c=mix(times(copper,.598+.386*r()+.11*lockWave),rgb(0xffbf70),smooth((length-.25)*13)*.37);
+   const end=[.005+sweep+.019*flare,length,-.039+.024*sin(a)-.014*r()-.059*flare];
+   const bow=[.019*cos(a)-.011,.007,.018+.011*r()];
+   const autumn=mix(fox,umber,flare*.81);
+   const c=mix(times(autumn,.642+.418*r()+.15*lockWave),wheat,(i%7===0?.52:.32)*(1-.68*flare));
    const tuft=i%3===0,wisp=.00079+.00109*r(),half=tuft?.0064:wisp;
    if(!detail){lock(m,p,null,end,X,n,c,half,false,tuft);continue}
    // Three sections carry the soft arc up beyond the dark inner cup.
@@ -840,10 +866,10 @@ function sleeve(front,detail){
      u<.38?radius*(front?1:.85+.15*u/.38):lerp(radius,.036,(u-.38)/.62);
    const tangent=cross(n,Z),q=add(times(n,w),Z,u);
    const guard=i%3===0,lap=.008*sin(6*a+u*4.8)+.007*(r()-.5);
-   const end=add(add(add(q,n,(upper?.002:.0015)+.005*r()+(guard?.0024:0)),Z,.031+.053*r()+(guard?.012:0)),tangent,lap);
+   const end=add(add(add(q,n,(upper?.002:.0015)+.006*r()+(guard?.0028:0)),Z,.027+.07*r()+(guard?.021:0)),tangent,lap);
    const c=times(copper,.816-.061*u+.153*sin(a*7-u*3)+.069*cos(a*19-u*2)+(guard?.26:0));
    const width=guard?unit(add(tangent,n,.74*cos(9*a))):tangent;
-   lock(mesh,q,null,end,width,n,times(c,.823+.364*r()),guard?.0063:.0009,false,guard)
+   lock(mesh,q,null,end,width,n,times(i&&i%4?mix(c,fox,.25):c,.796+.421*r()),guard?.0073:.00092,false,guard)
  }
  sleeves.set(key,finishPatch(mesh));
  return mesh
@@ -860,12 +886,14 @@ function combMap(part,base,count,rx,ry,rz,length,cut=1,bibWidth=0){
    const a=TAU*r(),b=1.97*(r()-.41);
    const ox=cos(a)*cos(b),oy=sin(b),oz=sin(a)*cos(b);
    if(oy<-.68)continue;
-   const len=length*(.34+.42*r()),tint=.781+.409*r();
+   const len=length*(.28+.58*r()),tint=.732+.476*r();
    if(oz>cut)continue;
    const n=[ox,oy,oz],q=[rx*ox,ry*oy,rz*oz],w=unit(cross(n,Z));
-   const tip=add(add(add(q,n,len*.278),Z,-len*flow),U,-(1.35-flow)*len);
-   tip[0]+=len*(.18*sin(a*7+oy*3.1)+.12*ox);
-   const pigment=times(rgb(base),tint*(.989+.114*oy-.066*oz));
+   const nap=sin(a*7+oy*3.1);
+   const tip=add(add(add(q,n,len*(.32+.09*nap)),Z,-len*flow),U,-(1.35-flow)*len);
+   tip[0]+=len*(.21*nap+(bibWidth?.37:.16)*ox);
+   const shade=bibWidth?mix(rgb(cream),wheat,.16-.125*nap):j>3?mix(rgb(base),fox,.32+.18*nap):rgb(base);
+   const pigment=times(shade,tint*(.989+.114*oy-.066*oz));
    const tuft=j%2===1;
    lock(m,q,null,tip,w,n,pigment,tuft?.0048:part==='ruff'?.00072:.00087,false,tuft)
  }
@@ -875,8 +903,8 @@ function combMap(part,base,count,rx,ry,rz,length,cut=1,bibWidth=0){
    const a=TAU*u,h=sin(a),c=cos(a),recess=sin(PI*v)**.47;
    const pt=[c*.138*recess,(v-.548)*.36+.016,h*.119*recess];
    const n=unit([c,2*v-1,h]),tint=1.126-.308*v+.021*h;
-   const pale=smooth((h+.36)*1.8);
-   m.vertex(pt,n,times(mix([.773,.46,.248],[1,.982,.964],pale),tint),677+79*c+7*sin(6*v+4*c),961-133*v,M.coat)
+   const pale=smooth((h+.41+.083*sin(14*v+3*c))*1.81);
+   m.vertex(pt,n,times(mix([.773,.46,.248],[1.032,1.077,1.136],pale),tint),677+79*c+7*sin(6*v+4*c),961-133*v,M.coat)
  });
  combs.set(id,finishPatch(m));return m
 }

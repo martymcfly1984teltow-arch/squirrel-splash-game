@@ -1,4 +1,4 @@
-import {landscape,treeHouse} from './relief.js';
+import {landscape,treeHouse,ribbon} from './relief.js';
 import {paintValley} from './valley-guide.js';
 import {bearing,branchMarker,chart,flagMark,waymarks} from './field-map.js';
 import {mapTarget,targetLane,targetPoint} from './trail.js';
@@ -20,6 +20,31 @@ export function mapView(map){
    const q=routePoint(z,side*.65,local*.65);
    return mapXY(q)
  };
+ // Only the visited length of a trail varies with Sammy's position.
+ // Keep the fixed survey and its metre marks across compass repaints.
+ function section(from,to,side){
+   const steps=Math.ceil((to-from)*4);
+   return Array.from({length:steps+1},(_,j)=>{
+     const z=lerp(from,to,j/steps);
+     return point(z,side===2?0:side,side===2?spanX(z)*.53:0)
+   })
+ }
+ function trail(start,end,side){
+   const marks=[];
+   for(let z=start+.6;z<end;z+=2.54)marks.push(section(z,min(z+1.12,end),side));
+   return {start,end,side,marks,track:section(start,end,side)}
+ }
+ let survey;
+ function routes(){
+   return {
+     main:trail(0,LENGTH,-1),fork:trail(FORK,JOIN,1),deck:trail(OVER-HALF_DECK,OVER+HALF_DECK,-1),
+     channel:section(WATER,MERGE,2),
+     brook:Array.from({length:53},(_,i)=>{
+       const z=lerp(SOURCE,SINK,i/52);
+       return point(z,0,brookAt(z).x)
+     })
+   }
+ }
  function area(s){
    const r=s.region,bg=[r.id,s.album.gems,s.album.valley].join(':'),key=bg+'-'+[Math.round(s.z*4),s.secret,Math.round(s.x*5),s.pathDir,s.reverse>.5].join('-');
    if(lastMap===key)return;
@@ -87,51 +112,50 @@ export function mapView(map){
    // paths a little to keep both loops legible on a small touch screen.
    function path(from,to,side,color,width){
      if(to<=from)return;
-     mc.strokeStyle=color;mc.lineWidth=width;mc.lineCap='round';mc.beginPath();
-     const steps=Math.ceil((to-from)*4);
-     for(let j=0;j<=steps;j++){
-       const z=lerp(from,to,j/steps);
-       mc.lineTo(...point(z,side===2?0:side,side===2?spanX(z)*.53:0))
-     }
-     mc.stroke()
+     ribbon(mc,section(from,to,side),[[width,color]])
    }
    function dot(z,side,r,color,x=0){
      mc.fillStyle=color;mc.beginPath();mc.arc(...point(z,side,x),r,0,TAU);mc.fill()
    }
-   function ribbon(start,end,arm){
-     const track=arm===1?1:-1;
-     path(start,end,track,'#081d18',37);
-     path(start,end,track,'#fff2ad',28);
-     path(start,end,track,'#d1964f',14);
-     if(arm===1){
-       if(s.side>0||s.visited&2)path(start,min(end,s.z),1,'#ffdd66',18)
-     }else{
-       path(start,min(end,s.z,FORK),-1,'#ffdd66',18);
-       if(s.side<0||s.visited&1)path(max(start,FORK),min(end,s.z,JOIN),-1,'#ffdd66',18);
-       path(max(start,JOIN),min(end,s.z),-1,'#ffdd66',18)
+   function road({start,end,side,marks,track}){
+     // Keep the gold trace on the same samples as the road. Only the
+     // exact ends of each visited interval need a fresh projection.
+     function visited(from,to){
+       if(to<=from)return;
+       const density=(track.length-1)/(end-start);
+       mc.strokeStyle='#ffdd66';mc.lineWidth=18;
+       mc.beginPath();mc.moveTo(...point(from,side));
+       for(let i=Math.floor((from-start)*density)+1;i<(to-start)*density;i++)
+         mc.lineTo(...track[i]);
+       mc.lineTo(...point(to,side));mc.stroke()
      }
-     for(let z=start+.6;z<end;z+=2.54)
-       path(z,min(z+1.12,end),track,'#fff0bf',3.3)
+     ribbon(mc,track,[[37,'#081d18'],[28,'#fff2ad'],[14,'#c98645']]);
+     if(side===1){
+       if(s.side>0||s.visited&2)visited(start,min(end,s.z))
+     }else{
+       visited(start,min(end,s.z,FORK));
+       if(s.side<0||s.visited&1)visited(max(start,FORK),min(end,s.z,JOIN));
+       visited(max(start,JOIN),min(end,s.z))
+     }
+     mc.beginPath();
+     for(const pts of marks){
+       mc.moveTo(...pts[0]);
+       for(let j=1;j<pts.length;j++)mc.lineTo(...pts[j])
+     }
+     mc.strokeStyle='#fff0bf';mc.lineWidth=3.3;mc.stroke()
    }
    mc.clearRect(0,0,720,342);
    landscape(mc,false,true);
-   ribbon(0,LENGTH,0);
-   ribbon(FORK,JOIN,1);
+   mc.lineCap='round';
+   const {main,fork,deck,channel,brook}=survey??=routes();
+   road(main);road(fork);
    // Higher ground turns honey coloured. Cool moss-green marks the dips.
    for(const [a,b,color] of [[48,59,'#e5bf74'],[62,68,'#77c6a5'],[92,96.5,'#e5bf74'],
       [101,105,'#77c6a5'],[109,125,'#e5bf74'],[125,140.5,'#ffd680']]){
      path(station(a),station(b),-1,color,7);if(station(b)<JOIN)path(station(a),station(b),1,color,7)
    }
-   path(WATER,MERGE,2,'#062622',18);
-   path(WATER,MERGE,2,'#70d6f7',10);
-   for(const [color,width] of [['#123536',10],['#68d3e2',6],['#bdeae4',2]]){
-     mc.beginPath();mc.lineWidth=width;mc.strokeStyle=color;
-     for(let i=0;i<=52;i++){
-       const z=lerp(SOURCE,SINK,i/52);
-       mc.lineTo(...point(z,0,brookAt(z).x))
-     }
-     mc.stroke()
-   }
+   ribbon(mc,channel,[[18,'#062622'],[10,'#7ae8f0'],[4,'#279bb4']]);
+   ribbon(mc,brook,[[10,'#123536'],[6,'#68d3e2'],[2,'#bdeae4']]);
    for(const z of LINKS){
      for(const [color,w] of [['#101e17',22],['#e5b989',13]]){
        mc.lineCap='round';mc.strokeStyle=color;mc.lineWidth=w;mc.beginPath();
@@ -139,7 +163,7 @@ export function mapView(map){
      }
    }
    // Paint the upper span last so the two traversals can be distinguished.
-   ribbon(OVER-HALF_DECK,OVER+HALF_DECK,0);
+   road(deck);
    for(const z of STEPS){
      mc.strokeStyle='#acffda';mc.lineWidth=6;mc.beginPath();
      mc.moveTo(...point(z,0,-1.81));mc.lineTo(...point(z,0,1.81));mc.stroke()

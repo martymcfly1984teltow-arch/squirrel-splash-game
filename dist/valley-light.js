@@ -1,3 +1,4 @@
+import {loci,stoneLoci,fallLoci} from './valley-flow.js';
 // Waterfall valley uses the remaining unskinned tags in the forest material
 // stream. All layers share one depth buffer, even while walking under a fall.
 export const valleyVertex=`
@@ -12,9 +13,7 @@ export const valleyVertex=`
  }
  if(kind==59){
    float t=skyState.w>0.?time:0.;
-   float k=dot(P.xz,vec2(2.4,6.35))-t*4.11;
-   float f=dot(P.xz,vec2(-3.17,4.7))-t*3.6;
-   P.y+=.016*sin(k)+.012*sin(f)+.015*C.x*cos(2.4*f);
+   P.y+=swell(P.xz,t,valleyChop(P.z,C.x)).z;
  }
  if(kind==41){
    // The top edge stays attached to the lip. The stream accelerates
@@ -24,6 +23,9 @@ export const valleyVertex=`
  }`;
 
 export const valleyLight=`
+uniform vec4 riverMotion;
+${loci('stepsInWater',stoneLoci)}
+${loci('waterLips',fallLoci)}
 float grottoDepth(){
  return smoothstep(100.2,104.,-P.z)*(1.-smoothstep(122.,129.,-P.z))*(1.-smoothstep(4.7,6.8,P.y));
 }
@@ -82,74 +84,201 @@ vec3 waterfall(float t,vec3 v,float dist){
  float x=(u-.5)*C.x+C.z;
  float flow=noise(vec2(5.1*x,2.52*run));
  float turbulence=noise(vec2(x*13.7-1.12*flow,run*6.2));
- float f=x+(.03+.06*y)*(flow-.48)+.011*turbulence;
+ float f=x+(.047+.096*y)*(flow-.48)+.024*turbulence;
+ // Broad ribbons separate into narrow ropes after leaving the lip.
+ float strand=noise(vec2(2.31*x+.47*flow,run*2.8+.036*C.z));
  float channel=noise(vec2(f*1.04,C.z));
  float thickness=.23*channel+noise(vec2(f*3.04,C.z))*.32+.45*noise(vec2(f*7.65,y*.55));
  float gap=smoothstep(.312,.53,abs(u-.5)+.046*turbulence);
- float column=thickness-.63*gap+.22*(1.-y)*crest;
+ float column=thickness-.66*gap+.24*(1.-y)*crest+.127*(strand-.48);
  float veil=1.-smoothstep(.57,2.5,dist);
  if(column<.163+.054*flow+.18*veil)discard;
  float lace=noise(vec2(f*40.,run*17.));
  float fine=noise(vec2(f*92.-.72*lace,run*48.));
  float flux=.21*flow+.24*turbulence+.166*lace+.11*fine;
  float shade=.07+.61*column+.62*flux+.21*impact+.27*(channel-.15);
- float foam=smoothstep(.414,.926,shade);
- vec3 water=mix(vec3(.047,.128,.145),vec3(.34,.487,.583),.61*flow+.39*lace);
+ float droplets=smoothstep(.29,.79,impact+.46*turbulence);
+ float foam=smoothstep(.364,.878,shade+.30*(strand-.5));
+ float thread=smoothstep(.36,.86,.54*lace+.46*fine);
+ float border=1.-smoothstep(.20,.35,column);
+ foam=max(foam,.53*border*thread);
+ vec3 water=mix(vec3(.039,.145,.16),vec3(.234,.476,.554),.64*flow+.36*lace);
  vec3 white=mix(vec3(.709,.826,.906),vec3(.978,.992,1.),.29*lace+.56*turbulence+.47*impact);
  vec3 col=mix(water,white,foam);
- col+=.091*crest+.19*smoothstep(.63,.91,.52*fine+.48*lace);
- col*=.851+.15*noise(P.xy*.56)+.067*max(0.,dot(v,N));
+ float marbling=noise(vec2(f*11.4+1.57*flow,run*13.8-1.6*turbulence));
+ float laceLight=smoothstep(.51,.91,.41*marbling+.27*fine+.32*lace);
+ float aerated=impact*(.32+.51*marbling+.17*thread);
+ col=mix(col,vec3(.827,.934,.957),aerated);
+ col+=.087*crest+.21*laceLight;
+ col*=1.-.26*smoothstep(.62,.95,channel)*(1.-.64*droplets);
+ col+=vec3(.085,.117,.094)*droplets*thread;
+ float shadeBank=smoothstep(.26,.64,abs(u-.5));
+ col*=.797+.26*noise(P.xy*.56)+.063*max(0.,dot(v,N))-.13*shadeBank;
+ col+=vec3(.115,.118,.098)*smoothstep(.64,.93,flow)*thread;
  col=mix(col,vec3(.55,.704,.686),smoothstep(9.,24.,dist)*.273);
  return col;
 }
+// Look back from the rippled plane towards the six lateral sheets.
+// Heights and widths follow the actual cliff geometry in metres.
+vec3 fallImage(vec3 base,vec3 ray,float t,float rough){
+ if(P.z< -103.||ray.y<.0)return base;
+ if(P.z< -84.&&P.z> -100.&&ray.z<-.01){
+   float range=(-99.82-P.z)/ray.z;
+   vec2 point=P.xy+ray.xy*range;
+   float gap=abs(point.x-valley.z);
+   float mask=(1.-smoothstep(3.21,4.27,gap))*(1.-smoothstep(5.42,6.42,point.y));
+   float vein=noise(point*vec2(4.23,1.84)+vec2(0.,2.83*t));
+   base=mix(base,vec3(.52,.69,.76)+.24*vein,mask*.84);
+ }
+ for(int i=0;i<6;i++){
+   vec4 fall=waterLips[i];
+   float side=sign(fall.z);
+   if(abs(P.z-fall.y)>7.||ray.x*side<.048)continue;
+   float r=(fall.x-P.x)/ray.x;
+   float offset=abs(P.z+r*ray.z-fall.y)/abs(fall.z);
+   float h=r*ray.y/fall.w;
+   float mask=(1.-smoothstep(.38,.57,offset))*(1.-smoothstep(.85,1.09,h));
+   float strand=.68+.16*sin(47.*offset+3.*rough)+.11*sin(13.*h+t*7.);
+   base=mix(base,vec3(.84,.966,1.)*strand,mask*smoothstep(-.1,.24,r));
+ }
+ return base;
+}
 vec3 valleyPool(float t,vec3 v,float dist){
  float cave=grottoDepth();
- float velocity=mix(1.,.24,cave);
+ float velocity=mix(.81,.106,cave);
  vec2 p=P.xz;
- vec2 flow=p-vec2(.11,.97)*t*velocity;
+ float bankEdge=C.z-abs(uv.x-.5)*12.;
+ float shade=smoothstep(.04,1.41,bankEdge);
+ float localX=(uv.x-.5)*12.;
+ // Narrow ripples follow the bend while longer swells run through it.
+ vec2 flow=vec2(localX,p.y-velocity*t);
  float meander=noise(flow*vec2(1.43,2.1));
- float seep=noise(p*vec2(4.,8.)-t*vec2(-.5,1.3));
+ float seep=noise(p*vec2(4.,8.)-t*vec2(-.5,1.3)*velocity);
  float rush=noise((flow+vec2(.24,.13)*meander)*vec2(6.7,3.8));
  float micro=noise(flow*vec2(21.,27.)+.67*rush);
- vec2 slope=vec2(.077*sin(p.x*7.2+p.y*2.53-2.7*t)+.243*(meander-.55),
-   .116*cos(p.y*8.6+p.x*2.61-4.9*t)+.207*(rush-.47));
- slope+=(seep-.5)*.24+(micro-.47)*(.055+.11*C.x);
+ float distanceFade=1.-smoothstep(4.,13.,dist);
+ float shelf=min(min(abs(p.y+14.),abs(p.y+34.)),min(abs(p.y+107.),abs(p.y+120.)));
+ float border=1.-smoothstep(.0,.56,shelf+.144*(meander-.48));
+ vec2 slope=swell(p,t,valleyChop(p.y,C.x)).xy;
+ slope+=(vec2(meander,rush)-.5)*(.057+.126*C.x)*(.41+.59*shade)*(1.-.54*cave);
+ slope+=vec2(micro-.5,seep-.5)*(.028+.086*C.x)*distanceFade;
+ slope+=rainRipples(p,t,skyState.x*(1.-cave),dist);
+ float bankShadow=1.,contact=border*.5,wake=0.;
+ if(p.y< -13.&&p.y> -34.9){
+   // The nearest real stone, including its sunward edge and lee eddy.
+   int i=int(clamp(floor((-p.y-15.3)/2.16+.5),0.,8.));
+   vec4 rock=stepsInWater[i];
+   vec2 d=p-rock.xy;
+   float r=length(d),edge=r-rock.z*1.07;
+   vec2 normal=d/max(r,.01);
+   float lee=dot(d,normalize(vec2(-uv.y,1.)));
+   float phase=26.*(edge-.44*lee)-t*4.2;
+   float turn=sin(phase)*exp(-4.3*abs(edge));
+   slope+=.065*turn*normal;
+   contact=max(contact,(1.-smoothstep(.02,.125,abs(edge)))*(.3+.7*seep));
+   float footprint=length(d+vec2(-.11,.12))-rock.z;
+   bankShadow*=.56+.44*smoothstep(-.079,.32,footprint);
+   wake+=.26*smoothstep(.51,.91,turn);
+ }
+ float plunge=abs(p.y+99.52);
+ if(plunge<3.6){
+   float recoil=sin(14.23*plunge-6.57*t+1.53*meander);
+   slope.y+=.105*recoil*sign(p.y+99.52)*(1.-smoothstep(.47,3.6,plunge));
+ }
  vec2 touch=p-hero.xz;
  float radius=length(touch),nearby=1.-smoothstep(.24,1.2,radius);
- float ring=nearby*cos(radius*27.-t*9.3)*valley.w;
- slope+=touch*(.18*ring/max(.09,radius));
+ float ring=nearby*cos(radius*27.-t*9.3)*valley.w*(1.-riverMotion.w);
+ slope+=touch*(.093*ring/max(.09,radius));
+ float raftShadow=0.;
+ if(valley.w>.5&&radius<3.4){
+   float raft=1.-step(.9,valley.w);
+   float halfWidth=mix(.18,.635,raft);
+   vec2 direction=riverMotion.xy/max(length(riverMotion.xy),.01);
+   float behind=-dot(touch,direction);
+   float across=dot(touch,vec2(direction.y,-direction.x));
+   // Water displaced by the shoulders or bow curls outward. Break up
+   // the crests downstream, with only a few aerated flecks in the cave.
+   float fan=.42*behind/(1.+.155*max(behind,0.));
+   float off=abs(across)-halfWidth-fan+.086*(meander-.5)+.058*(rush-.5);
+   float envelope=smoothstep(-.3,.25,behind)*(1.-smoothstep(.36,2.67,behind));
+   envelope*=riverMotion.z*(1.-riverMotion.w)*(1.-smoothstep(.0,.36,abs(off)));
+   float crest=sin(27.*off-6.2*t+1.4*seep);
+   slope+=.152*envelope*crest*vec2(direction.y,-direction.x)*sign(across);
+   float bubbles=smoothstep(.31,.77,.39*micro+.34*rush+.27*seep);
+   wake+=envelope*smoothstep(.12,.95,crest)*(.18+.64*bubbles)*(1.-.33*cave);
+   float inset=length(max(abs(touch)-vec2(.62,.918),0.));
+   raftShadow=raft*(1.-smoothstep(.0,.32,inset));
+   contact+=raft*(1.-smoothstep(.019,.087,inset))*(.36+.44*seep);
+ }
  vec3 n=normalize(vec3(slope.x,1.,slope.y));
  vec3 ray=reflect(-v,n);
- float fresnel=pow(1.-clamp(dot(n,v),0.,1.),3.);
- float projectedX=.51+atan(ray.x,-ray.z)*.37;
- vec2 pano=vec2(clamp(projectedX,.025,.975),clamp(.593-ray.y*.54,.043,.707));
- vec3 reflected=textureLod(panorama,vec2(.5,.0)+pano*.5,1.35).rgb;
+ float fresnel=reflectance(v,n);
+ vec3 sun=normalize(vec3(-.44,.78-.44*skyState.z,.47));
+ vec3 reflected;
+ if(cave<1.){
+   reflected=canopyMirror(ray,P,1.24*C.x);
+   float along=ray.x+uv.y*ray.z;
+   float edgeDistance=(C.z-sign(along)*localX)/max(.06,abs(along));
+   float wall=(1.-smoothstep(.63,2.95,edgeDistance*ray.y))*(1.-smoothstep(2.4,6.,edgeDistance));
+   vec3 moss=mix(vec3(.067,.119,.076),vec3(.31,.387,.128),meander);
+   reflected=mix(reflected,moss,.69*wall);
+   reflected=fallImage(reflected,ray,t,seep);
+ }else reflected=vec3(0.);
  if(cave>0.){
-   // Mirror each bank in broken vertical streaks on the disturbed water.
-   float crossLake=p.x-caveAxis()+ray.x*2.7+.66*slope.x;
-   vec3 tint=mix(vec3(.066,.88,.79),vec3(.47,.35,.97),smoothstep(-.8,.8,crossLake));
-   float glint=.5+.5*cos(p.y*5.56+ray.z*9.+slope.x*14.);
-   float light=(.23+.61*glint*glint)*smoothstep(.21,2.5,abs(crossLake));
-   reflected=mix(reflected,vec3(.021,.116,.209)+tint*light+.28*mineralLight(n),cave);
+   // Each wall projects its own line of prismatic reflections. The
+   // breaks across the streaks come from the normal, not random pixels.
+   float side=sign(ray.x+uv.y*ray.z);
+   float reach=(2.84-side*localX)/max(.14,abs(ray.x+uv.y*ray.z));
+   vec2 hit=vec2(p.y+reach*ray.z,ray.y*reach);
+   vec3 tint=mix(vec3(.132,.94,.901),vec3(.632,.522,1.),.5+.5*side);
+   float band=abs(fract(hit.x/1.13+.14*seep)-.5);
+   float column=(1.-smoothstep(.06,.45,band))*(1.-smoothstep(.41,2.,hit.y));
+   float glow=(.31+.69*seep)*smoothstep(.13,1.51,abs(localX+ray.x*1.28));
+   float scatter=smoothstep(.34,.93,.58*seep+.42*rush);
+   vec3 quartz=vec3(.018,.105,.173)+tint*(.38+column+scatter*.29)*glow+.51*mineralLight(n);
+   reflected=mix(reflected,quartz,cave);
  }
- float dep=mix(.77,.28,C.y);
- vec3 bed=riverbed(v,slope,dep,t)*vec3(.77,1.15,1.14);
- vec3 teal=mix(vec3(.031,.431,.41),vec3(.016,.233,.314),cave);
- vec3 base=mix(bed,teal,.57-.27*C.y);
- float sun=noise((p+vec2(.32*t,.0))*.73);
- base*=.79+.41*sun+.13*meander;
- vec3 col=mix(base,reflected,.19+.61*fresnel+.13*seep);
- float caustic=cos(p.x*14.+2.67*seep+1.68*t)+sin(p.y*11.+3.7*rush+1.91*t);
- col+=vec3(.28,.65,.51)*(.04+.29*C.y)*(1.-smoothstep(.0,.246,abs(caustic)));
- float churn=max(C.x,.24*ring)+.3*C.y;
- float foam=smoothstep(.79,1.19,.48*rush+.23*seep+.29*micro+.42*churn);
- float tuft=smoothstep(.19,.89,C.x)*smoothstep(.37,.86,micro+.29*meander);
- col=mix(col,vec3(.77,.946,.96),min(.96,foam+tuft*.48));
- float sunbeam=pow(max(0.,dot(ray,normalize(vec3(.19,.55,-.84)))),57.);
- col+=vec3(.77,.74,.58)*(1.-cave)*sunbeam*(.18+.31*micro);
- col+=.126*smoothstep(.801,.966,.79*micro+.21*seep);
- col*=1.-.33*nearby*shadow.w;
- return mix(col,vec3(.44,.67,.68),.34*smoothstep(8.,22.,dist));
+ float animal=0.;
+ if(radius<2.1&&bodyScale>.01&&hero.y>P.y-.18){
+   vec4 fur=bodyMirror(normalize(ray+vec3(.11*(seep-.5),.084*(micro-.5),.053*(rush-.5))));
+   animal=fur.w*(1.-riverMotion.w)*(.53+.45*rush)*(1.-smoothstep(1.02,2.1,radius));
+   fur.rgb=mix(fur.rgb,fur.rgb*vec3(.47,.67,1.)+vec3(.0,.087,.11),cave);
+   if(valley.w>.51&&valley.w<.9){
+     // The hull occludes the lower body on the reflected eye ray.
+     vec2 hit=touch+ray.xz*(.162/max(.053,ray.y));
+     float sticks=abs(fract(hit.x/.212)-.5);
+     float planks=1.-smoothstep(.0,.092,length(max(abs(hit)-vec2(.636,.951),0.)));
+     animal=mix(animal,.62,planks);
+     fur.rgb=mix(fur.rgb,mix(vec3(.194,.112,.057),vec3(.067,.097,.083),cave)*(.72+sticks),planks);
+   }
+   reflected=mix(reflected,fur.rgb,animal);
+ }
+ float dep=mix(.79,.19,max(C.y,border));
+ vec3 teal=mix(vec3(.035,.353,.331),vec3(.02,.166,.231),cave);
+ vec3 base=teal;
+ if(distanceFade>.0){
+   vec3 bed=riverbed(v,slope,dep,t)*vec3(.83,1.045,1.03);
+   vec3 transmittance=exp(-dep*vec3(1.95,.94,.86));
+   base=mix(teal,bed,transmittance*distanceFade*(1.-.72*cave));
+ }
+ float dapples=noise((p-P.y*sun.xz/sun.y)*.52+vec2(.082,.036)*sin(.77*t));
+ bankShadow*=.61+.39*shade;
+ if(p.y< -38.&&p.y> -52.)bankShadow*=1.-.43*valley.x*(1.-smoothstep(.89,1.45,abs(localX-.95)));
+ base*=(.73+.36*dapples+.12*meander)*bankShadow;
+ float mirror=clamp(.19+.65*fresnel+.13*seep+.29*animal+.12*cave,0.,.94);
+ vec3 col=mix(base,reflected,mirror);
+ float curl=smoothstep(.47,.86,C.x)*smoothstep(.48,.84,micro+.24*meander);
+ float air=.37*rush+.28*seep+.35*micro;
+ float foam=smoothstep(.69,.93,air+.16*C.x+.13*contact);
+ foam*=.17+.77*C.x+.38*contact;
+ foam=clamp(foam+.53*curl+.74*wake+.22*contact,0.,.96);
+ col=mix(col,mix(vec3(.65,.855,.86),vec3(.969,.994,1.),seep),foam);
+ col+=sunTrack(ray,sun,micro,(1.-cave)*shade*bankShadow);
+ col+=vec3(.103,.14,.138)*smoothstep(.823,.97,.72*micro+.28*seep);
+ col*=1.-.46*raftShadow;
+ col+=vec3(.055,.105,.132)*cave*smoothstep(.71,.91,seep)*(.41+.59*rush);
+ if(radius<2.5)col*=mix(1.,shadeFromSammy(sun,.71),.61);
+ return mix(col,vec3(.38,.59,.56),.48*smoothstep(8.,22.,dist));
 }
 vec3 crag(vec3 n,vec3 v,vec3 sun,float dist){
  vec2 p=vec2(P.x+.47*P.y+.29*P.z,P.z-.73*P.y-.19*P.x);

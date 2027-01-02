@@ -23,11 +23,11 @@ function ramp(a,b,x){
 }
 // Precompute the same clean patch as light.js. This keeps painted
 // whiskers out of all the small views, even between two blink frames.
-const creamGain=[.871,1.055,1.203],warmth=[.222,.189,.168],base=[.886,.902,.93];
+const creamGain=[.892,1.103,1.29],warmth=[.217,.203,.184],base=[.923,.875,.84];
 for(let y=558;y<=780;y++)for(let x=508;x<=842;x++){
  const i=4*(x+y*size),pad=ramp(508,602,x)*ramp(558,603,y);
- const wave=4.2*Math.sin(x*.131+y*.045)+2.8*Math.sin(x*.38+y*.16);
- const milk=ramp(596,656,y+.083*(x-620)+wave);
+ const wave=5.1*Math.sin(x*.131+y*.045)+3.6*Math.sin(x*.38+y*.16);
+ const milk=ramp(590,653,y+.083*(x-620)+wave);
  const amount=Math.min(1,milk+.65*ramp(651,821,x)*ramp(567,626,y));
  const q=4*(Math.floor(465+.53*(x-523))+size*Math.floor(689+.37*(y-566)));
  for(let c=0;c<3;c++){
@@ -48,13 +48,27 @@ function strand(x,y){
 }
 for(let y=315;y<781;y++)for(let x=416;x<844;x++){
  const i=4*(x+y*size),cheek=ramp(530,610,y);
- const crown=x-.48*y+.00072*(x-670)**2;
- const fan=y+.16*x+.00094*(x-560)**2;
+ const crown=x-.48*y+.00072*(x-670)**2+1.6*Math.sin(x*.067+y*.046);
+ const fan=y+.16*x+.00094*(x-560)**2+2.6*Math.sin(y*.103-.033*x);
  const nap=(1-cheek)*strand(crown/4.1,y/20)+cheek*strand(fan/3.8,x/26);
  const down=strand(((1-cheek)*crown+cheek*fan)/2.56+.43,((1-cheek)*y+cheek*x)/16+1.71);
  const lip=ramp(671,712,y)*(1-ramp(712,742,y))*ramp(702,792,x);
  const shade=.945+.055*cheek-.143*lip-.093*ramp(718,781,y);
- for(let c=0;c<3;c++)coatSamples[i+c]=shade*(coatSamples[i+c]+(32-5*c)*nap+(23-5*c)*down)
+ for(let c=0;c<3;c++)coatSamples[i+c]=shade*(coatSamples[i+c]+(37-6*c)*nap+(24-4*c)*down)
+}
+// A field of long locks with short, finer strands above them. Build
+// the chart once per bake and keep the sweep periodic around the
+// circumference. The two hair layers travel with the same UVs as the
+// real guard hairs, even during a sprint or a turn around a tree.
+const locks=new Float32Array(1024*256);
+for(let y=0;y<256;y++)for(let x=0;x<1024;x++){
+ const u=x/1024,v=y/255,a=u*Math.PI*2;
+ const drift=.031*Math.sin(6.6*v)+.013*Math.sin(7*a-6*v+.7*Math.sin(12*v));
+ const sweep=u+drift+.0027*Math.sin(22*a+14*v);
+ const tuft=Math.sin(38*Math.PI*2*sweep-5*v);
+ const main=strand(sweep*123,9*v);
+ const fine=strand(sweep*213+.28*tuft,17*v+3.1);
+ locks[y*1024+x]=.068*tuft+.189*main+.134*fine
 }
 for(let y=388;y<=801;y++)for(let x=24;x<=214;x++){
  const i=4*(x+y*size),gain=1-.19*ramp(.57,.98,coatSamples[i]/255);
@@ -159,10 +173,9 @@ function draw(model){
        const idx=pigment(su,sv,kind);
        const map=kind===MAT.cheek||kind===MAT.plume?coatSamples:kind===MAT.eye?eyes:samples;
        let sheen=1;
-       if(clip.portrait&&kind===MAT.plume){
-         const sweep=su+.038*Math.sin(6.6*sv)+.014*Math.sin(43.9823*su-6*sv+.7*Math.sin(12*sv));
-         const lay=1030.44*sweep+3.1*Math.sin(138.23*su+14*sv)+1.4*Math.sin(17*sv);
-         sheen=.978+.067*Math.sin(lay)+.044*Math.sin(lay*1.713+10*sv)+.057*Math.sin(lay*.226+13*sv)
+       if(kind===MAT.plume){
+         const fibre=locks[floor(sv*255+.5)*1024+(floor(su*1024)&1023)];
+         sheen=.967+(clip.portrait?1:.56)*fibre
        }
        for(let k=3;k<6;k++){
          const value=sheen*(t*vx[a+k]+v*vx[b+k]+u*vx[c+k])*map[idx+k-3]/255;
@@ -171,7 +184,8 @@ function draw(model){
        rgb[p*4+3]=255;continue
      }
      let fibre=strand,bowl=0,ear=0,inner=0;
-     if(clip.portrait){
+     // Keep the peach ear cup visible in small running poses as well.
+     if(clip.portrait||kind===MAT.fur&&src[a*2+9]>3.5){
        const mat=src[a*2+11];
        if(mat===MAT.fur||mat===MAT.hair||mat===MAT.leather){
          const s=t*src[a*2+9]+v*src[b*2+9]+u*src[c*2+9];
@@ -208,7 +222,7 @@ function draw(model){
      }
      // Close guard hairs let some of the underlying fur show through.
      // Never blend across the silhouette or onto a different body part.
-     const transmit=kind===MAT.hair&&z-below<.124?.51:0;
+     const transmit=kind===MAT.hair&&z-below<.124?.415:0;
      for(let k=3;k<6;k++){
        let value=fibre*(t*vx[a+k]+v*vx[b+k]+u*vx[c+k]);
        if(bowl)value+=(samples[ear+k-3]+(92-14*k)*inner-value)*bowl;

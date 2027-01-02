@@ -1,7 +1,7 @@
 // The folded chart and the signs share symbols and the trail survey.
 // All measurements are from the sign, not from the moving camera.
 import * as T from './trail.js';
-import {landscape,bridge,treeHouse,lettering,frame} from './relief.js';
+import {landscape,bridge,treeHouse,lettering,frame,ribbon,trailInk} from './relief.js';
 import {findArt} from './sling-art.js';
 const {sin,cos,PI,abs,min,max}=Math;
 const ink='#47351f',moss='#245735',rust='#a13821',gold='#fac56c',paper='#f7e7b9';
@@ -102,6 +102,17 @@ export function waymarks(c,s,w,h,project){
 const xy=p=>[411+7.61*p.x,208+7.72*p.y];
 const point=(z,side=0,x=0)=>xy(T.routePoint(z,side,x));
 const points=(a,b,n,fn)=>Array.from({length:n+1},(_,i)=>fn(a+(b-a)*i/n,i));
+// The paper survey is immutable. Pan, zoom and album filters change
+// the canvas transform and markers, never these two paths or streams.
+let survey;
+function routes(){
+ const trail=(a,b,side)=>points(a,b,Math.ceil((b-a)*2.6),(z,i)=>point(z,side,.099*sin(1.7*i)+.052*cos(i*.75)));
+ return {
+   main:trail(0,T.LENGTH,-1),fork:trail(T.FORK,T.JOIN,1),
+   brook:points(T.SOURCE,T.SINK,84,z=>point(z,0,T.brookAt(z).x)),
+   channel:points(T.WATER,T.MERGE,42,z=>point(z,0,.61*T.spanX(z)))
+ }
+}
 // A bookmark belongs to one of the two branches of the eight. Work in
 // paper coordinates, then save an ordinary forest station, not pixels.
 export function nearestStation(x,y){
@@ -273,20 +284,20 @@ export function chart(c,s,page,view){
  const label=(title,x,y,size=23,fill=ink)=>{
    lettering(c,title,x,y,'italic 700 '+size+'px Fraunces,serif',fill,size>25?7:5)
  };
- const ribbon=(pts,border,inside,width)=>{
-   line(c,pts,border,width+4);line(c,pts,inside,width)
- };
- const path=(a,b,side)=>{
-   const q=points(a,b,Math.ceil((b-a)*2.6),(z,i)=>point(z,side,.099*sin(1.7*i)+.052*cos(i*.75)));
-   line(c,q,'#21392a54',25);ribbon(q,'#65421c','#fff0ad',15);line(c,q,'#edc576',10);
-   c.setLineDash([6,9]);line(c,q,'#a26a38',2.1);c.setLineDash([])
- };
- path(0,T.LENGTH,-1);path(T.FORK,T.JOIN,1);
- const stream=points(T.SOURCE,T.SINK,84,z=>point(z,0,T.brookAt(z).x));
- ribbon(stream,'#236878','#68d5d7',7);line(c,stream,'#b4f4e3',2);
- ribbon(points(T.WATER,T.MERGE,42,z=>point(z,0,.61*T.spanX(z))),'#126767','#70e7d8',10);
+ const {main,fork,brook,channel}=survey??=routes();
+ trailInk(c,main);trailInk(c,fork);
+ for(const [course,w] of [[brook,7],[channel,10]]){
+   ribbon(c,course,[[w+4,'#174f58'],[w,'#8de6ca'],[w-3,'#309fae'],[1.65,'#b3efddaf',[7,9,2,16]]]);
+   c.beginPath();
+   for(let i=4;i<course.length-1;i+=6){
+     const [x,y]=course[i];
+     const shift=1.5*sin(i);
+     c.moveTo(x-3+shift,y-.9);c.lineTo(x+shift,y+.8);c.lineTo(x+2+shift,y-.5)
+   }
+   c.strokeStyle='#dffff5e6';c.lineWidth=1.35;c.stroke()
+ }
  for(const z of T.LINKS)bridge(c,point(z,-1),point(z,1),10,10);
- for(const d of T.dens)ribbon(points(d.z,d.end,18,z=>point(z)),ink,'#649d84',10);
+ for(const d of T.dens)ribbon(c,points(d.z,d.end,18,z=>point(z)),[[14,ink],[10,'#649d84']]);
  for(const z of T.STEPS)line(c,[point(z,0,-1),point(z,0,1)],'#5a7856',4);
  // The long wooden bridge crosses the lower footpath. The trees mark
  // the ends of the deck, never an intermediate crossing of the eight.
@@ -297,7 +308,7 @@ export function chart(c,s,page,view){
    for(const p of [a,b]){spot(c,...p,8.5,'#4e8b3c','#193f28',2.8);spot(c,p[0]-1.5,p[1]-2,4.4,'#a8cd4d')}
  }
  const ring=z=>xy(T.homePoint(z));
- ribbon(points(0,T.HOME_LENGTH,76,ring),ink,gold,13);
+ ribbon(c,points(0,T.HOME_LENGTH,76,ring),[[17,ink],[13,gold],[2,'#ac6b32',[4,7]]]);
  for(const o of T.exits){
    line(c,[ring(o.z),xy(T.homePoint(o.z,-2.16))],ink,5);
    if(o.destination.open)spot(c,...xy(T.homePoint(o.z,-2.16)),7,o.destination.color,ink,2);

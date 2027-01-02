@@ -58,17 +58,19 @@ function raft(m,p,roll){
 function wake(m,p,motion){
  const {dir,speed,phase}=motion;
  if(speed<.025)return;
- // Successive curling crests leave the two outer logs. Fade the
- // narrow ends by tapering their geometry, without a transparent pass.
- for(const side of sides)for(let k=0;k<3;k++){
-   const age=(phase+k/3)%1;
-   const power=speed*sin(age*Math.PI);
-   m.grid(9,1,(u,v)=>{
-     const r=sin(Math.PI*u),foam=power*r;
-     const x=.37+.41*u+age*(.47+.28*u)+.056*v*foam;
-     const fall=.77+age*(.57+1.32*speed)+.24*r-.33*u;
-     const pigment=[.26+.54*foam,.58+.39*foam,.68+.31*foam];
-     m.vertex(add(p,[side*x,.012*foam,dir*fall]),U,pigment,u,v,62)
+ // The surface already carries the broad wake. Only the small aerated
+ // flecks directly behind the outer logs need their own geometry.
+ for(const side of sides)for(let k=0;k<7;k++){
+   const age=(phase+k*.38197+side*.067+1)%1;
+   const foam=speed*sin(age*Math.PI);
+   const offset=.68+age*.42+.079*sin(k*2.7+side+age*7);
+   const behind=.78+age*(.31+speed*.79);
+   const pigment=[.19+.45*foam,.46+.35*foam,.57+.31*foam];
+   m.grid(3,1,(u,v)=>{
+     const r=sin(Math.PI*u);
+     const x=offset+foam*(.16*(u-.5)+.043*v*r);
+     const fall=behind+foam*(.033*r-.081*u);
+     m.vertex(add(p,[side*x,-.025+.012*foam,dir*fall]),U,pigment,u,v,62)
    })
  }
 }
@@ -174,18 +176,20 @@ export function movingValley(m,s){
  if(v.raft){
    const motion=raftMotion(s);
    raft(m,groundAt(r,s.z,s.x,false,bodyOffset(s)-.12),motion.roll);
-   wake(m,groundAt(r,s.z,s.x,false,-.046),motion)
+   if(!s.gentle)wake(m,groundAt(r,s.z,s.x,false,-.046),motion)
  }
  else if(a.built)for(const z of docks){
    if(abs(z-s.z)<8)raft(m,groundAt(r,z,-1.62,false,-.023+.026*sin(t*1.7)),.018*sin(t*2.08))
  }
- if(v.swim&&v.dive<.6){
-   const head=groundAt(r,s.z,s.x,false,-.037);
-   for(let i=0;i<26;i++){
-     const u=(i*.349+t*.74)%1,d=(i%2?1:-1),x=d*((v.raft?.59:.16)+u*.32+.05*sin(3*t+i));
-     const z=(u-.13)*(v.raft?1.64:.82)*(s.dz<0?-1:1);
-     const size=(1-u)*(.013+.006*sin(4*t+i))*Math.min(1,.31+s.speed);
-     m.ell(add(head,[x,.018*sin(4*t+i),z]),[size,.006,size*2.47],i%2?0xa9dfe6:0x79c4d2,M.gloss,5)
+ if(v.swim&&!s.gentle){
+   const head=groundAt(r,s.z,s.x,false,-.062);
+   for(let i=0;i<19;i++){
+     const u=(i*.349+t*.74)%1,d=(i%2?1:-1),deep=v.dive;
+     const x=d*(.16+u*.32+.05*sin(3*t+i))*(1-.65*deep);
+     const z=(u-.13)*.82*(1-.73*deep);
+     const size=(1-u)*(.013+.006*sin(4*t+i))*Math.min(1,.18+s.speed+.76*deep);
+     const centre=add(head,[x*s.dz-z*s.dx,.017*sin(4*t+i),z*s.dz+x*s.dx]);
+     m.ell(centre,[size,.006,size*(2.18-deep)],i%2?0xa9dfe6:0x79c4d2,M.gloss,5)
    }
  }
 }

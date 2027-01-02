@@ -1,4 +1,4 @@
-import {landscape,bridge,lettering,frame} from './relief.js';
+import {landscape,bridge,lettering,frame,ribbon,trailInk} from './relief.js';
 import {stage,sections,status,props,available,point,visible,entrances,pathChoice} from './valley.js';
 import {taken,tally} from './districts.js';
 
@@ -145,10 +145,10 @@ export function paintValley(c,s,layer='all'){
  if(!c.createLinearGradient)return;
  const mini=layer!=='all',aspect=mini?1:438/342;
  const chart=(z,alt=false)=>[36+648*z/s.region.length,aspect*(181+49*Math.sin(z*.078-.65)+23*Math.sin(z*.16)+(alt?-59*Math.sin(Math.PI*(z-121)/16):0))];
- function ribbon(from,to,w,col,alt=false){
-   c.lineWidth=w;c.strokeStyle=col;c.beginPath();
-   for(let z=from;z<=to;z+=.5)c.lineTo(...chart(z,alt));
-   c.stroke()
+ function route(from,to,alt=false){
+   const points=[];
+   for(let z=from;z<=to;z+=.5)points.push(chart(z,alt));
+   return points
  }
  function dot(x,y,r,fill,border='#122d23'){
    c.fillStyle=fill;c.strokeStyle=border;c.lineWidth=4;c.beginPath();c.arc(x,y,r,0,Math.PI*2);c.fill();c.stroke()
@@ -159,21 +159,18 @@ export function paintValley(c,s,layer='all'){
  // locations and their terrain. Keep numbers, labels and pins round.
  if(!mini)c.scale(1,1/aspect);
  if(layer!=='marker'){
-   ribbon(0,168,mini?39:23,'#193d2d7a');ribbon(0,168,mini?33:19,'#573717');
-   ribbon(0,168,mini?23:14,'#fff2bc');ribbon(0,168,mini?13:8,'#e3ac60');
-   c.setLineDash([5,8]);ribbon(0,168,mini?3:2,'#8e5729');c.setLineDash([]);
+   trailInk(c,route(0,s.region.length),mini);
    bridge(c,chart(38),chart(52),mini?20:14,10);
    // The vine crosses open space. A dashed arc distinguishes the
    // crossing from the wooden deck and the two walkable paths.
-   ribbon(67,75,mini?29:19,'#243830');
-   c.setLineDash([6,5]);ribbon(67,75,mini?9:6,'#acdd72');c.setLineDash([]);
-   ribbon(121,137,mini?19:13,'#392346',true);
-   c.setLineDash([7,6]);ribbon(121,137,mini?11:7,'#ebbbff',true);c.setLineDash([]);
+   ribbon(c,route(67,75),[[mini?29:19,'#243830'],[mini?9:6,'#bde475',mini?[8,14]:[6,10]]]);
+   ribbon(c,route(121,137,true),[[mini?19:13,'#392346'],[mini?11:7,'#ebbbff',mini?[9,15]:[7,11]]]);
    for(const z of [121,137])dot(...chart(z),mini?10:6,'#efd2ff','#361f44');
    const [u,v]=chart(s.region.length);
    c.beginPath();c.moveTo(u,v);c.lineTo(u,v-41);c.lineWidth=5;c.strokeStyle='#48301e';c.stroke();
    c.beginPath();c.moveTo(u,v-41);c.lineTo(u-31,v-34);c.lineTo(u,v-25);c.closePath();
    c.fillStyle='#ff6235';c.fill();c.lineWidth=2;c.stroke();
+   c.beginPath();c.moveTo(u-3,v-38);c.lineTo(u-22,v-34);c.strokeStyle='#ffcd75';c.lineWidth=2;c.stroke();
    for(const p of s.region.finds){
      const [x,y]=chart(p.z,p.hidden),found=taken(s,p),r=mini?20:15;
      dot(x+1,y+2,r,'#153e37','#2a291e66');

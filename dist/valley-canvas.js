@@ -1,4 +1,5 @@
 import {flowers2D,brookFlowers} from './verge.js';
+import {riverSky,waterBand,waterMirror,waterTrail} from './water-art.js';
 // The same trail stations, camera, bridge state and animal poses are used
 // in both renderers. Only the Canvas version needs projected river poses.
 import {ridgeCamera,lensView} from './expedition.js';
@@ -149,26 +150,55 @@ function prop(c,p,item,t,oval){
 }
 // Several offset curtains accelerate around the rock lip. The waterfall
 // photo supplies fine grain behind the moving ribbons and airborne mist.
-function curtain(c,p,width,drop,time,alpha,oval,stamp,spr,photo){
+function curtain(c,p,width,drop,time,alpha,oval,stamp,spr,photo,compact){
  if(!p||alpha<=.01)return;
  const u=p.u*width,h=p.u*drop;
  c.save();c.translate(p.x,p.y);c.scale(u,h);c.globalAlpha=clamp(alpha);
  c.save();
- c.beginPath();c.moveTo(-.45,-1);c.lineTo(.43,-.93);c.lineTo(.53,-.39);c.lineTo(.59,0);
- c.lineTo(-.56,0);c.lineTo(-.49,-.41);c.closePath();c.clip();
+ c.beginPath();c.moveTo(-.45,-1);c.lineTo(.43,-.93);c.lineTo(.53,-.39);
+ for(let j=25;j>=0;j--)c.lineTo(-.56+1.15*j/25,-.016+.012*sin(4.5*j+time*2.7));
+ c.lineTo(-.49,-.41);c.closePath();c.clip();
  const k=photo.width/780;
  c.drawImage(photo,541*k,47*k,86*k,187*k,-.6,-1,1.2,1);
- wash(c,-.6,-1,1.2,1,['#96b9bc10','#a1dddd29','#d4ffffaa']);c.restore();
- for(let i=0;i<43;i++){
-   const x=(i-21)/48+.011*sin(21*i),drift=.032*sin(3.21*i+.49*time),seed=(i*.61803+time*.69)%1;
-   const shade=i%3?'#e1ffff32':'#ffffff64';
-   ink(c,[[x,-.953+.08*x],[x+.017*sin(i),-.81],[x+drift,-.39],[1.14*x+drift,0]],shade,.007+.012*sin(i*1.71)**2);
-   const y=.898*seed*seed-.949+.08*x;
-   ink(c,[[x+drift*seed,y],[x+drift*seed+.003,y+.011+.14*seed]],'#fffa',.008)
+ wash(c,-.6,-1,1.2,1,['#96b9bc10','#a1dddd29','#d4ffffaa']);
+ // The lip casts a shadow through the sheet. Acceleration spreads
+ // the broken filaments vertically as they fall into the spray.
+ const base=c.createLinearGradient(0,-1,0,.12);
+ base.addColorStop(0,'#1c423e90');base.addColorStop(.24,'#1e606626');
+ base.addColorStop(.77,'#79bbca35');base.addColorStop(1,'#e8ffffba');
+ c.fillStyle=base;c.fillRect(-.6,-1,1.2,1);c.restore();
+ const spray=c.createLinearGradient(0,-.17,0,.087);
+ spray.addColorStop(0,'#c7fdff00');spray.addColorStop(.59,'#d7faffc2');spray.addColorStop(1,'#c9ffff00');
+ c.fillStyle=spray;c.fillRect(-.599,-.17,1.198,.257);
+ const n=compact?33:51;
+ c.lineCap='round';
+ for(let pass=0;pass<4;pass++){
+   c.beginPath();
+   for(let i=0;i<n;i++){
+     const x=.88*(i/(n-1)-.5)+.008*sin(21*i),drift=.032*sin(3.21*i+.49*time);
+     const lip=-.96+.08*x+.018*sin(i*4.2);
+     if(pass<2){
+       if((i%3===0)!==(pass===0))continue;
+       c.moveTo(x,lip);c.bezierCurveTo(x+.017*sin(i),-.81,x+drift,-.39,1.14*x+drift,.013*sin(9*i+time))
+     }else{
+       const seed=(i*.61803+time*(.68+.12*sin(14*i))+.47*pass)%1;
+       const y=lip*(1-seed*seed),a=x*(1+.14*seed*seed)+drift*seed;
+       c.moveTo(a,y);c.lineTo(a+.018*seed*drift,min(0,y+.011+.14*seed))
+     }
+   }
+   c.strokeStyle=['#e1ffff67','#ecffff45','#ffffff9c','#dafdff87'][pass];
+   c.lineWidth=[.022,.013,.005,.0028][pass];c.stroke()
  }
- for(let j=0;j<64;j++){
-   const v=(.618*j+time*.84)%1;
-   oval(c,.56*sin(17*j)+.16*v*sin(29*j),-.119*v*(1-v)*4,.011+.114*v,.012+.061*v,'#edffff58')
+ for(let pass=0;pass<3;pass++){
+   c.beginPath();
+   for(let j=pass;j<(compact?53:83);j+=3){
+     const v=(.618*j+time*(pass===2?1.5:.84))%1;
+     const x=.53*sin(17*j)+.17*v*sin(29*j);
+     const y=.027-.53*v*(1-v)*(pass===2?1.34:.7)+.031*sin(j*6.79);
+     const r=pass===2?.003+.006*v:.012+.056*v;
+     c.moveTo(x+r,y);c.ellipse(x,y,r,.42*r,0,0,TAU)
+   }
+   c.fillStyle=['#d6fbff7a','#edffff93','#ffffffde'][pass];c.fill()
  }
  c.restore();
  stamp(spr.blue,p.x,p.y+.13*h,1.56*u,.46*h,alpha*.29)
@@ -189,28 +219,47 @@ function crystal(c,x,y,r,violet,t,seed){
  }
 }
 // Look up a baked pose without blocking the valley while it decodes.
-function riverPose(c,img,index,hero,sheet){
+function riverPose(c,img,index,hero,sheet,reflection=null,t=0){
  const [page,x,y,w,h,dx,dy]=frames[index];
  const a=sheet?sheet(sheets[page]):img[sheets[page][0]];
  if(!a?.complete||!a.naturalWidth)return false;
  const k=hero.u/104;
+ if(reflection){
+   waterMirror(c,a,hero.x+(dx+w/2)*k,hero.y+(dy+h)*k,w*k,h*k,reflection.y,t,.34,.57,x,y,w,h);
+   return true
+ }
  c.drawImage(a,x,y,w,h,hero.x+k*dx,hero.y+k*dy,w*k,h*k);return true
 }
-function raft(c,p,roll,oval){
+function raft(c,p,roll,oval,bark,t){
  const {x,y,u}=p;
  c.save();c.translate(x,y+.094*u);c.scale(u,u);c.rotate(-roll);
  oval(c,0,.032,1.14,.58,'#1236346e');
+ oval(c,0,.29,.88,.19,'#132b2c88');
  for(let i=-3;i<=3;i++){
    const x=i*.213;
-   ink(c,[[x-.102,.349],[x+.102,.349],[.71*x+.076,-.484],[.71*x-.076,-.484]],i%2?'#965222':'#b37137');
+   const shape=[[x-.102,.349],[x+.102,.349],[.71*x+.076,-.484],[.71*x-.076,-.484]];
+   ink(c,shape,i%2?'#965222':'#b37137');
+   if(bark?.width){
+     c.save();c.clip();c.globalAlpha=.72;
+     c.drawImage(bark,200+i*51,33,117,662,x-.37,-.484,.74,.85);c.restore()
+   }
+   ink(c,[[x+.087,.345],[.71*x+.064,-.467]],'#341e1290',.032);
    ink(c,[[x-.048,.349],[.71*x-.036,-.474]],'#f4ad5f',.024);
    oval(c,x,.349,.107,.081,'#52240d');oval(c,x,.345,.092,.066,'#e29949');
-   oval(c,x,.344,.046,.031,'#ae6327')
+   oval(c,x,.344,.066,.049,'#ba6e31');oval(c,x,.343,.053,.04,'#f3bb70');
+   oval(c,x+.007,.344,.029,.022,'#ae6327');
+   ink(c,[[x+.063,.304],[x+.026,.335]],'#522818',.009);
+   oval(c,x+.008*sin(t*3+i),.42+.009*cos(t*2+i),.086,.014,'#cdf4dc98')
  }
  for(const i of [-.306,.235]){
    ink(c,[[-.728-.26*i,i],[.728+.26*i,i]],'#213e12',.074);
    ink(c,[[-.728-.26*i,i],[.728+.26*i,i]],'#859442',.044)
+   for(let j=-3;j<=3;j++){
+     const x=j*(.187+.071*i);
+     ink(c,[[x-.019,i+.034],[x+.007,i-.039],[x+.031,i+.029]],'#d6c976',.013)
+   }
  }
+ oval(c,.074,-.028,.53,.144,'#31180c76');
  c.restore()
 }
 function wake(c,at,s,motion){
@@ -229,6 +278,37 @@ function wake(c,at,s,motion){
    }
    if(points.length>1)ink(c,points,'rgba(190,251,255,'+.77*speed*sin(PI*age)+')',1.2+speed*2)
  }
+}
+
+// Mirror one continuous section of the stream around the four-metre
+// repeat. An extra row at the end lets a flowing band straddle the join.
+const surfaces=new WeakMap();
+function riverSkin(pic,cave){
+ if(typeof document==='undefined'||!document.createElement)return pic;
+ let pair=surfaces.get(pic);
+ if(!pair){pair=[];surfaces.set(pic,pair)}
+ const id=+cave;
+ if(pair[id])return pair[id];
+ const tile=document.createElement('canvas');tile.width=512;tile.height=544;
+ const c=tile.getContext('2d');
+ for(let j=0;j<3;j++){
+   c.save();c.translate(0,j===1?512:j*256);
+   if(j===1)c.scale(1,-1);
+   c.drawImage(pic,.13*pic.width,.597*pic.height,.74*pic.width,.33*pic.height,0,0,512,256);
+   c.restore()
+ }
+ const tint=c.createLinearGradient(0,0,512,0);
+ const colors=cave?['#091b3cd2','#0c336bbb','#13417798','#193977b3','#150f32df']:
+   ['#0f3831bd','#10524d96','#2c888590','#145962a2','#0b2831cc'];
+ for(let i=0;i<5;i++)tint.addColorStop(i/4,colors[i]);
+ c.fillStyle=tint;c.fillRect(0,0,512,544);
+ pair[id]=tile;
+ if(typeof createImageBitmap==='function'){
+   try{createImageBitmap(tile).then(bitmap=>{
+     pair[id]=bitmap;tile.width=tile.height=1
+   },()=>{})}catch{}
+ }
+ return tile
 }
 
 // Quarter-metre strips are fixed in the world. Build their corners once
@@ -257,8 +337,10 @@ function strip(region,z,secret,bridge){
 export function valleyTrail(s,c,w,h,img,spr,art,tools){
  const {tri,material,landscape,valley,line,oval}=tools;
  const {stamp,twinkle,shadow}=art;
- const v=s.valley,t=s.gentle?0:s.time;
- const f=lensView(ridgeCamera(s,w/h),s,w/h);
+ const quiet=s.gentle||art.quiet,compact=!!art.compact;
+ const v=s.valley,t=quiet?0:s.time;
+ const view=quiet?{...s,time:0,gentle:true}:s;
+ const f=lensView(ridgeCamera(view,w/h),view,w/h);
  const yaw=Math.atan2(f.focus[0]-f.eye[0],f.eye[2]-f.focus[2]);
  const focal=h/(2*Math.tan(f.fov*PI/360));
  // Same projection as follow.project. Test the depth of each corner
@@ -281,8 +363,12 @@ export function valleyTrail(s,c,w,h,img,spr,art,tools){
  else if(s.z>148)valley(c,w,h,yaw,s.orbit.tilt);
  else if(by(s.z,66,103))landscape(c,img,w,h,1,yaw,.3);
  else{
-   const k=max(w/panorama.width,h/panorama.height);
-   c.drawImage(panorama,(w-k*panorama.width)*(.5+.18*sin(yaw)),0,k*panorama.width,k*panorama.height)
+   const blend=smooth((s.z-3)/10)*smooth((47-s.z)/11);
+   if(blend<1){
+     const k=max(w/panorama.width,h/panorama.height);
+     c.drawImage(panorama,(w-k*panorama.width)*(.5+.18*sin(yaw)),0,k*panorama.width,k*panorama.height)
+   }
+   riverSky(c,img,w,h,yaw,t,blend)
  }
  wash(c,0,h*.22,w,h*.78,cave?['#09182800','#091935a4','#071625']:['#17535000','#205552a9','#062522']);
  const bed=(z,secret)=>{
@@ -297,19 +383,38 @@ export function valleyTrail(s,c,w,h,img,spr,art,tools){
    const b=pos(face.b),d=pos(face.d),e=pos(face.e);
    if(!b||!d||!e||min(a.y,b.y,d.y,e.y)>h||max(a.y,b.y,d.y,e.y)<0)return;
    const row=(((z*4+1600)%16)+16)%16*32;
-   const tex=pool?img.brook:material(deck?'deck':log?'bark':'trail',img,spr);
+   const spray=smooth((q-95.5)/4.2)*smooth((102.6-q)/2);
+   const tex=pool?riverSkin(img.brook,q>100):material(deck?'deck':log?'bark':'trail',img,spr);
    add(mid,()=>{
-     const shift=pool?400+(row+.65*t*32)%384:row;
+     const shift=pool?(row+t*(q>100?4.7:23.3))%512:row;
      tri(c,tex,a,b,d,shift,32,false);tri(c,tex,e,d,b,shift,32,true);
+     if(spray>.02){
+       // The walking path is wet beneath the waterfall, but still distinct
+       // from a swim lane. Leave the dark, irregular stone grain visible.
+       c.globalAlpha=spray;
+       ink(c,[[a.x,a.y],[b.x,b.y],[e.x,e.y],[d.x,d.y]],'#287078ba');
+       waterBand(c,a,b,d,e,q,t,false,compact);
+       c.globalAlpha=1
+     }
+     if(pool){
+       const edge=q<100?min(q-14,34-q):min(q-107,120-q);
+       if(edge<.92){
+         const soil=material('trail',img,spr);
+         c.globalAlpha=.91*(1-smooth(edge/.92));
+         tri(c,soil,a,b,d,row,32,false);tri(c,soil,e,d,b,row,32,true);
+         c.globalAlpha=1
+       }
+     }
      if(pool||by(z,102,124)){
-       ink(c,[[a.x,a.y],[b.x,b.y],[e.x,e.y],[d.x,d.y]],pool?(q>100?'#092e62b3':'#06859383'):'#0a1c366d');
+       if(pool)waterBand(c,a,b,d,e,q,t,q>100,compact);
+       else ink(c,[[a.x,a.y],[b.x,b.y],[e.x,e.y],[d.x,d.y]],'#0a1c366d');
        if(pool&&q>100)for(const side of [-1,1]){
          const v=.5+side*(.34+.076*sin(q*9.15+.77*t));
          const x=a.x+(b.x-a.x)*v,y=a.y+(b.y-a.y)*v;
          const span=.43+.19*cos(q*5.56+t);
          oval(c,x,y,max(.52,span*a.u),max(.55,.056*a.u),side>0?'#ab85ff6e':'#55eedb65')
        }
-       if(pool)for(let k=0;k<6;k++){
+       if(pool)for(let k=0;k<(compact?2:4);k++){
          const v=.48+.43*cos(q*19+5.6*k+t*.64);
          const x=a.x+(b.x-a.x)*v,y=a.y+(b.y-a.y)*v;
          const r=max(.31,.139*a.u*sin(4*t+z+k)**2),ry=max(.66,.006*a.u);
@@ -337,6 +442,11 @@ export function valleyTrail(s,c,w,h,img,spr,art,tools){
      add(at(z,x,-.057,secret),p=>{
        if(p.depth<1.6)return;
        const u=(1+.91*k)*p.u;
+       const pic=grotto?spr.rock:k<.28?spr.fern:k>.76?spr.rock:spr.moss;
+       if(V.swimWater(z)&&p.x+u>0&&p.x-u<w){
+         shadow(p.x-side*.13*u,p.y+.038*u,u*1.72,u*.39,.89);
+         if(u>33)waterMirror(c,pic,p.x,p.y,u,.61*u,p.y,t,.38)
+       }
        if(grotto){
          stamp(spr.rock,p.x,p.y,u,.617*u);
          const light=.76+.12*sin(z*1.41-.78*t);
@@ -344,7 +454,7 @@ export function valleyTrail(s,c,w,h,img,spr,art,tools){
          const r=(.58+.18*sin(z*1.71+side))*u;
          if(p.x+.65*r>=-1&&p.x-.65*r<=w+1&&p.y-.15*u-1.1*r<=h+1&&p.y>=-1)
            crystal(c,p.x,p.y-.15*u,r,side>0,t,z+side)
-       }else stamp(k<.28?spr.fern:k>.76?spr.rock:spr.moss,p.x,p.y,u,.599*u)
+       }else stamp(pic,p.x,p.y,u,.599*u)
      });
      if(z%3===0&&!grotto&&(!cave||abs(s.z-z)<9))add(at(z,x*1.83,-.2,secret),p=>{
        if(p.depth>3.1)stamp(spr['oak'+(z/3)%3],p.x,p.y,p.u*4.56,p.u*8)
@@ -368,8 +478,14 @@ export function valleyTrail(s,c,w,h,img,spr,art,tools){
  }
  for(const p of V.stones)add(at(p.z,p.x,p.h),q=>{
    const r=q.u*p.r;
+   waterMirror(c,spr.rock,q.x,q.y+.29*r,2.2*r,.94*r,q.y+.31*r,t,.47,.54);
+   if(r>12)oval(c,q.x+.086*r,q.y+.33*r,1.04*r,.19*r,'#0e333669');
    shadow(q.x,q.y+.12*r,2.7*r,.87*r,.74);stamp(spr.rock,q.x,q.y+.29*r,2.2*r,.94*r);
-   oval(c,q.x,q.y-.088*r,r*.88,.17*r,'#6d973768')
+   oval(c,q.x,q.y-.088*r,r*.88,.17*r,'#6d973768');
+   if(r>12){
+     c.beginPath();c.ellipse(q.x,q.y+.197*r,1.01*r,.11*r+.025*r*sin(p.z+t*2.7),0,.24,2.93);
+     c.strokeStyle='#cffff0a3';c.lineWidth=max(.79,.023*r);c.stroke()
+   }
  });
  if(by(s.z,95,132))for(const tip of caveTips){
    if(abs(tip.z-s.z)>12)continue;
@@ -396,7 +512,7 @@ export function valleyTrail(s,c,w,h,img,spr,art,tools){
      c.restore();
      oval(c,p.x,p.y,.026*p.u,.038*p.u,'#c0faff')
    });
-   if(s.gentle)continue;
+   if(quiet)continue;
    const {height,radius,fade}=drip(tip,t);
    add(at(z,x,height),p=>{
      if(radius===0)oval(c,p.x,p.y,.021*p.u,.048*p.u,'#e9ffff');
@@ -407,7 +523,7 @@ export function valleyTrail(s,c,w,h,img,spr,art,tools){
    },-.16)
  }
  if(!v.raft&&built)for(const z of V.docks){
-   if(abs(z-s.z)<8)add(at(z,-1.62,.097+.026*sin(t*1.7)),p=>raft(c,p,.018*sin(t*2.08),oval),-.29)
+   if(abs(z-s.z)<8)add(at(z,-1.62,.097+.026*sin(t*1.7)),p=>raft(c,p,.018*sin(t*2.08),oval,spr.trunk,t),-.29)
  }
  const rope=V.vine(s),a=pos(rope.end),b=pos(rope.top);
  if(a&&b&&a.depth>1.1)add(a,()=>{
@@ -421,18 +537,32 @@ export function valleyTrail(s,c,w,h,img,spr,art,tools){
    const p=at(z,x),main=z===100;
    if(p&&p.depth>2)add(p,()=>{
      const weight=main?.86*(1-smooth((s.z-97)/3.45)):.78;
-     curtain(c,p,breadth,drop,t,weight,oval,stamp,spr,img.reviere);
+     shadow(p.x,p.y+.041*p.u,breadth*p.u*1.63,.69*p.u,.62*weight);
+     curtain(c,p,breadth,drop,t,weight,oval,stamp,spr,img.reviere,compact);
      if(main&&weight>.12){
        for(const [j,color] of ['#ff674d61','#ffbf345b','#bcfa544f','#13c1db47','#705fd94f'].entries()){
          c.beginPath();c.arc(p.x,p.y+.29*p.u,p.u*(2.5-j*.051),PI,TAU);
          c.lineWidth=.066*p.u;c.strokeStyle=color;c.stroke()
        }
      }
-   });
+   },main?-.94:0);
  }
  if(by(s.z,65,112))add(at(103,0,-.7),p=>{const a=clamp((p.depth-(hero?.depth||0)-1.4)/2.3);if(a)stamp(spr.grotto,p.x,p.y,8.7*p.u,7.7*p.u,a)});
  // Wildlife is anchored in the same pools as in the 3D scene.
- const life=(z,x,h,id,clock=t)=>add(at(z,x,h),p=>animal(c,id,p,clock,oval));
+ const life=(z,x,h,id,clock=t)=>add(at(z,x,h),p=>{
+   if(V.swimWater(z)&&p.u>13){
+     const q=at(z,x,V.waterLevel(z));
+     if(q){
+       const size=id==='otter'?.91:id==='fly'?.25:.63;
+       shadow(q.x+.08*q.u,q.y+.04*q.u,q.u*size*1.35,q.u*size*.48,.48/(1+abs(h)));
+       if(id==='frog'||id==='otter'){
+         oval(c,q.x,q.y+.066*q.u,.53*size*q.u,.067*q.u,'#16443d7d');
+         oval(c,q.x,q.y+.082*q.u,.37*size*q.u,.012*q.u,'#e1f3c4ad')
+       }
+     }
+   }
+   animal(c,id,p,clock,oval)
+ });
  if(s.z<49){
    for(const [z,x] of [[17,-1.34],[22.7,1.46],[29.4,-1.29]]){
      const u=t+.46*z,k=u%3.74,air=clamp(k/.84);
@@ -479,30 +609,45 @@ export function valleyTrail(s,c,w,h,img,spr,art,tools){
    }
  }
  const {x,y,u}=hero,angle=Math.atan2(f.body.z[0],-f.body.z[2])-yaw;
- const feet=at(s.z,s.x,V.bodyOffset(s),s.secret);
+ const feet=at(s.z,s.x,V.bodyOffset(view),s.secret);
  if(v.raft){
-   const motion=raftMotion(s);
+   const motion=quiet?{roll:0,dir:1,speed:0,phase:0}:raftMotion(s);
    wake(c,at,s,motion);
-   raft(c,hero,motion.roll*cos(yaw),oval)
+   waterTrail(c,x,y+.46*u,u*1.37,t,motion.speed*.56,cave);
+   art.mirror?.(hero,y+.46*u,angle,t,.22);
+   raft(c,hero,motion.roll*cos(yaw),oval,spr.trunk,t)
  }
- else if(feet&&!v.swim&&v.swing==null)shadow(feet.x,feet.y,1.52*feet.u,.36*feet.u,.83/(1+abs(s.h)*2));
+ else if(feet&&!v.swim&&v.swing==null){
+   if(V.swimWater(s.z)){
+     const water=at(s.z,s.x,V.waterLevel(s.z));
+     if(water)art.mirror?.(hero,water.y,angle,t,.3)
+   }
+   shadow(feet.x,feet.y,1.52*feet.u,.36*feet.u,.83/(1+abs(s.h)*2))
+ }
+ if(v.swim){
+   const water=at(s.z,s.x,V.waterLevel(s.z));
+   if(water){
+     shadow(x+.067*u,water.y+.06*u,1.39*u,.54*u,.72);
+     waterTrail(c,x,water.y,u,t,quiet?0:abs(s.speed)*.5,cave,false)
+   }
+ }
  art.offer({kind:'sammy'},x,y-u*.41,u*.61,u*.48,.86);
  c.save();
  if(cave){
    const side=s.x+.54*sin(1.41*s.z-.78*t)>0?1:-1;
-   c.shadowColor=side>0?'#b098ffcc':'#6cfceec2';
-   c.shadowBlur=min(11,.049*u);
+   c.shadowColor=side>0?'#b098ff88':'#6cfcee82';
+   c.shadowBlur=min(compact?5:9,.043*u);
    c.shadowOffsetX=side*cos(yaw)*min(4,.021*u);
    c.shadowOffsetY=-.012*u
  }
  if(v.wet>.038)c.filter='brightness('+(1-.328*v.wet)+') saturate('+(1-.18*v.wet)+')';
- if(v.shake&&!s.gentle){
+ if(v.shake&&!quiet){
    const a=1-v.shake;
    c.translate(x,y);c.rotate(.124*sin(a*29)*sin(a*PI));c.translate(-x,-y)
  }
  const facing=(Math.round(angle*4/PI)+8)%8;
  const index=v.swim?8*facing+floor(t*8.6*8/TAU)%8:v.swing!=null?64+Math.round(v.swing*15):
-    v.shake>0&&!s.gentle?80+min(11,floor(12*(1-v.shake)))+(cos(angle)<0?12:0):-1;
+    v.shake>0&&!quiet?80+min(11,floor(12*(1-v.shake)))+(cos(angle)<0?12:0):-1;
  if(v.climbing)art.cling(s,x,y,u,1,1,0);
  else if(index<0||!riverPose(c,img,index,hero,art.sheet))
    art.animal(x,y,u,s.dx,s.dz,s.speed>.02,!!s.bound,'walk',s.gait,1,angle);
@@ -512,19 +657,16 @@ export function valleyTrail(s,c,w,h,img,spr,art,tools){
    if(p){
      if(v.swim){
        const tint=c.createRadialGradient(x,p.y,.12*u,x,p.y,1.04*u);
-       tint.addColorStop(0,'#1a7375d6');tint.addColorStop(1,'#196c7100');
-       c.fillStyle=tint;c.fillRect(x-1.11*u,p.y,2.22*u,1.38*u)
-     }
-     if(!v.raft)for(let i=0;i<3;i++){
-       const q=(t*1.14+i/3)%1;
-       c.beginPath();c.ellipse(p.x,p.y,u*(.35+.82*q),u*(.067+.19*q),0,0,PI);
-       c.strokeStyle='rgba(225,255,255,'+(.71*(1-q))+')';c.lineWidth=.017*u;c.stroke()
+       tint.addColorStop(0,cave?'#143359d6':'#1a7375cf');tint.addColorStop(1,'#196c7100');
+       c.fillStyle=tint;c.fillRect(x-1.11*u,p.y,2.22*u,1.38*u);
+       if(v.dive<.13)riverPose(c,img,index,hero,art.sheet,p,t);
+       waterTrail(c,p.x,p.y,u,t,quiet?0:abs(s.speed)*.5,cave)
      }
    }
  }
  if(mist>.02){
    stamp(spr.blue,x+.53*w,y+.28*h,w*1.57,h*1.27,.23*mist);
-   if(by(s.z,98,102))for(let j=0;j<22;j++){
+   if(!quiet&&by(s.z,98,102))for(let j=0;j<22;j++){
      const x=w*.5*(1+sin(7*j)),y=h*((t*1.69+.618*j)%1);
      line(c,{x,y},{x:x+2,y:y+.19*h},.012*w,'#deffff5e')
    }

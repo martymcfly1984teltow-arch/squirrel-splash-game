@@ -4,7 +4,7 @@ import {growValley} from './valley-forest.js';
 import {vertex,fragment,samplers} from './light.js';
 import {STRIDE,packStatic} from './static-mesh.js';
 import {forest,track,arch,bounds} from './forest.js';
-import {WATER,BANK,stops,spanX,OVER,dens,bench,homePoint,partCount,smooth,trees} from './trail.js';
+import {WATER,BANK,LOG_END,bridgeY,stops,spanX,OVER,dens,bench,homePoint,partCount,smooth,trees} from './trail.js';
 import {Mesh,INSTANCE_FLOATS,lockTemplate} from './mesh.js';
 import {cupboard,hearth,portraitPerch} from './cabinet.js';
 import {visible,outside} from './follow.js';
@@ -33,6 +33,8 @@ export function renderer(gl,images,terrain=null,program=prepareProgram(gl)){
  const uniforms=Object.fromEntries(['vp','eye','hero','shadow','gate','grotto','time','twig','skyState','furWind','damp','bodyScale','portrait','landscape','pressureBoard','opening'].map(name=>[name,loc(name)]));
  const joints=loc('joints[0]'),workLight=loc('workLight'),shop=homePoint(bench.z,bench.x);
  const roomCrop=loc('roomCrop'),glass=loc('glass'),identity=[1,1,0,0],valley=loc('valley');
+ const current=loc('riverMotion'),motion=new Float32Array(4);
+ const riverView=loc('riverView'),vista=new Float32Array(4);
  const bones=loc('bones[0]'),skin=loc('skin[0]'),coats=new Map();
  const impulses=loc('impulses[0]'),waves=new Float32Array(8*MAX_WAVES);
  const shoal=loc('pondFish[0]'),fish=new Float32Array(4*FISH);
@@ -129,6 +131,10 @@ export function renderer(gl,images,terrain=null,program=prepareProgram(gl)){
  gl.uniform3fv(loc('skylights[0]'),new Float32Array(dens.flatMap(d=>
    [.23,.58,.805].flatMap((t,i)=>arch(d,d.z+t*(d.end-d.z),i===1?-.43:.28,-.056)))));
  // Anchor the current to the actual landing sites, including the log tip.
+ gl.uniform4fv(loc('pondLog[0]'),new Float32Array([0,5,11,16,22].flatMap(j=>{
+   const d=(LOG_END+.48)*j/22,z=WATER+d,r=.37-.009*j/3;
+   return [...track(z,spanX(z),0,bridgeY(d)-r),r]
+ })));
  gl.uniform4fv(loc('stones[0]'),new Float32Array(stops.slice(2).flatMap(d=>{
    const z=WATER+d,p=track(z,spanX(z));
    return [p[0],p[2],d===stops[2]?.335:.79,d]
@@ -205,7 +211,20 @@ export function renderer(gl,images,terrain=null,program=prepareProgram(gl)){
    gl.uniform1f(uniforms.damp,moisture);
    gl.uniform3fv(uniforms.portrait,[0,0,0]);
    const r=frame.region;
-   if(frame.valley)gl.uniform4fv(valley,frame.valley);
+   if(frame.valley){
+     gl.uniform4fv(valley,frame.valley);
+     // A stationary raft has no wake. A diving animal gradually leaves
+     // the surface. Keep directions in world space even on the way back.
+     motion[0]=pet.valley.raft?0:pet.dx||0;
+     motion[1]=pet.valley.raft?(pet.dz<0?1:-1):-(pet.dz??1);
+     motion[2]=pet.gentle?0:Math.min(1,Math.max(0,(pet.speed-.06)*.58));
+     motion[3]=Math.min(1,Math.max(0,pet.valley.dive||0));
+     gl.uniform4fv(current,motion);
+     vista[0]=1/gl.drawingBufferWidth;vista[1]=-1/gl.drawingBufferHeight;
+     vista[2]=.161*Math.sin(pet.orbit.pan+(pet.photo?.yaw||0));
+     vista[3]=-.147*(pet.orbit.tilt||0)-.16*(pet.photo?.pitch||0);
+     gl.uniform4fv(riverView,vista)
+   }
    gl.uniform4fv(uniforms.landscape,r?[r.id,Math.min(.73,.86*gl.drawingBufferWidth/gl.drawingBufferHeight),
      .116*Math.sin(pet.z*.14+(pet.photo?.yaw||0)+pet.orbit.pan),0]:[-1,0,0,frame.summit||0]);
    gl.uniform4fv(uniforms.opening,[0,0,0,0]);

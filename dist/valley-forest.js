@@ -1,15 +1,12 @@
 import {Mesh,MAT as M,U,X,Z,add,sub,cross,unit,mix,random,TAU} from './mesh.js';
 import {ridge,centre,width,stones,swimWater,waterLevel,vine} from './valley.js';
 import {caveTips,drip} from './valley-wildlife.js';
+import {bank,cascades,tiers,tierX,fallX} from './valley-flow.js';
 
 // Geometry and movement both use longitudinal metres. Side falls carry
 // [station,bank,width,height]. Their landing sites seed the foam field.
 const {sin,cos,min,max,abs,PI,hypot}=Math;
 const SHEET=41,POOL=59,BASALT=60,PRISM=61,DROP=62,DECK=63;
-const cascades=[
- [20,-1,1.9,3.8],[32,1,1.8,4.7],[44,-1,3.57,7.2],
- [58,1,2.4,6.8],[72,-1,4,9.3],[90,1,2.34,6.52]
-];
 const sides=[-1,1],fern=[8,867,395,362],foliage=[626,685,625,454];
 const clamp=x=>max(0,min(1,x));
 const smooth=x=>(x=clamp(x),x*x*(3-2*x));
@@ -20,7 +17,6 @@ function water(z){
  return min(waterLevel(z),ridge(z)-.067)*(1-plunge)+(ridge(z)+.069)*plunge
     -1.77*arc(z,38,52,2)-1.22*arc(z,54,63,1.8)-3.37*arc(z,67,75,1.7)
 }
-const bank=z=>2.54+2.6*arc(z,38,75,4)+2.57*arc(z,83,100,6);
 const slab=[0x545047,0x645f52,0x545952,0x514f46,0x716751];
 function rock(m,p,r,tint=0x5d5e51,k=8,flat=0){
  // Broad basalt columns break along flat faces. The distortion is shared
@@ -130,13 +126,15 @@ function sheet(m,foot,across,face,w,h,lean,seed,subdivide=21){
    const scallop=.059*sin(10.21*u+seed)+.041*sin(19.*u+seed);
    const lateral=(u-.5)*spread+.044*sin(v*4+seed);
    const d=(time-1)*lean+scallop+.027*sin(v*10+u*5);
-   const p=add(add(add(foot,across,lateral),U,h*(1-v)),face,d);
+   // Chips in the sill alter the lip, not the height of the landing.
+   const lip=.082*sin(u*9.4+seed)+.057*sin(u*22.48-seed)+.043*sin(43*u+4*seed);
+   const p=add(add(add(foot,across,lateral),U,(h+lip)*(1-v)),face,d+.81*lip*(1-time));
    const n=unit(add(add(face,U,.49*(1-time)**4),across,.074*cos(10*u+seed)));
    m.vertex(p,n,[w,h,seed],u,v,SHEET)
  })
 }
 function sideFall(m,z,side,w,h,rng){
- const foot=at(z,side*(bank(z)-.4));
+ const foot=[fallX(z,side),0,-z];
  foot[1]=water(z)-.055;
  const dir=[-side,0,0];
  const ledge=add(foot,dir,-1.35);
@@ -157,9 +155,19 @@ function cataract(m,rng){
  const x=centre(100);
  // Three actual tiers with recessed pools. Keep the base open from both
  // sides so the central veil can be crossed into the crystal grotto.
- for(const [z,y,w,h,lean] of [[99.82,-.19,7.9,6.26,1.53],[102.16,5.92,5.84,4.76,.94],[104.02,10.48,4.9,3.68,.74]]){
-   const o=[x+.33*sin(z),y,-z];
+ for(const [z,y,w,h,lean] of tiers){
+   const o=[tierX(z),y,-z];
    const offset=add(o,Z,-lean-2.27);
+   // Broken shelves cast small shadows between the neighbouring braids.
+   // Their own deterministic seed leaves all collision and prop data alone.
+   const rand=random(7117+Math.round(100*z));
+   for(let j=0;j<7;j++){
+     const x=((j+.31+rand()*.41)/7-.5)*w;
+     if(Math.abs(x)<w*.19)continue;
+     const lip=add(o,[x,h-.18+rand()*.17,-lean-.11]);
+     rock(m,lip,[w*(.044+.061*rand()),.17+.28*rand(),.21+.19*rand()],0x485345,7);
+     if(rand()>.36)sprig(m,add(lip,U,.17),.25+.42*rand(),rand)
+   }
    rock(m,add(offset,U,h-1.03),[w*.79,.94,1.8],0x444943,11);
    if(z>100)rock(m,add(offset,U,.57*h),[w*.75,h*.44,1.25],0x393e3b,11);
    else sheet(m,add(o,[0,-.013,-.27]),X,Z,w*.41,h+.03,lean+.09,17);
@@ -244,15 +252,21 @@ function cave(m,a,b,rng){
    }
  }
 }
+const splashes=cascades.map(([z,side,span])=>[z,side*(bank(z)-.47),span*.67]);
 function bed(m,a,b){
  if(b<=-1||a>=126)return;
- // Subdivision is concentrated near the splash points. The flow and
- // foam coefficients interpolate on the mesh instead of searching every
- // ripple for an obstacle in the fragment shader.
- m.grid(32,32,(u,v)=>{
+ // Compute the centreline and bed once per cross-section. The shader
+ // interpolates the fine foam and shallows between adjacent samples.
+ let cx,height,tangent,radius,plunge,path;
+ m.grid(32,32,(u,v,i)=>{
    const z=a+v*(b-a),x=(u-.5)*12;
-   const nearEdge=1-smooth((bank(z)-abs(x))/.76);
-   let churn=0,shallow=nearEdge;
+   if(i===0){
+     cx=centre(z);height=water(z);radius=bank(z);
+     tangent=(centre(z+.1)-centre(z-.1))*5;
+     plunge=1-smooth((abs(99.5-z)-.51)/1.75);
+     path=z<14||z>=34&&z<38||z>75&&z<101?width(z):0;
+   }
+   let churn=0,shallow=1-smooth((radius-abs(x))/.76);
    if(z>12&&z<34){
      for(const p of stones){
        const d=hypot(x-p.x,z-p.z+.12)-p.r;
@@ -260,14 +274,14 @@ function bed(m,a,b){
        shallow=max(shallow,jet);churn=max(churn,.63*jet)
      }
    }
-   for(const [w,side,span] of cascades){
-     const d=hypot((x-side*(bank(w)-.47))*.84,(z-w)/(span*.67));
+   for(const [w,origin,scale] of splashes){
+     if(abs(z-w)>1.25*scale)continue;
+     const d=hypot((x-origin)*.84,(z-w)/scale);
      churn=max(churn,1-smooth((d-.18)/1.07))
    }
-   const plunge=1-smooth((abs(99.5-z)-.51)/1.75);
    churn=max(churn,plunge*(1-smooth((abs(x)-3.4)/.94)));
-   if(z<14||z>=34&&z<38||z>75&&z<101)shallow=max(shallow,1-smooth((abs(x)-width(z))/.85));
-   m.vertex([centre(z)+x,water(z),-z],U,[churn,shallow,0],u,v,POOL)
+   if(path)shallow=max(shallow,1-smooth((abs(x)-path)/.85));
+   m.vertex([cx+x,height,-z],U,[churn,shallow,radius],u,tangent,POOL)
  })
 }
 function surface(m,a,b,secret=false){
@@ -389,6 +403,17 @@ export function growValley(store,first=-10,last=160,m=new Mesh(16000)){
    verge(m,a,b,random(6541+a*93));
    for(const [z,s,w,h] of cascades)if(z>=a&&z<b)sideFall(m,z,s,w,h,rng);
    if(a===160)outlook(m);
+   // A narrow, irregular wet margin instead of a ruler-straight end
+   // of the trail. Keep the centre of each landing open for swimming.
+   for(const z of [14,34,107,120])if(z>=a&&z<b){
+     const rng=random(z*707);
+     for(const side of sides)for(let i=0;i<8;i++){
+       const x=side*(.42+.23*i+.09*rng()),size=.068+.147*rng();
+       const p=at(z,x,-.089);
+       p[2]+=(z===14||z===107?-1:1)*(.03+.16*rng());
+       rock(m,p,[size,.61*size,.82*size],0x625e4f,6)
+     }
+   }
    for(const side of sides)bankWall(m,rng,a,b,side);
    bed(m,a,b);
    store(m,a,b)
@@ -447,10 +472,10 @@ export function riverMotion(m,s){
      const y=4.9*flight*(life-flight);
      const d=.14+rng()*1.39*age;
      const p=[centre(z)+(bankSide?bankSide*(bank(z)-.47-d):x),water(z)+y,-z+(bankSide?x:d)];
-     const size=.009+.017*rng();
-     const index=m.vertex(add(p,X,-size),Z,0xe2fcff,0,0,DROP);
-     m.vertex(add(p,X,size),Z,0xe2fcff,1,0,DROP);
-     m.vertex(add(p,U,size*2),Z,0xbce9fa,.5,1,DROP);
+     const size=.007+.012*rng();
+     const index=m.vertex(add(p,X,-size),Z,0xd7eeee,2,0,DROP);
+     m.vertex(add(p,X,size),Z,0xe6f8fa,3,0,DROP);
+     m.vertex(add(p,U,size*2.35),Z,0xaccfe4,2.5,1,DROP);
      m.tri(index,index+1,index+2)
    }
  }
