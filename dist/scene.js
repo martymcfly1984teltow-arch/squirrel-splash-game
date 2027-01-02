@@ -240,7 +240,7 @@ export const Scene=(()=>{
      a.onload=null;
      if(img[key]===a&&world?.photo)draw(world,world.time)
    };
-   if(gesture){a.decoding='async';a.src=key+'?v=40'}
+   if(gesture){a.decoding='async';a.src=key+'?v=41'}
    else{a.decoding='async';a.src=key}
    return a
  }
@@ -1012,50 +1012,123 @@ export const Scene=(()=>{
      }else stamp(spr[k],x,y+(tree?.36*u:min(w*.047,.09*u)),w,w*o.ratio,a)
    }
  }
- // All angles of the same articulated pose use the same contact point.
+ // Optional cycles may still be decoding. While running, keep the same
+ // paw beat from the nearest loaded walking view rather than a frozen pose.
+ function resolvePose(n){
+   if(n>=EXTRA+clip.start&&n<LEAPS||requestPose(n))return n;
+   if(n>=LEAPS)return n-LEAPS>=202&&n-LEAPS<250?1440:28*40+10;
+   if(n>=1944&&n<EXTRA)return 2104+(n-1944)%40;
+   if(n>=1704){
+     const dir=n>=EXTRA?Math.round((n-EXTRA)%16*2.5)%40:2*((n-1704)%20);
+     n=Math.round(world.gait*16)%16*40+dir
+   }
+   if(n<16*40){
+     const base=n-n%40;
+     for(const turn of [0,-1,1,-2,2]){
+       const id=base+(n%40+turn+40)%40;
+       if(img[sheets[frames[id][0]][0]]?.naturalWidth)return id
+     }
+   }
+   if(n>=1632&&n<1648)return 8*40+10;
+   if(n>=1440)return 1440;
+   return (n>=24*40&&n<34*40?28:8)*40+n%40
+ }
+ function stampPose(c,n,x,y,u,alpha,image){
+   const [page,l,t,w,h,dx,dy]=frames[n];
+   const [key,sw,sh]=sheets[page],a=image||img[key],k=a.width/sw,m=a.height/sh;
+   c.globalAlpha=alpha;c.drawImage(a,l*k,t*m,w*k,h*m,x+dx*u,y+dy*u,w*u,h*u)
+ }
  function pose(n,x,y,u,alpha=1){
    if(alpha<.005)return;
-   // The page can still be decoding on a slow connection. Keep a pose
-   // with the right heading and contact point, including on a trunk.
-   if((n<EXTRA+clip.start||n>=LEAPS)&&!requestPose(n)){
-     if(n>=LEAPS)n=n-LEAPS>=202&&n-LEAPS<250?1440:28*40+10;
-     else if(n>=EXTRA)n=8*40+Math.round((n-EXTRA)%16*2.5)%40;
-     else if(n>=1944)n=2104+(n-1944)%40;
-     else if(n>=1704)n=8*40+2*((n-1704)%20);
-     else if(n>=1632&&n<1648)n=8*40+10;
-     else if(n>=1440)n=1440;
-     else n=(n>=24*40&&n<34*40?28:8)*40+n%40
-   }
-   // Walking, sprint and leap pages share the 104 px/m projection.
-   // Gestures retain the independent tightly trimmed 91 px/m camera.
+   // Gestures retain the independent tightly trimmed camera.
    if(n<EXTRA+clip.start||n>=LEAPS)u*=96/104;
-   const [page,l,t,w,h,dx,dy]=frames[n];
-   const [key,sw,sh]=sheets[page],a=img[key],k=a.width/sw,m=a.height/sh;
-   ctx.globalAlpha=alpha;ctx.drawImage(a,l*k,t*m,w*k,h*m,x+dx*u,y+dy*u,w*u,h*u);
+   stampPose(ctx,resolvePose(n),x,y,u,alpha)
  }
- // Four paws on bark. The offline camera follows the back of the body.
- // Twelve directions have their own lighting, limb foreshortening and gravity.
- // Rotate only the residual angle between two 30° projections.
- // Keep an even cadence between adjacent samples, with a slight ease
- // near either pose so each planted wrist still reads at low frame rates.
+ // Compose at the atlas resolution before drawing over the forest. Two
+ // successive source-over draws let the background flash through the coat.
+ // Premultiplied weights add to one, even across a turn or a change of gait.
+ // Use a single patch, never a screen-sized layer or a pixel readback.
+ let patch=null,ink=null,count=0;
+ // Four cycles (low, sprint, creep, walk), three cells each, plus two for landing.
+ const cells=new Int32Array(14),weights=new Float64Array(14),pictures=new Array(14);
+ function samplePose(n,w){
+   if(w<.002)return;
+   const cell=resolvePose(n);
+   for(let j=0;j<count;j++)if(cells[j]===cell){weights[j]+=w;return}
+   // A later sample can displace an earlier one from the page budget.
+   // Hold just its decoded source until the end of this composition.
+   pictures[count]=img[sheets[frames[cell][0]][0]];
+   cells[count]=cell;weights[count++]=w
+ }
+ function showPose(x,y,u,opacity=1){
+   const total=count;count=0;
+   if(!total)return;
+   u*=96/104;
+   if(total===1){stampPose(ctx,cells[0],x,y,u,opacity,pictures[0]);pictures[0]=null;return}
+   let left=0,top=0,right=0,bottom=0,sum=0;
+   for(let j=0;j<total;j++){
+     const f=frames[cells[j]],dx=f[5],dy=f[6];
+     left=min(left,dx);top=min(top,dy);right=max(right,dx+f[3]);bottom=max(bottom,dy+f[4]);
+     sum+=weights[j]
+   }
+   const width=right-left,height=bottom-top;
+   if(!patch){
+     // All motion projections originate from a 4 m by 4 m camera at 104 px/m.
+     patch=surface(416,416);ink=patch.getContext('2d');ink.globalCompositeOperation='lighter'
+   }
+   ink.clearRect(0,0,width+1,height+1);
+   for(let j=0;j<total;j++){
+     stampPose(ink,cells[j],-left,-top,1,weights[j]/sum,pictures[j]);
+     pictures[j]=null
+   }
+   ctx.globalAlpha=opacity;ctx.drawImage(patch,0,0,width,height,x+left*u,y+top*u,width*u,height*u)
+ }
  const poseFraction=t=>t+.28*(smooth(t)-t);
+ function posePair(a,b,d){
+   samplePose(a,1-d);samplePose(b,d)
+ }
+ // Triangulate heading and time together. Steering never freezes the
+ // feet and each cycle requires at most three projected samples.
+ function poseGrid(a,b,t,heading,views,weight=1){
+   if(weight<.002)return;
+   const h=floor(heading),i=h%views,j=(h+1)%views;
+   const turn=smooth(.5+(heading-h-.5)*(views===40?1.55:2.6));
+   samplePose(a+i,(1-max(t,turn))*weight);
+   if(t>turn)samplePose(b+i,(t-turn)*weight);
+   else samplePose(a+j,(turn-t)*weight);
+   samplePose(b+j,min(t,turn)*weight)
+ }
+ function paceCycle(start,views,gait,weight,yawForCycle){
+   if(weight<.002)return;
+   const p=gait*12,i=floor(p);
+   poseGrid(start+i%12*views,start+(i+1)%12*views,poseFraction(p-i),yawForCycle*views/40,views,weight)
+ }
+ // Four paws on bark. On the valley wall Sammy backs down the rock,
+ // keeping his face uphill. A trunk descent instead turns him headfirst.
  function cling(s,x,y,size,alpha,side,profile){
-   const f=s.gait*16,step=Math.round(s.grip*12/TAU),index=1440+step%12*16;
-   const mix=poseFraction(f%1);
+   const gait=s.gait;
+   const f=gait*16,step=Math.round(s.grip*12/TAU),index=1440+((step%12+12)%12)*16;
+   const a=index+floor(f)%16,b=index+(floor(f)+1)%16;
+   const n=24*gait,j=floor(n),page=LEAPS+(cos(s.grip)>0?202:226);
+   const p=page+j%24,q=page+(j+1)%24;
+   // Avoid dissolving between a sideways and a headfirst grip. If the
+   // raking view is late, retain the correctly oriented near view.
+   profile=smooth((profile-.25)/.54)*smooth((abs(cos(s.grip))-.86)/.13);
+   if(profile&&(!requestPose(p)||!requestPose(q)))profile=0;
    ctx.save();ctx.translate(x,y);
-   ctx.save();ctx.rotate(s.grip-step*TAU/12);
+   ctx.save();
+   const ready=profile>=1||requestPose(a)&&requestPose(b);
+   ctx.rotate(ready?s.grip-step*TAU/12:s.grip);
    shadow(size*.05,0,size*.9,size*1.93,.84*alpha);
    shadow(size*.12,size*.65,size*.8,size*1.5,.57*alpha);
-   const frontal=alpha*(1-profile*profile);
-   pose(index+floor(f)%16,0,0,size/96,frontal*(1-mix*mix));
-   if(mix)pose(index+(floor(f)+1)%16,0,0,size/96,frontal*mix);
+   if(profile<1){
+     if(ready)posePair(a,b,poseFraction(f%1));else samplePose(1440,1);
+     showPose(0,0,size/96,alpha*(1-profile*profile))
+   }
    ctx.restore();
-   if(profile>.002){
-     const n=24*s.gait,j=floor(n),d=smooth(n-j);
-     const page=LEAPS+(cos(s.grip)>0?202:226);
+   if(profile){
      ctx.scale(-side,1);
-     pose(page+j%24,0,0,size/96,alpha*profile*(1-d*d));
-     if(d>.001)pose(page+(j+1)%24,0,0,size/96,alpha*profile*d)
+     posePair(p,q,poseFraction(n-j));showPose(0,0,size/96,alpha*profile)
    }
    ctx.restore()
  }
@@ -1067,12 +1140,12 @@ export const Scene=(()=>{
    ctx.rotate(delta(s.grip,reverse?PI:0)*smooth(1-v*1.6));
    ctx.scale(side,1);
    shadow(.05*size,0,lerp(.83,1.56,v)*size,lerp(1.86,.24,v)*size,.85*alpha);
-   pose(offset+idx,0,0,size/96,alpha*(1-mix*mix));
-   if(mix&&idx<11)pose(offset+idx+1,0,0,size/96,alpha*mix);
+   posePair(offset+idx,offset+min(idx+1,11),mix);
+   showPose(0,0,size/96,alpha);
    ctx.restore()
  }
  // Additional model projections share the exact same paw contact point.
- function wildPose(s,x,y,k,a){
+ function wildPose(s,x,y,k){
    if(s.groom&&GROOM-s.groom>.16){
      // Load in the initial turn. Keep a seated pose if the page is late.
      if(!gesturePage(s)){listen(s,x,y,k,s.look*1.12,1);return 1}
@@ -1083,14 +1156,7 @@ export const Scene=(()=>{
      if(t)pose(first+min(clip.steps-1,1+floor(n)),0,0,k*1.06,t);
      ctx.restore();return 1
    }
-   const low=s.crouch>.12||s.rapid<.01&&s.crouch>.001,weight=smooth(low?s.crouch:s.rapid);
-   if(weight<.005)return 0;
-   const n=s.gait*12,yaw=Math.round(a*.4)%16,base=EXTRA+(low?0:192)+yaw;
-   const r=smooth((n%1-.15)/.7);
-   pose(base+floor(n)%12*16,x,y,k,weight*(1-r*r));
-   if(r)pose(base+(floor(n)+1)%12*16,x,y,k,weight*r);
-   ctx.globalAlpha=1;
-   return weight
+   return 0
  }
  // Listen, breathe and blink on the haunches. All views have the same
  // anchor as the moving rig, so leaving the pose needs no camera cut.
@@ -1117,8 +1183,8 @@ export const Scene=(()=>{
    const n=p<4?floor(p):4,blink=!reduce&&beat>4.22&&beat<4.337;
    const next=p<4?n+1:blink?7:shift>0?5:6;
    const q=p<4?smooth(p-n):blink?1:smooth(Math.abs(shift));
-   pose(base+n*40,x,y,k,1-q*q);
-   if(q>.001)pose(base+next*40,x,y,k,q);
+   posePair(base+n*40,base+next*40,q);
+   showPose(x,y,k);
    ctx.globalAlpha=1
  }
  function pack(s,x,y,u,angle=0,climb=0){
@@ -1181,9 +1247,21 @@ export const Scene=(()=>{
      else listen(s,x,y,k,yaw,s.poise);
      return
    }
-   const a=((yaw*20/PI)%40+40)%40,angle=Math.round(a)%40;
-   if(!air&&(s.mode==='walk'||mode==='den')){
-     const w=wildPose(s,x,y,k,a);if(w>.995)return;opacity*=1-w*w
+   const a=((yaw*20/PI)%40+40)%40;
+   let remaining=1;
+   if(!air&&(s.mode==='walk'||mode==='den')&&wildPose(s,x,y,k))return;
+   if(!air&&(s.mode==='walk'||mode==='den'||mode==='top')){
+     // Keep the first contact frame through touchdown. The recovery
+     // advances on simulation time even if a display frame is skipped.
+     if(s.plant>0&&s.touchTime<.115){
+       const catchWeight=1-smooth(s.touchTime/.115);
+       poseGrid(33*40,33*40,0,a,40,catchWeight);
+       remaining-=catchWeight
+     }
+     const low=smooth(s.crouch)*remaining,fast=(remaining-low)*smooth(s.rapid);
+     paceCycle(EXTRA,16,s.gait,low,a);
+     paceCycle(EXTRA+192,16,s.gait,fast,a);
+     remaining-=low+fast
    }
    let frame=8,blend=0,next=8;
    if(air){
@@ -1191,8 +1269,9 @@ export const Scene=(()=>{
      const p=clamp(t,0,1)*9;
      frame=24+floor(p);next=min(33,frame+1);blend=poseFraction(p%1)
    }else if(s.plant>0&&(!moving||s.mode==='water')){
-     frame=s.plant>.11?5:s.plant>.064?7:8
-   }else if(Math.abs(s.spin)>3.6&&s.rest<.22){
+     const p=5+3*smooth(1-s.plant/.16);
+     frame=floor(p);next=min(8,frame+1);blend=p%1
+   }else if(!moving&&Math.abs(s.spin)>3.6&&s.rest<.22){
      frame=s.spin<0?34:35
    }else if(s.rest>.035&&!s.wrap){
      const p=clamp(s.rest*5,0,4);
@@ -1202,23 +1281,13 @@ export const Scene=(()=>{
        frame=16+floor(r);next=frame+1;blend=r%1
      }
    }else if(moving||s.drive>.1){
-     if(s.creep>.001){
-       const n=s.gait*12,yaw=Math.round(a*.5)%20,r=smooth(n%1),w=smooth(s.creep);
-       pose(1704+floor(n)%12*20+yaw,x,y,k,w*(1-r*r));
-       if(r)pose(1704+(floor(n)+1)%12*20+yaw,x,y,k,w*r);
-       if(w>.995){ctx.globalAlpha=1;return}
-       opacity*=1-w*w
-     }
+     const creep=smooth(s.creep);
+     paceCycle(1704,20,s.gait,creep*remaining,a);
+     remaining*=1-creep;
      const p=s.gait*16;frame=floor(p)%16;next=(frame+1)%16;blend=poseFraction(p%1)
    }
-   if((Math.abs(s.spin)>.4||s.openingPose>0&&s.openingPose<1)&&Math.abs(a-Math.round(a))>.065){
-     const r=smooth((a%1-.11)/.78);
-     pose(frame*40+floor(a),x,y,k,opacity*(1-r*r));
-     pose(frame*40+(floor(a)+1)%40,x,y,k,opacity*r)
-   }else{
-     pose(frame*40+angle,x,y,k,opacity*(1-blend*blend));
-     if(blend)pose(next*40+angle,x,y,k,opacity*blend)
-   }
+   poseGrid(frame*40,next*40,blend,a,40,remaining);
+   showPose(x,y,k,opacity);
    ctx.globalAlpha=1
  }
  // Mirror an already decoded pose. A dim reflection must never evict a
@@ -1979,8 +2048,8 @@ export const Scene=(()=>{
  function trackedPose(n,x,y,u,sign){
    const p=floor(n),d=poseFraction(n-p);
    ctx.save();ctx.translate(x,y);ctx.scale(sign,1);
-   pose(LEAPS+p,0,0,u/96,1-d*d);
-   if(d>.001)pose(LEAPS+p+1,0,0,u/96,d);
+   posePair(LEAPS+p,LEAPS+p+1,d);
+   showPose(0,0,u/96);
    ctx.restore()
  }
  // The chase camera turns from profile to rear during the push-off.
@@ -1996,10 +2065,9 @@ export const Scene=(()=>{
    // The walking atlas also has ten rear-facing airborne poses.
    const phase=rig.fly&&rig.dt>=0?24+9*rig.t:leaving?8-3*rig.load:5+3*smooth(rig.land*4);
    const n=floor(phase),next=min(33,n+1);
-   const yaw=Math.round((1-rig.chase)*6.5*rig.side*(leaving?1:-1));
-   const idx=(yaw+40)%40,fade=poseFraction(phase-n);
-   pose(n*40+idx,x,y,size/96,1-fade*fade);
-   if(fade)pose(next*40+idx,x,y,size/96,fade);
+   const yaw=(1-rig.chase)*6.5*rig.side*(leaving?1:-1);
+   poseGrid(n*40,next*40,poseFraction(phase-n),(yaw+40)%40,40);
+   showPose(x,y,size/96);
    ctx.globalAlpha=1
  }
  // Articulated descent. The airborne and recovery tracks start and end
@@ -2805,7 +2873,7 @@ export const Scene=(()=>{
    else{
      const phase=s.time%6.21;
      const id=s.sleep>.006?6+Math.ceil(s.sleep*5):reduce?0:phase>4.22&&phase<4.337?6:Math.round(2.5+2.5*sin(s.time*1.22));
-     const [page,x,sy,w,h,dx,dy]=hearthFrames[id],image=turnPage(page),k=u/400;
+     const [page,x,sy,w,h,dx,dy]=hearthFrames[id],image=turnPage(page),k=u/390;
      if(image.complete&&image.naturalWidth){
        ctx.save();ctx.translate(cx,y);
        if(mark.turn>.5)ctx.scale(-1,1);
@@ -2827,15 +2895,22 @@ export const Scene=(()=>{
    if(!s){ctx.clearRect(0,0,W,H);if(glow)pollen(time);return}
    // Prime once on transition. Refreshing several protected pages every
    // frame would evict the actual pose for a different camera angle.
-   const group=s.mode==='swing'?1:s.mode==='climb'||s.transit?.kind==='bough'?2:
-     s.charging||s.bound||s.flight?3:0;
+   const group=s.mode==='swing'?1:s.mode==='climb'||s.transit?.kind==='bough'||s.valley?.climbing||s.ascent?2:
+     s.charging||s.bound||s.flight||s.vault?3:s.rapid>.01?4:0;
    if(primed!==group){
      primed=group;
      if(group===1)requestPose(LEAPS+closeFrames.length);
      else if(group===2){
        requestPose(LEAPS+202);requestPose(LEAPS+226);
        for(let i=1440;i<1632;i+=48)requestPose(i)
-     }else if(group===3)for(let i=24*40;i<34*40;i+=40)requestPose(i)
+     }else if(group===3){
+       const yaw=(Math.round(s.yaw*40/TAU)%40+40+(s.reverse>.5?20:0))%40;
+       for(let i=24*40;i<34*40;i+=40)requestPose(i+yaw)
+     }else if(group===4){
+       // Sprint frames span several sheets. Prime once on acceleration.
+       const yaw=(Math.round(s.yaw*16/TAU)%16+16+(s.reverse>.5?8:0))%16;
+       for(let i=0;i<12;i++)requestPose(EXTRA+192+i*16+yaw)
+     }
    }
    if(s.mode==='roof')s={...s,mode:'walk',den:null,h:Math.max(0,s.vault?.roof?s.h:2.44+s.h)};
    if(!s.photo&&s.lensZoom&&!s.homeRun)s={...s,camera:clamp((s.camera||0)+s.lensZoom*.68,-.31,.68)};
@@ -2905,6 +2980,7 @@ export const Scene=(()=>{
  resize();addEventListener('resize',resize);
  return {ready,setQuality,chart:map.chart,get progress(){return complete?100:Math.floor(arrived*74/sources.length+22*baked)},draw,emit,atLog,atBranch,pick,stir,frameTime,reset:()=>{
    glade.reset();hit.length=wakes.length=0;map.clear();bursts.length=0;
+   patch=retire(patch);ink=null;count=0;
    world=branchTarget=null;lastZone='';turnedAt=-1;primed=0;
    previous=retire(previous);landingLayer=retire(landingLayer);clearGround();
    for(const key of pagesByUse.keys())dropPage(key)

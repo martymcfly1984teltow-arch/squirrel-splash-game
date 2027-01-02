@@ -10,8 +10,11 @@ import {visitor,create} from '../dist/trail.js';
 import {GROOM,reactions} from '../dist/reactions.js';
 import {clip} from '../dist/atlas.js';
 const {createCanvas}=createRequire(import.meta.url)('@napi-rs/canvas');
-const {width:w,height:h,cols,rows,steps}=clip;
-const mesh=new Mesh(52000),{draw,depth,scale,W,H}=raster(clip);
+// Leave overscan for long whiskers, a bristling tail and raised ears.
+// Only cropped pixels ship. The original ground anchor remains fixed.
+const margin=24,{cols,rows,steps}=clip;
+const w=clip.width+2*margin,h=clip.height+2*margin,cx=clip.cx+margin,cy=clip.cy+margin;
+const mesh=new Mesh(52000),{draw,depth,scale,W,H}=raster({...clip,width:w,height:h,cx,cy});
 const {cos,sin}=Math;
 const s=visitor(create());
 const ids=Object.keys(reactions);
@@ -43,7 +46,7 @@ if(process.argv[2]==='--inspect'){
  }
  const {frames,sheets}=pack.finish();
  const atlas='dist/atlas.js',start=readFileSync(atlas,'utf8').split('// Additional Canvas poses')[0];
- const list=frames.map(([page,x,y,l,t,a,b])=>[page,x,y,a,b,l-clip.cx,t-clip.cy]);
+ const list=frames.map(([page,x,y,l,t,a,b])=>[page,x,y,a,b,l-cx,t-cy]);
  writeFileSync(atlas,start+'// Additional Canvas poses from design/reaktionen.mjs.\n'+
    'export const clip={start:frames.length,width:194,height:160,cx:97,cy:148,size:91,steps:32,cols:8,rows:12};\n'+
    'const initial=sheets.length;\nsheets.push(...'+JSON.stringify(sheets)+');\n'+

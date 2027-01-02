@@ -970,6 +970,7 @@ export function select(s,log,emit){
 export const padPhase=(front,slow)=>.11+(front?0:mix(.564,.48,slow));
 export const strideLength=(slow,rapid)=>mix(mix(1.43,.88,slow),1.94,rapid);
 export const gripPhase=(front,side)=>(front?0:.482)+(side===1?(front?.132:.082):0);
+export const gripSpan=front=>front?.553:.517;
 export const GRIP_STRIDE=.76;
 // Separate the pulses made by the two pairs of paws from the steady
 // progress of the climb. Only the latter should drive the camera.
@@ -1017,10 +1018,18 @@ function contacts(s,advance){
  if(s.valley&&(s.valley.swim||s.valley.raft||s.valley.swing!=null))return;
  if(advance<=0||s.speed<.18||s.charging||s.groom||s.bound||s.flight||s.vault||s.impact||
     s.touchTime<.078||s.mode==='swing'&&s.elapsed>=s.launch-LOAD||s.h>0&&!high(s)&&s.mode!=='link')return;
- const bark=s.mode==='climb',slow=Math.max(s.creep,s.crouch);
+ const bark=s.mode==='climb'||s.ascent||s.valley?.climbing,slow=Math.max(s.creep,s.crouch);
  const lands=offset=>(s.gait+offset)%1<advance;
- const front=lands(bark?gripPhase(true,-1):padPhase(true,slow));
- if(!front&&!lands(bark?gripPhase(false,-1):padPhase(false,slow)))return;
+ // On the waterfall wall Sammy backs down facing the rock. A pad
+ // makes contact at the other end of its stance on the reverse stroke.
+ const plant=front=>{
+   if(!bark)return lands(padPhase(front,slow));
+   const phase=gripPhase(front,-1);
+   return s.valley?.climbing&&s.rise<0?
+     (1+gripSpan(front)-phase-s.gait)%1<advance:lands(phase)
+ };
+ const front=plant(true);
+ if(!front&&!plant(false))return;
  s.strike={at:s.time,front,surface:footing(s)}
 }
 function createBase(){
@@ -1457,7 +1466,8 @@ export function release(s,emit){
  jump.aimed=s.charge>.12||!!s.dragAim;
  cancelCharge(s);
  if(jump.roof){startRoof(s,jump,emit);return}
- s.bound=jump;s.gait=.93;s.wait=0;s.plant=0;
+ // Preserve the launching foot and its last pressure through take-off.
+ s.bound=jump;s.wait=0;s.plant=0;
  s.rest=0;s.vy=4*s.bound.lift/s.bound.duration;emit('jump')
 }
 // The last safe stance is also the checkpoint during a roof jump. The
@@ -2555,7 +2565,9 @@ export function step(s,dt,i,emit){
  // Smaller steps across the grain keep two diagonal pads planted.
  const transverse=high(s)?smooth(Math.abs(s.sideStep||0)*2):0;
  const advance=dist*Math.hypot(1,slope)/mix(stride,.397,transverse);
- s.gait=(s.gait+advance)%1;
+ // On the valley wall the head stays uphill even on a descent.
+ // Reverse only the phase increment to avoid jumping on direction changes.
+ s.gait=s.valley?.climbing&&s.rise<0?(s.gait+1-advance%1)%1:(s.gait+advance)%1;
  s.climbFloat=climbing?-GRIP_STRIDE*gripOffset(s.gait,s.rise>0?.16:-.097)*s.rise*(1-smooth(Math.abs(s.traverse||0))):
    s.climbFloat*Math.exp(-dt*17);
  contacts(s,advance);

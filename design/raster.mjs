@@ -8,6 +8,19 @@ const source=await loadImage('dist/assets/sammy.jpeg');
 const size=source.width,material=createCanvas(size,size).getContext('2d');
 material.drawImage(source,0,0);
 const samples=material.getImageData(0,0,size,size).data;
+// Use the very same repeating field of locks as the GPU. Sample a
+// smaller copy for fast poses, so individual hairs do not strobe.
+const tile=await loadImage('dist/assets/fell-v41.webp');
+function napField(n){
+ const ctx=createCanvas(n,n).getContext('2d');
+ ctx.imageSmoothingQuality='high';
+ ctx.drawImage(tile,0,0,n,n);
+ const data=ctx.getImageData(0,0,n,n).data;
+ const shade=new Float32Array(n*n);
+ for(let i=0;i<shade.length;i++)shade[i]=(data[4*i]-128)/255;
+ return (x,y)=>shade[(Math.floor(x*n)&(n-1))+n*(Math.floor(y*n)&(n-1))]
+}
+const texture=napField(512),mini=napField(128);
 // Match the mapped fur in the live shader. Never recolour the pupils,
 // inner ears, pale throat or the leather trim.
 const copper=colour(COPPER),coatSamples=samples.slice();
@@ -53,7 +66,8 @@ for(let y=315;y<781;y++)for(let x=416;x<844;x++){
  const nap=(1-cheek)*strand(crown/4.1,y/20)+cheek*strand(fan/3.8,x/26);
  const down=strand(((1-cheek)*crown+cheek*fan)/2.56+.43,((1-cheek)*y+cheek*x)/16+1.71);
  const lip=ramp(671,712,y)*(1-ramp(712,742,y))*ramp(702,792,x);
- const shade=.945+.055*cheek-.143*lip-.093*ramp(718,781,y);
+ const hair=(1-cheek)*texture(crown/604,y/918)+cheek*texture(fan/578,x/750);
+ const shade=.96+.04*cheek-.143*lip-.093*ramp(718,781,y)+hair*(.86-.31*cheek);
  for(let c=0;c<3;c++)coatSamples[i+c]=shade*(coatSamples[i+c]+(37-6*c)*nap+(24-4*c)*down)
 }
 // A field of long locks with short, finer strands above them. Build
@@ -65,10 +79,9 @@ for(let y=0;y<256;y++)for(let x=0;x<1024;x++){
  const u=x/1024,v=y/255,a=u*Math.PI*2;
  const drift=.031*Math.sin(6.6*v)+.013*Math.sin(7*a-6*v+.7*Math.sin(12*v));
  const sweep=u+drift+.0027*Math.sin(22*a+14*v);
- const tuft=Math.sin(38*Math.PI*2*sweep-5*v);
- const main=strand(sweep*123,9*v);
- const fine=strand(sweep*213+.28*tuft,17*v+3.1);
- locks[y*1024+x]=.068*tuft+.189*main+.134*fine
+ const ridge=.052*Math.cos(10*Math.PI*sweep+4*v);
+ const main=texture(sweep,-.69*v),fine=texture(2*sweep+.008*Math.sin(12*v),-1.42*v+.34);
+ locks[y*1024+x]=ridge+.84*main+.79*fine
 }
 for(let y=388;y<=801;y++)for(let x=24;x<=214;x++){
  const i=4*(x+y*size),gain=1-.19*ramp(.57,.98,coatSamples[i]/255);
@@ -81,8 +94,10 @@ for(let y=451;y<574;y++)for(let x=527;x<672;x++){
  const i=4*(x+size*y),r=Math.hypot((x-614)/41,(y-507)/42);
  const spoke=Math.sin(43*Math.atan2(y-508,x-602)+Math.hypot(x-602,y-508)*.17);
  const amber=ramp(.36,.64,r)*(1-ramp(.81,1.06,r))*ramp(491,535,y)*ramp(16,79,samples[i])*(.87+.31*spoke);
- eyes[i]+=glint*176+fleck*87+amber*54;
- eyes[i+1]+=glint*196+fleck*106+amber*23;
+ const focus=.85-.44*(1-ramp(.54,.82,Math.hypot((x-609)/42,(y-507)/43)));
+ for(let c=0;c<3;c++)eyes[i+c]*=focus;
+ eyes[i]+=glint*223+fleck*87+amber*40;
+ eyes[i+1]+=glint*242+fleck*106+amber*20;
  eyes[i+2]+=glint*207+fleck*126+amber*4
 }
 function pigment(x,y,kind){
@@ -99,6 +114,7 @@ function pigment(x,y,kind){
 }
 export function raster(clip,scale=3){
 const {width:w,height:h,cx,cy}=clip;
+const field=clip.portrait?texture:mini;
 const W=w*scale,H=h*scale,raw=createCanvas(W,H),ctx=raw.getContext('2d');
 const resolved=createCanvas(w,h),small=resolved.getContext('2d'), pixels=small.createImageData(w,h);
 const depth=new Float32Array(W*H),rgba=ctx.createImageData(W,H);
@@ -120,7 +136,7 @@ function draw(model){
    const rim=hair?max(0,.76*nx+.53*ny-.26*nz)**3:0;
    const ao=.69+.31*min(1,max(0,src[k+1]*4.3));
    const tip=mat===MAT.hair?src[k+10]:0;
-   const fringe=hair?ramp(.15,.93,1-Math.abs(nz))*ramp(-.74,.23,ny)*(.214+.428*tip):0;
+   const fringe=hair?ramp(.15,.93,1-Math.abs(nz))*ramp(-.74,.23,ny)*(.164+.301*tip):0;
    const light=mat===MAT.eye?.989:mapped?ao*(.824+.248*diff+.082*ny+.23*rim):mat===MAT.light?1:
      hair?ao*(.733+.325*diff+.073*ny+.197*rim+.043*tip):ao*(.65+.54*diff+.125*ny+.28*rim);
    const spec=max(0,-.26*nx+.27*ny+.92*nz);
@@ -185,25 +201,20 @@ function draw(model){
      }
      let fibre=strand,bowl=0,ear=0,inner=0;
      // Keep the peach ear cup visible in small running poses as well.
-     if(clip.portrait||kind===MAT.fur&&src[a*2+9]>3.5){
+     if(clip.portrait||kind===MAT.fur){
        const mat=src[a*2+11];
        if(mat===MAT.fur||mat===MAT.hair||mat===MAT.leather){
          const s=t*src[a*2+9]+v*src[b*2+9]+u*src[c*2+9];
          const f=t*src[a*2+10]+v*src[b*2+10]+u*src[c*2+10];
          const grain=s*(mat===MAT.hair?12:934)+4*Math.sin(f*13)+f*17;
          if(mat===MAT.fur){
-           // Use the short foreleg grain from the 3D shader.
-           const lay=s+.021*Math.sin(f*4.8+s*12.566)+.0047*Math.sin(43.98*s-6*f);
-           const coil=lay*2+.17*f;
-           const px=floor(342+142*Math.abs(2*(coil-floor(coil))-1)-34*f);
-           const py=floor(973+231*f+5*Math.sin(23*s+4*f));
-           const k=(px+size*py)*4;
-           const pattern=(1.34*samples[k]+1.27*samples[k+1]+.81*samples[k+2])/255;
-           const lock=433.54*lay+2.7*Math.sin(f*15+11*s);
-           const fine=.053*Math.sin(lock)+.042*Math.cos(1.807*lock+7.4*f);
+           const back=s>=1.75&&s<=3.25,angle=s*Math.PI*2;
+           const lay=s+.017*Math.sin(2*angle+4.8*f)+.0047*Math.sin(7*angle-6*f);
+           const along=back?f:-f;
+           const broad=field(lay,along*(back?.96:.63));
+           const thin=field(2*lay+.012*Math.sin(angle+4*f),along*1.68+.171);
            const pale=ramp(.48,.82,src[a*2+8]);
-           const tone=.843*(.39+.613*max(.37,min(1.45,pattern)))+fine;
-           fibre=tone+(.904-tone)*pale*.48;
+           fibre=.936+(.86*broad+.59*thin)*(1-.49*pale);
            if(s>3.5){
              const a=(s-4)*Math.PI*2,u=Math.cos(a);
              bowl=.897*ramp(.19,.71,Math.sin(a))*ramp(.069,.26,f)*(1-ramp(.731,.929,f));

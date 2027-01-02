@@ -328,7 +328,7 @@ function nestCamera(s,aspect){
    eye[2]=5.6;
    // Keep the full tufts, bib and strap crossing in the portrait.
    const full=(3.06+1.76*profile*profile+.55*rear)*clamp(.467/aspect,.86,1.58);
-   const width=lerp(full,1.665*clamp(.467/aspect,.923,1.58),detail);
+   const width=lerp(full,1.577*clamp(.467/aspect,.923,1.58),detail);
    fov=360/PI*Math.atan(Math.tan(28*PI/180)*width/(eye[2]-.43));
    focus[0]=eye[0];focus[1]=lerp(.612,.767,detail);focus[2]=.43;
  }

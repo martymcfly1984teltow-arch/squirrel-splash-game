@@ -9,7 +9,7 @@ import {WATER} from './course.js';
 import {WAVE_LIFE} from './seasons.js';
 // WebGL 2, all textures are local. UV origin is at the top of the file.
 export const textures=['./assets/trail.webp','bark.webp','props.webp','./assets/trees.webp',
- 'treasures.webp','canopy.webp','./assets/forest.webp','brook.webp','./assets/sammy.jpeg',interior,'./assets/reviere.webp'];
+ 'treasures.webp','canopy.webp','./assets/forest.webp','brook.webp','./assets/sammy.jpeg',interior,'./assets/fell-v41.webp','./assets/reviere.webp'];
 // Only the valley panorama is used by the open trails. Restore design/waldrand.webp before opening the others.
 export const levelTextures=regions[1].open?textures:textures.slice(0,-1);
 // Same travelling pulse for the mesh height and per-pixel reflection.
@@ -252,7 +252,7 @@ precision highp int;
 in vec3 P,N,C;
 in vec2 uv;
 flat in int kind;
-uniform sampler2D dirt,bark,leaves,plants,litter,horizon,forest,brook,sammyMap,hearth,panorama,edges;
+uniform sampler2D dirt,bark,leaves,plants,litter,horizon,forest,brook,sammyMap,hearth,napMap,panorama,edges;
 uniform vec4 landscape,workLight,riverView;
 uniform vec4 valley;
 uniform vec3 eye,hero;
@@ -1280,7 +1280,12 @@ void main(){
      vec2 fan=vec2(st.y+.16*st.x+.00094*sq(st.x-560.)+2.6*sin(st.y*.103-.033*st.x),st.x);
      float nap=mix(filaments(crown/vec2(4.1,20.)),filaments(fan/vec2(3.8,26.)),cheek);
      float down=filaments(mix(crown,fan,cheek)/vec2(2.56,16.)+vec2(.43,1.71));
-     tint+=vec3(.126,.106,.086)*nap+vec3(.09,.071,.051)*down;
+     // Shorter, swept fur above the eyes. Two directions meet softly
+     // at the cheekbone without sliding when the jaw opens.
+     float faceGrain=mix(texture(napMap,crown/vec2(604.,918.)).r,
+                         texture(napMap,fan/vec2(578.,750.)).r,cheek)-.502;
+     tint*=1.+faceGrain*(.91-.33*milk*pad);
+     tint+=vec3(.112,.097,.079)*nap+vec3(.067,.056,.038)*down;
      // A short, darker underlayer curls under the whisker pads. Bring
      // the fine strands into the cream area right up to the lip.
      float napLight=noise(vec2(.26*fan.x,.051*fan.y))-.5;
@@ -1291,16 +1296,15 @@ void main(){
      // A broad S-shaped parting carries fine strands out to the curl.
      // The seam repeats after a full turn around the tail.
      float swirl=uv.x+.038*sin(6.6*uv.y)+.014*sin(43.9823*uv.x-6.*uv.y+.7*sin(12.*uv.y));
-     float clump=noise(vec2(38.*swirl,6.*uv.y))-.5;
-     vec2 strands=vec2(164.*swirl+2.7*clump,14.*uv.y);
-     float detail=1.-smoothstep(.52,1.49,fwidth(strands.x));
-     float fleck=filaments(strands*vec2(.55,.53))+.64*filaments(strands+vec2(.32,5.));
-     vec2 fine=vec2(287.*swirl+2.9*clump+1.6*sin(17.*uv.y+37.7*uv.x),uv.y*19.);
+     // Overlap two different scales of lock. Integer turns keep the
+     // parting continuous at the UV seam. Mipmaps resolve fine tips
+     // into the undercoat under motion and at low render scales.
+     float part=texture(napMap,vec2(swirl,-.69*uv.y)).r-.502;
+     float strand=texture(napMap,vec2(2.*swirl+.008*sin(12.*uv.y),-1.42*uv.y+.34)).r-.502;
      float ridge=.5+.5*cos(31.41593*swirl+4.*uv.y);
-     float guard=clamp(.74*clump+.31*ridge,0.,1.);
-     tint*=.936+.31*clump+.12*ridge+.222*detail*(noise(strands)-.5);
-     tint+=vec3(.087,.052,.026)*guard*smoothstep(.13,.96,uv.y);
-     tint+=vec3(.156,.093,.051)*fleck+vec3(.128,.082,.046)*filaments(fine);
+     float fleck=.84*part+.79*strand;
+     tint*=.924+.104*ridge+fleck;
+     tint+=vec3(.118,.107,.079)*max(0.,fleck)*smoothstep(.09,.91,uv.y);
      // Keep the brush in the same range as the back instead of
      // baking a second patch of direct sunlight into its top edge.
      tint*=1.-.19*smoothstep(.57,.98,tint.r);
@@ -1310,29 +1314,19 @@ void main(){
    // Comb in skin space. Filter the finest streaks as the animal recedes
    // so that pixels on the face do not flicker during a climb.
    if(kind==12){
-     float wave=noise(uv*vec2(16.,4.))-.5;
-     vec2 lay=vec2(uv.x+.018*wave+.021*sin(uv.y*4.8+uv.x*12.566),uv.y);
-     float distanceFade=1.-smoothstep(.72,2.1,fwidth(lay.x)*181.);
-     float grain=(noise(lay*vec2(181.,22.))-.5)*distanceFade;
-     float comb=noise(lay*vec2(67.,12.))-.5;
-     float pass=noise(vec2(93.*lay.x+5.*wave,17.*lay.y+2.*comb))-.5;
-     // Multiply by the local variation in actual short guard hairs.
-     // Unroll the warm shoulder onto the arm. Follow its spiralling
-     // direction from shoulder to paw without stretching the ends.
-     vec2 q=vec2(abs(2.*fract(lay.x*2.+.17*uv.y)-1.),uv.y);
-     vec2 strip=vec2(342.+142.*q.x-34.*q.y,973.+231.*q.y+17.*comb);
-     vec3 thread=texture(sammyMap,strip/1254.).rgb;
-     float fiber=clamp(dot(thread,vec3(1.34,1.27,.81)),.37,1.45);
-     vec2 tuft=vec2(lay.x*69.+.96*comb+.31*sin(11.*uv.y+44.*uv.x),lay.y*9.2);
-     float fine=filaments(tuft)+.69*filaments(tuft*vec2(1.79,1.35)+vec2(.53,2.7));
-     // The darker valleys and narrow sunlit edges follow the same
-     // lock, even as the arm bends. Fade subpixel strands first.
-     float broad=1.-smoothstep(.74,2.4,fwidth(lay.x)*67.);
-     float nap=.843+.235*grain+.146*comb*broad+.119*pass*distanceFade;
+     // One baked lock field replaces the procedural noise stack.
+     // The back is combed towards the tail, the ear towards its crest.
+     // Marked mantle UVs use the whole circumference of the hide.
+     bool back=uv.x>=1.75&&uv.x<=3.25;
+     float h=uv.y,a=6.2831853*uv.x;
+     float across=uv.x+.017*sin(2.*a+4.8*h)+.0047*sin(7.*a-6.*h);
+     float along=back?h:-h;
+     float grain=texture(napMap,vec2(across,along*(back?.96:.63))).r-.502;
+     float lock=texture(napMap,vec2(across*2.+.012*sin(a+4.*h),along*1.68+.171)).r-.502;
      float pale=smoothstep(.48,.82,albedo.b);
-     float soft=1.-.48*pale;
-     albedo*=mix(.904,nap*(.39+.613*fiber),soft)+.275*fine*soft;
-     albedo+=vec3(.135,.095,.047)*max(0.,fine+.5*comb)*broad;
+     float fine=(.86*grain+.59*lock)*(1.-.49*pale);
+     albedo*=vec3(.937,.914,.906)+fine;
+     albedo+=vec3(.11,.103,.08)*max(0.,fine);
      if(uv.x>3.5){
        // The darker concha and the soft inner edge come from the ear
        // itself. Wrap the reference around the hollow at both scales.
@@ -1464,7 +1458,7 @@ void main(){
      result=result*(1.-.22*moisture)+vec3(.19,.21,.23)*bead*moisture;
      // Warm backscatter in the soft tips, darker at the hair roots.
      if(kind==18){
-       result*=.81+.222*uv.y;
+       result*=.83+.189*uv.y;
        result+=vec3(.183,.092,.02)*rim*key*uv.y*wrap*(1.-.78*moisture);
      }
      else result+=vec3(.039,.028,.018)*rim*smoothstep(.1,.76,wrap);
@@ -1490,11 +1484,11 @@ void main(){
        result*=.936+.039*uv.y;
        result+=vec3(.082,.061,.041)*reflection*silk*lightEdge;
        float warm=(.47+translucence)*(.62+key)*(1.-.7*moisture)*(1.-.6*inside);
-       result+=vec3(.181,.124,.063)*silk*rim*warm;
+       result+=vec3(.111,.083,.045)*silk*rim*warm;
        result+=vec3(.056,.031,.011)*silk*wrap*(1.-inside);
        float glancing=smoothstep(.33,.96,1.-abs(dot(n,v)));
        float glimmer=.5+.5*dot(n,normalize(vec3(.71,.55,-.41)));
-       result+=vec3(.159,.113,.057)*silk*glancing*glimmer*(.41+.6*key)*(1.-moisture);
+       result+=vec3(.105,.081,.043)*silk*glancing*glimmer*(.41+.6*key)*(1.-moisture);
      }
    }
    if(kind==13||kind==17||kind==15){
@@ -1505,19 +1499,22 @@ void main(){
        vec3 grove=texture(forest,clamp(vec2(.5,.46)+reflected.xy*vec2(.42,-.45),.02,.98)).rgb;
        float shine=smoothstep(-.02,.37,reflected.y);
        float varnish=smoothstep(.03,.52,1.-dot(n,v));
-       result=albedo*(.989-.197*inside)+grove*(shine*.143+.037*varnish)*(1.-inside*.74)+spec*.095+rim*vec3(.048,.029,.022);
+       // A dark pupil under the sky reflection and a narrow amber iris.
+       float lens=length((uv-vec2(609.,507.))/vec2(42.,43.));
+       float pupil=1.-smoothstep(.54,.82,lens);
+       result=albedo*(.85-.15*inside-.44*pupil)+grove*(shine*.106+.021*varnish)*(1.-inside*.74)+spec*.055+rim*vec3(.034,.024,.016);
        float catchLight=pow(max(0.,dot(reflected,normalize(vec3(-.32,.56,.73)))),124.);
        float fleck=pow(max(0.,dot(reflected,normalize(vec3(.21,.41,.89)))),212.);
-       result+=vec3(.91,.97,1.)*(.49*catchLight+.22*fleck)*(1.-inside*.74);
+       result+=vec3(.91,.97,1.)*(.34*catchLight+.145*fleck)*(1.-inside*.74);
        float ring=length((uv-vec2(614.,507.))/vec2(41.,42.));
        float iris=smoothstep(.36,.64,ring)*(1.-smoothstep(.81,1.06,ring));
        float amber=iris*smoothstep(491.,535.,uv.y)*smoothstep(.064,.31,albedo.r);
        float spokes=sin(43.*atan(uv.y-508.,uv.x-602.)+length(uv-vec2(602.,508.))*.17);
-       result+=vec3(.213,.091,.017)*amber*(1.-shine)*(.87+.31*spokes);
+       result+=vec3(.158,.079,.023)*amber*(1.-shine)*(.87+.31*spokes);
        // A broad sky reflection in the upper iris, plus a tiny
        // point of window light. Both disappear behind a closing lid.
        vec2 glimmer=(uv-vec2(607.,489.))/vec2(3.4,2.9);
-       result+=vec3(.691,.769,.812)*exp(-dot(glimmer,glimmer))*(1.-inside*.85);
+       result+=vec3(.94,.99,1.)*exp(-dot(glimmer,glimmer))*(1.-inside*.85);
        float glint=exp(-dot(uv-vec2(591.,496.),uv-vec2(591.,496.))*.117);
        result+=vec3(.34,.415,.494)*glint*(1.-inside*.76);
      }
@@ -1538,6 +1535,17 @@ void main(){
                 (1.-smoothstep(.13,.317,length(toChest)));
    float facing=clamp(.24-dot(toHead,n)*4.,0.,1.);
    result*=1.-.29*collar*(.67+.33*facing);
+   // Muted chestnut in the undercoat, honey on the exposed tips.
+   // Protect the ivory bib and leather from the warm colour correction.
+   float russet=smoothstep(.15,.43,albedo.r-albedo.b);
+   float dark=1.-smoothstep(-.64,.73,n.y);
+   result*=mix(vec3(1.),vec3(.943,.982,1.04)*(1.-.122*dark),russet);
+   if(kind==18){
+     // Compress only the hottest glints so a single crossing fibre
+     // does not become a white pixel as it moves over dark bark.
+     float peak=max(0.,result.r-.76);
+     result*=1.-.331*peak/(.39+peak);
+   }
    if(damp>.001){
      // The film between damp fibres closes the gaps in the undercoat.
      // Use skin coordinates for the rivulets. Only the reflection moves
@@ -1612,22 +1620,22 @@ void main(){
        if(pelage){
          float gold=pow(max(0.,dot(n,normalize(vec3(.64,.62,-.54)))),2.);
          result=(result-.048)*vec3(1.015,.973,.927);
-         result+=vec3(.49,.307,.107)*gold*(.26+.89*rim);
+         result+=vec3(.348,.239,.133)*gold*(.26+.89*rim);
          // A warm band of grazing light on the outside of the ears
          // and on the long hairs of the tail, away from the muzzle.
          float fuzz=kind==18?.58+.42*uv.y:kind==12?.58:.31;
          float above=smoothstep(.03,.78,n.y+.31*n.x);
          float fringe=smoothstep(.42,.93,1.-abs(dot(n,v)));
-         result+=vec3(.49,.303,.098)*above*fringe*fuzz;
+         result+=vec3(.334,.224,.117)*above*fringe*fuzz;
          float guard=kind==18?smoothstep(.09,.89,uv.y):.0;
          float shine=smoothstep(-.2,.88,n.x+.54*n.y);
-         result+=vec3(.261,.177,.095)*guard*shine*(.22+.78*fringe);
+         result+=vec3(.157,.114,.066)*guard*shine*(.22+.78*fringe);
          // Light through the two outer layers of the coat, also on the
          // far side of the brush where a single hard rim would clip.
          float down=1.-smoothstep(-.23,.74,-n.y);
          float mantle=smoothstep(.13,.96,1.-abs(dot(n,v)));
-         result+=vec3(.52,.347,.122)*down*mantle*(.21+.41*guard);
-         result+=vec3(.124,.087,.042)*guard*smoothstep(.17,.95,n.y);
+         result+=vec3(.36,.262,.137)*down*mantle*(.21+.41*guard);
+         result+=vec3(.081,.061,.038)*guard*smoothstep(.17,.95,n.y);
          result*=mix(vec3(1.),vec3(.976,.901,.87),smoothstep(.15,.43,albedo.r-albedo.b)*(1.-fringe));
          result*=1.-.119*(1.-smoothstep(-.49,.62,n.x+.38*n.y))*(1.-rim);
        }
@@ -1836,4 +1844,4 @@ void main(){
  if(landscape.x==1.&&!animal)result=valleyFade(result,length(P.xz-hero.xz));
  outColor=vec4(result,1.);
 }`;
-export const samplers=['dirt','bark','leaves','plants','litter','horizon','forest','brook','sammyMap','hearth','panorama','edges'];
+export const samplers=['dirt','bark','leaves','plants','litter','horizon','forest','brook','sammyMap','hearth','napMap','panorama','edges'];

@@ -106,7 +106,7 @@ function frame(index,family){
    }else if(phase<34){
      const t=(phase-24)/9;
      pose.arcTime=t;pose.air=smooth(t*6)*smooth((1-t)*6);
-     pose.angle=pose.air*(.39-.79*t);s.gait=t<.5?.92:.31;s.drive=1;
+     pose.angle=pose.air*(.39-.79*t);s.gait=t<.5?.92:.31;s.drive=0;
      s.crouch=.36*(1-pose.air)
    }else{s.bank=phase===34?-.8:.8;s.spin=5*s.bank;s.drive=.54}
  }else if(index<1632){
@@ -230,7 +230,7 @@ if(!process.argv[2]||['portrait','hearth'].includes(process.argv[2])){
    sheets=[...turn.sheets,...focus.sheets];frames=turn.frames;
    near=focus.frames.map(([page,...rest])=>[page+turn.sheets.length,...rest])
  }
- const home=pack('hearth',12,400);
+ const home=pack('hearth',12,390);
  const hearth=home.frames.map(([page,...rest])=>[page+sheets.length,...rest]);
  const data={sheets:[...sheets,...home.sheets],frames,near,hearth};
  writeFileSync('dist/turn.js',Object.entries(data).map(([k,value])=>'export const '+k+'=[\n'+

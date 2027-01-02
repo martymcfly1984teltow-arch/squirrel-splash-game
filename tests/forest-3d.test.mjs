@@ -182,7 +182,8 @@ test('The actual level entry mounts the WebGL canvas behind the touch surface an
  Scene.reset();await Scene.ready;
  assert.deepEqual(requests,levelTextures);assert.equal(stage.dataset.spatial,'true');
  // V34 loads the valley panorama, but not the closed trails' border atlas.
- assert.deepEqual(requests,textures.slice(0,11));
+ assert.equal(requests.length,12);
+ assert.equal(requests[10],'./assets/fell-v41.webp');
  assert.equal(requests.at(-1),'./assets/reviere.webp');
  assert.ok(!requests.includes('./assets/waldrand.webp'));
  assert.deepEqual(layers,[surface]);

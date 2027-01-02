@@ -7,7 +7,10 @@ export function upload(gl,i,image){
    gl.texImage2D(target,0,gl.RGBA,gl.RGBA,gl.UNSIGNED_BYTE,image);
    gl.texParameteri(target,gl.TEXTURE_MIN_FILTER,gl.LINEAR_MIPMAP_LINEAR);
    gl.texParameteri(target,gl.TEXTURE_MAG_FILTER,gl.LINEAR);
-   gl.texParameteri(target,gl.TEXTURE_WRAP_S,gl.MIRRORED_REPEAT);gl.texParameteri(target,gl.TEXTURE_WRAP_T,gl.MIRRORED_REPEAT);
+   // The seamless nap tile (unit 10) has a growth direction. A mirror
+   // repeat would reverse the grain halfway along a moving limb.
+   const wrap=i===10?gl.REPEAT:gl.MIRRORED_REPEAT;
+   gl.texParameteri(target,gl.TEXTURE_WRAP_S,wrap);gl.texParameteri(target,gl.TEXTURE_WRAP_T,wrap);
    gl.generateMipmap(target);
    return texture
  }catch(e){gl.deleteTexture(texture);throw e}

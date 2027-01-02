@@ -1,10 +1,10 @@
-# Sammy Waldlauf V40
+# Sammy Waldlauf V41
 
 Eigenständiges Waldabenteuer im Hochformat, Stand 2. Januar 2027. Spielbar sind **Level 0 · Wilde Pfade**, das **Wasserfalltal**, der Kobel, die Eichenrunde und der Aufstieg zur Aussicht. Alle künftigen Waldlauf-Fassungen gehören in den Zweig `sammy-waldlauf`.
 
 ## Spielen
 
-Öffne [Sammy Waldlauf V40](https://sammy-waldlauf.enthusiastichelix.chatgpt.site/?v=40) und wähle **Wasserfalltal** oder **In den Wald**. Auf dem Startbildschirm erkennst du die Fassung an der roten **V40**. Auf dem Handy kannst du das Spiel über das Teilen- oder das Browsermenü zum Home-Bildschirm hinzufügen.
+Öffne [Sammy Waldlauf V41](https://sammy-waldlauf.enthusiastichelix.chatgpt.site/?v=41) und wähle **Wasserfalltal** oder **In den Wald**. Auf dem Startbildschirm erkennst du die Fassung an der roten **V41**. Auf dem Handy kannst du das Spiel über das Teilen- oder das Browsermenü zum Home-Bildschirm hinzufügen.
 
 Finde die zehn verschiedenen Waldschätze und kehre zur alten Eiche zurück. Unterwegs kannst du auch die fünf Teile für Sammys Werkbank suchen. Mit **Weitergehen** bleiben alle Funde und der Baufortschritt erhalten. Bei einem bestätigten Neustart liegen Schätze, Werkzeuge, Werkbankteile und die Eicheln aus der Tasche wieder im Wald. Der eingelagerte Vorrat bleibt erhalten.
 
@@ -54,6 +54,15 @@ Der Browser speichert den Weg, die Sammlung und den Abschluss auf diesem Gerät.
 - Wähle **Pause → Spielstand → Sicherung speichern**, um den aktuellen Waldlauf als kleine JSON-Datei zu sichern. Die Sicherung enthält nur Spielwerte.
 - Öffne auf dem Zielgerät **Pause → Spielstand → Datei auswählen**. Vergleiche Tag und Anzahl der Schätze. Erst **Spielstand ersetzen** übernimmt die Daten. Eine laufende Sprung- oder Grabbewegung startet beim letzten sicheren Stand.
 - Sichere bei Bedarf zuerst den Stand des Zielgeräts. Die Daten bleiben lokal. Ton- und Anzeigeeinstellungen gehören zum jeweiligen Gerät.
+
+## Neu in V41
+
+- **Fell und Gesicht.** Kurze Härchen folgen dem Verlauf der Wangen. Über den Rücken laufen längere Strähnen bis zum buschigen Schwanz. Schmalere Backen, feinere Ohrpinsel, eine längere Schnauze und dunklere Pupillen mit kleinen Lichtreflexen prägen Sammys Gesicht.
+- **Laufen.** Im Sprint streckt Sammy alle vier Pfoten, zieht die Hinterläufe wieder unter den Bauch und rollt beim Abstoß über die Zehen ab. Die Schwanzspitze schwingt dem Becken leicht verzögert nach.
+- **Springen.** Beim Absprung geht der letzte Laufschritt in die Streckung über. Sammy führt die Vorderpfoten vor und zieht die Hinterläufe zur Landung heran. Das Geschirr folgt dem Rücken.
+- **Klettern.** Beim Umgreifen lösen sich die Pfoten in einem Bogen von der Rinde. Der Schwanz gleicht die Gewichtsverlagerung aus. An der Felswand im Wasserfalltal setzt Sammy beim Rückwärtsklettern die Pfoten in umgekehrter Reihenfolge.
+- **Darstellung.** In der 3D-Ansicht liefert eine gemeinsame Felltextur die feinen Strähnen. Die vereinfachte Ansicht nutzt neu berechnete Bilder und mischt Schritt und Richtung synchron. Auch wenn die Bilder für den Sprint noch laden, bleibt Sammy in Bewegung.
+- Spielstände und App-Kennung bleiben erhalten. Pilzwald, Baumwipfelwald und Winterwald bleiben geschlossen.
 
 ## Neu in V40
 
@@ -112,7 +121,7 @@ Unter **Sammy drehen** kannst du dir die kürzeren Vorderarme von der Seite anse
 
 ## Neu in V34
 
-[Direkt ins Wasserfalltal](https://sammy-waldlauf.enthusiastichelix.chatgpt.site/?v=40#wasserfalltal) kommst du vom Startbild aus, über **Karte → Wege** oder am türkis markierten Abzweig der Eichenrunde. Unter **Talkarte** siehst du die acht Abschnitte, deine Position und den Stand der fünf Bachkiesel. Wähle **Zur Eiche** oder **Zum Wald**, um das Tal zu verlassen. **Weitergehen** lädt den letzten gespeicherten Standort.
+[Direkt ins Wasserfalltal](https://sammy-waldlauf.enthusiastichelix.chatgpt.site/?v=41#wasserfalltal) kommst du vom Startbild aus, über **Karte → Wege** oder am türkis markierten Abzweig der Eichenrunde. Unter **Talkarte** siehst du die acht Abschnitte, deine Position und den Stand der fünf Bachkiesel. Wähle **Zur Eiche** oder **Zum Wald**, um das Tal zu verlassen. **Weitergehen** lädt den letzten gespeicherten Standort.
 
 | Strecke | Was Sammy hier tun kann |
 | --- | --- |
@@ -472,13 +481,13 @@ Für Änderungen an der Modulliste genügt `node design/release.mjs`. Bei der Pr
 
 `node tests/performance.mjs ../v39` führt denselben Messlauf für eine benachbarte Kopie von V39 aus. Jede Messung umfasst 40 Bilder zum Aufwärmen und 140 Messbilder. In hoher Detailstufe ergeben sich im Mittel folgende dynamische Datenmengen pro Bild.
 
-| Szene | V39 | V40 |
-| --- | ---: | ---: |
-| Waldlauf | 331.551 Byte | 262.851 Byte |
-| Astsprung | 267.236 Byte | 214.658 Byte |
-| Korb und Werkbank | 321.692 Byte | 243.704 Byte |
-| Porträt | 254.928 Byte | 193.200 Byte |
-| Wasserfalltal | 319.800 Byte | 242.196 Byte |
+| Szene | V39 | V40 | V41 |
+| --- | ---: | ---: | ---: |
+| Waldlauf | 331.551 Byte | 262.851 Byte | 267.465 Byte |
+| Astsprung | 267.236 Byte | 214.658 Byte | 219.498 Byte |
+| Korb und Werkbank | 321.692 Byte | 243.704 Byte | 248.024 Byte |
+| Porträt | 254.928 Byte | 193.200 Byte | 197.520 Byte |
+| Wasserfalltal | 319.800 Byte | 242.196 Byte | 246.516 Byte |
 
 `npm run bench:check` prüft die mittlere Größe der dynamischen Puffer und Gelenkdaten gegen die Vergleichswerte in `tests/performance.mjs` mit rund zehn Prozent Reserve. Größere Änderungen lassen sich damit gezielt untersuchen. Die gemessenen JavaScript-Zeiten schwanken mit der Rechnerlast und dienen zur Orientierung. Für die Bildrate und den Energieverbrauch auf einem Handy ist ein Test auf dem Gerät erforderlich.
 
@@ -498,6 +507,8 @@ Für Änderungen an der Modulliste genügt `node design/release.mjs`. Bei der Pr
 | Auslieferungsprüfung, Spieltests und Leistungsmessung | `tests/`, `tests/performance.mjs` |
 
 Das Originalmotiv für die App-Symbole liegt in `design/sammy.webp`. Der Generator `design/kachel.cjs` entfernt die fünf Symbole der Vorgängerversion erst, wenn alle neuen Größen vorliegen. Die installierte App und die Spielstände behalten ihre Kennungen.
+
+`node design/fell.mjs` erzeugt die nahtlos wiederholbare Felltextur für WebGL und die vorberechneten Ansichten. Bei einer Änderung am Modell anschließend `node design/lauf.mjs`, `node design/reaktionen.mjs` und `node design/zwille.mjs` in dieser Reihenfolge ausführen. Die ersten beiden Befehle schreiben beide in `dist/atlas.js`. Abschließend mit `npm run verify` prüfen.
 
 Mit `node design/lauf.mjs` werden die Ansichten für Bewegung, Ruhe und Drehung erzeugt. Die Serie `watch` enthält die 24 Posen der sitzenden Rückansicht. Die Serien `motion`, `fast`, `leap` und `river` verwenden 104 Bildpunkte pro Meter und einen gemeinsamen Pfotenanker. Für eine einzelne Serie lässt sich `motion`, `fast`, `leap` oder `portrait` als Argument angeben. Mit `node design/reaktionen.mjs` entstehen die Gesten in acht Bildtafeln mit Dateinamen nach dem Muster `dist/wild-0-<Prüfsumme>.webp`. Die Reihenfolge folgt `reactions` in `dist/reactions.js`. Beide Generatoren verwenden `design/raster.mjs` und dasselbe Zeichenpaket wie die Kachel.
 
