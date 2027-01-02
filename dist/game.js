@@ -438,7 +438,7 @@ import {createForestProgress,forestStorage} from './progress.js';
    if(pet.portrait){
      $('nestTitle').hidden=true;$('exhibitName').hidden=false;
      $('nest').dataset.inspect='false';$('sleep').hidden=$('sleep').disabled=false;
-     setText('daylight','Waldlauf · V50');setText('exhibitName','Sammy');
+     setText('daylight','Waldlauf · V51');setText('exhibitName','Sammy');
      setText('harvest','Zum Drehen wischen · Sammy antippen');
      setText('night','Überraschung');setText('leaveNest','Zurück');
      setText('nestStatus','');
@@ -869,7 +869,7 @@ import {createForestProgress,forestStorage} from './progress.js';
  function backupInfo(message=''){
    candidate=null;
    const note=message?'<p role="alert">'+message+'</p>':'';
-   dialog('backup','Sammy Waldlauf · V50','Spielstand',
+   dialog('backup','Sammy Waldlauf · V51','Spielstand',
      note+'<p>Tag '+book.day+' · '+Trail.collection(state).length+' von '+total+' Waldschätzen</p>'+
      '<p>Eine Sicherung enthält deinen Weg, den Kobel, den Wintervorrat und deine Funde. Sie bleibt auf deinem Gerät.</p>','Zur Pause')
  }
@@ -2239,7 +2239,7 @@ import {createForestProgress,forestStorage} from './progress.js';
    if(requested&&loaded&&!blocked())openRequest()
  });
  Scene.ready.then(()=>{loaded=true;$('model').hidden=false;if(requested&&!blocked())openRequest()}).catch(()=>{
-   requested=false;error=true;dialog('error','Sammy Waldlauf · V50','Wald nicht geladen','<p>Ein Bild fehlt. Prüfe deine Verbindung und lade das Spiel erneut.</p>','Neu laden')
+   requested=false;error=true;dialog('error','Sammy Waldlauf · V51','Wald nicht geladen','<p>Ein Bild fehlt. Prüfe deine Verbindung und lade das Spiel erneut.</p>','Neu laden')
  });
  home();
  $('valleyStart').onclick=()=>{

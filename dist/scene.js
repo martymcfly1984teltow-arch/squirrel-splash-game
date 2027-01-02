@@ -20,7 +20,7 @@ import {roomLife,roomWindow,atmosphere,thresholdLife} from './habitat.js';
 import {mapView} from './map.js';
 import {meadows,createGlade,flutter,butterfly} from './glade.js';
 import {limbArt,bakeLimb,bakeCollar} from './limb-art.js';
-import {branchLift,limbLength,HEIGHT} from './trail.js';
+import {branchLift,limbLength,HEIGHT,padTiming,strideLength} from './trail.js';
 import {lens,followDrop,chaseLens} from './bough.js';
 import {sheets as closeSheets,frames as closeFrames,rear} from './jump-poses.js';
 import {sheets as sillSheets,frames as sillFrames} from './threshold.js';
@@ -244,7 +244,7 @@ export const Scene=(()=>{
      a.onload=null;
      if(img[key]===a&&world?.photo)draw(world,world.time)
    };
-   if(gesture){a.decoding='async';a.src=key+'?v=50'}
+   if(gesture){a.decoding='async';a.src=key+'?v=51'}
    else{a.decoding='async';a.src=key}
    return a
  }
@@ -322,7 +322,13 @@ export const Scene=(()=>{
  const outward=depthProfile(ahead),returning=depthProfile(behind);
  let {distance,inverse}=outward,viewDir=1;
  const depthTo=z=>(z-camZ)*viewDir;
- const viewYaw=s=>s.yaw+(reduce?0:2.22*smooth(s.openingPose))-(viewDir<0?PI:0);
+ // On a bend, lead the shoulders slightly into the next projection. Keep
+ // the jump, listening pose and special cameras on their own headings.
+ const runningWeight=s=>reduce||s.gentle||s.photo||s.bound||s.charging||s.transit||s.groom||s.duck||
+   s.mode!=='walk'||s.homeRun||s.bridge||s.assembly?0:
+   s.drive*(1-s.rest)*(1-s.crouch)*(1-s.openingPose)*smooth(s.touchTime/.16);
+ const viewYaw=s=>s.yaw+(reduce?0:2.22*smooth(s.openingPose))-(viewDir<0?PI:0)
+   +runningWeight(s)*(.083*s.bank+.061*(s.anticipate||0));
  function sample(table,z,local=wrap(z)){
    const f=local*hz,i=floor(f);
    return z-local+lerp(table[i],table[i+1],f-i)
@@ -621,6 +627,15 @@ export const Scene=(()=>{
    camX=road(z)+s.side*split(z)+shift+offset(s)+s.shift*.78+follow*.41;
    camX+=pond*.23*(1-smooth((z-WATER)/2))*(1-smooth((z-WATER+.85)/.85));
    slope=follow*.115+viewDir*((road(z+9*viewDir)-road(z))/10+lane*(split(z+6*viewDir)-split(z))/8);
+   if(!reduce&&!s.gentle&&!s.photo){
+     // Look farther through a sprinting bend. Both controls are damped
+     // on the simulation clock so individual footfalls never rock the view.
+     const flow=smooth(s.coast/1.24);
+     const sight=lerp(9,5.8+6*fast,flow);
+     const curve=road(z+sight*viewDir)*.9/sight-road(z+9*viewDir)/10;
+     slope+=viewDir*.62*curve;
+     camX+=.074*s.bank*flow
+   }
    camX-=glimpse*lane*.79;slope-=viewDir*glimpse*lane*.19;
    camX+=viewDir*(.21*stones+.16*focusJump);
    if(notice)camX+=.18*notice*(s.notice.item.x-s.x);
@@ -1095,7 +1110,10 @@ export const Scene=(()=>{
  function poseGrid(a,b,t,heading,views,weight=1){
    if(weight<.002)return;
    const h=floor(heading),i=h%views,j=(h+1)%views;
-   const turn=smooth(.5+(heading-h-.5)*(views===40?1.55:2.6));
+   const target=smooth(.5+(heading-h-.5)*(views===40?1.55:2.6));
+   // Keep the angular velocity even during a moving turn. The same three
+   // samples still form a single opaque animal in the composition patch.
+   const turn=lerp(target,poseFraction(heading-h),runningWeight(world)*smooth(abs(world.spin)*.68+abs(world.bank)));
    samplePose(a+i,(1-max(t,turn))*weight);
    if(t>turn)samplePose(b+i,(t-turn)*weight);
    else samplePose(a+j,(turn-t)*weight);
@@ -1850,13 +1868,23 @@ export const Scene=(()=>{
    const reach=.65+.57*(s.sky?.dusk||0),direct=(1-(s.sky?.rain||0)*.82)/(.98+height*2.7);
    const stand=smooth(s.poise),spread=1+.39*height;
    shadow(x,y,u*(.97+.39*Math.abs(dx)),u*.31,.81/(1+height*2.9));
-   // The ground contact releases before the longer shadow when taking off.
+   // Project each paw using the support clocks of the baked gait. A
+   // planted pad travels backwards by the terrain distance. The inside
+   // pair take shorter steps on a bend. Keep the shadow on the ground.
+   const stride=runningWeight(s),slow=max(s.creep,s.crouch);
+   const length=strideLength(slow,s.rapid)*s.strideFactor;
+   let free=stride*(1-slow);
    for(const front of [false,true]){
-     const along=front?.2:-.17;
      if(contact)for(const j of [-1,1]){
-       const cycle=(s.gait+.11+(j<0?lerp(.071,.5,s.creep):0)+(front?0:lerp(.564,.48,s.creep)))%1;
-       const touch=1-s.drive*smooth((cycle-.29)/.22)*smooth((1-cycle)/.23);
-       shadow(x+u*(along*dx+j*.126*cos(yaw)),y+u*(along*dy+j*.053*dx),
+       const {phase:cycle,contact:stance}=padTiming(s.gait,front,j,slow,s.rapid,s.groundGait?.delay);
+       const swing=smooth((cycle-stance)/(1-stance));
+       const clear=smooth((cycle-stance)/.095)*smooth((1-cycle)/.095);
+       free=min(free,clear);
+       const step=length*(1-j*s.strideTurn)*(stance*.5-cycle+swing);
+       const along=(front?.2:-.17)+stride*(step+(front?.028:-.043));
+       const wide=j*lerp(.126,front?.108:.134,stride);
+       const touch=1-s.drive*lerp(smooth((cycle-.29)/.22)*smooth((1-cycle)/.23),clear,stride);
+       shadow(x+u*(along*dx+wide*cos(yaw)),y+u*(along*dy+.42*wide*dx),
          .29*u,.102*u,.81*contact*touch*(front?1-stand:1))
      }
    }
@@ -1866,6 +1894,9 @@ export const Scene=(()=>{
      shadow(x+u*(along*dx+cast*.76),y+u*(along*dy+.26*cast),
        w*u*spread,.44*w*u*spread,.44*direct)
    }
+   // The brief elastic rise happens only after the last hind toes have
+   // left the ground and ends before the first forepaw reaches it.
+   return free*(.026+.009*s.rapid)
  }
  function questPath(s){
    if(s.bridge||s.homeRun)return;
@@ -1974,7 +2005,7 @@ export const Scene=(()=>{
      ctx.ellipse(a.x,a.y,a.u*.63,a.u*.21,0,0,2*PI);ctx.stroke()
    }
    aim(s);flecks(s,p.x,p.y,unit);scatter(s);
-   contactShade(s,p.x,p.y,unit);
+   const spring=contactShade(s,p.x,p.y,unit);
    if(s.bound?.oak&&s.bound.t>.26){
      approachBark(s,p);return
    }
@@ -1982,7 +2013,7 @@ export const Scene=(()=>{
      const {bend,raise,weight}=chopPose(s.chop.t);
      listen(s,p.x,p.y,unit/96,.97,weight*(.87+.13*raise-.44*bend));
      pack(s,p.x,p.y,unit,.97)
-   }else animal(p.x,p.y-s.h*unit,unit,s.dx*viewDir,s.dz*viewDir,s.speed>.05,s.h>.01||!!s.logMount,atPatch?'dig':'walk',
+   }else animal(p.x,p.y-(s.h+spring)*unit,unit,s.dx*viewDir,s.dz*viewDir,s.speed>.05,s.h>.01||!!s.logMount,atPatch?'dig':'walk',
      atPatch?s.elapsed:s.walk*.865,1,viewYaw(s)-(s.mode==='water'?Math.atan(spanSlope(s.z)):0));
    if(!s.bridge&&depthTo(LOG.cut)>-D*.46&&depthTo(LOG.cut)<9)
      splitWood(ctx,s,at,p,img['axe.svg'],twinkle,reduce||s.gentle);

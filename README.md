@@ -1,10 +1,10 @@
-# Sammy Waldlauf V50
+# Sammy Waldlauf V51
 
 Eigenständiges Waldabenteuer im Hochformat, Stand 2. Januar 2027. Spielbar sind **Level 0 · Wilde Pfade**, das **Wasserfalltal**, der Kobel, die Eichenrunde und der Aufstieg zur Aussicht. Alle künftigen Waldlauf-Fassungen gehören in den Zweig `sammy-waldlauf`.
 
 ## Spielen
 
-Öffne [Sammy Waldlauf V50](https://sammy-waldlauf.enthusiastichelix.chatgpt.site/?v=50) und wähle **Wasserfalltal** oder **In den Wald**. Auf dem Startbildschirm erkennst du die Fassung an der roten **V50**. Auf dem Handy kannst du das Spiel über das Teilen- oder das Browsermenü zum Home-Bildschirm hinzufügen.
+Öffne [Sammy Waldlauf V51](https://sammy-waldlauf.enthusiastichelix.chatgpt.site/?v=51) und wähle **Wasserfalltal** oder **In den Wald**. Auf dem Startbildschirm erkennst du die Fassung an der roten **V51**. Auf dem Handy kannst du das Spiel über das Teilen- oder das Browsermenü zum Home-Bildschirm hinzufügen.
 
 Finde die zehn verschiedenen Waldschätze und kehre zur alten Eiche zurück. Unterwegs kannst du auch die fünf Teile für Sammys Werkbank suchen. Mit **Weitergehen** bleiben alle Funde und der Baufortschritt erhalten. Bei einem bestätigten Neustart liegen Schätze, Werkzeuge, Werkbankteile und die Eicheln aus der Tasche wieder im Wald. Der eingelagerte Vorrat bleibt erhalten.
 
@@ -58,6 +58,13 @@ Der Browser speichert den Weg, die Sammlung und den Abschluss auf diesem Gerät.
 - Wähle **Pause → Spielstand → Sicherung speichern**, um den aktuellen Waldlauf als kleine JSON-Datei zu sichern. Die Sicherung enthält nur Spielwerte.
 - Öffne auf dem Zielgerät **Pause → Spielstand → Datei auswählen**. Vergleiche Tag und Anzahl der Schätze. Erst **Spielstand ersetzen** übernimmt die Daten. Eine laufende Sprung- oder Grabbewegung startet beim letzten sicheren Stand.
 - Sichere bei Bedarf zuerst den Stand des Zielgeräts. Die Daten bleiben lokal. Ton- und Anzeigeeinstellungen gehören zum jeweiligen Gerät.
+
+## Neu in V51
+
+- **Entspannt laufen** · Halte den Stick etwa halb bis zwei Drittel ausgelenkt. Sammy federt die Landung mit den Vorderpfoten ab und drückt sich mit den Hinterpfoten wieder ab. Der Rücken hebt sich dabei in einem weichen Bogen, der Kopf bleibt ruhiger. Tempo und Steuerung bleiben wie in V50.
+- **Gehen und sprinten** · Beim Gehen verlagert Sammy das Gewicht in kleinen Schritten und trägt den Schwanz höher. Beim Laufen folgt die Schwanzspitze dem Schwung des Rückens leicht verzögert. Im Sprint streckt Sammy den Körper und trägt den Schwanz flacher.
+- **Kurven laufen** · Auch wenn du den Stick gerade hältst, legt sich Sammy auf den Bögen der Waldacht in die Kurve. Die äußeren Pfoten holen weiter aus. Die Zehen bleiben beim Abrollen am Boden, während der Schwanz die Bewegung ausgleicht.
+- **Kamera** · Beim Gehen rückt die Kamera näher heran. Beim Laufen schwenkt sie früh in die nächste Kurve, beim Sprinten siehst du weiter den Weg entlang. Im schmalen Hochformat bleibt mehr Platz für den Schwanz.
 
 ## Neu in V50
 
@@ -546,15 +553,15 @@ Für Änderungen an der Modulliste genügt `node design/release.mjs`. Bei der Pr
 
 `node tests/performance.mjs ../v39` führt denselben Messlauf für eine benachbarte Kopie von V39 aus. Jede Messung umfasst 40 Bilder zum Aufwärmen und 140 Messbilder. In hoher Detailstufe ergeben sich im Mittel folgende dynamische Datenmengen pro Bild.
 
-| Szene | V39 | V40 | V41 | V42 | V43 | V44 | V45 | V46 | V47 | V48 | V49 | V50 |
-| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
-| Waldlauf | 331.551 Byte | 262.851 Byte | 267.465 Byte | 261.406 Byte | 261.406 Byte | 261.406 Byte | 261.406 Byte | 261.406 Byte | 261.866 Byte | 261.866 Byte | 261.866 Byte | 261.866 Byte |
-| Astsprung | 267.236 Byte | 214.658 Byte | 219.498 Byte | 219.498 Byte | 219.498 Byte | 219.498 Byte | 219.498 Byte | 222.361 Byte | 222.358 Byte | 222.036 Byte | 222.036 Byte | 222.036 Byte |
-| Korb und Werkbank | 321.692 Byte | 243.704 Byte | 248.024 Byte | 248.024 Byte | 248.024 Byte | 248.024 Byte | 248.024 Byte | 248.024 Byte | 248.024 Byte | 248.024 Byte | 248.024 Byte | 248.024 Byte |
-| Porträt | 254.928 Byte | 193.200 Byte | 197.520 Byte | 197.520 Byte | 197.520 Byte | 197.520 Byte | 197.520 Byte | 197.520 Byte | 197.520 Byte | 197.520 Byte | 197.520 Byte | 197.520 Byte |
-| Wasserfalltal | 319.800 Byte | 242.196 Byte | 246.516 Byte | 246.516 Byte | 246.516 Byte | 246.516 Byte | 246.516 Byte | 246.516 Byte | 246.516 Byte | 246.516 Byte | 246.516 Byte | 246.516 Byte |
-| Sprungbaum mit Axt | – | – | – | 258.745 Byte | 257.748 Byte | 257.748 Byte | 257.748 Byte | 257.748 Byte | 257.748 Byte | 257.748 Byte | 257.748 Byte | 257.748 Byte |
-| Kopfüber am Ast | – | – | – | – | – | 214.132 Byte | 211.948 Byte | 211.948 Byte | 210.328 Byte | 206.896 Byte | 208.084 Byte | 208.084 Byte |
+| Szene | V39 | V40 | V41 | V42 | V43 | V44 | V45 | V46 | V47 | V48 | V49 | V50 | V51 |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| Waldlauf | 331.551 Byte | 262.851 Byte | 267.465 Byte | 261.406 Byte | 261.406 Byte | 261.406 Byte | 261.406 Byte | 261.406 Byte | 261.866 Byte | 261.866 Byte | 261.866 Byte | 261.866 Byte | 261.866 Byte |
+| Astsprung | 267.236 Byte | 214.658 Byte | 219.498 Byte | 219.498 Byte | 219.498 Byte | 219.498 Byte | 219.498 Byte | 222.361 Byte | 222.358 Byte | 222.036 Byte | 222.036 Byte | 222.036 Byte | 222.036 Byte |
+| Korb und Werkbank | 321.692 Byte | 243.704 Byte | 248.024 Byte | 248.024 Byte | 248.024 Byte | 248.024 Byte | 248.024 Byte | 248.024 Byte | 248.024 Byte | 248.024 Byte | 248.024 Byte | 248.024 Byte | 248.024 Byte |
+| Porträt | 254.928 Byte | 193.200 Byte | 197.520 Byte | 197.520 Byte | 197.520 Byte | 197.520 Byte | 197.520 Byte | 197.520 Byte | 197.520 Byte | 197.520 Byte | 197.520 Byte | 197.520 Byte | 197.520 Byte |
+| Wasserfalltal | 319.800 Byte | 242.196 Byte | 246.516 Byte | 246.516 Byte | 246.516 Byte | 246.516 Byte | 246.516 Byte | 246.516 Byte | 246.516 Byte | 246.516 Byte | 246.516 Byte | 246.516 Byte | 246.516 Byte |
+| Sprungbaum mit Axt | – | – | – | 258.745 Byte | 257.748 Byte | 257.748 Byte | 257.748 Byte | 257.748 Byte | 257.748 Byte | 257.748 Byte | 257.748 Byte | 257.748 Byte | 257.748 Byte |
+| Kopfüber am Ast | – | – | – | – | – | 214.132 Byte | 211.948 Byte | 211.948 Byte | 210.328 Byte | 206.896 Byte | 208.084 Byte | 208.084 Byte | 208.084 Byte |
 
 `npm run bench:check` prüft die mittlere Größe der dynamischen Puffer und Gelenkdaten gegen die Vergleichswerte in `tests/performance.mjs` mit rund zehn Prozent Reserve. Größere Änderungen lassen sich damit gezielt untersuchen. Die gemessenen JavaScript-Zeiten schwanken mit der Rechnerlast und dienen zur Orientierung. Für die Bildrate und den Energieverbrauch auf einem Handy ist ein Test auf dem Gerät erforderlich.
 

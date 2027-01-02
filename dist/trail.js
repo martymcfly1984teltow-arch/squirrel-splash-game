@@ -1,4 +1,6 @@
 import {stepCrown} from './branch-step.js';
+import {stepPath,stepPads} from './ground-step.js';
+export {padTiming} from './ground-step.js';
 import {regions,stepRegion,tripPlan,slippery,spanAt,gaps} from './districts.js';
 import {LOG,logX,logHeight,logSlope,onLog,nearLog,boardLog,stepLog,logAction} from './windfall.js';
 import {collectTimber,hasTimber} from './seasons.js';
@@ -3050,13 +3052,13 @@ export function step(s,dt,i,emit){
  // Countersteer the brush while the body rolls around the branch.
  // Even when stopped on the side, keep weight opposite the lower paws.
  const brace=s.tree&&!s.gentle?-.135*Math.sin(s.wrap||0)-.186*(s.sideStep||0):0;
- const counter=clamp(-s.spin*.049-s.traverse*.21-.082*s.bank+balance+brace,-.51,.51);
+ const path=stepPath(s,dt),turnRate=s.spin+(path?.turn||0);
+ const counter=clamp(-turnRate*.049-s.traverse*.21-.082*s.bank+balance+brace,-.51,.51);
  s.plumeSpeed+=((counter-s.plume)*106-s.plumeSpeed*13.4)*dt;
  s.plume=clamp(s.plume+s.plumeSpeed*dt,-.59,.59);
  // Lean the upper body into the turn while the pads stay planted. A
  // critically damped response suppresses the kick of a rapid reversal.
- const aimLean=s.mode==='walk'&&!s.bound&&!s.charging?
-   clamp((s.spin+(s.homeRun&&!s.region?s.vz/(HOME_RADIUS-s.x):0))*s.speed*.06,-1,1):0;
+ const aimLean=path?clamp(turnRate*s.speed*.079,-1,1):0;
  s.bankRate+=((aimLean-s.bank)*277-32*s.bankRate)*dt;
  s.bank=clamp(s.bank+s.bankRate*dt,-1,1);
  // The shoulder strap is fixed, the loaded bag has its own damped swing.
@@ -3120,17 +3122,21 @@ export function step(s,dt,i,emit){
  const ground=(s.mode==='walk'||s.mode==='log')&&!s.bound&&!s.ascent&&!s.transit;
  const limb=s.perch===1&&(s.mode==='top'||runningUp(s));
  const slope=s.mode==='log'?logSlope(s.z)*Math.cos(s.yaw):ground&&!s.homeRun&&!s.bridge&&dist?(elevation(s.z+.4)-elevation(s.z-.4))/.8*Math.cos(s.yaw):0;
- const terrain=ground?1-.081*s.braking-.045*Math.abs(s.bank||0)-.091*smooth(Math.abs(slope)/.8)-.052*smooth(-slope/.78):
+ // On gentle bends only the inner and outer strides differ. Shorten both
+ // together when the lean grows into a hard turn.
+ const terrain=ground?1-.081*s.braking-.045*smooth((Math.abs(s.bank||0)-.12)/.88)-.091*smooth(Math.abs(slope)/.8)-.052*smooth(-slope/.78):
    limb?1-.155*(1-smooth(woodLeft(s)/.72))-.138*Math.abs(s.wrap||0)/Math.PI:1;
  s.strideFactor=mix(s.strideFactor,terrain,1-Math.exp(-dt*17));
- const turnRate=ground?s.spin+(s.homeRun&&!s.region?s.vz/(HOME_RADIUS-s.x):0):0;
- const curve=clamp(.12*turnRate/Math.max(1.05,s.speed),-.18,.18);
+ const curve=ground?clamp(.12*turnRate/Math.max(1.05,s.speed),-.18,.18):0;
  s.strideTurn=mix(s.strideTurn,curve,1-Math.exp(-dt*16));
  const climbing=s.mode==='climb'||s.ascent||s.valley?.climbing;
  const stride=climbing?GRIP_STRIDE:strideLength(Math.max(s.crouch,s.creep),s.rapid)*s.strideFactor;
  // Smaller steps across the grain keep two diagonal pads planted.
  const transverse=high(s)?smooth(Math.abs(s.sideStep||0)*2):0;
- let advance=dist*Math.hypot(1,slope)/mix(stride,.397,transverse);
+ // Only the animation uses arc length. Distance, velocity and the input
+ // response keep the V50 values, including on the inner and outer lanes.
+ const travelled=path&&dist>0&&path.distance?clamp(path.distance,.68*dist,1.35*dist):dist;
+ let advance=travelled*Math.hypot(1,slope)/mix(stride,.397,transverse);
  if(s.tree&&s.wrap&&!s.hook&&!wasHooked&&s.perch===1){
    advance=stepOnBough(s,(inset-s.inset)*s.tree.chord/s.tree.span,s.wrap-wrap,dt)
  }else if(s.boughGait)s.boughGait=null;
@@ -3139,6 +3145,7 @@ export function step(s,dt,i,emit){
  stepCrown(s,dt,inset,wrap,wasHooked,advance);
  const reverseStep=s.boughGait?.reverse||s.valley?.climbing&&s.rise<0;
  s.gait=reverseStep?(s.gait+1-advance%1)%1:(s.gait+advance)%1;
+ if(path)stepPads(s,path,advance,slope);
  s.climbFloat=climbing?-GRIP_STRIDE*gripOffset(s.gait,s.rise>0?.16:-.097)*s.rise*(1-smooth(Math.abs(s.traverse||0))):
    s.climbFloat*Math.exp(-dt*17);
  contacts(s,advance);

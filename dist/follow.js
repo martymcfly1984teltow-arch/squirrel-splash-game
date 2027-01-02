@@ -62,6 +62,16 @@ const slope=z=>Math.atan2(T.elevation(z+.4)-T.elevation(z-.4),.8);
 // The pads follow each ridge. Use a longer, weighted footprint for
 // the camera to avoid following every change of slope under the paws.
 const sightSlope=z=>.5*slope(z)+.25*(slope(z-.53)+slope(z+.53));
+// A tangent changes angular speed abruptly at a straight-to-arc join.
+// Aim along a chord spanning both sides of the feet, weighted a little
+// farther into the bend as speed rises. Sampling the centreline keeps
+// the camera independent of stride phase and lateral paw corrections.
+function trailBearing(z,look,heading,weight,pace){
+ if(!weight)return look;
+ const span=1.36+1.36*pace,lead=.31+.79*pace;
+ const a=T.routePoint(z+heading*(lead-span)),b=T.routePoint(z+heading*(lead+span));
+ return unit(mix(look,unit([b.x-a.x,0,b.y-a.y]),weight))
+}
 // Join the linear response smoothly to the maximum tracking speed.
 // The shoulder near the speed limit avoids a hitch on quick reversals.
 function arcStep(angle,limit){
@@ -653,7 +663,9 @@ function courtyardCamera(s,aspect,previous,dt){
  // On the move follow the tangent of the oak circuit. At the door,
  // bench and basket the wider view still frames the interaction.
  const running=smooth((s.drive-.04)/.92)*smooth(abs(s.dz)*1.6);
- const bend=lerp(1.124+.31*show+.04*s.lead,.19,running);
+ const auto=s.gentle||s.photo||s.charging?0:1-smooth(Math.hypot(pan,s.orbit.tilt)/.32);
+ const ahead=auto*smooth((s.coast||0)/T.speeds[0])*(.12*smooth(s.lead)-.035);
+ const bend=lerp(1.124+.31*show+.04*s.lead,.19+ahead,running);
  const yaw=clamp(lerp(bend,PI-bend,smooth(s.reverse))+pan,-.04,PI+.04);
  const direction=rotate(along,inward,yaw);
  const radius=(4.64+.36*s.lead+1.49*show)*(1-(s.camera||0))*clamp(.467/aspect,.89,1.28);
@@ -774,8 +786,6 @@ export function camera(s,aspect,previous=null,dt=0){
  const boarding=!s.bridge&&s.mode==='walk'&&s.z<T.WATER?
    manual*smooth((s.z-T.WATER+3.1)/3.1)*(s.pref?Number(s.pref===1):smooth((s.x-.03)/1.08)):0;
  const rail=(s.bridge?1:boarding)*Math.atan(T.spanSlope(s.z));
- const look=rotate(f,right,PI*reverse+rail);
- const side=unit(cross(look,U));
  const hero=add(p,body.y,.39*body.scale);
  const den=T.dens.reduce((a,b)=>abs(s.z-a.z)<abs(s.z-b.z)?a:b);
  const center=track((den.z+den.end)*.5);
@@ -786,10 +796,21 @@ export function camera(s,aspect,previous=null,dt=0){
  // A small speed-dependent pullback keeps the next stretch of path visible.
  // Use the damped speed, independent of the vertical phase of a bound.
  const pace=s.gentle?0:smooth(lead)*(1-under)*(1-s.openingPose);
- let range=lerp(3.84+.52*lead+.31*pace,2.93,under)*factor*d;
- const behind=add(p,look,-range);
- let eye=add(behind,side,lerp(.47,.19,under)+s.sway*.22);
  const heading=cos(PI*reverse),slopeHere=sightSlope(s.z)*heading;
+ const free=s.mode==='walk'&&!s.bridge&&!s.transfer&&!s.transit&&!s.handoff&&!s.charging?
+   manual*(1-under)*(1-overlook)*(1-s.openingPose)*heading*heading:0;
+ // A quiet shoulder view at walking pace, a little more room for the
+ // trotting paws, then a longer sightline for the extended sprint.
+ const stride=free*pace;
+ const moving=free*smooth((s.coast||0)/T.speeds[0])*(1-boarding);
+ const walk=moving*(1-smooth(lead/.32));
+ const jog=(moving-walk)*(1-smooth((lead-.34)/.66));
+ const guide=moving*smooth((abs(heading)-.62)/.38);
+ const look=trailBearing(s.z,rotate(f,right,PI*reverse+rail),heading,guide,pace);
+ const side=unit(cross(look,U));
+ let range=lerp(3.84+.52*lead+.31*pace-.23*walk,2.93,under)*factor*d;
+ const behind=add(p,look,-range);
+ let eye=add(behind,side,lerp(.47,.19,under)+s.sway*.22+.13*jog);
  eye[1]+=lerp(1.82+.13*lead,1.12,under)*d-.24*s.h-.78*Math.sin(slopeHere);
  eye[1]=max(eye[1],T.elevation(s.z-range*cos(PI*reverse))+.64);
  let focus=add(add(p,U,.611+.19*Math.sin(slopeHere)),look,1.14);
@@ -806,9 +827,6 @@ export function camera(s,aspect,previous=null,dt=0){
  focus[1]-=.13*s.h;
  // Read the tangent and the height on the far side of the bend. The
  // preview reaches farther at running speed, even when travelling back.
- const free=s.mode==='walk'&&!s.bridge&&!s.transfer&&!s.transit&&!s.handoff&&!s.charging?
-   manual*(1-under)*(1-overlook)*(1-s.openingPose)*heading*heading:0;
- const stride=free*pace;
  // Drop into a lower chase view only on unobstructed, level ground.
  const lowView=free*(1-smooth(abs(slopeHere)/.42))*(1-smooth(abs(s.x)/1.67));
  eye[1]-=lowView*(.24+.07*pace);focus[1]-=.066*lowView;
@@ -819,10 +837,18 @@ export function camera(s,aspect,previous=null,dt=0){
    const drop=smooth((T.elevation(s.z)-target[1]-.12)/1.85);
    const lift=free*drop*(.74+.28*pace);
    const rest=free*smooth(s.poise||0);
-   focus=add(focus,side,bend*(.14*free+.15*stride));
+   focus=add(add(focus,side,bend*(.14*free+.15*stride)),look,.18*jog+.39*stride);
    focus[1]-=.45*lift+.06*rest;
    eye=add(add(eye,look,.33*rest-.14*stride),side,-.13*bend*stride+.21*rest);
-   eye[1]+=lift-.16*stride-.17*rest
+   eye[1]+=lift-.045*stride-.17*rest-.075*walk;
+   // The trailing brush is the closest point to a portrait lens. Frame
+   // its resting sweep alongside the head and allow for diagonal steps.
+   const portrait=guide*smooth((1.12-aspect)/.59);
+   if(portrait){
+     const turn=clamp((s.plume||0)-.86*sin(s.yaw-PI*reverse),-.59,.59);
+     eye=add(add(eye,side,portrait*(-.56-.1*jog+turn)),look,-portrait*(.46+.64*Math.hypot(.10,turn)));
+     focus=add(focus,side,portrait*(-.23-.142*walk+.44*turn))
+   }
  }
  // Ease the whole foot of the log into tall screens while Sammy stays
  // on the middle trail. Steering onto it takes over the framing.
@@ -1460,7 +1486,10 @@ export function camera(s,aspect,previous=null,dt=0){
    shadow[3]=1/(1+abs(shadow[1]-p[1])*1.9)
  }
  const {rain,fog,dusk,wind}=s.sky;
- const roll=lowView*.021*s.bank*smooth(s.speed/2.5);
+ // Let the shoulders bank first. Short steering corrections and a sudden
+ // stop should not flick the horizon in the opposite direction.
+ const tiltTarget=lowView*.021*s.bank*smooth(s.speed/2.5);
+ const roll=lowView&&previous&&dt>0?lerp(previous.roll||0,tiltTarget,1-Math.exp(-dt*9)):tiltTarget;
  return {vp:matrix(eye,focus,fov,aspect,roll),roll,pan,realign,reverse,followTurn,orbitEye,reaction,bounce,brushReturn,grip,firstGrip,climbAdvance,sidestep,sky:[rain,fog,dusk,wind],support:s.transfer ? .51 : max(0,(previous?.support||0)-dt),onTree:!!s.tree,twig:body.twig,body,carrier,eye,hero,shadow,gate,grotto:den.id===1,focus,fov,time:s.time}
 }
 export function project(frame,p,w,h){
