@@ -4,7 +4,7 @@ import * as T from '../dist/trail.js';
 import * as V from '../dist/valley.js';
 import {bank,cascades} from '../dist/valley-flow.js';
 import {growValley} from '../dist/valley-forest.js';
-import {forest} from '../dist/forest.js';
+import {forest,track} from '../dist/forest.js';
 import {Mesh,MAT,distance} from '../dist/mesh.js';
 import {renderer} from '../dist/renderer.js';
 import {levelTextures} from '../dist/light.js';
@@ -59,8 +59,11 @@ test('V39 · streamed water shares its entire cross-section, bank width and wave
 test('V39 · the five specular log anchors match the centre and mean radius of the actual bark rings',()=>{
  const {values}=capture(),anchors=values.get('pondLog[0]');
  assert.equal(anchors.length,20);
- const rings=[];
- forest(({m})=>{
+ const rings=[],bank=track(T.BANK);
+ forest(({m,origin})=>{
+   // The dry windfall shares the walkable bark shader but lies in its
+   // own section outside the pond and casts no reflection on this water.
+   if(distance(origin,bank)>.001)return;
    for(let j=0;j<m.n*12;j+=12){
      if(m.v[j+11]!==MAT.pondLog)continue;
      const u=m.v[j+9];

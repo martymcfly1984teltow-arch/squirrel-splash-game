@@ -81,6 +81,9 @@ main:has(#sheet:not([hidden])) #tools{display:none}
 #buttons{display:grid;gap:var(--gap);width:min(50%,222px);margin-bottom:3px}
 #buttons button,#branch{height:var(--action);border-radius:36px;font-size:clamp(.95rem,2.1vh,1.15rem);gap:7px;white-space:nowrap;padding:0 6px}
 #leap{position:relative;overflow:hidden}
+#stage[data-travel=log] #act{font-size:clamp(.88rem,4.2vw,1.1rem)}
+#stage[data-travel=log] #act svg{width:1.2em;height:1.2em}
+@media(max-width:335px){#stage[data-travel=log] #act svg{display:none}}
 #act,#branch{background:var(--panel);border:var(--line);box-shadow:0 3px 8px #08110459}
 #leap[data-aim="1"]{background:#3d361bea;color:#fff4ce}
 #leap[data-drag="aim"]{border-color:#ffdc84;font-variant-numeric:tabular-nums}
@@ -107,6 +110,10 @@ kbd{display:none}
 .keepsake{display:flex;align-items:center;justify-content:center;gap:12px;color:#ffe4a0;font-weight:700}
 .keepsake i{display:block;flex:0 0 42px;height:42px;background:url(treasures.webp) 0 0/300% auto no-repeat}
 .keepsake i.axe{background:url(axe.svg) center/contain no-repeat;filter:drop-shadow(0 2px 2px #170e0970)}
+.keepsake i.timber{position:relative;background:none;transform:rotate(-26deg);filter:drop-shadow(0 2px 2px #170e0970)}
+.timber::before,.timber::after{content:"";box-sizing:border-box;position:absolute;top:10px;height:22px;border:2px solid #54250f}
+.timber::before{left:6px;width:34px;border-radius:4px 8px 8px 4px;background:linear-gradient(#ffbd69,#ae5523 30%,#783017 33%,#bc642d 43%,#873917 64%,#60250f 70%,#863d1a 80%,#481b0b)}
+.timber::after{left:1px;width:16px;border-radius:50%;background:repeating-radial-gradient(ellipse closest-side,#f8c071 0 29%,#b5652b 33% 44%)}
 #stage[data-travel="swing"] :is(#touch,#location,#hud,#trailProgress){opacity:.14}
 #stage[data-travel="swing"] #touch button{pointer-events:none}
 #stage[data-travel="runup"] :is(#stick,#leap,#options){display:none}

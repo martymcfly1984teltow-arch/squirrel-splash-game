@@ -1,6 +1,6 @@
 import {landscape,treeHouse,ribbon} from './relief.js';
 import {paintValley} from './valley-guide.js';
-import {bearing,branchMarker,chart,flagMark,waymarks} from './field-map.js';
+import {bearing,branchMarker,windfallMap,chart,flagMark,waymarks} from './field-map.js';
 import {mapTarget,targetLane,targetPoint} from './trail.js';
 import {curios,owns,high,crownPosition,spanX,offset,station,HALF_DECK,routePoint,TAU,FORK,JOIN,LENGTH,WATER,MERGE,OVER,STEPS,LINKS,trees,partner,dens,finds} from './trail.js';
 import {bend,gaps,taken} from './districts.js';
@@ -188,7 +188,7 @@ export function mapView(map){
      }
    }
    // Paint the upper span last so the two traversals can be distinguished.
-   road(deck);
+   road(deck);windfallMap(mc,point);
    for(const z of STEPS){
      mc.strokeStyle='#acffda';mc.lineWidth=6;mc.beginPath();
      mc.moveTo(...point(z,0,-1.81));mc.lineTo(...point(z,0,1.81));mc.stroke()

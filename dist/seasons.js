@@ -1,6 +1,7 @@
 // The wildlife clock is game time. Pauses, hidden tabs and saved games never
 // advance the weather or take resources away from the animal.
 import {lowRoots,padClearance,station,LENGTH,UNDER,OVER,HALF_DECK,BANK,MERGE,WATER,LOG_START,LOG_END} from './course.js';
+import {LOG} from './windfall.js';
 import {validate as validValley} from './valley.js';
 export const DAY=240, NEST='sammy-waldlauf.nest.1', NAP=5.6;
 export const DIVE_LENGTH=3.24, DIVE_CONTACT=.363;
@@ -58,6 +59,22 @@ export const cargo=s=>parts[s.album?.cargo-1]||null;
 export const delivered=(s,o)=>!!(s.album?.delivered&o.bit);
 export const partCount=s=>parts.filter(o=>delivered(s,o)).length;
 export const inForest=(s,o)=>!delivered(s,o)&&cargo(s)!==o;
+// Tree IDs are permanent. Spending a log later must not undo the cut
+// or count towards the separate log in the slingshot recipe.
+const timberTrees=[LOG.id]; // Uferweg
+const timberMask=timberTrees.reduce((mask,id)=>mask|(1<<id),0);
+export const hasTimber=(s,id)=>timberTrees.includes(id)&&!!(s.album.timber&(1<<id));
+export function collectTimber(s,id){
+ if(!s.axe||!timberTrees.includes(id)||hasTimber(s,id))return false;
+ s.album.timber|=1<<id;
+ s.album.timberCount=(s.album.timberCount||0)+1;
+ return true
+}
+export function timberNote(album){
+ const n=integer(album.timberCount,timberTrees.length);
+ return n?'<p class="keepsake"><i class="timber" aria-hidden="true"></i>'+n+
+   (n===1?' Holzscheit':' Holzscheite')+' im Vorrat</p>':''
+}
 export function archive(input={}){
  const safe=input||{};
  const items=integer(safe.items,(1<<curios.length)-1);
@@ -68,6 +85,8 @@ export function archive(input={}){
  const built=delivered===ALL_PARTS&&safe.built===true;
  const sling=kit===15&&built&&safe.sling===true;
  const valley=validValley(safe.valley);
+ const timber=integer(safe.timber,timberMask)&timberMask;
+ const timberCount=timber&&integer(safe.timberCount,timberTrees.filter(id=>timber&(1<<id)).length);
  const mark=safe.marker;
  const marker=tracked==null&&typeof mark==='string'&&(/^(part[0-4]|axe|hammer|nut\d{1,3})$/.test(mark)||
    plan&&/^kit[0-3]$/.test(mark)&&!(kit&(1<<Number(mark.at(-1)))))?mark:null;
@@ -78,6 +97,7 @@ export function archive(input={}){
    ...(pin?{pin}:{}),...(plan?{plan:true}:{}),...(kit?{kit}:{}),...(sling?{sling:true}:{}),
    ...(load&&!(parts[load-1].bit&delivered)?{cargo:load}:{}),
    ...(built?{built:true}:{}),
+   ...(timber?{timber,timberCount}:{}),
    ...(safe.gems?{gems:integer(safe.gems,1048575)}:{}),
    ...(valley?{valley}:{}),...(safe.fernStar===true?{fernStar:true}:{}),
    ...(safe.taskDay?{taskDay:integer(safe.taskDay),task:integer(safe.task,3)}:{}),items,tracked,gold:integer(safe.gold,255),

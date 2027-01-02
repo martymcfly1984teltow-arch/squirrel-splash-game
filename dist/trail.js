@@ -1,4 +1,8 @@
 import {regions,stepRegion,tripPlan,slippery,spanAt,gaps} from './districts.js';
+import {LOG,logX,logHeight,logSlope,onLog,nearLog,boardLog,stepLog,logAction} from './windfall.js';
+import {collectTimber,hasTimber} from './seasons.js';
+export {LOG,logX,logHeight,logSlope,atHeel,atTip,nearLog} from './windfall.js';
+export const canCutLog=s=>s.axe&&!hasTimber(s,LOG.id);
 import * as Valley from './valley.js';
 import {BUILD_TIME,cues,mark} from './assembly.js';
 export {BUILD_TIME,buildLabel,buildView} from './assembly.js';
@@ -287,7 +291,7 @@ export function navigate(s,dt,input,emit){
    return travel(s,dt,s.valley.descending?{...input,z:-axis}:input,emit)
  }
  if(s.valley?.swing!=null)return travel(s,dt,input,emit);
- if(s.ascent||s.region&&!s.valley||high(s)||s.mode==='drop'||s.assembly||s.mode==='digging'){
+ if(s.ascent||s.region&&!s.valley||high(s)||s.mode==='drop'||s.assembly||s.mode==='digging'||s.chop||s.logCut){
    // Down on a trunk means descend. Do not spend the same press on
    // another turn when the feet reach the path.
    if(axis<-.2)s.pullAction='busy';
@@ -521,6 +525,17 @@ function startTransit(s,emit,through=false){
  }
  emit(link?'stepping':'hop')
 }
+// The two paths cross in space, but not in trail coordinates. Keep the
+// takeoff station until contact, so a leap cannot sweep through the fork,
+// its treasures or any of the other landmarks between the two visits.
+function launchLog(s,emit){
+ const lift=1.69,height=logHeight(LOG.tip)-elevation(LOG.landing);
+ const duration=Math.sqrt(2*lift/12.6)+Math.sqrt(2*(lift+height)/12.6);
+ s.transit={kind:'shortcut',saved:snapshot(s),x:0,z:LOG.landing,side:0,direction:1,
+   lift,height,duration,prep:LOAD,elapsed:0,t:0,land:0};
+ s.h=height;s.mode='drop';s.wait=s.vy=s.speed=s.dx=s.spin=0;s.dz=1;
+ s.reverse=0;s.pathDir=1;s.pullAction=null;emit('hop')
+}
 function transit(s,dt,emit,input){
  const p=s.transit;
  p.elapsed+=dt;
@@ -547,17 +562,22 @@ function transit(s,dt,emit,input){
    // Continuous parabolic flight, measured above the destination. The last
    // part is absorbed by the front paws and haunches, with no second jump.
    const v=Math.sqrt(2*12.6*p.lift),seconds=t*p.duration;
-   const height=Math.max(0,p.height+seconds*(v-6.3*seconds));
+   const shortcut=p.kind==='shortcut';
+   const height=p.height+seconds*(v-6.3*seconds);
    const soft=clamp(height/(s.tree?1.67:1.26),0,1);
-   s.h=height*soft*(2-soft);s.vy=t?(v-12.6*seconds)*soft*(4-3*soft):0;
-   if(p.kind!=='cross'){
+   s.h=shortcut?height:Math.max(0,height)*soft*(2-soft);
+   s.vy=t?(v-12.6*seconds)*(shortcut?1:soft*(4-3*soft)):0;
+   if(p.kind!=='cross'&&!shortcut){
      const f=s.tree?t*(1+.68*t*(1-t)):t;
      s.z=mix(source.z,p.z,f);s.x=mix(source.x,p.x,f)
    }
    if(s.tree){s.dx=-Math.sign(s.tree.x)*(1-smooth(t));s.dz=.58+.42*smooth(t)}
    if(t<1)return;
    s.h=s.vy=0;s.z=p.z;s.x=p.x;
-   if(before<1){s.plant=.25;emit('land')}
+   if(before<1){
+     if(shortcut){s.yaw=s.spin=0;s.backLoop=false}
+     s.plant=.25;emit('land')
+   }
    p.land=clamp((p.elapsed-p.prep-p.duration)/(s.tree?.4:.28),0,1);
    if(p.land<1)return;
    s.blend=s.tree?0:.43
@@ -574,7 +594,7 @@ function transit(s,dt,emit,input){
  }
  if(p.side)s.visited|=p.side>0?2:1;
  collect(s,finds.find(o=>o.kind==='nut'&&onPath(s,o)&&dist(s,o)<.72),emit);
- emit('ground')
+ emit(p.kind==='shortcut'?'onDeck':'ground')
 }
 // Append oaks in pairs without renumbering the twelve existing trees
 // or the original gold acorns. The two sides of each gap share one find.
@@ -805,6 +825,7 @@ export function place(s){
  if(byBench(s))return s.album.built?'Werkbank':'Bauplatz';
  if(s.homeRun)return Math.abs(homeGap(s.z,HOME_GATE))<1.68?'Vor dem Kobel':'Eichenrunde';
  if(s.mode==='drop')return s.transit.t<1?'Im Sprung':'Gelandet';
+ if(s.mode==='log')return 'Sprungbaum';
  if(s.mode==='link')return 'Waldsteg';
  if(s.mode==='roof')return 'Auf dem Stamm';
  if(inDen(s))return s.den.name;
@@ -1010,7 +1031,7 @@ export function footing(s){
  if(s.mode==='water')return s.z-WATER>=LOG_END-.0001?'stone':'wood';
  if(inDen(s))return s.den.id===1?'cave':'wood';
  if(high(s))return 'bark';
- if(s.mode==='roof'||s.mode==='link'||Math.abs(s.z-OVER)<HALF_DECK)return 'wood';
+ if(s.mode==='roof'||s.mode==='link'||s.mode==='log'||Math.abs(s.z-OVER)<HALF_DECK)return 'wood';
  if(s.sky.rain>.18||!s.homeRun&&s.z>=WATER-2&&s.z<BANK+2)return 'mud';
  return Math.abs(s.x)>.87?'leaves':'earth'
 }
@@ -1116,6 +1137,11 @@ export function create(save=null){
  restoreHeading(s,save);
  s.pref=[1,-1].includes(save.pref)?save.pref:0;s.passed=!!save.passed;
  s.bridge=!!save.bridge&&s.z>=WATER&&s.z<=MERGE;
+ if(save.mode==='log'&&!s.bridge&&onLog(s.z)){
+   s.mode='log';s.x=logX(s.z);s.duck=false;s.crouch=0;
+   s.pathDir=save.pathDir===-1?-1:1;s.dz=s.pathDir;s.dx=0;s.yaw=s.pathDir<0?Math.PI:0;
+   return s
+ }
  if(s.z>FORK&&s.z<JOIN&&!s.side){s.z=FORK;s.mode='fork';s.entry=1}
  if(save.mode==='fork'&&(s.z===FORK||s.z===JOIN)){s.mode='fork';s.entry=s.z===FORK?1:-1}
  if(s.z>=WATER&&s.z<=BANK&&(save.mode==='water'||s.bridge)){
@@ -1161,13 +1187,15 @@ export function snapshot(s){
  if(s.homeRun)return {...snapshot(s.homeRun),album:{...s.album},paceId:s.paceId,
    damp:s.damp,wetPaws:s.wetPaws,tailBits:s.tailBits,homeWalk:{z:s.z,x:s.x,yaw:s.yaw,...(s.pathDir?{pathDir:s.pathDir}:{}),distance:s.homeDistance}};
  const album={...s.album};
+ if(s.transit?.kind==='shortcut'&&s.transit.t===1)
+   return snapshot({...s,transit:null,mode:'walk'});
  if(s.vault?.saved||s.transit){
    const saved=s.vault?.saved||s.transit.saved;
    return {...saved,...(s.banked?{banked:s.banked,album:{...saved.album,pantry:album.pantry}}:{}),found:s.found.slice()}
  }
  const sideHop=!!s.flight?.side;
  return {v:1,album,...(s.banked?{banked:s.banked}:{}),realm:'wild',portals:1,length:LENGTH,hammer:s.hammer,axe:s.axe,paceId:s.paceId,duck:s.duck,den:s.den?.id??null,denDir:s.denDir,crossed:s.crossed,band:s.band,
-   x:sideHop?s.flight.edge:s.bound?.x??s.x,z:s.flight?.from??s.bound?.origin??s.bound?.z??s.z,side:s.side,mode:sideHop?'walk':s.mode==='digging'?(s.den?'den':'walk'):s.mode,tree:s.tree?.id??null,
+   x:sideHop?s.flight.edge:s.bound?.x??s.x,z:s.logMount?.to??s.flight?.from??s.bound?.origin??s.bound?.z??s.z,side:s.side,mode:sideHop?'walk':s.mode==='digging'?(s.den?'den':'walk'):s.mode,tree:s.tree?.id??null,
    alt:s.alt,inset:s.tree?s.inset:0,...(s.wrap?{wrap:s.wrap}:{}),branch:s.branch,azimuth:s.azimuth,grip:s.grip,perched:s.perched,landed:s.landed,round:s.round,backLoop:!!s.backLoop,reverseLap:!!s.reverseLap,found:s.found.slice(),waterDir:s.waterDir,visited:s.visited,
    damp:+s.damp.toFixed(3),wetPaws:+s.wetPaws.toFixed(3),tailBits:s.tailBits,
    yaw:s.yaw,...(s.pathDir?{pathDir:heading(s)}:{}),pref:s.pref,bridge:s.bridge&&!sideHop,passed:s.passed}
@@ -1509,6 +1537,10 @@ function roofLeap(s,emit,off){
  s.dx=0;s.dz=dir;s.plant=0;emit('jump')
 }
 export function deck(s){
+ if(s.mode==='log'){
+   const t=s.logMount?.t??1;
+   return logHeight(s.z)*smooth(t)+.21*4*t*(1-t)
+ }
  if(s.mode!=='roof'||s.vault?.roof)return 0;
  return s.vault?.exit?roofHeight(s.vault.x):roofHeight(s.x)
 }
@@ -2062,6 +2094,11 @@ function ascend(s){
 }
 export function action(s,key,emit,automatic=false){
  if(s.status!=='play'||s.transit||s.mode==='digging'||s.assembly)return;
+ if(s.mode==='log'&&key!=='pace'){
+   if(!automatic)logAction(s,key,emit,canCutLog(s));
+   return
+ }
+ if(key==='act'&&!automatic&&nearLog(s)){boardLog(s,emit);return}
  if(s.valley){
    if(key==='act'){if(!automatic)Valley.act(s,emit);return}
    if(key==='drop'){if(!automatic)Valley.usePath(s,emit);return}
@@ -2226,6 +2263,10 @@ function move(s,dt,i,emit){
  s.overlook=s.mode==='roof'?1:Math.max(0,(s.overlook||0)-dt*.62);
  s.impact=Math.max(0,s.impact-dt);s.plant=Math.max(0,s.plant-dt);s.wait=Math.max(0,s.wait-dt);s.blend=Math.max(0,s.blend-dt);
  if(s.transit){transit(s,dt,emit,i);return}
+ if(s.mode==='log'){
+   const pace=i.sprint?speeds[2]:i.analog?mix(speeds[1],speeds[2],smooth((Math.abs(i.z)-.81)/.19)):speeds[s.paceId];
+   stepLog(s,dt,i,emit,collectTimber,launchLog,pace);return
+ }
  if(s.assembly){assemble(s,dt,emit);return}
  if(s.valley&&Valley.tick(s,dt,emit))return;
  if(s.ascent){
@@ -2387,6 +2428,16 @@ function move(s,dt,i,emit){
    }
    return
  }
+ if(!s.bridge&&onLog(s.z)&&!s.bound&&!s.intent){
+   if(s.z<=LOG.heel){
+     if(!s.regrip&&s.x< -1.57&&(az>.18||ax<-.25||prev<LOG.start)){
+       boardLog(s,emit);return
+     }
+   }else if(logHeight(s.z)<1.86&&s.x<logX(s.z)+.68){
+     // Keep the solid part of the rising bole out of ground-level travel.
+     s.x=logX(s.z)+.68;s.vx=Math.max(0,s.vx)
+   }
+ }
  for(const t of trees){
    if(!onPath(s,t)||s.bound?.oak===t)continue;
    if(s.pref===1&&az>.4&&t.z<WATER&&t.z>WATER-1)continue;
@@ -2531,7 +2582,7 @@ export function step(s,dt,i,emit){
  s.drive=mix(s.drive,moving?1:0,1-Math.exp(-dt*19));
  // Secondary motion lives on the physics clock. A short change of pace
  // moves the shoulders first, with the pelvis and brush following later.
- const pace=(s.mode==='walk'||s.mode==='top'||s.mode==='swing')&&!s.bound?s.speed:s.mode==='climb'?s.speed*.7:0;
+ const pace=(s.mode==='walk'||s.mode==='top'||s.mode==='swing'||s.mode==='log')&&!s.bound?s.speed:s.mode==='climb'?s.speed*.7:0;
  s.coast+=(pace-s.coast)*(1-Math.exp(-dt*6.2));
  const pull=clamp((pace-s.coast)*.36,-1,1);
  s.heaveRate+=((pull-s.heave)*225-20*s.heaveRate)*dt;
@@ -2544,16 +2595,16 @@ export function step(s,dt,i,emit){
  s.rest=clamp(s.rest+(active?-dt*7.9:dt*3.35),0,1);
  // At half stick use a short alternating gait. Hysteresis avoids frequent
  // changes when the thumb hovers on the boundary between walk and bound.
- const striding=s.mode==='top'||s.mode==='swing'||s.mode==='walk'||s.mode==='den'||s.mode==='roof'||s.mode==='water';
+ const striding=s.mode==='top'||s.mode==='swing'||s.mode==='walk'||s.mode==='den'||s.mode==='roof'||s.mode==='water'||s.mode==='log';
  const slow=striding&&!s.duck&&!s.h&&s.speed>.04&&s.speed<(s.creep>.5?1.73:1.39)&&Math.abs(s.spin)<2;
  s.creep=clamp(s.creep+(slow?1:-1)*dt*9.5,0,1);
  const sprint=striding&&s.speed>3.32&&!s.bound&&!s.duck;
  s.rapid=clamp(s.rapid+(sprint?1:-1)*dt*8,0,1);
  // Match the length of the planted stroke to the distance measured on
  // the terrain. Short steps at a tip and on a descent keep the paws close.
- const ground=s.mode==='walk'&&!s.bound&&!s.ascent&&!s.transit;
+ const ground=(s.mode==='walk'||s.mode==='log')&&!s.bound&&!s.ascent&&!s.transit;
  const limb=s.perch===1&&(s.mode==='top'||runningUp(s));
- const slope=ground&&!s.homeRun&&!s.bridge&&dist?(elevation(s.z+.4)-elevation(s.z-.4))/.8*Math.cos(s.yaw):0;
+ const slope=s.mode==='log'?logSlope(s.z)*Math.cos(s.yaw):ground&&!s.homeRun&&!s.bridge&&dist?(elevation(s.z+.4)-elevation(s.z-.4))/.8*Math.cos(s.yaw):0;
  const terrain=ground?1-.081*s.braking-.045*Math.abs(s.bank||0)-.091*smooth(Math.abs(slope)/.8)-.052*smooth(-slope/.78):
    limb?1-.155*(1-smooth(woodLeft(s)/.72))-.138*Math.abs(s.wrap||0)/Math.PI:1;
  s.strideFactor=mix(s.strideFactor,terrain,1-Math.exp(-dt*17));

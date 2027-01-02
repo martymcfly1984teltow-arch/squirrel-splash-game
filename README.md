@@ -1,10 +1,10 @@
-# Sammy Waldlauf V41
+# Sammy Waldlauf V42
 
 Eigenständiges Waldabenteuer im Hochformat, Stand 2. Januar 2027. Spielbar sind **Level 0 · Wilde Pfade**, das **Wasserfalltal**, der Kobel, die Eichenrunde und der Aufstieg zur Aussicht. Alle künftigen Waldlauf-Fassungen gehören in den Zweig `sammy-waldlauf`.
 
 ## Spielen
 
-Öffne [Sammy Waldlauf V41](https://sammy-waldlauf.enthusiastichelix.chatgpt.site/?v=41) und wähle **Wasserfalltal** oder **In den Wald**. Auf dem Startbildschirm erkennst du die Fassung an der roten **V41**. Auf dem Handy kannst du das Spiel über das Teilen- oder das Browsermenü zum Home-Bildschirm hinzufügen.
+Öffne [Sammy Waldlauf V42](https://sammy-waldlauf.enthusiastichelix.chatgpt.site/?v=42) und wähle **Wasserfalltal** oder **In den Wald**. Auf dem Startbildschirm erkennst du die Fassung an der roten **V42**. Auf dem Handy kannst du das Spiel über das Teilen- oder das Browsermenü zum Home-Bildschirm hinzufügen.
 
 Finde die zehn verschiedenen Waldschätze und kehre zur alten Eiche zurück. Unterwegs kannst du auch die fünf Teile für Sammys Werkbank suchen. Mit **Weitergehen** bleiben alle Funde und der Baufortschritt erhalten. Bei einem bestätigten Neustart liegen Schätze, Werkzeuge, Werkbankteile und die Eicheln aus der Tasche wieder im Wald. Der eingelagerte Vorrat bleibt erhalten.
 
@@ -54,6 +54,13 @@ Der Browser speichert den Weg, die Sammlung und den Abschluss auf diesem Gerät.
 - Wähle **Pause → Spielstand → Sicherung speichern**, um den aktuellen Waldlauf als kleine JSON-Datei zu sichern. Die Sicherung enthält nur Spielwerte.
 - Öffne auf dem Zielgerät **Pause → Spielstand → Datei auswählen**. Vergleiche Tag und Anzahl der Schätze. Erst **Spielstand ersetzen** übernimmt die Daten. Eine laufende Sprung- oder Grabbewegung startet beim letzten sicheren Stand.
 - Sichere bei Bedarf zuerst den Stand des Zielgeräts. Die Daten bleiben lokal. Ton- und Anzeigeeinstellungen gehören zum jeweiligen Gerät.
+
+## Neu in V42
+
+- Auf halber Strecke des **Uferwegs** beginnt ganz links bei 28,2 m der Sprungbaum. Lauf über das flache Ende auf den Stamm oder wähle in seiner Nähe **Aufsteigen**. Die Mitte bleibt frei.
+- Mit der Axt aus der Hohlen Eiche kannst du auf den ersten 3,65 m **Holz hacken**. Sammy nimmt pro Baum ein Scheit mit. Du siehst es unter **Zuhause** bei deinen Waldschätzen und in der Pause. Auch ein neuer Waldtag oder ein bestätigter Neustart lässt den Vorrat und die Kerbe im Holz bestehen. Das Holz für die Zwille liegt weiterhin am Bachweg.
+- Laufe bis zur Spitze und wähle **Springen**. Alternativ übernimmt **Zur Brücke** den Anlauf und Absprung. Mit **Stopp** kannst du den Anlauf vor dem Sprung anhalten. Die Axt ist zum Springen optional. Auf der Tastatur entsprechen E und Leertaste den beiden Aktionen.
+- Die Landung liegt auf der Holzbrücke bei 141,4 m. Die übersprungenen Waldschätze bleiben an ihren Fundorten. Alte Spielstände, die App-Kennung und die drei gesperrten Wälder bleiben erhalten.
 
 ## Neu in V41
 
@@ -471,8 +478,8 @@ Mit Node.js 24 laufen die lokale Vorschau und alle Prüfungen ohne zusätzliche 
 | `npm run dev` | Lokale Vorschau auf `http://127.0.0.1:8080`. Mit `npm run dev -- 8090` einen anderen Port wählen. |
 | `npm run check` | Syntax, Importe, Versionsangaben, App-Symbole, Bildprüfsummen und ungenutzte Dateien im Spielordner prüfen. |
 | `npm test` | Spielmechanik, Steuerung, Speicherstände und Darstellung testen. |
-| `npm run bench` | Laufzeit, Datenmenge und Zeichenaufrufe für fünf Szenen in zwei Detailstufen anzeigen. |
-| `npm run verify` | Auslieferung, Tests und die Datenmengen der zehn Messfälle nacheinander prüfen. |
+| `npm run bench` | Laufzeit, Datenmenge und Zeichenaufrufe für sechs Szenen in zwei Detailstufen anzeigen. |
+| `npm run verify` | Auslieferung, Tests und die Datenmengen der zwölf Messfälle nacheinander prüfen. |
 | `npm run release` | Nach einer Änderung der Hauptversion in `package.json` die Symbole und Versionsangaben erneuern und prüfen. Der Befehl veröffentlicht nichts. Für die Symbole werden `@napi-rs/canvas` und `sharp` benötigt. |
 
 Für Änderungen an der Modulliste genügt `node design/release.mjs`. Bei der Prüfung analysiert V8 die statischen Importe aller Module in einem Prozess. Die Bildprüfung erkennt auch Animationsseiten, denen kein einziges Bild mehr zugeordnet ist.
@@ -481,13 +488,14 @@ Für Änderungen an der Modulliste genügt `node design/release.mjs`. Bei der Pr
 
 `node tests/performance.mjs ../v39` führt denselben Messlauf für eine benachbarte Kopie von V39 aus. Jede Messung umfasst 40 Bilder zum Aufwärmen und 140 Messbilder. In hoher Detailstufe ergeben sich im Mittel folgende dynamische Datenmengen pro Bild.
 
-| Szene | V39 | V40 | V41 |
-| --- | ---: | ---: | ---: |
-| Waldlauf | 331.551 Byte | 262.851 Byte | 267.465 Byte |
-| Astsprung | 267.236 Byte | 214.658 Byte | 219.498 Byte |
-| Korb und Werkbank | 321.692 Byte | 243.704 Byte | 248.024 Byte |
-| Porträt | 254.928 Byte | 193.200 Byte | 197.520 Byte |
-| Wasserfalltal | 319.800 Byte | 242.196 Byte | 246.516 Byte |
+| Szene | V39 | V40 | V41 | V42 |
+| --- | ---: | ---: | ---: | ---: |
+| Waldlauf | 331.551 Byte | 262.851 Byte | 267.465 Byte | 261.406 Byte |
+| Astsprung | 267.236 Byte | 214.658 Byte | 219.498 Byte | 219.498 Byte |
+| Korb und Werkbank | 321.692 Byte | 243.704 Byte | 248.024 Byte | 248.024 Byte |
+| Porträt | 254.928 Byte | 193.200 Byte | 197.520 Byte | 197.520 Byte |
+| Wasserfalltal | 319.800 Byte | 242.196 Byte | 246.516 Byte | 246.516 Byte |
+| Sprungbaum mit Axt | – | – | – | 258.745 Byte |
 
 `npm run bench:check` prüft die mittlere Größe der dynamischen Puffer und Gelenkdaten gegen die Vergleichswerte in `tests/performance.mjs` mit rund zehn Prozent Reserve. Größere Änderungen lassen sich damit gezielt untersuchen. Die gemessenen JavaScript-Zeiten schwanken mit der Rechnerlast und dienen zur Orientierung. Für die Bildrate und den Energieverbrauch auf einem Handy ist ein Test auf dem Gerät erforderlich.
 
@@ -498,6 +506,7 @@ Für Änderungen an der Modulliste genügt `node design/release.mjs`. Bei der Pr
 | Start, Installation und Eingabe | `dist/index.html`, `dist/manifest.webmanifest`, `dist/icons/`, `dist/game.js`, `dist/controls.js` |
 | Wasserfalltal | `dist/valley.js`, `dist/valley-flow.js`, `dist/valley-guide.js`, `dist/valley-forest.js`, `dist/valley-light.js`, `dist/valley-life.js`, `dist/valley-wildlife.js`, `dist/valley-canvas.js` |
 | Simulation, Funde und Spielstand | `dist/course.js`, `dist/trail.js`, `dist/seasons.js`, `dist/progress.js`, `dist/backup.js` |
+| Sprungbaum | `dist/windfall.js`, `dist/windfall-canvas.js` |
 | Bewegung und Kamera | `dist/animal.js`, `dist/reactions.js`, `dist/follow.js`, `dist/camera-math.js` |
 | Teich, Wellen und Bachlauf | `dist/water.js`, `dist/forest.js`, `dist/light.js`, `dist/scene.js` |
 | Wald, Licht und Geometrie | `dist/forest.js`, `dist/forest3d.js`, `dist/forest-worker.js`, `dist/quality.js`, `dist/light.js`, `dist/renderer.js`, `dist/static-mesh.js` |

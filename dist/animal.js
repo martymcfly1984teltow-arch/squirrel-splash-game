@@ -5,6 +5,7 @@ import {woodLeft} from './trail.js';
 import {expression,GROOM,carePose} from './reactions.js';
 import {atBench,onBack} from './carpentry.js';
 import {builderPose} from './assembly.js';
+import {chopPose} from './windfall.js';
 import {smooth,clamp,drinkPose,bridgeY,elevation,lowRoots,padClearance,WATER,LOG_START,LOG_END,NAP,SETTLE,padPhase,gripPhase,gripSpan,GRIP_STRIDE,strideLength,digging as digStage} from './trail.js';
 const {sin,cos,abs,min,max,PI}=Math;
 // A single copper undercoat. Shadows and sunlit guard hairs vary in
@@ -1232,7 +1233,7 @@ export function sammy(m,s,pose,detail=true,shade=null,visitors=null,wetHead=null
  const coil=load*(1-air),launch=air*(1-smooth((arcTime-.15)/.23));
  // Lead take-off with the wrists while the rear toes still push against
  // the bark. The extension crosses t=0 without a break in the motion.
- const pushTime=s.mode==='swing'?s.elapsed-s.launch:-1;
+ const pushTime=s.mode==='swing'?s.elapsed-s.launch:s.transit?.kind==='shortcut'?s.transit.elapsed-s.transit.prep:-1;
  const springOff=smooth((pushTime+.13)/.13)*(1-smooth(pushTime/.111));
  const rearPush=smooth((pushTime+.102)/.122)*(1-smooth((pushTime-.02)/.118));
  // On a live branch, changing modes happens in one simulation tick.
@@ -1298,7 +1299,8 @@ export function sammy(m,s,pose,detail=true,shade=null,visitors=null,wetHead=null
  const extension=air*(.55+.45*sin(PI*arcTime))+.22*thrust-.19*gather;
  const low=clamp(compression+.27*digging+.45*sniff,0,1);
  const craft=s.assembly?builderPose(s.assembly.time):null,build=craft?.weight||0;
- const seat=swim||grasp?0:max(max(smooth(s.poise),smooth(s.openingPose))*(1-low)*(1-tree)*(1-air),g.seat,show*.92,build)*(1-sleep)*(1-drink);
+ const chop=s.mode==='log'&&s.chop?chopPose(s.chop.t):null;
+ const seat=swim||grasp?0:max(max(smooth(s.poise),smooth(s.openingPose))*(1-low)*(1-tree)*(1-air),g.seat,show*.92,build,chop?.weight||0)*(1-sleep)*(1-drink);
  // Fold the resting elbows against the flanks, wrists together just below
  // the buckles. Release both forearms for every interactive contact.
  const watch=s.sight||0;
@@ -1386,6 +1388,10 @@ export function sammy(m,s,pose,detail=true,shade=null,visitors=null,wetHead=null
    +.061*reachHigh+.032*driveUp));
  shoulder=add(shoulder,up,-(.026*chestCatch+yieldChest+.023*explore*stop.dip)*size);
  shoulder=add(shoulder,x,size*(weightLine+.023*ringLoad));
+ if(chop){
+   shoulder=add(shoulder,up,size*chop.weight*(.071*chop.raise-.187*chop.bend));
+   shoulder=add(shoulder,forward,size*chop.weight*(.114*chop.bend-.027*chop.raise))
+ }
  // The rear pads anchor the hips while the wrists fold over the rim.
  // Aim the mouth at the same water plane for all three stepping stones.
  if(drink){
@@ -1678,7 +1684,7 @@ export function sammy(m,s,pose,detail=true,shade=null,visitors=null,wetHead=null
        -.015*release-(front?0:.036*tuck);
      // Counter-steer only during the free swing. The narrow, rounded
      // log calls for a shorter lateral stance and lower contact points.
-     const log=s.mode==='water'&&!s.flight&&s.z>=WATER+LOG_START-.01&&s.z<=WATER+LOG_END+.01?1:0;
+     const log=(s.mode==='log'&&!s.logMount||s.mode==='water'&&!s.flight&&s.z>=WATER+LOG_START-.01&&s.z<=WATER+LOG_END+.01)?1:0;
      const lateral=j*((front?.108:.134)*(1-.24*log-.29*(s.tree?1-tree:0))+spread+
        (front?.009:.027+.034*bound)*carry)+.038*bank*cycle+
        clamp(.39*pace.travel*Math.sign(lateralStep)*sidling,-.071,.071);
@@ -1778,6 +1784,12 @@ export function sammy(m,s,pose,detail=true,shade=null,visitors=null,wetHead=null
          foot=mix(foot,add(add(fur,x,j*.071*size),up,(.144+.034*u)*size),g.comb)
        }
        if(build)foot=mix(foot,atBench(...(j>0?craft.right:craft.left)),build);
+       if(chop){
+         const grip=p(.041*j,.438+.184*chop.raise-.235*chop.bend+.036*j*cos(chop.angle),
+           .334+.043*chop.raise+.032*chop.bend+.036*j*sin(chop.angle));
+         foot=mix(foot,grip,chop.weight);
+         paws.push(foot)
+       }
        if(work){
          const u=(work.cycle*.5+(j<0?.5:0))%1;
          const pull=smooth((u-.085)/.336)-smooth((u-.49)/.478);

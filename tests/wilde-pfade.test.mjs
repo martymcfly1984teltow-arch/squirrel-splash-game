@@ -1,3 +1,5 @@
+import * as FallenArt from '../dist/windfall-canvas.js';
+import {chopPose} from '../dist/windfall.js';
 import * as WaterArt from '../dist/water-art.js';
 import * as LimbArt from '../dist/limb-art.js';
 import * as FlowerArt from '../dist/verge.js';
@@ -209,6 +211,28 @@ test('Controller responds to the new gestures and keys, cancels held jumps and c
    return {get s(){return s},Scene,el,frames,press,touch,lift,handlers,pads,stirs,portraitView}
  }
 
+ // The real pointer handlers must switch from search to the axe, remember
+ // the cut, and still let the same player jump after re-opening the game.
+ {
+   mem.setItem(Trail.SAVE,JSON.stringify({...at(Trail.LOG.cut-.55,-1.34),axe:true}));
+   const a=await boot();
+   assert.equal(a.el('what').textContent,'Aufsteigen');
+   a.touch('act');a.lift('act');a.frames(28);
+   assert.equal(a.el('what').textContent,'Holz hacken');
+   a.touch('act');a.lift('act');a.frames(100);
+   assert.equal(a.s.album.timberCount,1);
+   const b=await boot();
+   assert.equal(b.s.mode,'log');assert.equal(b.el('what').textContent,'Absteigen');
+   b.touch('leap');b.lift('leap');b.frames(24);
+   assert.equal(b.el('what').textContent,'Stopp');
+   b.press('Escape');b.press('Escape',false);b.frames(8);
+   assert.equal(b.s.logRun,0);
+   b.press('Space');b.press('Space',false);b.frames(342);
+   assert.equal(b.s.z,Trail.LOG.landing);assert.equal(b.s.mode,'walk');
+   assert.equal(Trail.load(mem).z,Trail.LOG.landing);
+   assert.equal(Trail.readNest(mem).timberCount,1);
+   mem.removeItem(Trail.SAVE);mem.removeItem(Trail.NEST)
+ }
  // At 240 Hz every second refresh reuses an existing simulation tick.
  // Keep the 120 Hz physics and verify that pausing stops submissions.
  {
@@ -1002,7 +1026,7 @@ test('Crown and lower branch touch targets track all portrait sizes, new poses u
  }
  const screen=canvas(),map=canvas();
  let resize;
- const env={...WaterArt,...LimbArt,...FlowerArt,...OakDetail,...Trail,...Water,...Lens,...Glade,...Habitat,...Walks,mapView,jumpGuide,runGuide,digIcon,ordinary,more,base,extra,clip,closeSheets,closeFrames,rear,turnSheets,turnFrames,nearFrames,hearthFrames,sillSheets,sillFrames,watchSheets,watchFrames,Image:Picture,matchMedia:()=>({matches:false}),
+ const env={...FallenArt,chopPose,...WaterArt,...LimbArt,...FlowerArt,...OakDetail,...Trail,...Water,...Lens,...Glade,...Habitat,...Walks,mapView,jumpGuide,runGuide,digIcon,ordinary,more,base,extra,clip,closeSheets,closeFrames,rear,turnSheets,turnFrames,nearFrames,hearthFrames,sillSheets,sillFrames,watchSheets,watchFrames,Image:Picture,matchMedia:()=>({matches:false}),
    document:{getElementById:id=>id==='game'?screen:map,createElement:canvas},
    innerWidth:960,innerHeight:540,devicePixelRatio:1,addEventListener:(k,cb)=>{if(k==='resize')resize=cb}};
  runInNewContext(code,env);const scene=env.Scene;await scene.ready;

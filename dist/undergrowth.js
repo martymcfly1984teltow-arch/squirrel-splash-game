@@ -70,11 +70,12 @@ function ripples(m,q,t,scale){
  }
 }
 const leafShape=[.016,.26,.18,.46,.31,.43,.24,0];
-function drift(m,s){
+function drift(m,s,frame){
  const creek=s.z>T.SOURCE-12&&s.z<T.SINK+12;
  if(!creek&&(s.z<T.WATER-12||s.z>T.BANK+12))return;
  floatingLeaves(s,creek,({x,y,z,normal:n,size,angle,colour})=>{
    const p=track(z,x,0,0);p[1]=y;
+   if(outside(frame.vp,p,[size*1.25,size*1.25,size*1.25]))return;
    const a=across(z),f=unit(cross(n,a));
    const dir=add(times(a,cos(angle)),f,sin(angle)),edge=cross(dir,n);
    // A narrow golden midrib and three pairs of folded lobes.
@@ -453,7 +454,7 @@ export function outdoors(m,s,frame,detail,pick){
      const p=track(o.z,o.x*.89,o.side,.024);
      if(!outside(frame.vp,p,[.44,.45,.44]))cluster(m,p,o,s.gentle?0:s.time,detail)
    }
-   fernHunt(m,s);pawprints(m,s);drift(m,s);spray(m,s,frame);scatter(m,s,detail);wildlife(m,s,frame,pick);woodpeckers(m,s,frame,pick);
+   fernHunt(m,s);pawprints(m,s);drift(m,s,frame);spray(m,s,frame);scatter(m,s,detail);wildlife(m,s,frame,pick);woodpeckers(m,s,frame,pick);
    const age=s.time-s.shakeAt;
    if(age>=0&&age<.83&&!s.gentle)for(let k=0;k<(detail?36:14);k++){
      const t=age-k*.011;

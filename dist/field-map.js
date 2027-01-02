@@ -39,6 +39,17 @@ function motif(c,side,x,y,size){
  }
  c.restore()
 }
+// The ramp sits on the low bank. Only the dashed jump reaches the planks.
+export function windfallMap(c,point){
+ const {start,tip,landing}=T.LOG;
+ const path=Array.from({length:10},(_,i)=>{
+   const z=start+(tip-start)*i/9;
+   return point(z,0,T.logX(z))
+ });
+ ribbon(c,path,[[10,'#392718'],[7,'#a36331'],[2.2,'#deaf67']]);
+ spot(c,...path[0],5.3,'#ffdb95',ink,2);
+ ribbon(c,[path.at(-1),point(landing)],[[4,ink,[4,4]],[2,'#ffeb99',[4,4]]])
+}
 const start=T.OVER-T.HALF_DECK,end=T.OVER+T.HALF_DECK;
 export const posts=[
  {z:T.WATER-5,dir:1,x:1.55,to:T.WATER,name:'Teich'},
@@ -302,6 +313,7 @@ export function chart(c,s,page,view){
  // The long wooden bridge crosses the lower footpath. The trees mark
  // the ends of the deck, never an intermediate crossing of the eight.
  bridge(c,point(start),point(end),22,20);
+ windfallMap(c,point);
  for(const t of T.trees)if(!t.branch){
    const u=T.partner(t),a=point(t.z,t.side,t.x),b=point(u.z,u.side,u.x);
    c.setLineDash([5,6]);line(c,[a,b],moss,3.8);c.setLineDash([]);

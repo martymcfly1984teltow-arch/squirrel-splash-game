@@ -2,6 +2,7 @@
 // circuit stays between the banks, on the near side of the stepping stones.
 import {smooth,clamp,WATER,DIVE_LENGTH as diveLength,DIVE_CONTACT as skim} from './trail.js';
 import {track,along,across} from './forest.js';
+import {outside} from './follow.js';
 import {U,MAT as M,add,sub,cross,unit,times,distance,mix,TAU} from './mesh.js';
 
 const {sin,cos,PI}=Math;
@@ -31,6 +32,10 @@ contact[1]=track(fisher.z,0,0,-.153)[1];
 const rest=kingfisherFlight(0);
 export function kingfisher(m,s,frame,detail,pick,ripple){
  if(Math.abs(s.z-fisher.z)>11)return;
+ // On the uphill run the roost and idle bird lie behind the camera.
+ // A dive has a much wider footprint, including its trailing ripples.
+ const age=s.time-s.diveAt;
+ if(frame.vp&&!(age>=0&&age<diveLength)&&outside(frame.vp,perch,[.88,1.42,.88]))return;
  // A forked willow snag holds both feet above the reeds.
  const at=(x,y,z)=>add(add(add(perch,w,x),U,y),f,z);
  const foot=at(.43,-1.34,.2),fork=at(.23,-.27,.072);
@@ -42,7 +47,7 @@ export function kingfisher(m,s,frame,detail,pick,ripple){
    const v=unit(add(times(w,j%2?-1:1),U,.65));
    m.ell(add(p,v,.068),[.04,.008,.084],j%2?0xa9bf42:0x708731,M.wing,6,f,cross(f,v),v)
  }
- const age=s.time-s.diveAt,now=age>=0&&age<diveLength?kingfisherFlight(age):rest;
+ const now=age>=0&&age<diveLength?kingfisherFlight(age):rest;
  const {pos,nose,wing,air,splash}=now;
  if(splash>=0&&splash<1.04){
    if(splash<.81)ripple(m,contact,splash/.81,1.12);

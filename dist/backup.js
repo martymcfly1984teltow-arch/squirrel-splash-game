@@ -12,6 +12,7 @@ export function decode(text){
  const raw=JSON.parse(text);
  if(raw?.game!=='sammy-waldlauf'||raw.format!==1||typeof raw.hammer!=='boolean'||typeof raw.completed!=='boolean')throw Error('format');
  const album=T.archive(raw.album);
+ if(['timber','timberCount'].some(k=>raw.album?.[k]!==album[k]))throw Error('timber');
  if(Object.entries(album).some(([k,v])=>k==='pin'?
    Object.keys(v).some(name=>raw.album.pin?.[name]!==v[name]):raw.album?.[k]!==v))throw Error('album');
  if(['plan','kit','sling','valley'].some(k=>raw.album?.[k]!==album[k])||raw.album?.pin&&!album.pin)throw Error('kit');
@@ -56,7 +57,7 @@ export function restart(store,book,completed,paceId){
 export function download(data){
  const link=document.createElement('a');
  const url=URL.createObjectURL(new Blob([data],{type:'application/json'}));
- link.href=url;link.download='Sammy-Waldlauf-V41-Spielstand.json';
+ link.href=url;link.download='Sammy-Waldlauf-V42-Spielstand.json';
  document.body.append(link);link.click();link.remove();
  setTimeout(()=>URL.revokeObjectURL(url),30000)
 }

@@ -1,5 +1,7 @@
 'use strict';
 import {sheets as watchSheets,frames as watchFrames} from './idle-poses.js';
+import {LOG,chopPose} from './windfall.js';
+import {logSkin,windfall,splitWood} from './windfall-canvas.js';
 import {flowers2D} from './verge.js';
 import {thresholdDetail,climbDetail,oakDeck} from './oak-canvas.js';
 import {goldenPaws,fernCache,mouseTrails,mousePose} from './seasons.js';
@@ -22,7 +24,7 @@ import {lens,followDrop,chaseLens} from './bough.js';
 import {sheets as closeSheets,frames as closeFrames,rear} from './jump-poses.js';
 import {sheets as sillSheets,frames as sillFrames} from './threshold.js';
 import {sheets as turnSheets,frames as turnFrames,near as nearFrames,hearth as hearthFrames} from './turn.js';
-import {UNDER,OVER,HALF_DECK,STEPS,LINKS,routePoint,elevation,passageAt,woodRadius} from './trail.js';
+import {UNDER,OVER,HALF_DECK,deck,STEPS,LINKS,routePoint,elevation,passageAt,woodRadius} from './trail.js';
 import {PORCH,DOOR_PATH,curios,owns,bedside,shelf,HOME_RADIUS,HOME_LENGTH,HOME_GATE,homeGap,exits,LOAD,SETTLE,denTools,digging,reachableTool} from './trail.js';
 import {sheets as base,frames as ordinary} from './sammy.js';
 import {sheets as extra,frames as more,clip} from './atlas.js';
@@ -159,6 +161,7 @@ export const Scene=(()=>{
      ['slate',13,899,400,302],['bonnet',430,867,388,360],['pebbles',835,901,403,285]
    ])take(key,'treasures',x,y,w,h);
    bakeOak();
+   spr.fallen=logSkin(surface,spr);
    // The cut-out sprites now own their pixels. Do not retain the six
    // source bitmaps during the much larger terrain composition pass.
    for(const name of ['trees','items','woodland','props','bark','treasures'])delete img[name];
@@ -240,7 +243,7 @@ export const Scene=(()=>{
      a.onload=null;
      if(img[key]===a&&world?.photo)draw(world,world.time)
    };
-   if(gesture){a.decoding='async';a.src=key+'?v=41'}
+   if(gesture){a.decoding='async';a.src=key+'?v=42'}
    else{a.decoding='async';a.src=key}
    return a
  }
@@ -284,7 +287,7 @@ export const Scene=(()=>{
    // Freeze the composed terrain pages so each draw samples pixels only.
    // Canvas stays usable in engines without bitmap snapshots.
    if(typeof createImageBitmap==='function'){
-     for(const key of ['trunk','skin','collar','log','oak0','oak1','oak2','fern','flowers','rock','moss','bush','shadow','blue','grove','dapple'])
+     for(const key of ['trunk','skin','collar','log','fallen','oak0','oak1','oak2','fern','flowers','rock','moss','bush','shadow','blue','grove','dapple'])
        spr[key]=await snapshot(spr[key]);
      glow=await snapshot(glow)
    }
@@ -1250,7 +1253,7 @@ export const Scene=(()=>{
    const a=((yaw*20/PI)%40+40)%40;
    let remaining=1;
    if(!air&&(s.mode==='walk'||mode==='den')&&wildPose(s,x,y,k))return;
-   if(!air&&(s.mode==='walk'||mode==='den'||mode==='top')){
+   if(!air&&(s.mode==='walk'||s.mode==='log'||mode==='den'||mode==='top')){
      // Keep the first contact frame through touchdown. The recovery
      // advances on simulation time even if a display frame is skipped.
      if(s.plant>0&&s.touchTime<.115){
@@ -1265,7 +1268,7 @@ export const Scene=(()=>{
    }
    let frame=8,blend=0,next=8;
    if(air){
-     const t=s.transit?.t??s.bound?.t??s.vault?.t??s.flight?.t??(s.mode==='swing'?phase:clamp(.5-s.vy/8.4,0,1));
+     const t=s.logMount?.t??s.transit?.t??s.bound?.t??s.vault?.t??s.flight?.t??(s.mode==='swing'?phase:clamp(.5-s.vy/8.4,0,1));
      const p=clamp(t,0,1)*9;
      frame=24+floor(p);next=min(33,frame+1);blend=poseFraction(p%1)
    }else if(s.plant>0&&(!moving||s.mode==='water')){
@@ -1619,7 +1622,7 @@ export const Scene=(()=>{
    ctx.restore();
    if(alpha>.37)offer({kind:'down'},x,y-.25*r,max(.92*r,24*scale),.83*r,.56)
  }
- function plank(a,b,c,d,i){
+ function plank(a,b,c,d,i,across=false){
    const pad=max(2,a.u*.026);
    if(max(a.x,b.x,c.x,d.x)<-pad||min(a.x,b.x,c.x,d.x)>W+pad||
      max(a.y,b.y,c.y,d.y)<-pad||min(a.y,b.y,c.y,d.y)>H+pad)return;
@@ -1629,9 +1632,14 @@ export const Scene=(()=>{
    ctx.fillStyle=['#856141','#755138','#947050','#846447'][i%4];ctx.fill();
    ctx.clip();
    const w=Math.hypot(b.x-a.x,b.y-a.y),h=Math.hypot(a.x-d.x,a.y-d.y);
-   ctx.translate(a.x,a.y);ctx.rotate(Math.atan2(b.y-a.y,b.x-a.x));
+   if(across){
+     // From the shore the grain recedes into the frame. In this view the
+     // short sides are no longer perpendicular to the long sides.
+     if(h>.01&&w>.01)ctx.transform((d.x-a.x)/h,(d.y-a.y)/h,(a.x-b.x)/w,(a.y-b.y)/w,a.x,a.y)
+   }else{
+     ctx.translate(a.x,a.y);ctx.rotate(Math.atan2(b.y-a.y,b.x-a.x)+PI*.5)
+   }
    ctx.globalAlpha*=.79;
-   ctx.rotate(PI*.5);
    const wood=spr.trunk,sw=wood.width*.13;
    ctx.drawImage(wood,wood.width*(.08+.088*(i%9)),0,sw,wood.height,-.13*h,-1.1*w,1.32*h,1.21*w);
    ctx.fillStyle=i%4===0?'#37211157':'#ffc35e19';ctx.fillRect(0,-1.1*w,h,1.2*w);
@@ -1663,10 +1671,16 @@ export const Scene=(()=>{
      }
    }
  }
+ // The two straight legs of the eight have independent distance scales.
+ // Project the upper planks and the end of the jump into the lower lens.
+ const lowAxis=routePoint(UNDER),highAxis=routePoint(OVER),deckHeight=elevation(OVER);
+ const along=lowAxis.tx*highAxis.tx+lowAxis.ty*highAxis.ty;
+ const across=lowAxis.tx*highAxis.ty-lowAxis.ty*highAxis.tx;
+ const fromDeck=(x,z,h)=>at(across*z+along*x,UNDER+along*z-across*x,deckHeight+h,0);
  function lowerSpan(){
    const d=depthTo(UNDER);
    if(d>15||d< -1.6)return;
-   const p=at(0,UNDER,4,0),root=at(0,UNDER,0,0),u=p.u;
+   const p=at(0,UNDER,deckHeight,0),root=at(0,UNDER,0,0),u=p.u;
    const a=smooth((15-d)/6)*smooth((d+1.6)/1.4);
    shadow(root.x,root.y,2*HALF_DECK*u,1.7*u,.87*a);
    for(const dir of [-1,1]){
@@ -1676,14 +1690,27 @@ export const Scene=(()=>{
      stamp(spr.rock,x,root.y+.45*u,2.2*u,u,a);
      stamp(spr.crown,x,p.y+.54*u,4.24*u,2.89*u,a)
    }
-   ctx.save();ctx.translate(p.x,p.y);ctx.rotate(.052);ctx.globalAlpha=a;
-   ctx.drawImage(spr.log,-HALF_DECK*u,-.72*u,2*HALF_DECK*u,2.02*u);
-   ctx.restore();
-   for(let j=-7;j<=7;j++){
-     const x=p.x+j*.91*u,y=p.y+j*.046*u;
-     stamp(spr.moss,x,y+.51*u,1.37*u,.59*u,a);
-     if(j%3===0)stamp(spr.fern,x,y+.22*u,1.03*u,.88*u,a)
+   const edge=2.41*viewDir;
+   ctx.save();ctx.globalAlpha=a;ctx.lineCap='round';
+   for(let j=0;j<40;j++){
+     const z=-HALF_DECK+j*.4;
+     plank(fromDeck(-edge,z,0),fromDeck(edge,z,0),
+       fromDeck(edge,z+.4,0),fromDeck(-edge,z+.4,0),j,true)
    }
+   for(let i=0;i<=8;i++){
+     const z=-HALF_DECK+i*2;
+     const q=fromDeck(-edge,z,0),cap=fromDeck(-edge,z,.72);
+     const post=(c,w,r,o)=>{
+       ctx.strokeStyle=c;ctx.lineWidth=q.u*w;ctx.beginPath();
+       ctx.moveTo(r.x,r.y);ctx.lineTo(o.x,o.y);ctx.stroke()
+     };
+     post('#492d18',.17,q,cap);post('#ae8254',.105,q,cap);
+     if(i===8)break;
+     const next=fromDeck(-edge,z+2,0),rope=fromDeck(-edge,z+2,.72);
+     post('#382115',.43,q,next);post('#89613f',.27,q,next);
+     post('#e6b876',.027,q,next);post('#4a311f',.1,cap,rope);post('#c79858',.054,cap,rope)
+   }
+   ctx.restore()
  }
  function crosswalk(z){
    if(depthTo(z)>13||depthTo(z)< -3.2)return;
@@ -1724,7 +1751,7 @@ export const Scene=(()=>{
      }
    }
    upperDeck();
-   lowerSpan();
+   if(world.mode!=='log')lowerSpan();
    for(const z of LINKS)crosswalk(z);
    for(const z of STEPS)if(depthTo(z)>-3&&depthTo(z)<15){
      for(const side of [-1,1]){
@@ -1860,8 +1887,14 @@ export const Scene=(()=>{
      offer(o,x,y-u*.14,max(pad,u*.44),max(pad,u*.28),.93)
    }
  }
- function walk(s,arrival=null){
+ function walk(s,arrival=null,departure=null){
    camera(s);
+   if(s.mode==='log'){
+     // Raise the ground projection with the camera. The foot anchor stays
+     // at the same part of the screen throughout the climb.
+     span+=unit*(departure?.height??deck(s));
+     top=horizon+span*D/(D+32)
+   }
    if(arrival){
      // Look down the actual trail from Sammy's current altitude. Bring
      // the horizon back to the walking position as the paws reach ground.
@@ -1872,6 +1905,7 @@ export const Scene=(()=>{
      span=feet-horizon+arrival.h*unit;
      top=horizon+span*D/(D+32)
    }
+   if(departure?.skip)return at(s.x,s.z,departure.feet,0);
    ground();pondLife();paths();tracks(s);fernHunt(s);
    // Depth-sorted decorations. Skip the distant side of the loop and stop
    // just behind Sammy instead of testing every object on the whole route.
@@ -1883,6 +1917,10 @@ export const Scene=(()=>{
    const active=near(s);
    for(let j=viewDir>0?lo:lo-1;j>=0&&j<deco.length&&depthTo(deco[j].z)>=-D*.57;j+=viewDir)paint(deco[j],active);
    if(arrival)return at(s.x,s.z);
+   if(s.mode==='log')lowerSpan();
+   if(camZ>=LOG.start-17&&camZ<LOG.tip+17)
+     windfall(ctx,s,spr,at,shadow,depthTo,viewDir,-D*.62,W,H);
+   if(departure)return at(s.x,s.z,departure.feet,0);
    fieldMouse(s);crossing(s);guide(s);pathTarget(s);questPath(s);
    if(mapTarget(s))trailLights(s,(z,x,h,r)=>{
      if(depthTo(z)<-.68||Math.hypot(s.z-z,s.x-x)<.4)return;
@@ -1891,7 +1929,7 @@ export const Scene=(()=>{
      ctx.beginPath();ctx.arc(q.x,q.y,size,0,TAU);ctx.fillStyle='#bcfff2';ctx.fill()
    });
    const f=s.flight;
-   const level=s.mode!=='water'?0:f?lerp(f.side?0:bridgeY(f.from-WATER),bridgeY(f.to-WATER),f.t):bridgeY(s.z-WATER);
+   const level=s.mode==='log'?deck(s):s.mode!=='water'?0:f?lerp(f.side?0:bridgeY(f.from-WATER),bridgeY(f.to-WATER),f.t):bridgeY(s.z-WATER);
    const p=at(s.x+offset(s)+s.shift,s.z,level),atPatch=s.mode==='digging';
    if(active){
      const a=at(active.x,active.z);
@@ -1900,8 +1938,14 @@ export const Scene=(()=>{
    }
    aim(s);flecks(s,p.x,p.y,unit);scatter(s);
    contactShade(s,p.x,p.y,unit);
-   animal(p.x,p.y-s.h*unit,unit,s.dx*viewDir,s.dz*viewDir,s.speed>.05,s.h>.01,atPatch?'dig':'walk',
+   if(s.chop){
+     const {bend,raise,weight}=chopPose(s.chop.t);
+     listen(s,p.x,p.y,unit/96,.97,weight*(.87+.13*raise-.44*bend));
+     pack(s,p.x,p.y,unit,.97)
+   }else animal(p.x,p.y-s.h*unit,unit,s.dx*viewDir,s.dz*viewDir,s.speed>.05,s.h>.01||!!s.logMount,atPatch?'dig':'walk',
      atPatch?s.elapsed:s.walk*.865,1,viewYaw(s)-(s.mode==='water'?Math.atan(spanSlope(s.z)):0));
+   if(!s.bridge&&depthTo(LOG.cut)>-D*.46&&depthTo(LOG.cut)<9)
+     splitWood(ctx,s,at,p,img['axe.svg'],twinkle,reduce||s.gentle);
    // A finger on Sammy is still a movement stick until released as a tap.
    if(canDrink(s)||s.mode==='walk'&&!s.h&&!s.bound&&!s.charging&&!s.duck){
      const x=p.x,y=p.y,stand=smooth(s.poise),turn=sin(viewYaw(s));
@@ -2109,7 +2153,27 @@ export const Scene=(()=>{
    stamp(spr.fern,x-.093*u*side,y+.18*u,.61*u,.49*u,.83*fade);
    if(!b&&s.mode==='top'&&s.aimBand==null)waymark(x,min(y-.05*u,floorLine*H+.072*H),.381*u,0,fade*smooth(rig.land*3))
  }
+ function shortcut(s){
+   const b=s.transit,t=b.t,delta=b.elapsed-b.prep;
+   // Stay behind the squirrel while the trunk recedes. The boards turn
+   // into the upper trail at the apex, before the front paws touch down.
+   const z=b.z-OVER,height=deckHeight+s.h,lift=s.h-b.height*(1-t);
+   const from=b.saved||s;
+   world={...s,mode:'log',x:lerp(from.x,z*across,t),z:lerp(from.z,UNDER+z*along,t),h:0};
+   const start=walk(world,null,{height:height-(reduce?.25:.58)*lift,feet:height,skip:t>=.9});
+   world=s;hit.length=0;
+   const rig={unit:start.u,cx:start.x,cy:start.y,fly:true,chase:1,side:1,t,
+     dt:delta,u:smooth(1+delta/b.prep),load:launchCompression(delta),rest:t===1?SETTLE-.32*b.land:0};
+   if(t<=.56){
+     shadow(start.x,start.y+lift*unit,.87*unit,.25*unit,.79*(1-smooth(t/.19)));
+     chasePose(rig,start.x,start.y,.977*unit,true);
+     pack(s,start.x,start.y,unit);
+     return
+   }
+   approachGround(s,rig)
+ }
  function descent(s){
+   if(s.transit.kind==='shortcut')return shortcut(s);
    const b=s.transit,t=b.t,over=b.kind==='cross',r=reduce?0:1;
    const direction=over?1:s.dx<0?-1:1;
    const run=over?3.16:3.74,shift=smooth(t),lift=sin(t*PI);
@@ -2254,10 +2318,12 @@ export const Scene=(()=>{
      ctx.globalAlpha=amount;ctx.drawImage(landingLayer,0,0);ctx.globalAlpha=1
    }
    const x=lerp(rig.cx,point.x,amount),y=lerp(rig.cy,point.y-point.u*s.h,amount);
-   const size=lerp(.857*rig.unit,.977*point.u,amount);
+   const size=lerp((b.kind==='shortcut' ? .977 : .857)*rig.unit,.977*point.u,amount);
    shadow(x,y+s.h*point.u,1.62*size,.29*size,.94*(1-smooth(s.h/2.1)));
    // The final camera faces along the path regardless of the launch side.
-   dropPose(s,x,y,size,rig.side)
+   if(b.kind==='shortcut'){
+     chasePose(rig,x,y,size,true);pack(s,x,y,size)
+   }else dropPose(s,x,y,size,rig.side)
  }
  function canopy(s){
    const normal=chaseLens(lens(s,W,H,reduce,floorLine),s,W,H);
@@ -2895,8 +2961,9 @@ export const Scene=(()=>{
    if(!s){ctx.clearRect(0,0,W,H);if(glow)pollen(time);return}
    // Prime once on transition. Refreshing several protected pages every
    // frame would evict the actual pose for a different camera angle.
-   const group=s.mode==='swing'?1:s.mode==='climb'||s.transit?.kind==='bough'||s.valley?.climbing||s.ascent?2:
-     s.charging||s.bound||s.flight||s.vault?3:s.rapid>.01?4:0;
+   const group=s.transit?.kind==='shortcut'||s.mode==='log'&&s.z>=LOG.tip-1.6?5:
+     s.mode==='swing'?1:s.mode==='climb'||s.transit?.kind==='bough'||s.valley?.climbing||s.ascent?2:
+     s.charging||s.bound||s.flight||s.vault||s.logMount?3:s.rapid>.01?4:0;
    if(primed!==group){
      primed=group;
      if(group===1)requestPose(LEAPS+closeFrames.length);
@@ -2906,6 +2973,9 @@ export const Scene=(()=>{
      }else if(group===3){
        const yaw=(Math.round(s.yaw*40/TAU)%40+40+(s.reverse>.5?20:0))%40;
        for(let i=24*40;i<34*40;i+=40)requestPose(i+yaw)
+     }else if(group===5){
+       requestPose(LEAPS+closeFrames.length);
+       for(let i=24;i<=33;i++)requestPose(i*40)
      }else if(group===4){
        // Sprint frames span several sheets. Prime once on acceleration.
        const yaw=(Math.round(s.yaw*16/TAU)%16+16+(s.reverse>.5?8:0))%16;
@@ -2921,10 +2991,10 @@ export const Scene=(()=>{
    world=s;hit.length=0;
    if(s.groom&&GROOM-s.groom<=.16)gesturePage(s);
    const den=inDen(s);
-   if(stillView&&(s.homeRun||s.region||s.photo||s.ascent||!['walk','water','link','digging'].includes(s.mode)||den))clearGround();
+   if(stillView&&(s.homeRun||s.region||s.photo||s.ascent||!['walk','log','water','link','digging'].includes(s.mode)||den))clearGround();
    if(s.mode==='nest'){nest(s);return}
    for(let j=wakes.length-1;j>=0;j--)if(s.time-wakes[j].time>2.6)wakes.splice(j,1);
-   const zone=s.mode==='drop'?'descent':high(s)?'crowns':den?'den':s.mode==='water'?'brook':'land';
+   const zone=s.mode==='drop'&&s.transit?.kind!=='shortcut'?'descent':high(s)?'crowns':den?'den':s.mode==='water'?'brook':'land';
    const facing=s.reverse>.5?-1:1;
    const turn=facing!==viewDir&&zone===lastZone&&!s.homeRun&&!s.region&&!s.ascent&&(zone==='land'||zone==='den'||zone==='brook');
    viewDir=facing;

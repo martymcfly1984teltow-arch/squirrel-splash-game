@@ -79,6 +79,14 @@ export function pose(s){
  let origin=q?homeTrack(s.z,ringX,.022+s.h):track(s.z,s.x+T.offset(s)+s.shift,s.side,s.h+T.deck(s));
  let y=U,z=rotate(f,side,s.yaw+s.openingPose*2.22);
  let angle=q?0:slope(s.z)*cos(s.yaw),tree=0,air=0,load=0,arcTime=-1,pivot=0;
+ if(s.mode==='log'){
+   const t=s.logMount?.t??1;
+   angle=Math.atan(T.logSlope(s.z)*cos(s.yaw))*smooth(t);
+   if(t<1){
+     arcTime=t;air=.73*sin(PI*t);
+     angle+=.27*air*(1-2*t)
+   }
+ }
  if(b){
    const t=arcTime=b.t;
    air=smooth(t*5)*smooth((1-t)*5);
@@ -109,6 +117,14 @@ export function pose(s){
    if(!dot(z,z))z=f;
    arcTime=tr.t;
    air=smooth(tr.t*5)*smooth((1-tr.t)*6);angle=air*clamp(s.vy*.064,-.55,.28)
+   if(tr.kind==='shortcut'){
+     // The front paws turn into the direction of the boards before
+     // the hind feet settle. Stay on the same parabola over the rail.
+     const t=tr.t;
+     load=T.launchCompression(tr.elapsed-tr.prep);
+     z=unit(mix(z,along(tr.z),smooth((t-.53)/.47)));
+     angle=air*clamp(Math.atan2(s.vy,4.6)*.79,-.67,.66)
+   }
  }
  if(s.tree){
    const a=s.tree,b=T.partner(a),root=base(a),axis=flat(root,base(b));
@@ -483,7 +499,7 @@ export function camera(s,aspect,previous=null,dt=0){
    eye=add(eye,side,-.062*curve);
    focus[1]-=.033*(s.compression||0)
  }
- if(!s.tree&&!s.bridge&&!s.transit&&s.mode!=='roof'){
+ if(!s.tree&&!s.bridge&&!s.transit&&s.mode!=='roof'&&s.mode!=='log'){
    const ahead=track(s.z+cos(PI*reverse)*2.1,s.x*.5,s.side,.58);
    focus=mix(focus,ahead,.28*(1-sin(PI*reverse)))
  }
@@ -507,6 +523,16 @@ export function camera(s,aspect,previous=null,dt=0){
    focus[1]-=.45*lift+.06*rest;
    eye=add(add(eye,look,.33*rest-.14*stride),side,-.13*bend*stride+.21*rest);
    eye[1]+=lift-.16*stride-.17*rest
+ }
+ // Ease the whole foot of the log into tall screens while Sammy stays
+ // on the middle trail. Steering onto it takes over the framing.
+ if(free&&s.z>T.WATER&&s.z<T.LOG.heel+1.6){
+   const bank=free*smooth(heading)*smooth((s.z-T.WATER)/3.7)*
+     smooth((T.LOG.heel+1.6-s.z)/4.3)*smooth((.83-aspect)/.39)*
+     smooth((s.x+2.18)/1.62)*smooth((1.37-s.x)/.94);
+   eye=add(add(eye,look,-1.23*bank),right,-.18*bank);
+   eye[1]+=.22*bank;
+   focus=add(focus,right,-.305*bank)
  }
  // On the last descent pan towards the relocated porch. Rotate around
  // Sammy so he stays centred when the opening first comes into view.
@@ -825,6 +851,31 @@ export function camera(s,aspect,previous=null,dt=0){
    focus=mix(focus,add(add(p,U,.178+.229*(1-body.sip.lower)),body.z,-.047),w);
    fov=lerp(fov,54,w)
  }
+ if(s.mode==='log'||s.transit?.kind==='shortcut'){
+   // Looking downhill needs extra height to clear the bark. Orbit onto
+   // the deck around the hero, never across the chord between both eyes.
+   const tr=s.transit,t=tr?.t||0,lip=tr?1:smooth((s.z-T.LOG.heel)/7.6);
+   const takeoff=along(T.LOG.tip),normal=cross(takeoff,U);
+   const end=along(T.LOG.landing),landing=track(T.LOG.landing);
+   const jump=flat(track(T.LOG.tip,T.logX(T.LOG.tip)),landing);
+   const yaw=v=>Math.atan2(dot(v,normal),dot(v,takeoff));
+   const turn=tr?smooth((t-.23+.11*tr.land)/.88):0;
+   const head=lerp(tr?yaw(jump):PI*reverse+lip*yaw(jump)*(1-reverse),yaw(end),turn);
+   const axis=rotate(takeoff,normal,head),shoulder=cross(axis,U);
+   const up=tr?0:T.logSlope(s.z),flight=4*t*(1-t);
+   const widen=manual*flight;
+   const range=(3.91+.51*lip+.58*widen)*factor*d;
+   const height=(1.87+.72*lip+reverse*(.56+up*2.35))*d;
+   eye=add(add(add(p,axis,-range),shoulder,.52+.29*lip+.46*widen),U,height-.61*flight);
+   focus=add(add(p,axis,1.02),U,.62+.71*up*cos(PI*reverse)-.49*flight);
+   if(tr)focus=mix(focus,add(landing,U,.5),.17*flight);
+   if(s.chop&&manual){
+     const u=smooth(s.chop.t/.29)*smooth((1-s.chop.t)/.24);
+     const close=add(add(add(p,takeoff,-1.32),normal,2.1),U,1.34);
+     eye=mix(eye,close,u);focus=mix(focus,add(add(p,U,.39),normal,.135),u)
+   }
+   fov=60+2.6*lip+3*widen
+ }
  // Ease the lens to a stop on the landing surface, independently of
  // the much faster compression of the paws.
  const absorb=(s.touchForce||0)*sin(PI*smooth((s.touchTime??1)/.365))**2;
@@ -858,7 +909,7 @@ export function camera(s,aspect,previous=null,dt=0){
    const blend=1-Math.exp(-dt*rate);
    // Carry platform motion into both endpoints. That keeps the framing
    // stable on a long descent while still damping changes of perspective.
-   const carriage=s.tree?lerp(.38,.69,tether):s.transit?.kind==='cross'?.93:.49;
+   const carriage=s.tree?lerp(.38,.69,tether):s.transit?.kind==='cross'||s.transit?.kind==='shortcut'?.93:.49;
    const delta=times(sub(carrier,previous.carrier||previous.body.origin),previous.onTree!==!!s.tree?0:carriage);
    if(bounce||previous.bounce)delta[1]-=carriage*(bounce-(previous.bounce||0));
    const start=add(previous.eye,delta),from=add(previous.focus,delta);

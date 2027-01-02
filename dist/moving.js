@@ -1,6 +1,6 @@
 import {movingGrove} from './groves.js';
 import * as T from './trail.js';
-import {Mesh,MAT as M,add,times,mix,U,unit,cross,random,TAU,distance} from './mesh.js';
+import {Mesh,X,Z,MAT as M,add,times,mix,U,unit,cross,random,TAU,distance} from './mesh.js';
 import {doorPanel,oakVisitor} from './homestead.js';
 import {track,along,across,cachePoint,toolPoint,capPoint,homeTree,nectar} from './forest.js';
 import {collectionView,dust,hearth} from './cabinet.js';
@@ -11,6 +11,7 @@ import {limb} from './forest.js';
 import {cacheBasket} from './basket.js';
 import {discoveries,outdoors,pawprints} from './undergrowth.js';
 import {outside} from './follow.js';
+import {LOG,logX,logHeight,chopPose} from './windfall.js';
 const {cos,sin,abs}=Math;
 const prizes=T.finds.map(cachePoint),tools=T.denTools.map(toolPoint);
 // The terrain is fixed. Keep the lane basis and height for each flight
@@ -48,20 +49,26 @@ function keepsake(m,q,x,f,r){
 }
 // The blade fans out from a reinforced eye to a curved, polished edge.
 // Both faces are modelled since the log can be entered from either end.
-function hatchet(m,q,x,f,r){
- const shaft=unit(add(U,x,.68)),across=unit(add(x,U,-.68));
- const at=(a,b,c=0)=>add(add(add(q,across,a*r),shaft,b*r),f,c*r);
+let axeMesh;
+function hatchet(m,q,x,f,r,up=U,angle=Math.atan(.68)){
+ const shaft=add(times(up,cos(angle)),x,sin(angle)),across=add(times(x,cos(angle)),up,-sin(angle));
+ // Reuse a single rigid head and handle across discovery and every swing.
+ m.place(axeMesh??=makeAxe(),q,across,shaft,f,r)
+}
+function makeAxe(){
+ const m=new Mesh(550),across=X,shaft=U,f=Z;
+ const at=(a,b,c=0)=>[a,b,c];
  const wood=[at(.016,-.284),at(-.008,-.18),at(0,-.074),at(0,.204)];
- m.tube(wood,[.038,.029,.026,.032].map(t=>t*r),0xe8943f,M.wood,9);
- m.tube(wood.slice(0,2),[.041*r,.034*r],0x77321f,M.leather,9);
+ m.tube(wood,[.038,.029,.026,.032],0xe8943f,M.wood,9);
+ m.tube(wood.slice(0,2),[.041,.034],0x77321f,M.leather,9);
  for(let i=0;i<4;i++){
    const a=mix(wood[0],wood[1],.09+.23*i);
-   m.tube([a,add(a,shaft,.012*r)],[.042*r,.041*r],0xc56a38,M.leather,9)
+   m.tube([a,add(a,shaft,.012)],[.042,.041],0xc56a38,M.leather,9)
  }
- m.tube([at(0,.069),at(0,.092)],[.037*r,.037*r],0xfec360,M.gold,10);
- m.tube([at(-.104,.14),at(.052,.14)],[.057*r,.062*r],0x52667c,M.gloss,8);
+ m.tube([at(0,.069),at(0,.092)],[.037,.037],0xfec360,M.gold,10);
+ m.tube([at(-.104,.14),at(.052,.14)],[.057,.062],0x52667c,M.gloss,8);
  for(const side of [-1,1]){
-   m.ell(at(0,.14,.054*side),[.022*r,.022*r,.009*r],0xffc054,M.gold,7,across,shaft,f);
+   m.ell(at(0,.14,.054*side),[.022,.022,.009],0xffc054,M.gold,7,across,shaft,f);
    m.grid(8,8,(u,v)=>{
      const a=side>0?1-u:u,b=2*v-1,flare=a*a;
      const pos=at(.017+a*(.188-.026*b*b),.14+.055*b+flare*(.068*b-.027),
@@ -72,7 +79,49 @@ function hatchet(m,q,x,f,r){
  }
  for(const b of [-1,1]){
    const rim=[0,.25,.5,.75,1].map(a=>at(.017+a*.162,.14+.055*b+a*a*(.068*b-.027)));
-   m.tube(rim,[.046,.037,.026,.015,.004].map(t=>t*r),0x637b8c,M.gloss,6)
+   m.tube(rim,[.046,.037,.026,.015,.004],0x637b8c,M.gloss,6)
+ }
+ return m
+}
+// Leave a pale split on the branch after harvesting. The detached piece
+// follows an arc into the satchel and is replaced by the saved inventory.
+function chopWood(m,s,frame,hands){
+ const t=s.mode==='log'?s.chop?.t:null;
+ const done=T.hasTimber(s,LOG.id),cut=done||t>=.56;
+ const z=LOG.cut,axis=along(z),side=across(z);
+ const stub=track(z,logX(z)+.358,0,logHeight(z)-.098);
+ const root=add(add(stub,side,-.17),U,-.16);
+ m.tube([root,stub],[.178,.133],0xbe884b,M.bark,9);
+ m.ell(stub,[.132,.027,.128],cut?0xffcd83:0xbd884e,M.wood,9,side,U,axis);
+ if(done)return;
+ const body=frame.body;
+ if(t!=null&&hands){
+   const {angle,weight}=chopPose(t);
+   const up=unit(cross(body.x,body.z)),forward=body.z;
+   const grip=add(add(hands,forward,-.044),up,-.061);
+   const r=.93*weight*(1-T.smooth((t-.615)/.18));
+   const turn=Math.max(.083,angle);
+   const shaft=add(times(up,cos(turn)),forward,sin(turn));
+   if(r>.018)hatchet(m,add(grip,shaft,.186*r),forward,body.x,r,up,turn)
+ }
+ const v=cut?T.smooth((t-.56)/.37):0;
+ const bag=add(add(body.origin,body.x,.237),U,.32);
+ const a=add(mix(stub,bag,v),U,.018+.54*4*v*(1-v));
+ const r=1-T.smooth((v-.59)/.41);
+ const b=add(add(add(a,U,.13*r),axis,.278*r),side,.049*r);
+ if(r>.02){
+   m.tube([a,b],[.128*r,.11*r],0xc98e51,M.bark,10);
+   const direction=unit(add(axis,U,.468)),normal=unit(cross(side,direction));
+   m.ell(b,[.104*r,.104*r,.019*r],0xffda8c,M.wood,9,side,normal,direction);
+   if(!cut&&s.axe&&s.z>=LOG.start-2&&s.z<LOG.heel){
+     const light=add(b,U,.16+.041*sin(s.time*4));
+     m.ell(light,[.022,.052,.022],0xffe7a6,M.light,5)
+   }
+ }
+ if(cut&&t<.84&&!s.gentle)for(let j=0;j<9;j++){
+   const u=(t-.56)/.28,a=j*2.4;
+   const chip=add(add(add(stub,axis,.34*cos(a)*u),side,u*(.35+.32*sin(a))),U,(1.17+.19*cos(j)-1.51*u)*u);
+   m.ell(chip,[.013,.028,.009],j%2?0xe8a04a:0xffdd94,M.wood,4)
  }
 }
 // The outline of a mound is shared even during digging. Depth varies
@@ -271,6 +320,7 @@ export function moving(m,s,frame,detail=true,effects=[]){
  cacheBasket(m,s,frame);
  worksite(m,s,frame);
  if(s.homeRun){pawprints(m,s);return pick}
+ if(s.z>LOG.start-8&&s.z<LOG.heel+7&&!s.bridge)chopWood(m,s,frame,hands);
  materials(m,s,pick);
  discoveries(m,s,frame,pick);
  outdoors(m,s,frame,detail,pick);

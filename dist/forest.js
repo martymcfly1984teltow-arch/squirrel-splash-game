@@ -1,4 +1,5 @@
 import * as T from './trail.js';
+import {LOG,logX,logHeight,logSlope} from './windfall.js';
 import {BROOK_STEPS,brookRows,lilyPads,frogPad} from './water.js';
 import {house,makeOakFrame} from './homestead.js';
 import {Mesh,MAT as M,add,sub,times,mix,unit,cross,distance,random,U,TAU,rgb} from './mesh.js';
@@ -184,13 +185,17 @@ function blossom(m,q,height,r,water=false){
    }
  }
 }
+// Give the broken end and the axe room. Replant at the outer edge so the
+// sequence of seed draws, including the rest of the trail, stays unchanged.
+const nearHeel=z=>z>LOG.start-.92&&z<LOG.heel+2.42;
+const plantLane=(z,x)=>x<0&&nearHeel(z)?-2.57+.39*x:x;
 function borders(m,z0){
  const r=random(73+Math.floor(z0*91));
  for(const side of [-1,1])for(let i=0;i<5;i++){
    const z=z0+1.5*(i+r());
    if(abs(z-T.OVER)<T.HALF_DECK+.2||side>0&&z>T.WATER-.55&&z<T.MERGE||T.dens.some(o=>z>o.z&&z<o.end))continue;
    const lane=side*(1.46+.47*r());
-   const p=track(z,lane,side,-.027);
+   const p=track(z,plantLane(z,lane),side,-.027);
    if(clearings.some(o=>distance(p,o)<.78)||byHome(p))continue;
    blossom(m,p,.28+r()*.27,r)
  }
@@ -202,7 +207,7 @@ function verge(m,z0){
  for(const side of [-1,1])for(let i=0;i<8;i++){
    const z=z0+.9375*(i+.22+.55*r());
    if(z>T.LENGTH-5.5||abs(z-T.OVER)<T.HALF_DECK+.2||side>0&&z>T.WATER-.55&&z<T.MERGE||T.dens.some(o=>z>o.z-.4&&z<o.end+.4))continue;
-   const p=track(z,side*(1.19+.57*r()),side,-.028);
+   const p=track(z,plantLane(z,side*(1.19+.57*r())),side,-.028);
    if(clearings.some(o=>distance(p,o)<.73)||byHome(p))continue;
    if(i===2||i===6&&r()<.32){
      const phase=r()*TAU,size=.37+.21*r();
@@ -365,7 +370,8 @@ function floorDetail(m,z0){
      const len=1.48+1.36*r(),angle=(r()-.5)*1.44,phase=r()*TAU;
      const at=(t,fork=0)=>{
        const u=z+t*angle+.13*sin(phase+9*t)+fork;
-       return track(u,dir*(2.18-t*len+.068*sin(t*16+phase)),sign,
+       const outer=dir<0&&nearHeel(z)?1.35:0;
+       return track(u,dir*(2.18+outer-t*len+.068*sin(t*16+phase)),sign,
          -.002+.016*sin(11*t+phase)+.093*(1-T.smooth(t*4))-.054*T.smooth((t-.85)/.15))
      };
      if(byHome(at(0),.9)||clearings.some(q=>distance(q,at(.43))<.64))continue;
@@ -379,6 +385,7 @@ function floorDetail(m,z0){
    // A windfall lies parallel to the bank with a broken branch and
    // a visible cut end. Keep it off crossroads and away from finds.
    const z=z0+3.7;
+   if(sign<0&&nearHeel(z))continue;
    if((Math.floor(z0/7.5)%2?1:-1)!==sign||!dry(z-1.6,sign)||!dry(z+1.6,sign)||
      T.dens.some(o=>z>o.z-2.1&&z<o.end+2.1)||T.flare(z)>.48)continue;
    const dir=sign*(z>T.SOURCE&&z<T.SINK?-1:1);
@@ -435,7 +442,16 @@ function roads(m,z0,z1,r){
    const n=unit(add(U,f,-slope));
    const uv=.5+Math.sign(x)*T.clamp(lane/4.2,-.475,.475);
    const edge=T.smooth((abs(lane)-1.05-widen)/1.44);
-   m.vertex(p,n,mix([1.13,1.12,1.07],[.72,.88,.53],edge),uv,z*.21,M.trail)
+   let tint=mix([1.13,1.12,1.07],[.72,.88,.53],edge);
+   // Contact shade softens and shifts towards the path as the wood rises.
+   // Bake it into the dirt instead of adding a coplanar translucent strip.
+   if(z>LOG.start-.54&&z<LOG.tip+.76&&x<0){
+     const gap=max(0,logHeight(z)-.7);
+     const width=.89+.23*gap,dx=x-logX(z)-.1-.18*gap;
+     const fade=T.smooth((z-LOG.start+.54)/.89)*T.smooth((LOG.tip+.76-z)/1.21);
+     tint=times(tint,1-.58*fade*T.smooth(1-abs(dx)/width)/(1+.66*gap))
+   }
+   m.vertex(p,n,tint,uv,z*.21,M.trail)
  });
  if(z0<start)pavement(z0,min(z1,start+.018));
  if(z1>end)pavement(max(z0,end-.018),z1);
@@ -443,7 +459,7 @@ function roads(m,z0,z1,r){
    for(let j=0;j<(z1-z0)*10;j++){
      const z=z0+r()*(z1-z0),lane=1.09+1.04*T.flare(z)+r()*1.62,x=side*(lane+T.split(z));
      if(z>T.WATER-.5&&z<T.MERGE&&x>1.26||abs(z-T.OVER)<T.HALF_DECK+.2)continue;
-     let p=track(z,x,0,-.021+.16*T.smooth((lane-1.77)/1.53));
+     let p=track(z,plantLane(z,x),0,-.021+.16*T.smooth((lane-1.77)/1.53));
      if(clearings.some(o=>distance(p,o)<1.14))p=track(z,x+side*1.21,0,.085);
      const mesh=byHome(p)?spare.clear():m;
      tuft(mesh,p,.12+r()*.34,r);
@@ -1277,6 +1293,84 @@ function logBarrier(m,h){
    const p=add(base(h),U,h.h*.47);
    m.tube([add(p,across(h.z),-.94),p,add(p,across(h.z),.94)],[h.h*.51,h.h*.53,h.h*.46],0xffcc98,M.bark,10)
 }
+// Sweep a fluted trunk underneath the surveyed paw line. The seam runs
+// along the underside. Neither taper nor bark ridges move the crest.
+function logRing(z){
+ const drift=(logX(z+.04)-logX(z-.04))/.08;
+ const axis=unit(add(add(along(z),across(z),drift),U,logSlope(z)));
+ const side=unit(cross(axis,U)),up=cross(side,axis);
+ const top=track(z,logX(z),0,logHeight(z));
+ const radius=.435-.13*(z-LOG.start)/(LOG.tip-LOG.start);
+ const center=add(top,up,-radius);
+ const skin=angle=>{
+   const c=cos(angle),s=sin(angle);
+   const a=angle*5+.42*z,b=angle*8-.69*z;
+   const wave=.017*(1-c);
+   const radial=add(times(up,c),side,s),tangent=add(times(side,c),up,-s);
+   const width=radius*(1+wave*(sin(a)+.77*sin(b)));
+   const n=unit(add(radial,tangent,-wave*(5*cos(a)+6.16*cos(b))));
+   return {p:add(center,radial,width),n}
+ };
+ return {axis,center,skin,z}
+}
+function windfall(m){
+ const {start,cut,heel,tip}=LOG,r=random(42198);
+ const samples=(a,b,n)=>Array.from({length:n},(_,i)=>a+(b-a)*i/n);
+ const rings=[...samples(start,cut,7),...samples(cut,heel,7),...samples(heel,tip,34),tip].map(logRing);
+ const count=20,first=m.n,last=rings.length-1;
+ m.grid(count,last,(u,v,i,j)=>{
+   const {axis,skin,z}=rings[j],a=(u-.5)*TAU,{p,n}=skin(a);
+   const ridge=.078*sin(5*a+.42*z)+.045*cos(9*a-.69*z);
+   const dye=times(rgb(0xffedcd),.84+.18*n[1]+ridge);
+   // Splinters project beyond the cut only on the flanks, away from
+   // the last two paw placements and the unobstructed take-off line.
+   const chip=(j===0||j===last)&&i>0&&i<count&&abs(a)>.58?(j?.145:-.091)*r()**3:0;
+   m.vertex(add(p,axis,chip),n,dye,u*2,(z-start)*.55,M.pondLog)
+ });
+ // Follow every splinter to the lip with polar end-grain UVs, retaining
+ // the same rim as the bark on both ends when viewed from the bridge.
+ for(const j of [0,last]){
+   const ring=first+j*(count+1),{center,axis}=rings[j],face=times(axis,j?1:-1);
+   const heart=add(center,face,-.026);
+   m.grid(count,4,(u,v,i)=>{
+     const k=12*(ring+i),lip=m.v.subarray(k,k+3);
+     m.vertex(mix(heart,lip,v),face,0xffe6bc,u,v,M.pondCap)
+   })
+ }
+ // The fallen crown rests on a fork sunk into the far verge. One limb
+ // bears the weight, the other kinks back against the direction of fall.
+ const seat=logRing(tip-1.42).center;
+ const elbow=track(tip-1.68,-2.84,0,1.96);
+ const joint=track(tip-1.34,-3.04,0,1.23);
+ const toe=track(tip-.73,-3.46,0,-.24);
+ m.tube([seat,add(mix(seat,elbow,.31),U,-.12),elbow,joint,toe],
+   [.255,.219,.177,.125,.089],0xd4b996,M.root,11);
+ m.tube([joint,track(tip-2.24,-3.29,0,.81),track(tip-2.96,-3.23,0,-.25)],
+   [.104,.076,.031],0xccb091,M.root,8);
+ // Short weathered spurs punctuate the silhouette. No growth projects
+ // into the cutting station or the middle of the normal walking lane.
+ for(const [z,sign,reach,rise] of [[heel-.8,-1,.87,.32],[heel+1.67,1,.6,.14],
+    [heel+3.16,-1,1.05,.48],[tip-3.77,1,.61,.09],[tip-.87,-1,.71,.46]]){
+   const {axis,center}=logRing(z),out=times(across(z),sign);
+   const knee=add(add(center,out,.41),U,.064);
+   const end=add(add(add(center,out,reach),axis,.18),U,rise);
+   m.tube([center,knee,end],[.157,.112,.069],0xd4bd9c,M.bough,9);
+   brokenEnd(m,end,unit(sub(end,knee)),m.n-10,9,r)
+ }
+ // Clusters, not a continuous stripe. The islands share the fluting
+ // under them and thin out towards the lighter, narrower tip.
+ for(let j=0;j<20;j++){
+   const z=start+.59+j*.619,sign=j%3?-1:1;
+   if(sign===1&&abs(z-cut)<.81)continue;
+   const angle=.79+.51*r();
+   for(let i=0;i<5;i++){
+     const {axis,skin}=logRing(z+.097*i+.06*r());
+     const {p,n}=skin(sign*(angle+.38*(r()-.5)));
+     const ink=mix(rgb(0x536e25),rgb(0xb9c75f),.63*r()+.21*sin(i*.82));
+     cushion(m,p,axis,unit(cross(axis,n)),n,.047+.053*r(),.09+.085*r(),.027+.029*r(),ink,j+i)
+   }
+ }
+}
 // The home tree is the centre of its own level clearing. A scratch mesh
 // consumes the original verge seeds without publishing plants in the road.
 const spare=new Mesh(),oldOakZ=T.LENGTH;
@@ -1480,6 +1574,7 @@ export function forest(upload){
  // Bound the water, high bridge and side crossings independently, so the
  // camera can discard the entire set of planks and reeds around the bend.
  section(T.BANK,19,m=>pond(m,r));
+ section((LOG.start+LOG.tip)/2,9,windfall);
  section((T.SOURCE+T.SINK)/2,11,rivulet);
  for(const z of T.LINKS)section(z,7,m=>link(m,z));
  section(T.OVER,12,m=>deck(m,r));

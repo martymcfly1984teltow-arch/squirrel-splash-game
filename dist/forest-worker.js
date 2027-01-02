@@ -1,6 +1,6 @@
 // Each packed buffer has exactly one owner. Both workers share the layout.
-import {forest,bounds} from './forest.js?v=41';
-import {packStatic} from './static-mesh.js?v=41';
+import {forest,bounds} from './forest.js?v=42';
+import {packStatic} from './static-mesh.js?v=42';
 
 function send(m,section){
  const vertices=packStatic(m);
@@ -10,7 +10,7 @@ function send(m,section){
 
 if(self.name==='waterfall'){
  // Only pay for the river generator when actually visiting the valley.
- const source=Promise.all([import('./valley-forest.js?v=41'),import('./mesh.js?v=41')]);
+ const source=Promise.all([import('./valley-forest.js?v=42'),import('./mesh.js?v=42')]);
  let scratch;
  self.onmessage=async({data:start})=>{
    try{
