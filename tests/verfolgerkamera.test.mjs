@@ -17,7 +17,7 @@ function advance(s,steps=4){
  for(let i=0;i<steps;i++)T.step(s,1/120,{z:0,x:0},silent)
 }
 function checkFlight(s,to,w,h,prev){
- const t=s.tree,other=T.partner(t),axis=flat(sub(base(other),base(t)));
+ const t=s.tree,other=T.partner(t),axis=flat(sub(limb(other,to),limb(t,s.band)));
  const tip=limb(other,to);
  assert.ok(T.jumpTo(s,to,silent));
  let samples=0;

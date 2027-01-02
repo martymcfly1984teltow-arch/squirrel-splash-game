@@ -206,27 +206,56 @@ test('Controller responds to the new gestures and keys, cancels held jumps and c
    return {get s(){return s},Scene,el,frames,press,touch,lift,handlers,pads,stirs,portraitView}
  }
 
- // The same one-tree action is available on touch and keyboard.
+ // A short press continues the circuit only on release.
  {
    const t=Trail.circuit[0];
    mem.setItem(Trail.SAVE,JSON.stringify({...at(t.z,t.x,t.side),tree:t.id,mode:'top',band:0,alt:4}));
    const a=await boot();
    assert.equal(a.el('onward').hidden,false);
-   a.touch('onward');a.lift('onward');a.frames(196);
+   a.touch('onward');a.frames(12);assert.ok(Trail.canContinue(a.s));a.lift('onward');a.frames(196);
    assert.equal(a.s.tree.id,Trail.circuit[1].id);
-   a.press('KeyV');a.press('KeyV',false);a.frames(18);
+   a.press('KeyV');a.frames(9);assert.ok(Trail.canContinue(a.s));a.press('KeyV',false);a.frames(18);
    assert.ok(a.s.relay);
    assert.equal(a.el('what').textContent,'Stopp');
    a.frames(420);
    assert.equal(a.s.tree.id,Trail.circuit[2].id);
    assert.ok(a.s.landed&&!a.el('onward').hidden);
    assert.match(a.el('hint').textContent,/Waldacht 2 \/ 16/);
+   assert.match(a.el('hint').textContent,/halten zum Seitenwechsel/);
    const pad={connected:true,mapping:'standard',index:0,buttons:[null,{pressed:true}],axes:[0,0]};
-   a.pads.push(pad);a.frames(7);pad.buttons[1].pressed=false;a.frames(435);
+   a.pads.push(pad);a.frames(7);assert.ok(Trail.canContinue(a.s));pad.buttons[1].pressed=false;a.frames(435);
    assert.equal(a.s.tree.id,Trail.circuit[3].id);
    a.touch('drop');a.lift('drop');a.frames(220);
    assert.equal(a.s.mode,'walk');
    assert.ok(a.el('onward').hidden);
+   mem.removeItem(Trail.SAVE);mem.removeItem(Trail.NEST)
+ }
+ // After 400 ms stop on the other side of the same trunk. Holding
+ // through the entire turn and releasing there must not add a jump.
+ for(const device of ['touch','keyboard','pad']){
+   const t=Trail.circuit[0];
+   mem.setItem(Trail.SAVE,JSON.stringify({...at(t.z,t.x,t.side),tree:t.id,mode:'top',band:0,alt:4}));
+   const a=await boot(),button={pressed:true};
+   if(device==='touch'){
+     for(const cancel of ['onpointercancel','onlostpointercapture']){
+       a.touch('onward');a.frames(8);a.el('onward')[cancel]({pointerId:1});
+       a.lift('onward');a.frames(27);assert.ok(Trail.canContinue(a.s))
+     }
+     a.touch('onward')
+   }else if(device==='keyboard'){
+     a.press('KeyV');a.frames(10);a.el('pause').onclick();a.el('resume').onclick();
+     a.frames(28);a.press('KeyV',false);assert.ok(Trail.canContinue(a.s));
+     a.press('KeyV')
+   }else a.pads.push({connected:true,mapping:'standard',index:0,buttons:[null,button],axes:[0,0]});
+   a.frames(23);assert.ok(Trail.canContinue(a.s));
+   a.frames(1);assert.ok(a.s.relay?.stop,device);
+   a.frames(240);
+   assert.equal(a.s.tree,Trail.oppositeLimb(t));assert.ok(Trail.canContinue(a.s));
+   if(device==='touch')a.lift('onward');
+   else if(device==='keyboard')a.press('KeyV',false);
+   else button.pressed=false;
+   a.frames(60);
+   assert.equal(a.s.tree,Trail.oppositeLimb(t));assert.ok(Trail.canContinue(a.s));
    mem.removeItem(Trail.SAVE);mem.removeItem(Trail.NEST)
  }
  // At the last fork coming home, the upward stick and the grab button

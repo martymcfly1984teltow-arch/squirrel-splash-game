@@ -14,14 +14,13 @@ const perch=(tree,band,f)=>T.create({v:1,length:T.LENGTH,realm:'wild',mode:'top'
   inset:f*T.limbLength(tree,band),found:[]});
 
 test('V38 · curved boughs rise and descend on each level and retain all 48 original launch sites',()=>{
- const endings=new Map();
  for(let k=0;k<3;k++){
    let rises=0,falls=0;
    for(const t of T.trees){
      const root=base(t),next=base(T.partner(t)),reach=T.reachFor(t,k);
      const {end,collar}=T.branchProfile(t,k);
+     assert.equal(end,'taper');
      assert.equal(branchGrowth(t,k).end,end);
-     endings.set(end,1+(endings.get(end)||0));
      close(T.branchLift(t,k,reach),collar);
      if(collar<-.15)rises++;if(collar>.15)falls++;
      close(T.branchSlope(t,k,0),0);close(T.branchSlope(t,k,reach),0);
@@ -37,8 +36,6 @@ test('V38 · curved boughs rise and descend on each level and retain all 48 orig
    }
    assert.ok(rises>=4&&falls>=4)
  }
- for(const key of ['taper','break','spur','fork'])assert.ok(endings.get(key)>=5);
- assert.ok(endings.get('taper')+endings.get('break')>=24)
 });
 
 test('V38 · actual bark and middle contact samples coincide across the whole playable forest',()=>{

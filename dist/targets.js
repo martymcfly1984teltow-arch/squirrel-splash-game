@@ -92,7 +92,10 @@ export function targets(s,frame,w,h,nearby){
          list.push({x,y,px:anchored?q.x:x,py:anchored?q.y:y+(j<k?23:0),
            rx:36,ry:min(29,T.bandSpacing(h)*.495),p,label,item:{kind:'landing',band:j,rail:true},priority:10})
        }else offer(p,{kind:'landing',band:j},label,23,10,true);
-       if(q&&q.y<h*.75&&q.y>h*.15)offer(p,{kind:'landing',band:j},'',26,9,false)
+       if(q&&q.y<h*.75&&q.y>h*.15&&distance(p,frame.hero)>.8){
+         const hero=point(frame.hero);
+         if(!hero||Math.hypot(q.x-hero.x,q.y-hero.y)>32)offer(p,{kind:'landing',band:j},'',26,9,false)
+       }
      }
      if(j!==k){
        const p=add(base(s.tree),U,T.branchHeight(s.tree,j));

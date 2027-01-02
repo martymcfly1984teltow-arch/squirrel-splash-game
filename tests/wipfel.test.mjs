@@ -29,7 +29,7 @@ test('All eight crossings lead to the other verge further along the same trail a
         while(s.mode==='swing'){
           step(s);
           const mark=T.crownPosition(s);
-          assert.ok(Math.hypot(mark.x-last.x,mark.z-last.z)<.04);
+          assert.ok(Math.hypot(mark.x-last.x,mark.z-last.z)<T.gapFor(k,from)/(120*s.duration)+.0001);
           assert.ok((mark.z-last.z)*(to.z-from.z)>=-1e-10);
           last=mark
         }

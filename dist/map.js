@@ -1,8 +1,8 @@
 import {landscape,treeHouse,ribbon} from './relief.js';
 import {paintValley} from './valley-guide.js';
-import {bearing,branchMarker,windfallMap,chart,flagMark,waymarks} from './field-map.js';
+import {bearing,branchLine,branchMarker,windfallMap,chart,flagMark,waymarks} from './field-map.js';
 import {mapTarget,targetLane,targetPoint,paperLane,APPROACH,RETURN} from './trail.js';
-import {curios,owns,high,crownPosition,spanX,station,HALF_DECK,routePoint,TAU,FORK,JOIN,LENGTH,WATER,MERGE,OVER,LINKS,boughs,trees,partner,dens,finds} from './trail.js';
+import {curios,owns,high,crownPosition,spanX,station,HALF_DECK,routePoint,TAU,FORK,JOIN,LENGTH,WATER,MERGE,OVER,LINKS,boughs,trees,dens,finds} from './trail.js';
 import {bend,gaps,taken} from './districts.js';
 import {homePoint,homeCentre,HOME_LENGTH,HOME_GATE,exits,parts,inForest,bench,basket,SOURCE,SINK,brookAt} from './trail.js';
 const {min,max,PI}=Math,lerp=(a,b,t)=>a+(b-a)*t;
@@ -98,7 +98,7 @@ export function mapView(map){
    const lane=marker===s&&!s.homeRun?paperLane(s,.53):marker.x;
    const run=s.homeRun||s;
    const pin=s.album?.pin,angle=bearing(s);
-   const terrain=[!!s.homeRun,Math.floor(run.z),run.side,s.visited,s.found.length,s.album?.items,s.album?.tracked,
+   const terrain=[!!s.homeRun,Math.floor(run.z),run.side,high(s)?s.band:0,s.visited,s.found.length,s.album?.items,s.album?.tracked,
     s.album?.marker,s.album?.cargo,s.album?.delivered,pin?.z,pin?.side].join('|');
    const key=[terrain,Math.round(marker.z*4),s.bridge,Math.round(lane*4),Math.round(angle*21),s.reverse>.5].join('|');
    if(lastMap===key)return;lastMap=key;
@@ -191,9 +191,9 @@ export function mapView(map){
    road(deck);windfallMap(mc,point);
    for(const t of boughs){
      if(!t.branch){
-       const target=partner(t);
+       const [a,p,q,b]=branchLine(t,high(s)?s.band:0,point);
        mc.strokeStyle='#bbea8bb8';mc.lineWidth=3.5;mc.beginPath();
-       mc.moveTo(...point(t.z,t.side,t.x));mc.lineTo(...point(target.z,target.side,target.x));mc.stroke()
+       mc.moveTo(...a);mc.lineTo(...p);mc.lineTo(...q);mc.lineTo(...b);mc.stroke()
      }
    }
    for(const t of trees){

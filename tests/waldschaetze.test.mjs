@@ -31,7 +31,7 @@ test('Every high-to-low jump commits to the selected neighbour, saves safely and
    assert.equal(T.farSide(s),!!az);assert.deepEqual(s.found,[0]);
    assert.deepEqual(events,['hop','twig']);
    const q=T.crownPosition(s);
-   near(Math.hypot(q.x-p.x,q.z-p.z),t.span-T.reachFor(t,from)-T.reachFor(b,to));
+   near(Math.hypot(q.x-p.x,q.z-p.z),t.span-T.reachAlong(t,from)-T.reachAlong(b,to));
    const again=T.create(T.snapshot(s));
    assert.equal(again.tree,b);assert.equal(again.band,to);assert.equal(again.alt,s.alt);
    assert.equal(T.passageAt(again).height,again.alt);

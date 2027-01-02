@@ -223,11 +223,22 @@ export function treasureIcon(c,key,x,y,size){
  }
  c.restore()
 }
-// Even on the inside of a bend the branch itself is a straight line.
+// Both maps share the crossing frame. Draw the solid branches out to
+// their actual take-off pads and reserve the dashes for the open gap.
+function tip(t,k,a,b){
+ const {along,side}=t.stations[k],x=(b[0]-a[0])/t.chord,y=(b[1]-a[1])/t.chord;
+ return [a[0]+x*along-y*side,a[1]+y*along+x*side]
+}
+export function branchLine(t,k,project,target=k){
+ const u=T.partner(t),a=project(t.z,t.side,t.x),b=project(u.z,u.side,u.x);
+ return [a,tip(t,k,a,b),tip(u,target,b,a),b]
+}
 export function branchMarker(s,project){
- const a=s.tree,b=T.partner(a),u=T.crownPosition(s).fraction;
- const from=project(a.z,a.side,a.x),to=project(b.z,b.side,b.x);
- return from.map((x,i)=>x+(to[i]-x)*u)
+ const t=s.tree,k=s.band,swing=s.mode==='swing';
+ const [a,p,q]=branchLine(t,k,project,swing?s.toBand:k);
+ const reach=T.smooth(s.perch)*(1-(s.inset||0)/t.reach[k]);
+ const air=swing?T.clamp((s.elapsed-s.launch)/s.duration,0,1):0;
+ return a.map((x,i)=>(x+(p[i]-x)*reach)*(1-air)+q[i]*air)
 }
 // Distances here are in the original 720 × 438 ink coordinates. A
 // leader joins displaced numbers back to the exact surveyed position.
@@ -313,10 +324,14 @@ export function chart(c,s,page,view){
  // the ends of the deck, never an intermediate crossing of the eight.
  bridge(c,point(start),point(end),22,20);
  windfallMap(c,point);
- for(const t of T.boughs)if(!t.branch){
-   const u=T.partner(t),a=point(t.z,t.side,t.x),b=point(u.z,u.side,u.x);
-   c.setLineDash([5,6]);line(c,[a,b],moss,3.8);c.setLineDash([]);
+ const lines=T.boughs.filter(t=>!t.branch).map(t=>branchLine(t,T.high(s)?s.band:0,point));
+ c.strokeStyle=moss;c.lineWidth=4.2;c.beginPath();
+ for(const [a,p,q,b] of lines){
+   c.moveTo(...a);c.lineTo(...p);c.moveTo(...q);c.lineTo(...b)
  }
+ c.stroke();c.setLineDash([5,6]);c.lineWidth=3.8;c.beginPath();
+ for(const [,p,q] of lines){c.moveTo(...p);c.lineTo(...q)}
+ c.stroke();c.setLineDash([]);
  for(const t of T.trees){
    const p=point(t.z,t.side,t.x);
    spot(c,...p,8.5,'#4e8b3c','#193f28',2.8);spot(c,p[0]-1.5,p[1]-2,4.4,'#a8cd4d')

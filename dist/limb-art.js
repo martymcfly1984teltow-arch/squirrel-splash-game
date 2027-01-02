@@ -1,7 +1,7 @@
 // Wrap the old oak's moss and ridged bark around the same path that
-// carries Sammy. Small twigs are separate, so a clean tip stays clean.
-import {branchLift,branchProfile,branchHeight,woodRadius,tipRadius,clamp} from './trail.js';
-const {abs,min,max,sin,cos,PI}=Math;
+// carries Sammy. The slender tip follows the same taper as the 3D bark.
+import {branchLift,branchProfile,branchHeight,woodRadius,tipRadius,tipScale,clamp} from './trail.js';
+const {abs,min,max,sin,cos}=Math;
 
 // Warp both edges of the wood. Pre-tapering the texture keeps the
 // underside continuous when the projected diameter changes rapidly.
@@ -41,43 +41,9 @@ function band(c,wood,a,b,u,v,nx=0,ny=1){
  c.drawImage(wood,from,0,span,wood.height,0,-.06,1+min(.42,.83/spanPx),1.12);
  c.restore()
 }
-function fracture(c,b,dir,variation,nx,ny){
- c.save();c.translate(b.x,b.y+b.h*.49*ny);c.rotate(-Math.atan2(nx,ny));c.scale(dir*b.h*(1+1.6*abs(nx)),b.h);
- c.fillStyle='#422813';c.beginPath();
- for(let j=0;j<15;j++){
-   const a=j*PI*2/15,rad=1+.088*sin(j*3.1+variation);
-   c.lineTo(.24*rad*cos(a),.501*rad*sin(a))
- }
- c.closePath();c.fill();
- for(let j=0;j<6;j++){
-   c.fillStyle=['#7b542c','#d5a467','#af7846','#cc965a','#b57742','#83512f'][j];
-   c.beginPath();c.ellipse(.012+j*.005,-.023+j*.008,.214-j*.034,.45-j*.072,.03,0,PI*2);c.fill()
- }
- c.strokeStyle='#422414';c.lineWidth=.024;c.beginPath();c.moveTo(.146,-.329);
- c.lineTo(.068,-.21);c.lineTo(.093,-.206);c.lineTo(.061,-.053);c.stroke();
- c.restore()
-}
-function offshoot(c,spr,base,dir,seed,large,time){
- const k=large?.94:.65;
- c.save();c.translate(base.x,base.y+base.h*.63);
- c.scale(dir*base.u*k,base.u*k);
- const gust=.039*sin(time*1.67+seed);
- c.rotate(.18*sin(seed)+gust);
- // A lower elbow carries the acorn spray, clear of the landing line.
- const m={x:.48,y:.29,h:.123},e={x:1.04,y:.215+.125*sin(seed*2.7),h:.061};
- band(c,spr.skin,{x:-.06,y:-.069,h:.197},m,.37,.69);
- band(c,spr.skin,m,e,.69,.92);
- c.drawImage(spr.limb,392,124,134,88,.78,e.y-.06,.72,.44);
- if(large){
-   const q={x:.78,y:.64,h:.036};
-   band(c,spr.skin,m,q,.62,.92);
-   c.drawImage(spr.limb,536,77,76,73,.63,.54,.42,.38)
- }
- c.restore()
-}
-export function limbArt(c,spr,lens,t,k,other,load,alpha,height,compact,time){
- const {reach,collar,end}=branchProfile(t,k),y=branchHeight(t,k);
- const origin=other?t.span:0,sign=other?-1:1,dir=sign*lens.side,phase=t.id*5.36+k*2.7;
+export function limbArt(c,spr,lens,t,k,other,load,alpha,height,compact){
+ const {reach,collar,length,tip:shoot}=branchProfile(t,k),y=branchHeight(t,k);
+ const origin=other?t.span:0,sign=other?-1:1,dir=sign*lens.side;
  const chase=lens.chase||0;
  // The trunk is drawn as a vertical cylinder. During the chase the
  // perspective projection of its base and its collar diverge. Ease
@@ -100,30 +66,26 @@ export function limbArt(c,spr,lens,t,k,other,load,alpha,height,compact,time){
  const start=point(0),ext=max(start.u,tip.u)*(1.55+abs(collar));
  if(min(start.y,tip.y)>height+ext||max(start.y,tip.y)<-ext)return tip;
  const n=clamp(Math.round(abs(tip.x-start.x)/(compact?21:15)),6,compact?12:19);
- const fork=end==='fork',twig=end==='spur',broken=end==='break';
  const theta=Math.atan2(Math.sign(tip.x-start.x)*(tip.y-start.y),max(.01,abs(tip.x-start.x)))*chase;
  const nx=-sin(theta),ny=cos(theta);
- const len=broken?.23:fork?.41:.52+.15*sin(phase);
- const bend=broken?.04:.15*sin(phase*1.93)-.073+.025*sin(phase+time*1.4);
  c.save();c.globalAlpha=alpha;
- if((fork||twig)&&abs(start.x-tip.x)>30)offshoot(c,spr,point(fork?.626:.48),dir,phase,fork,time);
  let a=start;
  for(let j=1;j<=n;j++){
    const b=j===n?tip:point(j/n);
    band(c,spr.skin,a,b,.85*(j-1)/n,.85*j/n,nx,ny);
    a=b
  }
- // Leave a solid landing at f=1, then taper away from the jumping lane.
- const h=tipRadius(t,k);
- for(let j=1;j<=(broken?1:3);j++){
-   const u=broken?1:j/3;
-   const p=lens.project(origin+sign*(reach+len*u*t.span/t.chord),y-load-h*(broken?.19:.97)*u+bend*u*u);
-   p.h=2*p.u*h*(1-(broken?.22:.965)*u);
-   band(c,spr.skin,a,p,broken?.71:.8+.05*j,broken?.85:.85+.05*j,nx,ny);
+ // Project the bare continuation from the last paw contact. Its
+ // diameter and small natural bend match the WebGL growth profile.
+ const h=tipRadius(t,k),lip=y+branchLift(t,k,0)-load;
+ for(let j=1;j<=4;j++){
+   const u=j/4,r=h*tipScale(u);
+   const p=lens.project(origin+sign*reach*(1+shoot.length*u/length),
+     lip+r-h+shoot.dip*shoot.length*u*u);
+   p.h=2*p.u*r;
+   band(c,spr.skin,a,p,.85+.15*(j-1)/4,.85+.15*u,nx,ny);
    a=p
  }
- if(broken)fracture(c,a,dir,phase,nx,ny);
- if(fork)offshoot(c,spr,point(.89),dir,-phase,false,time);
  c.translate(start.x,start.y);c.scale(dir*start.u,start.u);
  c.rotate(.72*chase*dir*theta);
  c.drawImage(spr.collar,-.19,-.24,.89,1.22);

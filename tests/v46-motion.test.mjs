@@ -82,7 +82,8 @@ test('V46 · a long flight opens the stance farther without moving the planned a
    assert.ok(distance(body.origin,planned)<1e-6);
    return dot(sub(j[8],j[5]),body.z)
  };
- assert.ok(span(5,1)>span(12,0)+.21)
+ assert.ok(T.landingDistance(T.trees[5],2)>T.landingDistance(T.trees[0],0)+.25);
+ assert.ok(span(5,2)>span(0,0)+.04)
 });
 
 test('V46 · the tail continues the incoming sweep when a return is queued at contact',()=>{

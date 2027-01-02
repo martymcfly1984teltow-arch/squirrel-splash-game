@@ -73,19 +73,35 @@ export function lens(s,w,h,reduce=false,floorLine=.64){
  // bridge crossing at the trunk. At the tip the scale is unchanged.
  // Let the longer bridge jump breathe without moving either target
  // under a thumb. The same scale applies from both sides of the gap.
- const gap=span-reachFor(s.tree,2)-reachFor(next,2);
- const foreshorten=mix(SPAN/span,1/(1+.33*(s.inset||0)+.257*max(0,gap-3.25)),v);
+ const gap=span-min(...s.tree.reach)-min(...next.reach);
+ const foreshorten=mix(SPAN/span,1/(1+.33*(s.inset||0)+.34*max(0,gap-3.04)),v);
+ // Show the real lateral spread of the crowns in the portrait overview.
+ // Pivot around the collars and centre the occupied row under the paws.
+ // Ease onto the crossing axis as the chase lens takes over.
+ const fan=spread*smooth((land-.26)/.57)*(1-smooth(s.sight||0))*(1-load);
  function project(l,y){
    const along=(l-track)*foreshorten,ahead=along*co;
    const r=unit*focal/max(2.4,focal+ahead);
-   return {x:cx+side*r*along*si*spread*across,
+   let x=cx+side*r*along*si*spread*across;
+   if(fan>0){
+     const near=l<=span*.5,oak=near?s.tree:next,d=near?l:span-l;
+     const k=clamp(Math.round(y/4)-1,0,2),extent=oak.reach[k];
+     const offset=oak.stations[k].side-v*oak.stations[s.band].side;
+     const f=clamp(d/extent,0,1)*(1-smooth((d-extent-.34)/.75));
+     // Limit the angle of the whole limb, never a pixel within a bark
+     // strip. Clipping strips at the viewport edge would pinch the wood.
+     const limit=.32*extent*foreshorten*si*across*r;
+     const shift=clamp(offset*min(r*.30,w*.044),-limit,limit);
+     x+=side*(near?1:-1)*shift*f*fan
+   }
+   return {x,
      y:cy+((alt-y)*tierScale-(.29+.117*v-.32*hanging)*ahead)*r,u:r,depth:ahead}
  }
  // The height buttons stay on the right, whichever way Sammy faces.
  // Frame the farthest available tip once, so changing rows during a
  // drag cannot shift the branches. Ease back out on release.
  if(side>0&&s.sight>0&&v===1&&load<1){
-   const far=project(span-reachFor(next,s.band),from);
+   const far=project(span-min(...next.reach.slice(0,s.band+1)),from);
    const edge=.64*w;
    if(far.x>edge)across*=mix(1,(edge-cx)/(far.x-cx),smooth(s.sight*1.6)*(1-load))
  }

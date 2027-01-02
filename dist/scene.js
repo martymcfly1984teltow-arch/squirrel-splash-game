@@ -20,7 +20,7 @@ import {roomLife,roomWindow,atmosphere,thresholdLife} from './habitat.js';
 import {mapView} from './map.js';
 import {meadows,createGlade,flutter,butterfly} from './glade.js';
 import {limbArt,bakeLimb,bakeCollar} from './limb-art.js';
-import {branchLift,branchProfile,limbLength,HEIGHT} from './trail.js';
+import {branchLift,limbLength,HEIGHT} from './trail.js';
 import {lens,followDrop,chaseLens} from './bough.js';
 import {sheets as closeSheets,frames as closeFrames,rear} from './jump-poses.js';
 import {sheets as sillSheets,frames as sillFrames} from './threshold.js';
@@ -244,7 +244,7 @@ export const Scene=(()=>{
      a.onload=null;
      if(img[key]===a&&world?.photo)draw(world,world.time)
    };
-   if(gesture){a.decoding='async';a.src=key+'?v=47'}
+   if(gesture){a.decoding='async';a.src=key+'?v=48'}
    else{a.decoding='async';a.src=key}
    return a
  }
@@ -1292,7 +1292,9 @@ export const Scene=(()=>{
    let frame=8,blend=0,next=8;
    if(air){
      const t=s.logMount?.t??s.transit?.t??s.bound?.t??s.vault?.t??s.flight?.t??(s.mode==='swing'?phase:clamp(.5-s.vy/8.4,0,1));
-     const p=clamp(t,0,1)*9;
+     // On a bole the forepaws reach up. Hold the extension until the
+     // climbing frames take over instead of showing the floor landing.
+     const p=clamp(t,0,1)*(s.bound?.oak?5.7:9);
      frame=24+floor(p);next=min(33,frame+1);blend=poseFraction(p%1)
    }else if(s.plant>0&&(!moving||s.mode==='water')){
      const p=5+3*smooth(1-s.plant/.16);
@@ -1416,23 +1418,6 @@ export const Scene=(()=>{
      if(Math.hypot(p.x-x,p.y-y)<max(28*scale,p.u*.93))return true
    }
    return false
- }
- // Wind gusts, push-off and landing loads bend the distal part of each
- // branch more than the joint against the trunk.
- function branch(t,x,y,width,dir,load,alpha=1,tilt=0){
-   if(alpha<.005||y>H+width||y<-width)return 0;
-   const pic=spr.limb,wind=reduce?0:sin(world.time*1.84+t)*.016+sin(world.time*3.47+t*.39)*.006;
-   const flex=wind+load,segments=16,h=width*.497;
-   ctx.save();ctx.globalAlpha=alpha;ctx.translate(x,y);ctx.scale(dir,1);
-   for(let j=0;j<segments;j++){
-     const a=j/segments,b=(j+1)/segments;
-     const rise=(tilt+.156)*a+flex*a*a;
-     ctx.save();ctx.translate(width*a,width*rise);
-     ctx.transform(1,tilt+.156+flex*(a+b),0,1,0,0);
-     ctx.drawImage(pic,a*pic.width,0,pic.width/segments+.35,pic.height,
-        0,-.418*h,width*(b-a)+.9,h);ctx.restore()
-   }
-   ctx.restore();return flex
  }
  function landingRing(x,y,r,alpha,blocked=false){
    ctx.save();
@@ -1990,6 +1975,9 @@ export const Scene=(()=>{
    }
    aim(s);flecks(s,p.x,p.y,unit);scatter(s);
    contactShade(s,p.x,p.y,unit);
+   if(s.bound?.oak&&s.bound.t>.26){
+     approachBark(s,p);return
+   }
    if(s.chop){
      const {bend,raise,weight}=chopPose(s.chop.t);
      listen(s,p.x,p.y,unit/96,.97,weight*(.87+.13*raise-.44*bend));
@@ -2224,26 +2212,14 @@ export const Scene=(()=>{
      ctx.globalAlpha=1
    }
  }
- // The lower fork points out of the plane of the higher branch. Give it
- // more width near the camera and put the exit ring on the moss at the tip.
- function lowerLimb(rig,s,other=false){
-   const b=s.transit,v=rig.v;
-   const enter=rig.fly?smooth((rig.t-.44)/.56):0;
-   const fade=smooth((v-.45)/.46)*(other?enter:1-enter);
+ // Anchor the descent affordance below the current foothold. The
+ // launch limb itself is a single uninterrupted strip of tapered bark.
+ function descentMark(rig,s){
+   if(s.mode!=='top'||s.relay||s.transit||s.aimBand!=null||s.wrap)return;
+   const fade=smooth((rig.v-.45)/.46)*smooth(rig.land*3);
    if(!fade)return;
-   const tree=other?partner(s.tree):s.tree;
-   const tier=other?rig.dest:s.band;
-   const crown=branchProfile(tree,tier);
-   const a=rig.project(other?tree.span-.15:.15,branchHeight(tree,tier)-.24+min(0,.84*crown.collar));
-   const side=other?-rig.side:rig.side,u=a.u;
-   const habit=cos(2.6*tree.id+1.91*tier);
-   const w=u*(1.93-.17*tier+.24*habit),tilt=.27+.036*tier-.126*habit;
-   const load=b?.t>0?.048*Math.exp(-b.t*11)*cos(31*b.t):.015*rig.load;
-   const flex=branch(tree.id,a.x,a.y,w,side,load,fade,tilt);
-   const x=a.x+side*.88*w,y=a.y+w*(tilt*.88+flex*.774+.02);
-   stamp(spr.moss,x,y+.226*u,.78*u,.29*u,fade);
-   stamp(spr.fern,x-.093*u*side,y+.18*u,.61*u,.49*u,.83*fade);
-   if(!b&&s.mode==='top'&&s.aimBand==null)waymark(x,min(y-.05*u,floorLine*H+.072*H),.381*u,0,fade*smooth(rig.land*3))
+   const p=rig.project(rig.track,rig.alt);
+   waymark(p.x,min(p.y+p.u*1.04,floorLine*H+.072*H),.381*p.u,0,fade)
  }
  function shortcut(s){
    const b=s.transit,t=b.t,delta=b.elapsed-b.prep;
@@ -2418,8 +2394,46 @@ export const Scene=(()=>{
      chasePose(rig,x,y,size,true);pack(s,x,y,size)
    }else dropPose(s,x,y,size,rig.side)
  }
- function canopy(s){
-   const normal=chaseLens(lens(s,W,H,reduce,floorLine),s,W,H);
+ // Move a single set of paws into the exact grip about to appear on
+ // the trunk. Only the scenery dissolves between the two projections.
+ function approachBark(s,p){
+   const b=s.bound,t=b.t,rail=smooth((t-.26)/.74);
+   const grip={...s,tree:b.oak,mode:'climb',azimuth:b.azimuth,alt:b.rise,
+     perch:0,grip:0,gripTarget:0,traverse:0,rise:0,h:0,bound:null};
+   const rig=lens(grip,W,H,reduce,floorLine),side=rig.side;
+   const fade=smooth((t-.45)/.52);
+   if(fade){
+     const old=ctx;
+     try{
+       if(fade<1){
+         landingLayer??=surface(W,H);
+         ctx=landingLayer.getContext('2d');ctx.clearRect(0,0,W,H)
+       }
+       world=grip;canopy(grip,rig)
+     }finally{ctx=old;world=s}
+     if(fade<1){
+       ctx.globalAlpha=fade;ctx.drawImage(landingLayer,0,0);ctx.globalAlpha=1
+     }
+   }
+   const bark=rig.cx+(.827-.142*rig.p)*rig.unit*.518*rig.spread*side;
+   const x=lerp(p.x,bark,rail),y=lerp(p.y-s.h*p.u,rig.cy+(b.rise-s.h)*rig.unit,rail);
+   const size=lerp(.977*p.u,1.039*rig.unit,rail);
+   const turn=smooth((t-.33)/.31),reach=smooth((t-.57)/.15);
+   const yaw=viewYaw(s)+delta(-side*PI*.5,viewYaw(s))*turn;
+   if(reach<1)bodyPose(x,y,size/.977,s.dx,s.dz,true,true,'walk',0,1-reach*reach,yaw);
+   if(reach)catchPose(grip,x,y,size,side,rig.spread,(t-1)*b.duration,reach);
+   pack(s,x,y,size,yaw,reach)
+ }
+ // Match the same reaching pose on either side of the first front-paw
+ // contact. Sink at the shoulders as the rear pair swings onto the bark.
+ function catchPose(s,x,y,size,side,profile,age,alpha=1){
+   const hold=smooth((age-.012)/.142);
+   y+=.046*size*sin(PI*smooth(age/.18));
+   if(hold<1)transfer({...s,perch:1-clamp((age+.16)/.23,0,1)},x,y,size,-side,alpha*(1-hold*hold));
+   if(hold)cling(s,x,y,size,hold,side,profile)
+ }
+ function canopy(s,preview=null){
+   const normal=preview||chaseLens(lens(s,W,H,reduce,floorLine),s,W,H);
    const rig=s.transit?followDrop(normal,s,W,H,reduce,floorLine):normal;
    const {side,poseAngle:a,pano,project,unit:u,cx,cy,dt,fly,t,v,p,alt,land,rest,load}=rig;
    const leaving=fly&&dt>=-LOAD;
@@ -2467,7 +2481,7 @@ export const Scene=(()=>{
      if(alpha*(1-obstacle)>.004)oak(o,q.x,q.y,q.u,isOther?(farSide(s)?PI:0):a,radius*q.u,alpha*(1-obstacle),v);
      for(const k of [0,1,2]){
        const selected=k===(isOther?rig.dest:s.band);
-       const tip=limbArt(ctx,spr,rig,o,k,isOther,selected&&!isOther?v*flex:0,visible*(selected?1:1-(rig.chase||0)),H,bands<400,reduce?0:s.time);
+       const tip=limbArt(ctx,spr,rig,o,k,isOther,selected&&!isOther?v*flex:0,visible*(selected?1:1-(rig.chase||0)),H,bands<400);
        if(selected&&isOther)to=tip;
        if(isOther)goals[k]=tip;else levels[k]=tip;
        if(k===2)stamp(spr.crown,q.x-.65*q.u*dir,tip.y-q.u*1.71,q.u*4.91,q.u*2.75,visible*(1-obstacle))
@@ -2476,8 +2490,8 @@ export const Scene=(()=>{
    branchTarget=null;
    if(other.depth>trunkPos.depth){bough(neighbor,other,true);bough(s.tree,trunkPos,false)}
    else{bough(s.tree,trunkPos,false);bough(neighbor,other,true)}
-   if(!rig.chase)lowerLimb(rig,s);
-   if(fly&&!rig.chase)lowerLimb(rig,s,true);
+   if(preview)return;
+   if(!rig.chase)descentMark(rig,s);
    if(!s.transit&&!fly)for(const o of kitFinds(s)){
      if(o.tree!==s.tree.id||hasFind(s,o))continue;
      const inset=.73*limbLength(s.tree,o.band);
@@ -2578,6 +2592,7 @@ export const Scene=(()=>{
      ctx.save();ctx.translate(px,py);ctx.rotate(tilt);ctx.translate(-px,-py)
    }
    if(hanging)suspended(s,px,py,size,side,profile,v);
+   else if(s.transfer?.from.bound?.oak&&s.mode==='climb')catchPose(s,px,py,size,side,profile,s.time-s.transfer.start);
    else if(v<.998){
      const reach=smooth(v/.18);
      if(reach<1)cling(s,px,py,size,1-reach*reach,side,profile);
@@ -3092,6 +3107,7 @@ export const Scene=(()=>{
        requestPose(1660);
        for(let i=1440;i<1632;i+=48)requestPose(i)
      }else if(group===3){
+       if(s.bound?.oak){requestPose(1648);requestPose(LEAPS+202)}
        const yaw=(Math.round(s.yaw*40/TAU)%40+40+(s.reverse>.5?20:0))%40;
        for(let i=24*40;i<34*40;i+=40)requestPose(i+yaw)
      }else if(group===5){
@@ -3119,7 +3135,9 @@ export const Scene=(()=>{
    const turn=facing!==viewDir&&zone===lastZone&&!s.homeRun&&!s.region&&!s.ascent&&(zone==='land'||zone==='den'||zone==='brook');
    viewDir=facing;
    if(turn)turnedAt=s.time;else if(zone!==lastZone)turnedAt=-1;
-   if(!reduce&&(turn||zone!==lastZone&&lastZone&&s.blend>0)){
+   const caught=s.tree&&s.transfer?.from.bound?.oak;
+   if(caught&&landingLayer)landingLayer=retire(landingLayer);
+   if(!reduce&&!caught&&(turn||zone!==lastZone&&lastZone&&s.blend>0)){
      previous??=surface(W,H);
      const layer=previous.getContext('2d');
      layer.globalCompositeOperation='copy';layer.drawImage(canvas,0,0)

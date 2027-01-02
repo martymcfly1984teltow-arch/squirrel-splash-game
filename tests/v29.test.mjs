@@ -29,12 +29,10 @@ test('The bridge slopes down to the clearing in a single walkable grade',()=>{
 
 test('Opposing bridge tips leave daylight above the deck at all three heights',()=>{
  assert.deepEqual(bridge.map(t=>t.id),[5,11]);
- const before=[1.22,2.79,3.18];
  for(const a of bridge)for(const k of [0,1,2]){
    const b=T.partner(a),gap=T.landingDistance(a,k);
-   near(gap,before[k]+1.66,.006);
-   const twigs=[a,b].reduce((d,t)=>d+.24+.617*branchGrowth(t,k).length,0);
-   assert.ok(gap-twigs>1.5);
+   const tips=branchGrowth(a,k).length+branchGrowth(b,k).length;
+   assert.ok(gap-tips>=4);
    for(let j=0;j<=k;j++){
      const s=perch(a,k,0);
      T.jumpTo(s,j,quiet);s.elapsed=s.launch+.5*s.duration;

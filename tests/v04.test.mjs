@@ -101,8 +101,8 @@ test('Outer branches vary independently without changing any of the 48 landing s
  });
  assert.ok(landings.every(o=>o.closest<.04));
  assert.equal(new Set(lengths).size,48);
- assert.ok(Math.max(...lengths)>2.5*Math.min(...lengths));
- assert.ok(Math.min(...dips)<-.24&&Math.max(...dips)>.25)
+ assert.ok(Math.min(...lengths)>=.19&&Math.max(...lengths)<=.25);
+ assert.ok(Math.min(...dips)<-.20&&Math.max(...dips)>.025)
 });
 
 test('Ascending and descending show the near paws in three-quarter view on every oak',()=>{

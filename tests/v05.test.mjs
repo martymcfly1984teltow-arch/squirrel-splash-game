@@ -44,12 +44,13 @@ test('The joy hop never initiates a transfer or changes the save point',()=>{
  for(const k of ['tree','band','alt','found','x','z'])assert.deepEqual(T.snapshot(s)[k],before[k])
 });
 
-test('Distinct crowns and secondary forks repeat identically after reloading the forest',()=>{
+test('Distinct crowns and rear branches repeat identically while all jumping tips taper',()=>{
  const shapes=T.trees.map(canopyGrowth);
  assert.equal(new Set(shapes.map(a=>a.lean)).size,16);
  const branches=T.trees.flatMap(t=>[0,1,2].map(k=>branchGrowth(t,k)));
  assert.equal(new Set(branches.map(a=>a.forkAngle)).size,48);
- assert.ok(branches.some(a=>a.snapped)&&branches.some(a=>!a.snapped));
+ assert.ok(branches.every(a=>a.end==='taper'));
+ assert.deepEqual(T.trees.flatMap(t=>[0,1,2].map(k=>branchGrowth(t,k))),branches);
  assert.deepEqual(T.trees.map(canopyGrowth),shapes)
 });
 

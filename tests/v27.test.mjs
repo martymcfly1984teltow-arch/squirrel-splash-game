@@ -47,8 +47,8 @@ test('V27 · every climbable oak clears the old 4.78 m span by at least 50 perce
      assert.ok(Math.hypot(d[0],d[2])>=4.78*1.5)
    }
    for(let k=0;k<3;k++){
-     assert.ok(T.reachFor(a,k)>T.reaches[k]*1.5);
-     assert.ok(T.landingDistance(a,k)>0);
+     assert.ok(T.branchProfile(a,k).length>1.5);
+     assert.ok(T.landingDistance(a,k)>4.66);
      const s=mount(a,k);
      close(Math.hypot(...[0,2].map(j=>pose(s).origin[j]-base(a)[j])),.58);
      play(s,22,1);assert.ok(s.speed>0&&s.drive>.9&&s.walk>0);
@@ -65,7 +65,7 @@ test('V27 · climb from both abutments, run, stop, back up and jump to a lower b
    const dir=t===bridge[0]?1:-1;
    let s=T.create({v:1,realm:'wild',length:T.LENGTH,x:0,z:t.z-2.6*dir,yaw:dir<0?Math.PI:0,pathDir:dir,found:[]});
    assert.ok(T.pointTo(s,t,silent));play(s,590);
-   assert.equal(s.tree,t);assert.equal(s.mode,'top');assert.ok(T.woodLeft(s)>6&&T.woodLeft(s)<7);
+   assert.equal(s.tree,t);assert.equal(s.mode,'top');assert.ok(T.woodLeft(s)>4.4&&T.woodLeft(s)<5.5);
    T.seekLimb(s,2);play(s,510);assert.equal(s.band,2);
    const full=T.woodLeft(s);
    play(s,101,1);play(s,3);close(full-T.woodLeft(s),2.72*101/120);
@@ -76,8 +76,9 @@ test('V27 · climb from both abutments, run, stop, back up and jump to a lower b
    const mid=T.woodLeft(s);
    play(s,35,-1);assert.ok(T.woodLeft(s)>mid&&T.woodLeft(s)<full);
    play(s,40);s=T.create(T.snapshot(s));
-   const mark=branchMarker(s,(z,side,x)=>[z,x]);
-   close(mark[0],T.crownPosition(s).z);
+   const mark=branchMarker(s,(z,side,x)=>{const p=T.routePoint(z,side,x);return [p.x,p.y]});
+   const foot=limb(s.tree,s.band,s.inset);
+   close(mark[0],foot[0]);close(mark[1],foot[2]);
    assert.ok(T.jumpTo(s,0,silent));assert.ok(s.launch>T.LOAD+1);
    const count=Math.ceil((s.launch+s.duration)*120)+1;
    let previous=pose(s).origin;
