@@ -32,6 +32,17 @@ export const speeds=[1.24,2.78,5.25],paces=['Gehen','Laufen','Rennen'];
 // and the collision surfaces share these radii and the same centre line.
 export const PORTAL=1.74, OUTER=2.68, INSIDE=1.08, DECK=1.32;
 export const roofHeight=x=>.47+1.97*Math.sqrt(Math.max(0,1-(x/OUTER)**2));
+// A fallen limb on the outside of the bend. Its heel clears the first
+// buried acorn and its shoulder meets the existing roof without a step.
+export const OAK_RAMP={foot:1.04,lip:dens[0].z,width:.22};
+const rampProgress=z=>smooth((z-OAK_RAMP.foot)/(OAK_RAMP.lip-OAK_RAMP.foot));
+export const rampX=z=>-2.13+1.03*rampProgress(z);
+export const rampHeight=(z,x=rampX(z))=>rampProgress(z)*roofHeight(x);
+export const onRamp=s=>s.mode==='roof'&&s.den===dens[0]&&s.z<OAK_RAMP.lip&&!s.vault?.roof&&!s.vault?.exit;
+function rampLimit(z){
+ const clear=smooth((z-OAK_RAMP.foot-.34)/.53)*smooth((OAK_RAMP.lip-z-.25)/.79);
+ return mix(-2.35,rampX(z)+.55,clear)
+}
 export const hurdles=[
  {id:0,x:-1.26,z:45.25,side:-1,h:.38},
  {id:1,x:1.28,z:60.62,side:1,h:.56},
@@ -121,7 +132,8 @@ export function brookAt(z){
    .4*(steps+smooth((fall-steps)/.59));
  return {x,width,y:Math.min(y,elevation(z)-.085)}
 }
-export const STEPS=[135.5,140.5,145.5,150.5].map(station);
+// Finish the descent before the wider, level entrance to the clearing.
+export const STEPS=[135.5,140.5,145.5,149.5].map(station);
 const centre=1.65,tangent=Math.sqrt(centre*centre-1),angle=Math.asin(1/centre);
 const radius=LENGTH/(2*(2*tangent+Math.PI+2*angle));
 const straight=radius*tangent,co=Math.cos(angle),si=Math.sin(angle);
@@ -142,7 +154,8 @@ export function routePoint(z,side=0,lane=0){
 // The home circuit is tangent to the right verge at station zero. Positive
 // lateral input is towards the tree. Arc length lives in its own coordinate
 // system, never advancing the main quest or crossing the finish line.
-export const HOME_RADIUS=5,HOME_LENGTH=2*Math.PI*HOME_RADIUS,HOME_WIDTH=4.4,HOME_LIMIT=1.87;
+const OLD_RING=5*Math.PI*2;
+export const HOME_RADIUS=5.55,HOME_LENGTH=2*Math.PI*HOME_RADIUS,HOME_WIDTH=5.16,HOME_LIMIT=2.16;
 export const HOME_GATE=HOME_LENGTH-3.65;
 export const exits=[.156,.335,.527,.708].map((turn,id)=>({id,z:turn*HOME_LENGTH,destination:regions[id]}));
 export const wrapHome=z=>((z%HOME_LENGTH)+HOME_LENGTH)%HOME_LENGTH;
@@ -161,12 +174,7 @@ const radiusAtBench=HOME_RADIUS-bench.x-mark.x;
 const stanceAngle=Math.atan2(-mark.z,radiusAtBench);
 const stance={z:bench.z+HOME_RADIUS*stanceAngle,x:HOME_RADIUS-Math.hypot(radiusAtBench,mark.z)};
 export const apron=z=>1-smooth((Math.abs(homeGap(z,bench.z+.32))-1.04)/1.04);
-// At the two tips of the clearing the trail and the circular path meet
-// obliquely. Give each side a shoulder so a sideways step still crosses.
-export function outerLimit(z){
- const gap=Math.abs(homeGap(z,0));
- return HOME_LIMIT+1.57*apron(z)+.22*smooth((gap-3.05)/.28)*(1-smooth((gap-3.42)/.23))
-}
+export const outerLimit=z=>HOME_LIMIT+1.57*apron(z);
 export const byBench=s=>!!s.homeRun&&!s.ascent&&!s.region&&s.mode==='walk'&&
  Math.abs(homeGap(s.z,bench.z))<1.38&&s.x>-.16;
 export const byBasket=s=>!!s.homeRun&&!s.ascent&&!s.region&&s.mode==='walk'&&
@@ -179,20 +187,28 @@ export function homeBranch(s){
 }
 // Both approaches share the full mouth of the clearing. Stop short
 // of the hollow trunk so that the door retains its own controls.
-export const APPROACH=3.78;
+// The return side opens out early. The other end stops at the hollow.
+export const APPROACH=3.78,RETURN=5.1;
+const forestMouth=z=>z<APPROACH||z>LENGTH-RETURN;
 export const homeJunction=s=>!s.homeRun&&s.mode==='walk'&&!s.bound&&!s.h&&!s.charging&&!s.intent&&
- (s.z<APPROACH||s.z>LENGTH-APPROACH);
+ forestMouth(s.z);
 export const homeCentre=routePoint(0,0,HOME_RADIUS+2.18);
+// Ease the far shoulder around the projecting cheek of the hollow.
+// The inverse uses the same scale, so a change of path never relocates Sammy.
+export function ringScale(z){
+ const t=homeGap(z,0);
+ return 1-.114*smooth((t-.53)/3.48)*(1-smooth((t-4.01)/3.48))
+}
 export function homePoint(z,lane=0){
  const t=z/HOME_RADIUS,c=Math.cos(t),v=Math.sin(t),a=homeCentre;
  const tx=a.tx*c-a.ty*v,ty=a.ty*c+a.tx*v;
- const radius=HOME_RADIUS-lane;
+ const radius=(HOME_RADIUS-lane)*ringScale(z);
  return {x:a.x+ty*radius,y:a.y-tx*radius,tx,ty}
 }
 export function aroundHome(run,atDoor=true){
  if(run.homeRun)return run;
  const s=createBase();
- const z=run.z>LENGTH-APPROACH?run.z-LENGTH:run.z;
+ const z=run.z>LENGTH-RETURN?run.z-LENGTH:run.z;
  const facing=!atDoor&&run.reverse>.5?-1:1;
  return Object.assign(s,{homeRun:run,z:atDoor?HOME_GATE:wrapHome(z),openingPose:0,
    album:run.album,sky:run.sky,hammer:run.hammer,axe:run.axe,found:run.found,visited:run.visited,round:run.round,
@@ -204,7 +220,8 @@ export function aroundHome(run,atDoor=true){
 function polar(p){
  const a=homeCentre,dx=p.x-a.x,dy=p.y-a.y;
  const angle=Math.atan2(dx*a.tx+dy*a.ty,dx*a.ty-dy*a.tx);
- return {z:wrapHome(angle*HOME_RADIUS),x:HOME_RADIUS-Math.hypot(dx,dy)}
+ const z=wrapHome(angle*HOME_RADIUS);
+ return {z,x:HOME_RADIUS-Math.hypot(dx,dy)/ringScale(z)}
 }
 function projectTrail(p){
  let z=0;
@@ -215,7 +232,7 @@ function projectTrail(p){
  const a=routePoint(z);
  return {z:z<0?z+LENGTH:z,x:(p.y-a.y)*a.tx-(p.x-a.x)*a.ty}
 }
-export const clearing=s=>!!s.homeRun&&!s.region&&!s.ascent&&Math.abs(homeGap(s.z,0))<3.42;
+export const clearing=s=>!!s.homeRun&&!s.region&&!s.ascent&&Math.abs(homeGap(s.z,0))<4.46;
 // The last step towards the actual door is deliberately radial. Even
 // on the inner edge of the loop a held diagonal keeps running past it.
 export const atDoor=(s,input)=>!!s.homeRun&&!s.region&&!s.ascent&&s.status==='play'&&s.mode==='walk'&&
@@ -250,14 +267,15 @@ export function crossMeadow(s,enter,button=false){
  }
  if(!enter&&clearing(s)){
    const at=intoForest(s);
-   if(at.x>2.35||at.x< -2.35||at.z>=APPROACH&&at.z<=LENGTH-APPROACH)return s;
+   if(at.x>2.35||at.x< -2.35||!forestMouth(at.z))return s;
+   if(at.z<APPROACH&&at.x>doorWidth(dens[0].z-at.z))return s;
    const old=s.homeRun;
    if(button&&(!homeJunction(old)||old.status!=='play'))return s;
    const n=homeJunction(old)?backToRun(s):Object.assign(createBase(),{
      found:old.found,banked:old.banked,hammer:old.hammer,axe:old.axe,round:old.round,crossed:old.crossed,visited:old.visited,repertoire:old.repertoire,paceId:s.paceId
    });
-   if(at.z>LENGTH-4&&old.z<LENGTH/2)n.backLoop=true;
-   if(at.z<3)n.backLoop=false;
+   if(at.z>LENGTH-RETURN&&old.z<LENGTH/2)n.backLoop=true;
+   if(at.z<APPROACH)n.backLoop=false;
    return carry(s,n,at,homePoint(s.z),routePoint(at.z))
  }
  return s
@@ -351,7 +369,15 @@ export function travel(s,dt,input,emit){
  }
  const reverse=s.pathDir!=null?s.pathDir<0:input.z<-.16||Math.abs(input.z)<=.16&&s.reverse>.5;
  const mirror=!steer&&reverse&&(!s.region||s.valley)&&!s.ascent&&['walk','den','roof','fork'].includes(s.mode);
- const i=mirror?{...input,x:-input.x}:input;
+ let i=mirror?{...input,x:-input.x}:input;
+ // At the tips of the clearing a radial step would miss the other
+ // road. Guide a held lateral input around the lip, in either view.
+ if(!steer&&s.mode==='walk'&&!s.bound&&!s.h&&Math.abs(i.z)<.43&&Math.abs(i.x)>.32){
+   if(clearing(s)&&i.x<0&&s.x<-.8){
+     const gap=homeGap(s.z,0);
+     if(Math.abs(gap)>2.35)i={x:i.x,z:-Math.sign(gap)*Math.abs(i.x)*.89}
+   }
+ }
  // A sustained reach into the mouth of a crosswalk commits the crossing.
  // An ordinary diagonal correction must still leave room to run past it.
  if(s.mode==='walk'&&s.side&&-s.side*i.x>.56&&s.x*s.side<-.46&&s.time>(s.linkFree??-1)&&passageAt(s)?.kind==='link'){
@@ -529,10 +555,12 @@ function startTransit(s,emit,through=false){
 // takeoff station until contact, so a leap cannot sweep through the fork,
 // its treasures or any of the other landmarks between the two visits.
 function launchLog(s,emit){
- const lift=1.69,height=logHeight(LOG.tip)-elevation(LOG.landing);
- const duration=Math.sqrt(2*lift/12.6)+Math.sqrt(2*(lift+height)/12.6);
+ // The wider gap calls for a full ballistic leap. Use the same gravity
+ // for the ascent, descent and pose, including the 36 cm higher landing.
+ const {lift,gravity}=LOG,height=elevation(LOG.tip)+logHeight(LOG.tip)-elevation(LOG.landing);
+ const duration=Math.sqrt(2*lift/gravity)+Math.sqrt(2*(lift+height)/gravity);
  s.transit={kind:'shortcut',saved:snapshot(s),x:0,z:LOG.landing,side:0,direction:1,
-   lift,height,duration,prep:LOAD,elapsed:0,t:0,land:0};
+   lift,height,gravity,duration,prep:LOAD,elapsed:0,t:0,land:0};
  s.h=height;s.mode='drop';s.wait=s.vy=s.speed=s.dx=s.spin=0;s.dz=1;
  s.reverse=0;s.pathDir=1;s.pullAction=null;emit('hop')
 }
@@ -561,12 +589,12 @@ function transit(s,dt,emit,input){
    }
    // Continuous parabolic flight, measured above the destination. The last
    // part is absorbed by the front paws and haunches, with no second jump.
-   const v=Math.sqrt(2*12.6*p.lift),seconds=t*p.duration;
+   const g=p.gravity??12.6,v=Math.sqrt(2*g*p.lift),seconds=t*p.duration;
    const shortcut=p.kind==='shortcut';
-   const height=p.height+seconds*(v-6.3*seconds);
+   const height=p.height+seconds*(v-.5*g*seconds);
    const soft=clamp(height/(s.tree?1.67:1.26),0,1);
    s.h=shortcut?height:Math.max(0,height)*soft*(2-soft);
-   s.vy=t?(v-12.6*seconds)*(shortcut?1:soft*(4-3*soft)):0;
+   s.vy=t?(v-g*seconds)*(shortcut?1:soft*(4-3*soft)):0;
    if(p.kind!=='cross'&&!shortcut){
      const f=s.tree?t*(1+.68*t*(1-t)):t;
      s.z=mix(source.z,p.z,f);s.x=mix(source.x,p.x,f)
@@ -673,7 +701,7 @@ export const finds=[
  ...pairs.slice(0,6).map(([t])=>({...t,tree:t.pair,kind:'gold'})),
  ...dens.map(d=>({kind:'secret',den:d.id,x:d.x,z:(d.z+d.end)/2})),
  ...hurdles.map(h=>({kind:'high',hurdle:h.id,x:h.x,z:h.z,side:h.side})),
- ...[[-1.21,139.3],[.08,143.96],[1.08,148.96],[-.21,153.96]].map(([x,z])=>({x,z,side:0,kind:'nut'})),
+ ...[[-1.21,139.3],[.08,143.96],[1.08,148.96],[-.21,152.96]].map(([x,z])=>({x,z,side:0,kind:'nut'})),
  {x:1.55,z:136.9,side:0,kind:'dig'},
  ...pairs.slice(6).map(([t])=>({...t,tree:t.pair,kind:'gold'})),
  ...[[.54,97.68],[-1.34,102.8],[-.28,112.7],[1.3,120.4],[.42,128.95],[.14,133.96],[.96,138.96]]
@@ -835,7 +863,7 @@ export function place(s){
  if(s.mode==='water')return s.z<WATER+LOG_END+.2?'Über den Ast':'Moossteine';
  if(s.bridge)return s.z>MERGE-2?'Unter der Holzbrücke':'Teichpfad';
  if(s.z>=WATER&&s.z<=BANK)return 'Uferweg';
- if(s.z<APPROACH||s.z>LENGTH-APPROACH)return 'Alte Eiche';
+ if(forestMouth(s.z))return 'Alte Eiche';
  if(Math.abs(s.z-UNDER)<2.35)return 'Unterführung';
  if(Math.abs(s.z-OVER)<HALF_DECK)return 'Wipfelsteg';
  if(s.z>=STEPS[0]-.75)return 'Moosstufen';
@@ -905,7 +933,10 @@ export function guide(s){
  let {x,z}=targetPoint(s,item),side=targetLane(item);
  const fork=side<0?'Farnweg':'Pilzpfad';
  let label='',kind='find';
- if(s.mode==='water'||s.bridge){
+ if(s.bridge&&s.mode==='walk'&&onBank(s.z)&&z<MERGE&&heading(s)<0){
+   z=Math.max(BANK,s.z-1);x=-spanX(s.z);side=0;
+   kind='bank';label='Rechts zum Uferweg'
+ }else if(s.mode==='water'||s.bridge){
    // The amber is on the shore. If already on the alternate path,
    // rejoin at the closer end, then take the dry route to the find.
    const bank=z<WATER||z<MERGE&&s.z<(WATER+MERGE)*.5;
@@ -976,10 +1007,23 @@ export function spanX(z){
  return 1.27+(bankX-1.27)*(d-brake*brake/(2*landing))/(BANK-WATER-landing*.5)
 }
 export const spanSlope=z=>(spanX(z+.01)-spanX(z-.01))*50;
+// Both dry paths share one opening above the stones. Each local lane
+// reaches a little beyond the physical midpoint, even at the widest end.
+export const onBank=z=>z>BANK&&z<=MERGE;
+const bankReach=z=>Math.max(2.35,spanX(z)*.5+.18);
+export const validLane=(z,x,bridge)=>Math.abs(x)<=2.35||
+ (onBank(z)&&(bridge?x<0:x>0)&&Math.abs(x)<=bankReach(z));
+export function paperLane(s,scale){
+ const x=s.x+s.shift+offset(s);
+ // On the map the pond is compressed. Compress the whole crossing
+ // between the two paths so the needle cannot jump when the lane changes.
+ if(onBank(s.z)&&s.mode==='walk')return x-(1-scale)*clamp(x,0,spanX(s.z));
+ return s.bridge?offset(s)*scale+s.x+s.shift:s.x
+}
 export const bridgeY=d=>d<.8?0:d<LOG_END+.65?.29+.049*(d-LOG_START):d<11?.09:d<13?.19:d<15?.105:0;
-export const choice=s=>s.homeRun||s.mode!=='walk'||s.bridge?0:s.z>=WATER-5.95&&s.z<=WATER+2.35&&(s.dz>=-.1||s.reverse<.55)?1:
- s.z>=MERGE-2.45&&s.z<=MERGE+4.42&&(s.dz<-.1||s.reverse>.34)?-1:0;
-export const wantsLog=s=>s.pref===1||(s.pref===0&&s.x>.56);
+export const choice=s=>s.homeRun||s.mode!=='walk'?0:!s.bridge&&s.z>=WATER-5.95&&s.z<=WATER+2.35&&(s.dz>=-.1||s.reverse<.55)?1:
+ s.z>BANK&&s.z<=MERGE+4.42&&(s.dz<-.1||s.reverse>.34||s.pathDir===-1)?-1:0;
+export const wantsLog=s=>s.pref===1||(s.pref===0&&(s.bridge||!onBank(s.z)&&s.x>.56));
 export const offset=s=>!s.bridge?0:s.flight?.side?
  mix(s.flight.edge,spanX(s.flight.to),s.flight.t):spanX(s.z);
 export function select(s,log,emit){
@@ -1097,7 +1141,15 @@ export function create(save=null){
    return s.valley?restoreHeading(s,p):s
  }
  if(save?.homeWalk){
-   const {homeWalk:p,...main}=save,run=create(main);
+   const {homeWalk:raw,...main}=save,run=create(main);
+   // Preserve the angle of the exits and the exact metres relative to
+   // the door, basket and workbench when loading the original circuit.
+   let p=raw;
+   if(raw.length==null&&Number.isFinite(raw.z)&&raw.z>=0&&raw.z<OLD_RING){
+     const gap=OLD_RING-raw.z,ratio=HOME_LENGTH/OLD_RING;
+     const z=HOME_LENGTH-gap*mix(1,ratio,smooth((gap-8.6)/.55));
+     p={...raw,z:Math.max(0,z),distance:raw.distance*ratio}
+   }
    if(!Number.isFinite(p.z)||p.z<0||p.z>=HOME_LENGTH||!Number.isFinite(p.x)||p.x>HOME_LIMIT||p.x< -outerLimit(p.z))return run;
    const yaw=Number.isFinite(p.yaw)?p.yaw:0;
    return restoreHeading(Object.assign(aroundHome(run),{x:p.x,z:p.z,yaw,dx:Math.sin(yaw),dz:Math.cos(yaw),
@@ -1110,7 +1162,7 @@ export function create(save=null){
    save={...save,z,length:LENGTH,bridge:save.bridge&&z<=MERGE}
  }
  if(save?.v!==1||!valid(save.found)||!Number.isFinite(save.x)||!Number.isFinite(save.z)||
-   Math.abs(save.x)>2.35||save.z<0||save.z>LENGTH)return s;
+   !validLane(save.z,save.x,save.bridge)||save.z<0||save.z>LENGTH)return s;
  if(save.realm!=='wild')return s;
  s.album=archive(save.album);s.sky=sky(s.album);
  s.paceId=[0,1,2].includes(save.paceId)?save.paceId:1;
@@ -1137,7 +1189,10 @@ export function create(save=null){
  restoreHeading(s,save);
  s.pref=[1,-1].includes(save.pref)?save.pref:0;s.passed=!!save.passed;
  s.bridge=!!save.bridge&&s.z>=WATER&&s.z<=MERGE;
- if(save.mode==='log'&&!s.bridge&&onLog(s.z)){
+ // The last 1.5 m of the V42 log are now open air. Rejoin the lip
+ // with the same heading and inventory after an interrupted old leap.
+ if(save.mode==='log'&&!s.bridge&&s.z>=LOG.start&&s.z<=41.15){
+   s.z=Math.min(s.z,LOG.tip);
    s.mode='log';s.x=logX(s.z);s.duck=false;s.crouch=0;
    s.pathDir=save.pathDir===-1?-1:1;s.dz=s.pathDir;s.dx=0;s.yaw=s.pathDir<0?Math.PI:0;
    return s
@@ -1153,6 +1208,11 @@ export function create(save=null){
  }
  // Map the former side entrances onto the new centre without resetting
  // collected items, including old walk saves now enclosed by the shell.
+ if(save.mode==='roof'&&save.den===0&&s.z>=OAK_RAMP.foot&&s.z<OAK_RAMP.lip&&
+    Math.abs(s.x-rampX(s.z))<=OAK_RAMP.width+.001){
+   s.mode='roof';s.den=dens[0];s.denDir=save.denDir===-1?-1:1;
+   s.overlook=1;return s
+ }
  const den=dens.find(d=>s.z>d.z&&s.z<d.end||
    (save.mode==='den'||save.mode==='roof')&&d.id===save.den&&s.z>=d.z&&s.z<=d.end);
  if(den){
@@ -1185,7 +1245,7 @@ export function snapshot(s){
    outing:s.ascent?{oak:true,alt:s.alt}:{id:s.region.id,z:s.bound?.toZ??s.z,x:s.bound?.toX??s.x,secret:s.secret,yaw:s.yaw,
      ...(s.valley?Valley.checkpoint(s):{})}};
  if(s.homeRun)return {...snapshot(s.homeRun),album:{...s.album},paceId:s.paceId,
-   damp:s.damp,wetPaws:s.wetPaws,tailBits:s.tailBits,homeWalk:{z:s.z,x:s.x,yaw:s.yaw,...(s.pathDir?{pathDir:s.pathDir}:{}),distance:s.homeDistance}};
+   damp:s.damp,wetPaws:s.wetPaws,tailBits:s.tailBits,homeWalk:{length:HOME_LENGTH,z:s.z,x:s.x,yaw:s.yaw,...(s.pathDir?{pathDir:s.pathDir}:{}),distance:s.homeDistance}};
  const album={...s.album};
  if(s.transit?.kind==='shortcut'&&s.transit.t===1)
    return snapshot({...s,transit:null,mode:'walk'});
@@ -1463,10 +1523,11 @@ export function plan(s){
  const steps=Math.ceil(range/.045);
  for(let j=1;j<=steps;j++){
    const m=range*j/steps,x=s.x+m*ux,z=s.z+m*uz;
-   if(z<0||z>LENGTH||Math.abs(x)>2.35||(!s.bridge&&z>=WATER&&z<BANK&&x>1.4))break;
+   if(z<0||z>LENGTH||!validLane(z,x,s.bridge)||(!s.bridge&&z>=WATER&&z<BANK&&x>1.4))break;
    if((!s.side&&((s.z<FORK&&z>=FORK)||(s.z>JOIN&&z<=JOIN)))||
       (s.side&&(z<FORK||z>JOIN))||s.bridge&&(z<BANK||z>MERGE)||
       (!s.bridge&&wantsLog(s)&&s.z<WATER&&z>=WATER))break;
+   if(z>OAK_RAMP.foot&&z<OAK_RAMP.lip&&x<rampLimit(z))break;
    if(trees.some(t=>onPath(s,t)&&Math.hypot(t.x-x,t.z-z)<.55))break;
    if(dens.some(d=>z>d.z&&z<d.end))break;
    safe=m
@@ -1518,7 +1579,7 @@ export function jumpPoint(b,t){
  const z=mix(b.z,b.toZ,f);
  let x=mix(b.x,b.toX,f);
  if(b.opening&&(z-b.opening.z)*b.opening.dir>=0)x=clamp(x,-INSIDE,INSIDE);
- const rise=b.exit?-roofHeight(b.x):b.rise||0;
+ const rise=b.exit?-(b.base??roofHeight(b.x)):b.rise||0;
  return {x,z,h:rise*t+4*b.lift*t*(1-t),vy:(rise+4*b.lift*(1-2*t))/b.duration}
 }
 function startRoof(s,b,emit){
@@ -1530,6 +1591,14 @@ function roofLeap(s,emit,off){
  const dir=Math.sign(s.dz||s.denDir),edge=dir>0?s.den.end:s.den.z;
  const distance=Math.abs(edge-s.z);
  const length=off?1.65:1.37+.22*s.speed;
+ if(onRamp(s)){
+   const leave=dir<0&&s.z-length<OAK_RAMP.foot+.28;
+   const toZ=leave?.36:s.z+dir*length,toX=leave?-1.57:rampX(toZ);
+   const base=deck(s);
+   s.vault={saved:snapshot(s),exit:leave,x:s.x,z:s.z,toX,toZ,base,
+     rise:rampHeight(toZ,toX)-base,dir,t:0,duration:.64,lift:.82};
+   s.dx=0;s.dz=dir;s.plant=0;emit('jump');return
+ }
  const leave=distance<length+.28;
  const toZ=leave?edge+dir*1.13:s.z+dir*length;
  s.vault={saved:snapshot(s),exit:leave,x:s.x,z:s.z,toX:leave?s.x*.42:s.x,toZ,
@@ -1542,6 +1611,8 @@ export function deck(s){
    return logHeight(s.z)*smooth(t)+.21*4*t*(1-t)
  }
  if(s.mode!=='roof'||s.vault?.roof)return 0;
+ if(s.vault?.base!=null)return s.vault.base;
+ if(onRamp(s))return rampHeight(s.z,s.x);
  return s.vault?.exit?roofHeight(s.vault.x):roofHeight(s.x)
 }
 function onRoof(s,dt,i,emit){
@@ -1560,11 +1631,21 @@ function onRoof(s,dt,i,emit){
  }
  const len=Math.max(1,Math.hypot(i.x,i.z)),v=speeds[i.sprint?2:s.paceId]*dt;
  const x=i.x/len,z=i.z/len;
- s.x=clamp(ox+x*v,-DECK,DECK);
- s.z=clamp(oz+z*v,s.den.z,s.den.end);
+ // Both ways preserve the lateral offset on the gently curving limb.
+ // The centre and far shoulder still have the original automatic leap.
+ const ramp=onRamp(s)||s.den===dens[0]&&z<0&&oz+z*v<=s.den.z&&ox<=rampX(s.den.z)+OAK_RAMP.width;
+ s.z=clamp(oz+z*v,ramp?OAK_RAMP.foot:s.den.z,s.den.end);
+ s.x=ramp?rampX(s.z)+clamp(ox-rampX(oz)+x*v,-OAK_RAMP.width,OAK_RAMP.width):
+   clamp(ox+x*v,-DECK,DECK);
  if(x||z){s.dx=x;s.dz=z}
- const step=Math.hypot(s.x-ox,s.z-oz);
+ const step=Math.hypot(s.x-ox,s.z-oz,ramp?rampHeight(s.z,s.x)-rampHeight(oz,ox):0);
  s.walk+=step;s.speed=step/dt;
+ if(ramp){
+   if(s.z===OAK_RAMP.foot&&z<0){
+     s.mode='walk';s.den=null;s.vz=z*v/dt;s.plant=.11;emit('exit')
+   }
+   return
+ }
  if(s.z===s.den.z&&z<0||s.z===s.den.end&&z>0)roofLeap(s,emit,true)
 }
 function enter(s,m,emit,vault=null){
@@ -1625,7 +1706,17 @@ function passage(s,dt,i,emit){
    emit('exit')
  }
 }
+const doorWidth=gap=>mix(INSIDE,2.35,smooth(gap/1.46));
 function coverGates(s,ox,oz,emit){
+ if(!s.region&&!s.bound&&s.z>=OAK_RAMP.foot&&s.z<OAK_RAMP.lip){
+   const x=rampX(s.z),t=s.z-OAK_RAMP.foot;
+   if(t<.34&&s.x<x+OAK_RAMP.width&&!s.intent&&!s.align&&s.z>oz&&s.dz>.14){
+     s.mode='roof';s.den=dens[0];s.denDir=1;s.duck=false;s.crouch=0;
+     s.x=Math.max(s.x,x-OAK_RAMP.width);s.buffer=0;return true
+   }
+   // Follow the inner edge of the wood when coming out of the doorway.
+   s.x=Math.max(s.x,rampLimit(s.z))
+ }
  for(const d of dens){
    const dir=oz<=d.z?1:oz>=d.end?-1:0;
    const door=dir===1?d.z:d.end;
@@ -1633,11 +1724,11 @@ function coverGates(s,ox,oz,emit){
    // motion can slip through the wall. Retreating opens the verge again.
    const gap=(door-s.z)*dir;
    if(dir&&gap<1.46&&!s.bound){
-     const width=mix(INSIDE,2.35,smooth(gap/1.46));
+     const width=doorWidth(gap);
      // A side step at the first trunk follows its curved lip back into
      // the clearing. A forward stride still goes through the hollow.
      if(d===dens[0]&&dir===1&&s.z<APPROACH&&s.x>width&&s.dx>.22&&
-        Math.abs(s.dz)<.2&&homeJunction(s)&&!s.align){
+        Math.abs(s.dz)<.43&&homeJunction(s)&&!s.align){
        s.z-=Math.max(0,Math.min(s.x-width,s.x-ox,s.z-2.6))*.86
      }
      s.x=clamp(s.x,-width,width);
@@ -2344,13 +2435,38 @@ function move(s,dt,i,emit){
    // A reach sideways for the bank oak takes precedence over steering
    // onto the water crossing. Walking straight past its edge stays on foot.
    const bark=here&&s.pref!==1&&ax>.62&&Math.abs(az)<.41&&trees.some(t=>t.x>s.x&&Math.abs(t.z-s.z)<.81);
-   if(here&&!bark&&Math.abs(ax)>.34)s.pref=Math.sign(ax);
-   if(here&&!bark&&ax>.62&&Math.abs(az)<.4&&s.x>1.02){ax=.12;az=here}
-   if(here&&!bark&&s.pref&&az*here>.23){
-     const x=s.pref===1?(here>0?.51+.76*smooth((s.z-WATER+3.46)/2.14):.46*smooth((MERGE+4.4-s.z)/2.45)):0;
-     ax=clamp((x-s.x)*1.55,-.84,.84)
+   if(!s.homeRun&&onBank(s.z)&&!s.bound){
+     // Never constrain a lateral step to one path on the common bank.
+     // A button or a diagonal towards the other path commits the turn.
+     const gap=spanX(s.z),side=s.bridge?1:-1;
+     if(Math.abs(ax)>.34)s.pref=Math.sign(ax);
+     if(s.pref===-side&&Math.abs(az)>.1){
+       const dx=-side*gap-s.x;
+       ax=clamp(dx*2.35,-1,1);
+       az*=smooth((s.z-BANK-.06)/Math.max(.7,Math.abs(dx)+.7));
+       if(s.bridge)ax-=az*spanSlope(s.z)
+     }else if(Math.abs(ax)<.32&&(s.bridge||s.pref)){
+       ax=clamp(-s.x*1.8,-1,1)
+     }
+     // Funnel into the landing before entering the water. Straight
+     // motion on either path retains its direction through the junction.
+     if(az<0&&s.z<BANK+3&&s.pref!==-side){
+       const target=s.bridge?0:Math.min(s.x,.94);
+       const room=s.z-BANK;
+       // Release guidance before the velocity dead zone at walking pace.
+       if(Math.abs(target-s.x)>Math.max(.065,room*.61)){
+         ax=clamp((target-s.x)*3,-1,1);
+         az*=smooth(room/Math.max(.1,Math.abs(target-s.x)))
+       }
+     }
+   }else if(here&&!bark){
+     if(Math.abs(ax)>.34)s.pref=Math.sign(ax);
+     if(ax>.62&&Math.abs(az)<.4&&s.x>1.02){ax=.12;az=here}
+     if(s.pref&&az*here>.23){
+       const x=s.pref===1?(here>0?.51+.76*smooth((s.z-WATER+3.46)/2.14):.46*smooth((MERGE+4.4-s.z)/2.45)):0;
+       ax=clamp((x-s.x)*1.55,-.84,.84)
+     }
    }
-   if(s.bridge&&s.z>=BANK&&Math.abs(ax)<.32)ax=clamp(-s.x*1.8,-1,1);
    if(!s.homeRun&&s.z>WATER+2.35&&s.z<BANK&&!s.bridge&&Math.abs(ax)<.11&&s.x>.8)ax=-.26;
    if(s.align){
      const m=s.align;
@@ -2394,8 +2510,17 @@ function move(s,dt,i,emit){
    s.x=clamp(s.x+s.vx*dt,-outerLimit(s.z),HOME_LIMIT);
    s.z+=s.vz*dt*HOME_RADIUS/(HOME_RADIUS-(oldX+s.x)/2)
  }else{
-   s.x=clamp(s.x+s.vx*dt,-2.35,s.z>=WATER&&!s.bridge&&s.z<BANK?1.4:2.35);
-   s.z=Math.min(s.z+s.vz*dt,LENGTH)
+   s.z=Math.min(s.z+s.vz*dt,LENGTH);
+   // A turn requested on the last running step must win over the
+   // residual velocity that would otherwise carry Sammy into the pond.
+   if(onBank(prev)&&s.z<=BANK&&s.pref===(s.bridge?-1:1)){
+     s.z=prev;s.vz=0
+   }
+   if(homeJunction(s)&&s.z>LENGTH-RETURN&&s.z<LENGTH-3.86&&ax>.3&&Math.abs(az)<.43)
+     s.z+=Math.max(0,s.x+s.vx*dt-2.35);
+   const reach=onBank(s.z)?bankReach(s.z):2.35;
+   s.x=clamp(s.x+s.vx*dt,s.bridge?-reach:-2.35,
+     s.bridge?2.35:s.z>=WATER&&s.z<BANK?1.4:reach);
  }
  // Zero is a point on a loop, not an end stop. Remember which half
  // was visited so a tiny reversal across zero never awards a full lap.
@@ -2452,8 +2577,16 @@ function move(s,dt,i,emit){
  const d=Math.hypot(s.x-oldX+bend*(s.z-prev),s.z-prev);s.speed=d/dt;s.walk+=d;
  if(s.z<WATER-6.05||s.z>MERGE+4.52)s.pref=0;
  if(s.bridge&&s.z>MERGE){s.bridge=false;s.pref=0;emit('merge')}
- if(!s.bridge&&s.z<MERGE&&wantsLog(s)&&(prev>=MERGE||here===-1&&s.pref===1)){
-   s.shift=s.x-spanX(s.z);s.x=0;s.bridge=true;s.pref=0;emit('bank')
+ if(onBank(s.z)&&!s.bound){
+   const gap=spanX(s.z),side=s.bridge?1:-1;
+   const crossing=s.pref===-side&&-side*s.x>=gap*.5+Math.min(.12,gap*.17);
+   const entering=!s.bridge&&prev>=MERGE&&(s.pref===1||!s.pref&&s.x>.56);
+   if(crossing||entering){
+     // Change coordinates only. The paws and the camera stay exactly
+     // on the same patch of earth on either side of the midpoint.
+     s.x+=side*gap;s.vx+=side*spanSlope(s.z)*s.vz;
+     s.bridge=!s.bridge;s.pref=-side;emit(s.bridge?'bank':'merge')
+   }
  }
  if((prev<WATER&&s.z>=WATER&&wantsLog(s))||(prev>BANK&&s.z<=BANK&&s.bridge)){
    s.waterDir=prev<WATER?1:-1;
@@ -2472,6 +2605,15 @@ function move(s,dt,i,emit){
  if(!s.side&&prev<=FORK&&s.z>=FORK&&s.z>prev){fork(s,1,emit);return}
  if(!s.side&&prev>=JOIN&&s.z<=JOIN&&s.z<prev){fork(s,-1,emit);return}
  if(s.side&&(s.z<FORK||s.z>JOIN)){s.side=0;s.laneStart=null;s.wishUntil=0;emit('join')}
+ // At either end, the two dirt tracks still share a shoulder. The
+ // crossing also works after a turn or reload with no entry animation.
+ if(s.side&&!s.bound&&!s.intent&&ax*s.side<-.32){
+   const gap=split(s.z);
+   if(gap<2.22&&-s.side*s.x>gap+.11){
+     s.x+=2*s.side*gap;s.vx+=2*bend*s.vz;s.side=-s.side;
+     s.laneStart=null;s.visited|=s.side>0?2:1;emit('choice')
+   }
+ }
  collect(s,finds.find(o=>o.kind==='nut'&&onPath(s,o)&&dist(s,o)<.72),emit);
  if(s.z===LENGTH&&prev<LENGTH){
    if(s.backLoop){s.z=0;s.backLoop=false;return}
@@ -2516,6 +2658,7 @@ export function step(s,dt,i,emit){
  if(s.mode!=='walk')s.vx=s.vz=0;
  s.shift*=Math.exp(-dt*9);
  let target=Math.atan2(s.dx,s.dz);
+ if(onRamp(s)&&!s.vault)target+=Math.atan((rampX(s.z+.06)-rampX(s.z-.06))/.12)*Math.abs(s.dz);
  if(s.groom)target=Math.PI*smooth(s.reverse)+s.look*2.16;
  if(s.mode==='walk'&&s.side){
    target+=Math.atan(s.side*(split(s.z+.13)-split(s.z-.13))/.26)*Math.abs(s.dz)

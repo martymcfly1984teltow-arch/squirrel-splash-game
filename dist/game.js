@@ -285,7 +285,7 @@ import {createForestProgress,forestStorage} from './progress.js';
    <details name="help"><summary>Springen und Klettern</summary>
     <p><strong>Sprungbaum</strong> · Nimm den Uferweg und halte dich auf halber Strecke ganz links. Am flachen Stammende kannst du mit der Axt aus der Hohlen Eiche einmal „Holz hacken“. Sammy verstaut das Scheit im Vorrat. Lauf bis zur Spitze und spring auf die Holzbrücke. „Zur Brücke“ übernimmt auch den Anlauf. Die Abkürzung klappt ohne Axt.</p>
     <p><strong>Mit einem Finger zielen</strong> · Ziehe auf dem Waldweg oder der Eichenrunde von „Springen“ nach oben. Je höher du ziehst, desto weiter springt Sammy. Lenke seitlich, bis der Ring am Ziel liegt. Lass zum Springen los oder ziehe zurück zur Taste. Du kannst auch mit „Abbrechen“, Esc oder B am Controller abbrechen.</p>
-    <p><strong>Hohle Eiche und Moosgrotte</strong> · Beide Stämme liegen quer über dem Weg. Tippe auf „Hinein“, lauf geradeaus oder spring kurz in die Öffnung. Für den oberen Weg tippe auf das Dach oder halte am Eingang die Sprungtaste, bis „Auf den Stamm“ erscheint. Lauf oben bis zum Rand, dann springt Sammy sanft hinunter. Tippe zweimal kurz auf die Mitte des Sticks, um zu schleichen oder wieder aufzustehen.</p>
+    <p><strong>Hohle Eiche und Moosgrotte</strong> · Tippe auf „Hinein“, lauf geradeaus oder spring kurz in die Öffnung. Für den oberen Weg tippe auf das Dach oder halte am Eingang die Sprungtaste, bis „Auf den Stamm“ erscheint. An der Hohlen Eiche führt vom Vorplatz links ein kleiner Stamm aufs Dach. Auf dem Rückweg kannst du rechts hinunterlaufen oder in der Mitte abspringen. Tippe zweimal kurz auf die Mitte des Sticks, um zu schleichen oder wieder aufzustehen.</p>
     <p><strong>Klettern</strong> · Lauf oder spring an einen markierten Stamm. Du kannst ihn auch antippen. Lass los, damit Sammy am nächsten Ast anhält. Tippe auf eine Höhe, um am Stamm dorthin zu klettern. Mit dem Stick kannst du jederzeit selbst steuern und den Stamm umrunden.</p>
     <p><strong>Auf den Ästen</strong> · Schiebe den Stick vor, um zur Astspitze zu laufen. Lass ihn zum Anhalten los. Mit dem Stick nach unten läuft Sammy zum Stamm zurück und klettert dann hinab. Mit „Springen“ nimmt er den Anlauf selbst. Helle grüne Pfeile zeigen den Anlauf, goldene Punkte den Sprung. Bis zur Astspitze kannst du mit „Stopp“, E oder Esc anhalten und neu zielen.</p>
     <p><strong>Unter dem Ast</strong> · Geh vom Stamm ein Stück auf den dicken Ast. Zieh den Stick nach links oder rechts, bis Sammy seitlich hängt. Halte ihn länger, um ganz nach unten zu klettern. Mit ↑ und ↓ läuft Sammy dort weiter. Zieh zur anderen Seite, um wieder hochzuklettern. Vor einem Sprung klettert er selbst nach oben.</p>
@@ -296,7 +296,7 @@ import {createForestProgress,forestStorage} from './progress.js';
     <p><strong>Am Teich</strong> · Im 3D-Wald sitzt ein blau-oranger Eisvogel auf einem Zweig über dem Wasser. Tippe ihn an und beobachte seinen Sturzflug.</p>
     <p><strong>Sammy</strong> · Tippe Sammy auf dem Waldweg, auf einem Ast oder im Kobel an. Jeder Tipp zeigt eine andere Bewegung. Sobald du losläufst, hört er auf. Unter „Sammy drehen“ kannst du ihn aus der Nähe sehen.</p>
     <p><strong>Am Teich</strong> · Der Ast liegt auf dem Hinweg rechts und auf dem Rückweg links. Halte den Stick nach vorn, damit Sammy über die Moossteine hüpft. Bleib auf einem Moosstein stehen und tippe Sammy an oder drücke K, damit er trinkt. Lenke weiter, um loszuspringen. Der Teichpfad führt unter der Holzbrücke zurück auf den Hauptweg.</p>
-    <p><strong>Am Wasser</strong> · Wähle den Ast oder den Uferweg und bewege dich vorwärts. Auf dem Ast springt Sammy selbst von Stein zu Stein. Du kannst jederzeit umkehren.</p>
+    <p><strong>Am Wasser</strong> · Auf dem Rückweg kannst du bis zu den Moossteinen zwischen beiden Wegen wechseln. Lenke nach rechts zum Ufer oder nach links zum Ast. Du kannst auch „Uferweg“ oder „Zum Ast“ antippen und vorwärts laufen.</p>
    </details>
    <details name="help"><summary>Fotos und Spielstand</summary>
     <p><strong>Fotos</strong> · Wähle in der Pause den Fotomodus oder drücke B. Wische, um Sammy zu umkreisen. Mit +, − oder Mausrad zoomst du. Tippe auf „Ausblenden“ und anschließend ins Bild, um die Tasten wieder zu sehen. „Ins Fotoalbum“ speichert das Bild ohne Tasten in diesem Browser. „PNG“ lädt es direkt herunter. Über „Pause“ oder die Schätze im Kobel kannst du Bilder ansehen und herunterladen. Die Fotos bleiben außerhalb deiner Spielstandsicherung.</p>
@@ -434,7 +434,7 @@ import {createForestProgress,forestStorage} from './progress.js';
    if(pet.portrait){
      $('nestTitle').hidden=true;$('exhibitName').hidden=false;
      $('nest').dataset.inspect='false';$('sleep').hidden=$('sleep').disabled=false;
-     setText('daylight','Waldlauf · V42');setText('exhibitName','Sammy');
+     setText('daylight','Waldlauf · V43');setText('exhibitName','Sammy');
      setText('harvest','Zum Drehen wischen · Sammy antippen');
      setText('night','Überraschung');setText('leaveNest','Zurück');
      setText('nestStatus','');
@@ -865,7 +865,7 @@ import {createForestProgress,forestStorage} from './progress.js';
  function backupInfo(message=''){
    candidate=null;
    const note=message?'<p role="alert">'+message+'</p>':'';
-   dialog('backup','Sammy Waldlauf · V42','Spielstand',
+   dialog('backup','Sammy Waldlauf · V43','Spielstand',
      note+'<p>Tag '+book.day+' · '+Trail.collection(state).length+' von '+total+' Waldschätzen</p>'+
      '<p>Eine Sicherung enthält deinen Weg, den Kobel, den Wintervorrat und deine Funde. Sie bleibt auf deinem Gerät.</p>','Zur Pause')
  }
@@ -1200,7 +1200,8 @@ import {createForestProgress,forestStorage} from './progress.js';
      }
      case 'roof':
        left='Weiter';arrow='up';
-       if(!s.vault)txt='Zum Rand laufen oder abspringen';
+       if(!s.vault)txt=Trail.onRamp(s)?'Über den kleinen Stamm laufen oder abspringen':
+         s.den===Trail.dens[0]&&s.z<s.den.z+3.1&&Trail.heading(s)<0?'Rechts hinunterlaufen oder abspringen':'Zum Rand laufen oder abspringen';
        break;
      case 'den':
        if(tool){
@@ -1349,7 +1350,9 @@ import {createForestProgress,forestStorage} from './progress.js';
          arrow=Trail.wantsLog(s)===toward?'left':'right';
          if(!txt&&toward&&s.diveAt==null&&s.still>.56&&s.still<5.6&&Scene.fisherVisible)
            txt=tap?'Tippe den Eisvogel am Teich an':'Klicke auf den Eisvogel am Teich';
-         if(!txt)txt=Trail.wantsLog(s)?'Zum Ast · Geh weiter nach vorn':toward?'Geradeaus am Ufer · Rechts zum Ast':'Geradeaus am Ufer · Links zum Ast'
+         if(!txt)txt=!toward&&Trail.onBank(s.z)?
+           s.pref===-1?'Weiter zum Uferweg':s.pref===1?'Weiter zu den Moossteinen':'Rechts zum Uferweg · Links zum Ast':
+           Trail.wantsLog(s)?'Zum Ast · Geh weiter nach vorn':toward?'Geradeaus am Ufer · Rechts zum Ast':'Geradeaus am Ufer · Links zum Ast'
        }else if(o?.kind==='dig'){
          left='Graben';if(!txt)txt=tap?'Tippe auf den Hügel oder auf „Graben“':'E zum Graben'
        }else if(o?.kind==='oak'){
@@ -1717,7 +1720,7 @@ import {createForestProgress,forestStorage} from './progress.js';
    if(item?.kind==='landing'||item?.kind==='down')return item;
    if(Trail.readyBranch(state)>=0&&Scene.atBranch?.(x,y))return {kind:'bough'};
    if(item&&item.kind!=='ripple')return item;
-   if(Trail.choice(state)&&Scene.atLog?.(x,y))return {kind:'log'};
+   if(Trail.choice(state)&&Scene.atLog?.(x,y))return {kind:state.bridge?'shore':'log'};
    return item
  }
  function touchTarget(o){
@@ -1779,7 +1782,7 @@ import {createForestProgress,forestStorage} from './progress.js';
    if(o.kind==='height'){Trail.seekLimb(state,o.band);hud();return}
    if(o.kind==='down'){trigger('drop');return}
    if(o.kind==='bough'){if(Trail.readyBranch(state)>=0)trigger('jump');return}
-   if(o.kind==='log'){Trail.select(state,true,event);hud();return}
+   if(o.kind==='log'||o.kind==='shore'){Trail.select(state,o.kind==='log',event);hud();return}
    if(Scene.stir?.(o)){
      if(o.kind==='meadow'){state.flushed={id:o.id,at:state.time};rustle(.082,0,.24,1900);rustle(.046,.124,.21,2720)}
      else if(o.kind==='cap'){tone(665,984,.54,.041);tone(1328,1521,.42,.03,.066)}
@@ -2156,7 +2159,7 @@ import {createForestProgress,forestStorage} from './progress.js';
    if(requested&&loaded&&!blocked())openRequest()
  });
  Scene.ready.then(()=>{loaded=true;$('model').hidden=false;if(requested&&!blocked())openRequest()}).catch(()=>{
-   requested=false;error=true;dialog('error','Sammy Waldlauf · V42','Wald nicht geladen','<p>Ein Bild fehlt. Prüfe deine Verbindung und lade das Spiel erneut.</p>','Neu laden')
+   requested=false;error=true;dialog('error','Sammy Waldlauf · V43','Wald nicht geladen','<p>Ein Bild fehlt. Prüfe deine Verbindung und lade das Spiel erneut.</p>','Neu laden')
  });
  home();
  $('valleyStart').onclick=()=>{

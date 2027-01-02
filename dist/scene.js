@@ -1,6 +1,7 @@
 'use strict';
 import {sheets as watchSheets,frames as watchFrames} from './idle-poses.js';
 import {LOG,chopPose} from './windfall.js';
+import {OAK_RAMP,rampX,rampHeight,roofHeight} from './trail.js';
 import {logSkin,windfall,splitWood} from './windfall-canvas.js';
 import {flowers2D} from './verge.js';
 import {thresholdDetail,climbDetail,oakDeck} from './oak-canvas.js';
@@ -25,7 +26,7 @@ import {sheets as closeSheets,frames as closeFrames,rear} from './jump-poses.js'
 import {sheets as sillSheets,frames as sillFrames} from './threshold.js';
 import {sheets as turnSheets,frames as turnFrames,near as nearFrames,hearth as hearthFrames} from './turn.js';
 import {UNDER,OVER,HALF_DECK,deck,STEPS,LINKS,routePoint,elevation,passageAt,woodRadius} from './trail.js';
-import {PORCH,DOOR_PATH,curios,owns,bedside,shelf,HOME_RADIUS,HOME_LENGTH,HOME_GATE,homeGap,exits,LOAD,SETTLE,denTools,digging,reachableTool} from './trail.js';
+import {PORCH,DOOR_PATH,curios,owns,bedside,shelf,HOME_RADIUS,HOME_LENGTH,HOME_GATE,homeGap,ringScale,exits,LOAD,SETTLE,denTools,digging,reachableTool} from './trail.js';
 import {sheets as base,frames as ordinary} from './sammy.js';
 import {sheets as extra,frames as more,clip} from './atlas.js';
 import {GROOM,reactions,attention,dens,hurdles,inDen,branchHeight,reachFor,rung,flightPlan,bandRow,branchSpring,branchFlex,branchRelease,launchCompression,discoveryZoom} from './trail.js';
@@ -243,7 +244,7 @@ export const Scene=(()=>{
      a.onload=null;
      if(img[key]===a&&world?.photo)draw(world,world.time)
    };
-   if(gesture){a.decoding='async';a.src=key+'?v=42'}
+   if(gesture){a.decoding='async';a.src=key+'?v=43'}
    else{a.decoding='async';a.src=key}
    return a
  }
@@ -365,14 +366,12 @@ export const Scene=(()=>{
        const n=rows/block,v=min(rows-n,n*y),dy=1,a=1,fork=split(z);
        c.globalAlpha=1;
        const width=560*u/tx;
-     c.drawImage(earth,0,v,560,max(n,.05),x-width/2-fork*u,y,width,dy);
+       const homeWidth=smooth((5.75-Math.abs(wrap(z+LENGTH/2)-LENGTH/2))/2.1)*2.46;
+       const opening=z>=BANK&&z<=MERGE?spanX(z):homeWidth;
+     c.drawImage(earth,0,v,560,max(n,.05),x-width/2-fork*u,y,width+opening*u,dy);
      if(fork>.001){
        c.globalAlpha=a*smooth(fork/.6);
        c.drawImage(earth,0,v,560,max(n,.05),x-width/2+fork*u,y,width,dy)
-     }
-     if(z>=BANK-.75&&z<MERGE){
-       c.globalAlpha=a*smooth((z-BANK+.75)/.97)*smooth((MERGE-z)/1.35);
-       c.drawImage(earth,0,v,560,max(n,.05),x+(spanX(z)-2.5)*u,y,5*u,dy)
      }
      const brook=brookAt(z);
      if(brook){
@@ -519,6 +518,7 @@ export const Scene=(()=>{
    const add=(kind,x,z,w,ratio,side=0)=>{
      if(x>0&&z>WATER-3&&z<MERGE){
        const pond=smooth((z-WATER+3)/3)*smooth((MERGE-z)/6);
+       if(z>=BANK&&x<spanX(z)+2.75)return;
        if(x<4.2&&z>WATER-1.6&&z<WATER+1.5)return;
        if(x<4.2&&z>WATER+1.5&&z<BANK+.5){
          if(kind==='shrooms'||kind==='flowers')return;
@@ -1362,12 +1362,15 @@ export const Scene=(()=>{
      stamp(spr.fern,a.x+.69*a.u,a.y+.4*a.u,1.13*a.u,.8*a.u)
    }
  }
- const nearPlane=z=>camZ+viewDir*max(depthTo(z),-D*.28);
+ function returnTarget(s){
+   const z=clamp(s.z-2.8,BANK-.65,MERGE-.4);
+   return at(s.bridge?.29:spanX(z),z,.05)
+ }
  function guide(s){
    const dir=choice(s);
    if(!dir)return;
-   const z=dir>0?max(WATER,s.z):MERGE-.4;
-   const p=at(dir>0?spanX(z):.95,dir>0?z:nearPlane(z),dir>0?bridgeY(z-WATER)+.05:.05);
+   const z=max(WATER,s.z);
+   const p=dir<0?returnTarget(s):at(spanX(z),z,bridgeY(z-WATER)+.05);
    const glowOn=wantsLog(s),r=clamp(.42*p.u,12*scale,49*scale);
    ctx.strokeStyle=glowOn?'#ffde81':'#ffeeb1c5';ctx.lineWidth=scale*2;
    ctx.beginPath();ctx.ellipse(p.x,p.y,r,r*.37,0,0,PI*2);ctx.stroke();
@@ -1377,7 +1380,7 @@ export const Scene=(()=>{
    if(!world||!choice(world))return false;
    x*=scale;y*=scale;
    if(choice(world)<0){
-     const p=at(.95,nearPlane(MERGE-.4),.05);return Math.hypot(p.x-x,p.y-y)<max(36*scale,p.u)
+     const p=returnTarget(world);return Math.hypot(p.x-x,p.y-y)<max(36*scale,p.u)
    }
    for(let z=WATER;z<=WATER+LOG_END+.6;z+=.4){
      const p=at(spanX(z),z,bridgeY(z-WATER));
@@ -1415,6 +1418,7 @@ export const Scene=(()=>{
  function wildProps(o,x,y,u,a){
    if(o.kind==='door'){
      const d=dens[o.den],r=d.id?.97:1;
+     if(world.mode==='roof'&&world.den===d)return;
      // Only one mouth faces the approach. Fade in the other end after passing alongside.
      if(o.z===(viewDir>0?d.end:d.z))a*=smooth(((viewDir>0?world.z-d.z:d.end-world.z)-.5)/2.75);
      if(a<.005)return;
@@ -1887,9 +1891,43 @@ export const Scene=(()=>{
      offer(o,x,y-u*.14,max(pad,u*.44),max(pad,u*.28),.93)
    }
  }
+ // Project the same bark skin onto the support under the paws. The
+ // central passage keeps its ordinary door and separate interior view.
+ function oakWood(s){
+   const skin=spr.fallen;
+   function strip(start,end,halfWidth,ramp){
+     const n=ramp?20:32;
+     const edge=i=>{
+       const z=lerp(start,end,i/n);
+       return ramp?at(rampX(z),z,rampHeight(z)-.055,0):at(0,z,roofHeight(0)-.12,0)
+     };
+     let i=viewDir>0?n:0,a=edge(i);
+     for(;i!==(viewDir>0?0:n);i-=viewDir){
+       const j=i-viewDir,b=edge(j),dy=b.y-a.y,dx=b.x-a.x;
+       const w=halfWidth*(a.u+b.u);
+       if(Math.abs(dy)>.05&&max(a.y,b.y)>0&&min(a.y,b.y)<H){
+         ctx.save();
+         ctx.transform(w,0,dx,dy,a.x,a.y);
+         const overlap=.6/Math.abs(dy);
+         ctx.drawImage(skin,0,min(i,j)*skin.height/n,skin.width,skin.height/n,-.5,-overlap,1,1+2*overlap);
+         ctx.restore()
+       }
+       a=b
+     }
+   }
+   const ramp=s.z<dens[0].end&&(!s.den||s.den===dens[0]);
+   if(ramp&&viewDir<0)strip(OAK_RAMP.foot,OAK_RAMP.lip,.38,true);
+   if(s.mode==='roof')strip(s.den.z,s.den.end,2.1,false);
+   if(ramp&&viewDir>0)strip(OAK_RAMP.foot,OAK_RAMP.lip,.38,true)
+ }
  function walk(s,arrival=null,departure=null){
    camera(s);
-   if(s.mode==='log'){
+   const roof=s.mode==='roof';
+   if(roof){
+     const b=s.vault,lift=b?b.lift*4*b.t*(1-b.t):0;
+     span+=unit*(deck(s)+s.h-lift);
+     top=horizon+span*D/(D+32)
+   }else if(s.mode==='log'){
      // Raise the ground projection with the camera. The foot anchor stays
      // at the same part of the screen throughout the climb.
      span+=unit*(departure?.height??deck(s));
@@ -1918,6 +1956,7 @@ export const Scene=(()=>{
    for(let j=viewDir>0?lo:lo-1;j>=0&&j<deco.length&&depthTo(deco[j].z)>=-D*.57;j+=viewDir)paint(deco[j],active);
    if(arrival)return at(s.x,s.z);
    if(s.mode==='log')lowerSpan();
+   if(roof||s.z<dens[0].z)oakWood(s);
    if(camZ>=LOG.start-17&&camZ<LOG.tip+17)
      windfall(ctx,s,spr,at,shadow,depthTo,viewDir,-D*.62,W,H);
    if(departure)return at(s.x,s.z,departure.feet,0);
@@ -1929,7 +1968,7 @@ export const Scene=(()=>{
      ctx.beginPath();ctx.arc(q.x,q.y,size,0,TAU);ctx.fillStyle='#bcfff2';ctx.fill()
    });
    const f=s.flight;
-   const level=s.mode==='log'?deck(s):s.mode!=='water'?0:f?lerp(f.side?0:bridgeY(f.from-WATER),bridgeY(f.to-WATER),f.t):bridgeY(s.z-WATER);
+   const level=roof||s.mode==='log'?deck(s):s.mode!=='water'?0:f?lerp(f.side?0:bridgeY(f.from-WATER),bridgeY(f.to-WATER),f.t):bridgeY(s.z-WATER);
    const p=at(s.x+offset(s)+s.shift,s.z,level),atPatch=s.mode==='digging';
    if(active){
      const a=at(active.x,active.z);
@@ -2630,24 +2669,26 @@ export const Scene=(()=>{
    const camera=s.z/R-twist,angle=PI/2-twist;
    const zoom=(s.lensZoom||0)+.066*discoveryZoom(s);
    const u=lerp(porch/5.08,min(W*.225,H*.126)*(1+(s.camera||0)*.62)*Math.exp(zoom),spread),tilt=clamp(.51+(s.photo?.pitch??s.orbit.tilt)*.4,.3,.86);
-   const cx=lerp(W*(.5-(walk?.doorRoute.look||0)*.34),W*.5+sin(twist)*u*(s.photo?R-s.x:lerp(3.48-.63*shop-1.07*pantry,R-s.x,run))+.31*u*pantry,spread);
-   const cy=lerp(H*.841-1.93*u,H*floorLine-(R-s.x)*cos(twist)*u*tilt,spread);
+   const radius=(R-s.x)*ringScale(s.z);
+   const cx=lerp(W*(.5-(walk?.doorRoute.look||0)*.34),W*.5+sin(twist)*u*(s.photo?radius:lerp(3.48-.63*shop-1.07*pantry,radius,run))+.31*u*pantry,spread);
+   const cy=lerp(H*.841-1.93*u,H*floorLine-radius*cos(twist)*u*tilt,spread);
    const point=(z,x=0)=>{
-     const a=z/R-camera;
-     return {x:cx-(R-x)*sin(a)*u,y:cy+(R-x)*cos(a)*u*tilt}
+     const a=z/R-camera,r=(R-x)*ringScale(z);
+     return {x:cx-r*sin(a)*u,y:cy+r*cos(a)*u*tilt}
    };
    const hero=point(s.z,s.x),x=hero.x,y=hero.y-s.h*u;
    cover(img.forest,lerp(.5+(walk?.doorRoute.look||0)*.31,.5+.37*sin(camera),spread),lerp(.47,.43,spread),lerp(1.43,1.18,spread));
    if(walk){ctx.save();ctx.globalAlpha=smooth(spread*3)}
    ctx.save();ctx.translate(cx,cy);ctx.scale(1,tilt);ctx.rotate(-camera);
-   ctx.drawImage(img.rundweg,-11*u,-11*u,22*u,22*u);
-   ctx.save();ctx.rotate(bench.z/R);ctx.translate(0,5*u);
+   const yard=2.2*R*u;
+   ctx.drawImage(img.rundweg,-yard,-yard,2*yard,2*yard);
+   ctx.save();ctx.rotate(bench.z/R);ctx.translate(0,R*u);
    const bay=ctx.createRadialGradient(0,0,.7*u,0,0,3.98*u);
    bay.addColorStop(0,'#a78252');bay.addColorStop(.64,'#986f3ddd');bay.addColorStop(1,'#67462500');
    ctx.fillStyle=bay;ctx.fillRect(-4*u,-4*u,8*u,8*u);ctx.restore();
    for(const e of exits){
      ctx.save();ctx.rotate(e.z/R);ctx.globalAlpha=.89;
-     ctx.drawImage(img.trail,-1.47*u,6.34*u,2.94*u,4.2*u);
+     ctx.drawImage(img.trail,-1.47*u,(R+1.54)*u,2.94*u,4.2*u);
      ctx.restore()
    }
    // Project shadows with the floor, so they stay fixed beside the
@@ -2672,7 +2713,7 @@ export const Scene=(()=>{
    for(let j=0;j<68;j++){
      const z=j*HOME_LENGTH/68,near=j%3===0;
      if(Math.abs(homeGap(z,bench.z))<2.15)continue;
-     if(near?Math.abs(homeGap(z,HOME_GATE))<4.64:Math.abs(homeGap(z,0))<3.42||exits.some(e=>Math.abs(homeGap(e.z,z))<1.12))continue;
+     if(near?Math.abs(homeGap(z,HOME_GATE))<4.64:Math.abs(homeGap(z,0))<4.76||exits.some(e=>Math.abs(homeGap(e.z,z))<1.12))continue;
      const p=point(z,near?2.54:-2.57-.29*cos(j*56));
      const h=.52+.36*sin(7*j+.3)**2;
      props.push({...p,pic:spr[['bush','fern','moss','flowers','fern','shrooms','bush','filix','fern','rock','bonnet'][j%11]],w:(near?1:1.55)*h});
@@ -2982,7 +3023,6 @@ export const Scene=(()=>{
        for(let i=0;i<12;i++)requestPose(EXTRA+192+i*16+yaw)
      }
    }
-   if(s.mode==='roof')s={...s,mode:'walk',den:null,h:Math.max(0,s.vault?.roof?s.h:2.44+s.h)};
    if(!s.photo&&s.lensZoom&&!s.homeRun)s={...s,camera:clamp((s.camera||0)+s.lensZoom*.68,-.31,.68)};
    const cheer=(s.time-s.cheerAt)/1.2;
    if(!reduce&&!s.gentle&&cheer>=0&&cheer<1&&!s.groom&&!s.bound&&!s.charging&&s.mode==='walk'&&s.speed<.32){

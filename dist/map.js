@@ -1,8 +1,8 @@
 import {landscape,treeHouse,ribbon} from './relief.js';
 import {paintValley} from './valley-guide.js';
 import {bearing,branchMarker,windfallMap,chart,flagMark,waymarks} from './field-map.js';
-import {mapTarget,targetLane,targetPoint} from './trail.js';
-import {curios,owns,high,crownPosition,spanX,offset,station,HALF_DECK,routePoint,TAU,FORK,JOIN,LENGTH,WATER,MERGE,OVER,STEPS,LINKS,trees,partner,dens,finds} from './trail.js';
+import {mapTarget,targetLane,targetPoint,paperLane,APPROACH,RETURN} from './trail.js';
+import {curios,owns,high,crownPosition,spanX,station,HALF_DECK,routePoint,TAU,FORK,JOIN,LENGTH,WATER,MERGE,OVER,STEPS,LINKS,trees,partner,dens,finds} from './trail.js';
 import {bend,gaps,taken} from './districts.js';
 import {homePoint,homeCentre,HOME_LENGTH,HOME_GATE,exits,parts,inForest,bench,basket,SOURCE,SINK,brookAt} from './trail.js';
 const {min,max,PI}=Math,lerp=(a,b,t)=>a+(b-a)*t;
@@ -95,7 +95,7 @@ export function mapView(map){
  function radar(s){
    if(s.region&&s.mode!=='nest'){area(s);return}
    const marker=high(s)?crownPosition(s):s;
-   const lane=s.bridge?offset(s)*.53+s.x+s.shift:marker.x;
+   const lane=marker===s&&!s.homeRun?paperLane(s,.53):marker.x;
    const run=s.homeRun||s;
    const pin=s.album?.pin,angle=bearing(s);
    const terrain=[!!s.homeRun,Math.floor(run.z),run.side,s.visited,s.found.length,s.album?.items,s.album?.tracked,
@@ -108,7 +108,7 @@ export function mapView(map){
      if(changed)mc.clearRect(0,0,720,342);
      else mc.clearRect(px-48,py-48,96,96)
    }
-   const clearing=!s.homeRun&&min(marker.z,LENGTH-marker.z)<4;
+   const clearing=!s.homeRun&&(marker.z<APPROACH||marker.z>LENGTH-RETURN);
    [px,py]=s.homeRun?mapXY(homePoint(marker.z,lane)):high(s)?branchMarker(s,point):clearing?mapXY(routePoint(marker.z,0,lane)):point(marker.z,s.side,lane);
    mc.save();mc.translate(px,py);
    mc.rotate(angle);
@@ -235,7 +235,7 @@ export function mapView(map){
    const apron=[ring(HOME_GATE),ring(basket.z),ring(0),ring(1.6)];
    stroke(apron,'#ffde97',20);stroke(apron,'#996136',12);
    for(const dir of [-1,1]){
-     const gate=[point(dir*3.6),point(dir*2),ring(dir*.75)];
+     const gate=[point(dir*(dir<0?RETURN:APPROACH)),point(dir*2),ring(dir*.75)];
      stroke(gate,'#ffde97',13);stroke(gate,'#b67b34',7)
    }
    const [hx,hy]=mapXY(homeCentre);

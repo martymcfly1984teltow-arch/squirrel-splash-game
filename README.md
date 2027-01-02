@@ -1,10 +1,10 @@
-# Sammy Waldlauf V42
+# Sammy Waldlauf V43
 
 Eigenständiges Waldabenteuer im Hochformat, Stand 2. Januar 2027. Spielbar sind **Level 0 · Wilde Pfade**, das **Wasserfalltal**, der Kobel, die Eichenrunde und der Aufstieg zur Aussicht. Alle künftigen Waldlauf-Fassungen gehören in den Zweig `sammy-waldlauf`.
 
 ## Spielen
 
-Öffne [Sammy Waldlauf V42](https://sammy-waldlauf.enthusiastichelix.chatgpt.site/?v=42) und wähle **Wasserfalltal** oder **In den Wald**. Auf dem Startbildschirm erkennst du die Fassung an der roten **V42**. Auf dem Handy kannst du das Spiel über das Teilen- oder das Browsermenü zum Home-Bildschirm hinzufügen.
+Öffne [Sammy Waldlauf V43](https://sammy-waldlauf.enthusiastichelix.chatgpt.site/?v=43) und wähle **Wasserfalltal** oder **In den Wald**. Auf dem Startbildschirm erkennst du die Fassung an der roten **V43**. Auf dem Handy kannst du das Spiel über das Teilen- oder das Browsermenü zum Home-Bildschirm hinzufügen.
 
 Finde die zehn verschiedenen Waldschätze und kehre zur alten Eiche zurück. Unterwegs kannst du auch die fünf Teile für Sammys Werkbank suchen. Mit **Weitergehen** bleiben alle Funde und der Baufortschritt erhalten. Bei einem bestätigten Neustart liegen Schätze, Werkzeuge, Werkbankteile und die Eicheln aus der Tasche wieder im Wald. Der eingelagerte Vorrat bleibt erhalten.
 
@@ -54,6 +54,14 @@ Der Browser speichert den Weg, die Sammlung und den Abschluss auf diesem Gerät.
 - Wähle **Pause → Spielstand → Sicherung speichern**, um den aktuellen Waldlauf als kleine JSON-Datei zu sichern. Die Sicherung enthält nur Spielwerte.
 - Öffne auf dem Zielgerät **Pause → Spielstand → Datei auswählen**. Vergleiche Tag und Anzahl der Schätze. Erst **Spielstand ersetzen** übernimmt die Daten. Eine laufende Sprung- oder Grabbewegung startet beim letzten sicheren Stand.
 - Sichere bei Bedarf zuerst den Stand des Zielgeräts. Die Daten bleiben lokal. Ton- und Anzeigeeinstellungen gehören zum jeweiligen Gerät.
+
+## Neu in V43
+
+- **Sprungbaum am Uferweg** · Die Spitze endet 1,50 m früher. Sammy springt von dort rund 4,66 m weit und bleibt 1,20 Sekunden in der Luft. Der helle Holzscheit am Fuß ist jetzt etwa 63 cm lang. Jahresringe, die Spaltfläche und ein kurzes Funkeln machen ihn erkennbar. Pro Baum gibt es weiterhin genau ein Scheit.
+- **Rückweg am Teich** · Zwischen Holzbrücke und Moossteinen kannst du auf der freien Fläche seitlich wechseln. Lenke auf dem Rückweg nach rechts zum Uferweg oder nach links zum Ast. Alternativ tippst du auf den gewünschten Weg und läufst vorwärts. Auch an den beiden Gabelungen von Farnweg und Pilzpfad kannst du deine Wahl auf dem gemeinsamen Boden noch ändern.
+- **Hohle Eiche** · Halte dich vom Vorplatz aus ganz links, um auf dem kleinen Stamm aufs Dach zu laufen. Auf dem Rückweg geht es rechts hinunter. Die Mitte bleibt zum Durchlaufen und Abspringen frei. Auf diesem Stamm gibt es kein Sammelholz.
+- **Sammys Zuhause** · Die Eichenrunde ist jetzt rund 35 m lang. Der Vorplatz reicht weiter in den Wald. Am Ende der letzten Moosstufe bleibt mehr ebener Boden zum Abbiegen. Der Eingang zum Wasserfalltal, der Weg vor dem Wasserfall und der Gipfelpfad bieten mehr Platz.
+- **Gespeicherte Wege** · Alte Positionen an Korb, Werkbank, Tür und Abzweigen werden auf die größere Runde übertragen. Ein alter Spielstand auf dem gekürzten Baumstück startet an der neuen Spitze. Die drei gesperrten Wälder bleiben geschlossen.
 
 ## Neu in V42
 
@@ -128,7 +136,7 @@ Unter **Sammy drehen** kannst du dir die kürzeren Vorderarme von der Seite anse
 
 ## Neu in V34
 
-[Direkt ins Wasserfalltal](https://sammy-waldlauf.enthusiastichelix.chatgpt.site/?v=41#wasserfalltal) kommst du vom Startbild aus, über **Karte → Wege** oder am türkis markierten Abzweig der Eichenrunde. Unter **Talkarte** siehst du die acht Abschnitte, deine Position und den Stand der fünf Bachkiesel. Wähle **Zur Eiche** oder **Zum Wald**, um das Tal zu verlassen. **Weitergehen** lädt den letzten gespeicherten Standort.
+[Direkt ins Wasserfalltal](https://sammy-waldlauf.enthusiastichelix.chatgpt.site/?v=43#wasserfalltal) kommst du vom Startbild aus, über **Karte → Wege** oder am türkis markierten Abzweig der Eichenrunde. Unter **Talkarte** siehst du die acht Abschnitte, deine Position und den Stand der fünf Bachkiesel. Wähle **Zur Eiche** oder **Zum Wald**, um das Tal zu verlassen. **Weitergehen** lädt den letzten gespeicherten Standort.
 
 | Strecke | Was Sammy hier tun kann |
 | --- | --- |
@@ -488,14 +496,14 @@ Für Änderungen an der Modulliste genügt `node design/release.mjs`. Bei der Pr
 
 `node tests/performance.mjs ../v39` führt denselben Messlauf für eine benachbarte Kopie von V39 aus. Jede Messung umfasst 40 Bilder zum Aufwärmen und 140 Messbilder. In hoher Detailstufe ergeben sich im Mittel folgende dynamische Datenmengen pro Bild.
 
-| Szene | V39 | V40 | V41 | V42 |
-| --- | ---: | ---: | ---: | ---: |
-| Waldlauf | 331.551 Byte | 262.851 Byte | 267.465 Byte | 261.406 Byte |
-| Astsprung | 267.236 Byte | 214.658 Byte | 219.498 Byte | 219.498 Byte |
-| Korb und Werkbank | 321.692 Byte | 243.704 Byte | 248.024 Byte | 248.024 Byte |
-| Porträt | 254.928 Byte | 193.200 Byte | 197.520 Byte | 197.520 Byte |
-| Wasserfalltal | 319.800 Byte | 242.196 Byte | 246.516 Byte | 246.516 Byte |
-| Sprungbaum mit Axt | – | – | – | 258.745 Byte |
+| Szene | V39 | V40 | V41 | V42 | V43 |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| Waldlauf | 331.551 Byte | 262.851 Byte | 267.465 Byte | 261.406 Byte | 261.406 Byte |
+| Astsprung | 267.236 Byte | 214.658 Byte | 219.498 Byte | 219.498 Byte | 219.498 Byte |
+| Korb und Werkbank | 321.692 Byte | 243.704 Byte | 248.024 Byte | 248.024 Byte | 248.024 Byte |
+| Porträt | 254.928 Byte | 193.200 Byte | 197.520 Byte | 197.520 Byte | 197.520 Byte |
+| Wasserfalltal | 319.800 Byte | 242.196 Byte | 246.516 Byte | 246.516 Byte | 246.516 Byte |
+| Sprungbaum mit Axt | – | – | – | 258.745 Byte | 257.748 Byte |
 
 `npm run bench:check` prüft die mittlere Größe der dynamischen Puffer und Gelenkdaten gegen die Vergleichswerte in `tests/performance.mjs` mit rund zehn Prozent Reserve. Größere Änderungen lassen sich damit gezielt untersuchen. Die gemessenen JavaScript-Zeiten schwanken mit der Rechnerlast und dienen zur Orientierung. Für die Bildrate und den Energieverbrauch auf einem Handy ist ein Test auf dem Gerät erforderlich.
 

@@ -2,7 +2,8 @@
 // are on the lower path until the landing, which belongs to the upper deck.
 import {OVER} from './course.js';
 export const LOG=Object.freeze({
- id:0,x:-2.13,start:28.2,cut:30,heel:31.85,tip:41.15,landing:OVER+2.65
+ id:0,x:-2.13,start:28.2,cut:30,heel:31.85,tip:39.65,landing:OVER+2.65,
+ gravity:9.81,lift:1.96
 });
 const unit=t=>Math.max(0,Math.min(1,t));
 const ease=t=>(t=unit(t),t*t*(3-2*t));

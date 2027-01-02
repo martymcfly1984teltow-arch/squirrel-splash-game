@@ -28,7 +28,10 @@ export const bridge=[38,52],log=[54,63],ravine=[67,75];
 const by=(z,[a,b],blend)=>ease((z-a+blend)/blend)*ease((b+blend-z)/blend);
 export function width(z,secret=false){
  if(secret&&z>=121&&z<=137)return 1.86-.66*by(z,[123,135],2);
- return 1.86-.78*by(z,bridge,1.3)-1.28*by(z,log,1.4)-1.08*by(z,ravine,1.8)
+ // More room on the entry, waterfall approach and summit. Blend to
+ // the original contact widths before reaching water, ropes or rock.
+ const room=.24*(1-ease((z-9)/4)+by(z,[80,93],4)+ease((z-145)/5));
+ return 1.86+room-.78*by(z,bridge,1.3)-1.28*by(z,log,1.4)-1.08*by(z,ravine,1.8)
    +.59*(by(z,pools[0],1.3)+by(z,pools[1],1.3))
 }
 export const sidePath=z=>ease((z-121)/5.5)*ease((137-z)/5.5);

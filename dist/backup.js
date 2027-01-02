@@ -21,7 +21,7 @@ export function decode(text){
  const p=raw.checkpoint;
  // V15 and earlier checkpoints did not have an axe field.
  if(p?.axe!==undefined&&typeof p.axe!=='boolean')throw Error('tool');
- if(p?.v!==1||![T.LENGTH,T.LEGACY_LENGTH].includes(p.length)||p.realm!=='wild'||!Number.isFinite(p.x)||Math.abs(p.x)>2.35||
+ if(p?.v!==1||![T.LENGTH,T.LEGACY_LENGTH].includes(p.length)||p.realm!=='wild'||!Number.isFinite(p.x)||!T.validLane(p.z,p.x,p.bridge)||
    !Number.isFinite(p.z)||p.z<0||p.z>p.length||!Array.isArray(p.found))throw Error('position');
  const state=T.create({...p,album});
  if(p.banked!==undefined&&p.banked!==((state.homeRun||state).banked||0))throw Error('basket');
@@ -57,7 +57,7 @@ export function restart(store,book,completed,paceId){
 export function download(data){
  const link=document.createElement('a');
  const url=URL.createObjectURL(new Blob([data],{type:'application/json'}));
- link.href=url;link.download='Sammy-Waldlauf-V42-Spielstand.json';
+ link.href=url;link.download='Sammy-Waldlauf-V43-Spielstand.json';
  document.body.append(link);link.click();link.remove();
  setTimeout(()=>URL.revokeObjectURL(url),30000)
 }

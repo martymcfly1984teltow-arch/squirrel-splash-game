@@ -402,6 +402,18 @@ function floorDetail(m,z0){
    fern(m,add(trunk[1],U,-.064),.48,r)
  }
 }
+// Give the tangent of the oak circuit and the trail the same earth grain.
+// The two grids use different coordinates away from the clearing. Here
+// both sample one frame, including the wrap at the end of the forest.
+const gateway=T.routePoint(0);
+function clearingSoil(m,p,n,tint,u,v,cycle){
+ const dx=p[0]-gateway.x,dz=p[2]-gateway.y;
+ const across=dz*gateway.tx-dx*gateway.ty,along=dx*gateway.tx+dz*gateway.ty;
+ const blend=T.smooth((7.3-abs(along))/2.4)*T.smooth((across+2.55)/2.1)*T.smooth((5.95-across)/2.05);
+ const earth=T.clamp(.5+(across-.86)/12,.12,.88);
+ const ink=mix(tint,[1.13,1.12,1.07],blend);
+ m.vertex(p,n,ink,u+blend*(earth-u),v+blend*(cycle+along*.21-v),M.trail)
+}
 function roads(m,z0,z1,r){
  // Both lanes are cut out of the same ribbon, avoiding coplanar faces
  // at the fork. The upper span stops at the rails above the lower path.
@@ -409,14 +421,17 @@ function roads(m,z0,z1,r){
  // Stop the earth ribbon at each abutment. The gaps in the planking
  // are open to the lower trail, not painted lines over a dirt road.
  // Close samples on the cut banks, longer strips on undivided paths.
- const density=z0<T.SINK+1&&z1>T.SOURCE-1?3.2:2.12;
+ const density=z0<T.MERGE&&z1>T.BANK?4.1:z0<T.SINK+1&&z1>T.SOURCE-1?3.2:2.12;
  const pavement=(lo,hi)=>m.grid(36,Math.ceil((hi-lo)*density),(u,v,i)=>{
-   const z=lo+v*(hi-lo),split=T.split(z),water=z>=T.WATER&&z<T.BANK;
+   const z=lo+v*(hi-lo),split=T.split(z),water=z>=T.WATER&&hi<=T.BANK;
+   // Extend the same ribbon all the way to the outer bank. No second
+   // path, overlapping grass skirts or vertical cut through the junction.
+   const gap=lo>=T.BANK&&z<T.MERGE?T.spanX(z):0;
    const shoulder=T.smooth((abs(z-T.OVER)-T.HALF_DECK)/3.48);
-   const x=(u*2-1)*(2.54+3.81*shoulder+split);
-   const lane=abs(x)-split,widen=1.02*T.flare(z),margin=max(0,abs(lane)-1.77-widen);
+   const x=(u*2-1)*(2.54+3.81*shoulder+split)+max(0,2*u-1)*gap;
+   const lane=max(-x,x-gap)-split,widen=1.02*T.flare(z),margin=max(0,abs(lane)-2.36-widen);
    const verge=shoulder*T.smooth(margin/1.67)*(.26+.139*sin(z*1.61+x*.95)+.11*sin(x*2.7+z*.85));
-   let lift=verge-max(0,abs(x)-split-4.3)*1.58;
+   let lift=verge-max(0,lane-4.3)*1.58;
    if(z>T.SOURCE-1&&z<T.SINK+1&&abs(x)<4){
      const stream=T.brookAt(T.clamp(z,T.SOURCE,T.SINK));
      const dx=abs(x-stream.x),cut=T.smooth((z-T.SOURCE+.84)/.84)*T.smooth((T.SINK+.84-z)/.84);
@@ -425,23 +440,25 @@ function roads(m,z0,z1,r){
      lift+=cut*(stream.y-T.elevation(z)-.255)*(1-T.smooth((dx-stream.width+.065)/.58))
    }
    if(water&&x>1.46)lift-=T.smooth((x-1.46)/.51)*2.1;
-   if(z>=T.BANK&&z<T.MERGE&&x>1.69)lift=min(lift,-.13);
-   if(x>2.65&&z>T.BANK&&z<T.UNDER+6.6){
-     const inlet=T.smooth((z-T.BANK)/3.3)*T.smooth((T.UNDER+6.6-z)/2.13);
-     lift-=inlet*T.smooth((x-2.65)/.81)*1.06
+   if(gap&&x>=0&&x<=gap+2.36)lift=0;
+   if(x>gap+2.68&&lo>=T.BANK&&z<T.UNDER+6.6){
+     const inlet=T.smooth((T.UNDER+6.6-z)/2.13);
+     lift-=inlet*T.smooth((x-gap-2.68)/.86)*1.06
    }
    if(i===0||i===36)lift=-.39-3.91*shoulder;
    const p=track(z,x,0,lift),f=along(z);
    if(x>1.3&&byHome(p,1.35)){
      // Sink the old verge into the clearing. Preserve both the last
      // moss ledge and the playable shoulder of the approach.
-     const blend=T.smooth((x-1.3)/1.44)*T.smooth((8.52-homeDistance(p))/1.32);
-     p[1]=min(p[1],p[1]*(1-blend)-.063*blend)
+     const blend=T.smooth((x-2.39)/.78)*T.smooth((T.HOME_RADIUS+T.HOME_WIDTH/2+1.32-homeDistance(p))/1.32);
+     p[1]=min(p[1],p[1]*(1-blend)-.046*blend)
    }
    const slope=(T.elevation(z+.17)-T.elevation(z-.17))/.34;
    const n=unit(add(U,f,-slope));
-   const uv=.5+Math.sign(x)*T.clamp(lane/4.2,-.475,.475);
-   const edge=T.smooth((abs(lane)-1.05-widen)/1.44);
+   const joined=1-T.smooth((split-2.22)/1.43);
+   const centre=gap*.5+Math.sign(x)*split*(1-joined);
+   const uv=.5+T.clamp((x-centre)/(5.25+1.17*widen+1.58*gap+2.55*joined*split),-.475,.475);
+   const edge=T.smooth((max(lane,-lane*(1-joined))-1.29-widen)/1.44);
    let tint=mix([1.13,1.12,1.07],[.72,.88,.53],edge);
    // Contact shade softens and shifts towards the path as the wood rises.
    // Bake it into the dirt instead of adding a coplanar translucent strip.
@@ -451,9 +468,12 @@ function roads(m,z0,z1,r){
      const fade=T.smooth((z-LOG.start+.54)/.89)*T.smooth((LOG.tip+.76-z)/1.21);
      tint=times(tint,1-.58*fade*T.smooth(1-abs(dx)/width)/(1+.66*gap))
    }
-   m.vertex(p,n,tint,uv,z*.21,M.trail)
+   const length=z*39/T.LENGTH;
+   if(z<9||z>T.LENGTH-9)clearingSoil(m,p,n,tint,uv,length,z<9?0:39);
+   else m.vertex(p,n,tint,uv,length,M.trail)
  });
- if(z0<start)pavement(z0,min(z1,start+.018));
+ if(z0<T.BANK&&z1>T.BANK){pavement(z0,T.BANK);pavement(T.BANK,z1)}
+ else if(z0<start)pavement(z0,min(z1,start+.018));
  if(z1>end)pavement(max(z0,end-.018),z1);
  for(let side of [-1,1]){
    for(let j=0;j<(z1-z0)*10;j++){
@@ -461,7 +481,7 @@ function roads(m,z0,z1,r){
      if(z>T.WATER-.5&&z<T.MERGE&&x>1.26||abs(z-T.OVER)<T.HALF_DECK+.2)continue;
      let p=track(z,plantLane(z,x),0,-.021+.16*T.smooth((lane-1.77)/1.53));
      if(clearings.some(o=>distance(p,o)<1.14))p=track(z,x+side*1.21,0,.085);
-     const mesh=byHome(p)?spare.clear():m;
+     const mesh=byHome(p,.6)||side>0&&z>T.LENGTH-6.1?spare.clear():m;
      tuft(mesh,p,.12+r()*.34,r);
      if(j%8===0)fern(mesh,p,.19+r()*.78,r,lane<1.73);
      if(j%11===2)rock(mesh,p,r()*.31+.09,r);
@@ -517,6 +537,9 @@ function flowers(m,z0){
 }
 const inBridgeStand=p=>abs(p[0]*deckForward[0]+p[2]*deckForward[2])<T.HALF_DECK+3.1&&
  abs(p[0]*deckAcross[0]+p[2]*deckAcross[2])<5.4;
+// Keep the low sprays out of the line of sight from the uphill chase
+// camera to the take-off lip. Preserve the limbs and their random seeds.
+const logClearing=track((LOG.heel+LOG.tip)/2,LOG.x,0,logHeight(LOG.tip)+1.6);
 function wildTree(m,p,w,h,r){
  // Both halves of the figure eight share the same world coordinates.
  // Leave a clear volume for the deck AND for the side view across the pond.
@@ -540,7 +563,7 @@ function wildTree(m,p,w,h,r){
  const birch=w<.49&&sin(1.37*p[0]+p[2])>.16;
  const wood=[0xb7b895,0xb5ab94,0x959c89,0xcfbf9d][Math.floor(crown()*4)];
  const trunkMat=birch?M.birch:M.bark;
- const sprayLeaves=(o,size,rng)=>leaves(m,o,size,rng,birch);
+ const sprayLeaves=(o,size,rng)=>leaves(m,o,min(size,max(1.48,distance(o,logClearing)-.6)),rng,birch);
  m.tube([add(p,U,-5),p,add(p,U,1),trunk(.18),trunk(.32),trunk(.46),trunk(.6),trunk(.79),q,head],
    [w*1.3,w*1.51,w*1.07,w*.93,w*.84,w*.78,w*.73,w*.54,w*.32,.019],wood,trunkMat,birch?7:9);
  // Buttresses on older trees sink into the slope on the downhill side.
@@ -891,7 +914,38 @@ function cobweb(m,d,z,sign){
    }
  }
 }
+// A bark-covered limb climbs the left cheek of the hollow oak. Flatten
+// the worn crown between the two paw lines and tuck the heel into soil.
+function oakRamp(m){
+ const {foot,lip,width}=T.OAK_RAMP,r=random(198301);
+ const point=(z,a)=>{
+   const crest=T.rampX(z),radius=.38-.036*T.smooth((z-foot)/(lip-foot));
+   const x=crest+radius*sin(a),c=cos(a),flat=width/radius;
+   const drop=c>=0?.28*T.smooth((abs(sin(a))-flat)/(1-flat)):.28-.31*c;
+   return track(z,x,0,T.rampHeight(z,x)-drop)
+ };
+ m.grid(20,28,(u,v)=>{
+   const z=foot+(lip-foot)*v,a=(u-.5)*TAU;
+   const p=point(z,a),axis=sub(point(z+.008,a),point(z-.008,a));
+   const n=unit(cross(sub(point(z,a+.01),point(z,a-.01)),axis));
+   const sun=.88+.16*n[1]+.054*cos(a*7-z);
+   const moss=T.smooth((abs(a)-.31)/.75)*(.29+.22*sin(7*z-3*a));
+   m.vertex(p,n,times(mix([1.13,.97,.76],[.55,.91,.35],moss),sun),u*2,v*2.7,M.pondLog)
+ });
+ // Moss and short ribs stay clear of both the walking surface and tunnel.
+ for(const side of [-1,1])for(let i=0;i<5;i++){
+   const z=foot+.5+i*.43+.15*r(),a=side*(.83+.24*r());
+   const p=point(z,a);
+   m.ell(p,[.078,.048,.095],i%2?0xa0bc64:0x7d9940,M.moss,6);
+   const rib=Array.from({length:6},(_,j)=>point(z-.24+j*.092,a+side*(.31+.068*sin(j))));
+   m.tube(rib,[.006,.019,.022,.021,.014,.002],0xbc996c,M.bark,5)
+ }
+ const root=point(lip-.63,-1.92),knee=track(lip-.47,-2.14,0,.92);
+ m.tube([root,knee,track(lip-.32,-2.28,0,-.04)],[.18,.134,.09],0x997552,M.root,9);
+ fern(m,track(foot+.72,-2.49),.43,r)
+}
 function hollow(m,d,r){
+ if(d===T.dens[0])oakRamp(m);
  const tool=T.denTools[d.id],patch=track(tool.z,tool.x);
  cobweb(m,d,d.z+1.39,-1);cobweb(m,d,d.end-1.6,1);
  const length=d.end-d.z;
@@ -908,7 +962,10 @@ function hollow(m,d,r){
      }
      const moss=outer?T.smooth((1.09-abs(a))/.65)*(.51+.28*sin(z*4+a*7)):0;
      const c=mix(outer?[1.02,.92,.72]:d.id?[.65,.85,.82]:[1.2,.89,.75],[.56,1.04,.26],moss);
-     m.vertex(p,times(n,outer?1:-1),c,u*3,v*length*.46,outer?M.bark:d.id?M.stone:M.inner)
+     // Foreground-tree clipping would also cut away the roof under the
+     // paws. Keep its walkable arc on the same material as the ramp.
+     const shell=abs(a)<.8?M.pondLog:M.bark;
+     m.vertex(p,times(n,outer?1:-1),c,u*3,v*length*.46,outer?shell:d.id?M.stone:M.inner)
    })
  }
  for(const dir of [-1,1]){
@@ -937,8 +994,10 @@ function hollow(m,d,r){
      }
    }
    for(const side of [-1,1]){
-     const p=track(z,side*2.28,0,.03);
-     rock(m,p,.68,r);fern(m,add(p,along(z),-dir*.41),.97,r);
+     const mouth=d===T.dens[0]&&z===d.z&&side>0;
+     const p=track(z+(mouth?.58:0),side*2.28,0,.03);
+     rock(m,p,mouth?.24:.68,r);fern(m,add(p,along(z),-dir*.41),mouth?.32:.97,r);
+     if(mouth)continue;
      for(let i=0;i<5;i++){
        const a=side*(.4+i*.171);
        const root=arch(d,z,a,.99),q=track(z+dir*.15,side*(2.5+.09*i),0,.05);
@@ -1084,7 +1143,7 @@ function pond(m,r){
  pondPlants(m);
  m.grid(32,76,(u,v)=>m.vertex(track(WATER+v*T.CHANNEL,1.49+u*7.94,0,-.17),U,0xfffbfd,u,v,M.water));
  for(let j=0;j*.46<T.CHANNEL;j++){
-   const z=WATER+j*.46,p=track(z,9.12,0,-.12);
+   const z=WATER+j*.46,p=track(z,9.12+1.08*T.smooth((z-BANK+2.6)/2),0,-.12);
    rock(m,p,.59+r(),r);
    if(j%3===0)fern(m,add(p,U,.34),1.26,r)
  }
@@ -1120,39 +1179,26 @@ function pond(m,r){
    const p=track(WATER+d,spanX(WATER+d),0,T.bridgeY(d)-.342);
    m.ell(p,[.83,.347,.71],0xb5b7a3,M.stone,12);tuft(m,add(p,across(WATER+d),.67),.36,r)
  }
- m.grid(12,48,(u,v)=>{
-   const z=BANK+v*(MERGE-BANK);
-   m.vertex(track(z,spanX(z)+(u-.5)*5.1,0,-.017),U,0xeaf0db,u,z*.21,M.trail)
- });
  // Continue soil and roots down to the pool. Without a front sill the
  // water camera can see straight under the landing between the rocks.
  const shore=random(9304);
  m.grid(28,6,(u,v)=>{
-   const x=1.28+u*8.4;
-   const p=track(BANK-v*(.57+.18*sin(3*x)),x,0,-.018-v*1.05);
+   const x=1.28+u*8.58;
+   const p=track(BANK+.035-v*(.57+.18*sin(3*x)),x,0,-v*1.05);
    m.vertex(p,unit(add(U,along(BANK),-1)),0x858968,u*5,v,M.stone)
  });
- for(const side of [-1,1]){
-   m.grid(36,8,(u,v)=>{
-     const z=BANK+u*(MERGE-BANK);
-     const x=spanX(z)+side*(2.49+v*1.37);
-     const p=track(z,x,0,-.025+.26*sin(v*PI)-4.5*v**3);
-     m.vertex(p,unit(add(U,across(z),v*side)),0x7d9061,u*2,v,M.moss)
-   });
-   for(let j=0;j<21;j++){
-     const z=BANK+j*.37;
-     const x=spanX(z)+side*(2.44+.69*shore());
-     if(x<2.96)continue;
-     const q=track(z,x,0,-.16);
-     rock(m,q,.46+.46*shore(),shore);
-     if(j%2)fern(m,add(q,U,.31),.71+shore(),shore);
-     if(j%4===0)tuft(m,add(q,U,.29),.39,shore)
-   }
+ for(let j=0;j<21;j++){
+   const z=BANK+j*.37;
+   const x=spanX(z)+3.27+.54*shore();
+   const q=track(z,x,0,-.16);
+   rock(m,q,.39+.32*shore(),shore);
+   if(j%2)fern(m,add(q,U,.31),.71+shore(),shore);
+   if(j%4===0)tuft(m,add(q,U,.29),.39,shore)
  }
  for(let j=0;j<28;j++){
    const x=1.44+j*.302;
    if(abs(x-spanX(BANK))<1.03)continue;
-   const p=track(BANK-.34*shore(),x,0,-.158);
+   const p=track(BANK-.92-.24*shore(),x,0,-.158);
    rock(m,p,.37+shore()*.45,shore);
    if(j%3===0)fern(m,add(p,U,.21),.89,shore)
  }
@@ -1264,7 +1310,7 @@ function deck(m,r){
      const lower=T.routePoint(T.UNDER);
      const offset=(p[2]-lower.y)*lower.tx-(p[0]-lower.x)*lower.ty;
      const below=T.UNDER+(p[0]-lower.x)*lower.tx+(p[2]-lower.y)*lower.ty;
-     const clear=abs(offset)<2.62||below<T.MERGE&&abs(offset-spanX(below))<2.8;
+     const clear=abs(offset)<2.62||T.onBank(below)&&offset>0&&offset<spanX(below)+2.8;
      const depth=clear?-.39:-5.7;
      m.tube([add(p,U,depth),add(p,U,.64)],[.2,.133],0xe8c98f,M.bark,8);
      if(j%2===0)fern(m,p,.55,r)
@@ -1360,7 +1406,7 @@ function windfall(m){
  // Clusters, not a continuous stripe. The islands share the fluting
  // under them and thin out towards the lighter, narrower tip.
  for(let j=0;j<20;j++){
-   const z=start+.59+j*.619,sign=j%3?-1:1;
+   const z=start+.59+j*(tip-start-1.22)/19,sign=j%3?-1:1;
    if(sign===1&&abs(z-cut)<.81)continue;
    const angle=.79+.51*r();
    for(let i=0;i<5;i++){
@@ -1388,21 +1434,21 @@ function courtyard(m){
  const r=random(12742),R=T.HOME_RADIUS,edge=T.HOME_WIDTH/2;
  // A continuous band of path, dappled moss at both edges and skirts
  // under the outer woodland. UVs meet at the forest junction.
- m.grid(108,20,(u,v)=>{
+ m.grid(120,22,(u,v)=>{
    const z=T.HOME_LENGTH*u,extra=T.outerLimit(z)-T.HOME_LIMIT;
-   const x=3.2-v*6.4-extra*max(0,2*v-1),p=homeTrack(z,x);
+   const x=(edge+1.04)*(1-2*v)-extra*max(0,2*v-1),p=homeTrack(z,x);
    const apron=x<0?extra:1.55*(1-T.smooth((abs(T.homeGap(z,T.HOME_GATE))-5.03)/1.13));
    const fringe=T.smooth((abs(x)-apron-edge+.48)/.93);
-   const join=T.smooth((abs(T.homeGap(z,0))-3.42)/1.28);
+   const join=T.smooth((abs(T.homeGap(z,0))-4.46)/1.12);
    const height=fringe*(.14+.078*sin(2*z+x)+.093*sin(4*z-x));
-   p[1]=.021+height*(x<0?join:1)-T.smooth((abs(x)-(x<0?extra:0)-2.96)/.24)*.22;
-   m.vertex(p,U,mix([1.13,1.1,1.02],[.64,.79,.43],fringe*(x<0?join:1)),
-     T.clamp(.5-x/((edge+apron)*2.35),.02,.98),u*7,M.trail)
+   p[1]=.021+height*(x<0?join:1)-T.smooth((abs(x)-(x<0?extra:0)-edge-.57)/.47)*.22;
+   clearingSoil(m,p,U,mix([1.13,1.1,1.02],[.64,.79,.43],fringe*(x<0?join:1)),
+     T.clamp(.5-x/((edge+apron)*2.35),.02,.98),u*7,u<.5?0:7)
  });
  m.grid(48,6,(u,v)=>{
    const z=T.HOME_LENGTH*u,d=.1+v*13.8,gap=Math.abs(T.homeGap(z,0));
-   const h=-.062+.32*sin(4*u*TAU+2*v)*T.smooth((d-7.5)/2)-2*T.smooth((d-11)/2.88);
-   const p=homeTrack(z,R-d,h-(1-T.smooth((gap-2)/2))*T.smooth((d-7)/3)*2);
+   const h=-.09+.32*sin(4*u*TAU+2*v)*T.smooth((d-R-edge)/2)-2*T.smooth((d-11)/2.88);
+   const p=homeTrack(z,R-d,h-(1-T.smooth((gap-4.46)/1.7))*T.smooth((d-R-edge+.48)/2)*2);
    m.vertex(p,U,0x90a562,p[0]*.37,p[2]*.37,M.moss)
  });
  // Low moss and leaves framing the building plot. Keep the centre
@@ -1422,8 +1468,8 @@ function courtyard(m){
    const z=j*T.HOME_LENGTH/90,inside=j%3===0;
    if(abs(T.homeGap(z,T.bench.z))<2.15)continue;
    if(inside?abs(T.homeGap(z,T.HOME_GATE))<4.64:
-     abs(T.homeGap(z,0))<3.96||T.homeGate({z}))continue;
-   const p=homeTrack(z,(inside?1:-1)*(2.33+r()*.37),.038);
+     abs(T.homeGap(z,0))<4.88||T.homeGate({z}))continue;
+   const p=homeTrack(z,(inside?1:-1)*(edge+.23+r()*.37),.038);
    fern(m,p,.39+r()*.49,r);
    if(j%2)rock(m,p,.19+r()*.23,r);
    if(j%7===0)mushroom(m,add(p,U,.11),.26,0xcc6c32);
@@ -1443,7 +1489,7 @@ function courtyard(m){
    const outward=unit(sub(homeTrack(z),oldOakRoot)),side=cross(outward,U);
    const at=(x,d,y)=>add(homeTrack(z,-d,y),side,x);
    m.grid(8,8,(u,v)=>{
-     const p=at(2.94*(u-.5),1.85+v*3.1,.035+.28*sin(v*PI));
+     const p=at(2.94*(u-.5),2.13+v*2.82,.012+.28*sin(v*PI)*T.smooth(v*3));
      m.vertex(p,U,0xd6ceab,u,v,M.trail)
    });
    for(const sign of [-1,1]){

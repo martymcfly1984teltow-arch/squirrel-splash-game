@@ -3,7 +3,7 @@
 import {LOG,logX,logHeight,chopPose} from './windfall.js';
 import {hasTimber} from './seasons.js';
 import {smooth} from './trail.js';
-import {findArt,oval,stroke,blend} from './sling-art.js';
+import {oval,stroke,blend} from './sling-art.js';
 const {sin,cos,PI,max,min,abs}=Math;
 const length=LOG.tip-LOG.start;
 
@@ -61,8 +61,8 @@ export function windfall(c,s,spr,at,shadow,depthTo,dir,near,w,h){
        c.drawImage(skin,0,min(i,j)*skin.height/count,skin.width,skin.height/count,-r,-.56,2*r,d+1.26);
        c.restore()
      }
-     if(j===17||j===29||j===43||j===51){
-       const side=j===29?dir:-dir;
+     if(j===14||j===25||j===38||j===50){
+       const side=j===25?dir:-dir;
        c.save();c.translate(b.x,b.y);c.scale(r*side,r);
        c.lineCap=c.lineJoin='round';
        const branch=[[.52,.1],[1.16,-.21],[1.6,-.65]];
@@ -77,17 +77,42 @@ export function windfall(c,s,spr,at,shadow,depthTo,dir,near,w,h){
    a=b
  }
 }
+// The near end stays on the cut. In the illustrated view tilt the split
+// face towards the player so the rim is readable on a narrow phone.
+function billet(c,x,y,u,side,arc){
+ c.save();c.translate(x,y);c.scale(side*u*.01,u*.01);c.rotate(-.77+arc*2.7);
+ c.lineCap=c.lineJoin='round';
+ const bark=[[0,0],[44,1]];
+ stroke(c,bark,34,'#3b1b10');
+ stroke(c,bark,31,blend(c,0,-13,0,16,'#e69a50','#984821','#4d271b'));
+ stroke(c,[[3,8],[17,5,21,10,31,7],[49,8]],3,'#56270c');
+ stroke(c,[[6,4],[25,2],[32,5],[53,3]],1.5,'#dc853c');
+ stroke(c,[[1,-7],[23,-5,40,-9,48,-6]],15,'#803810');
+ stroke(c,[[1,-8],[25,-7],[48,-7]],12,blend(c,0,-15,0,-1,'#fff2b0','#ffc468','#b65d24'));
+ stroke(c,[[6,-11],[13,-8],[25,-9],[31,-11],[48,-10]],1.4,'#a04a1c');
+ stroke(c,[[11,-5],[39,-6]],1,'#ffecab');
+ oval(c,0,0,13,16,'#ffc471','#552612',2);
+ for(let i=1;i<4;i++)oval(c,-2+i*.45,1,i*3.4,i*4.3,null,'#a45522',1.22);
+ stroke(c,[[-11,7],[-5,4],[-6,6],[-1,3]],1.4,'#672d13');
+ c.restore()
+}
 export function splitWood(c,s,at,p,axe,twinkle,quiet){
  const t=s.chop?.t,cut=t!=null?t>=.56:hasTimber(s,LOG.id);
  const q=at(logX(LOG.cut)+.37,LOG.cut,logHeight(LOG.cut)+.017,0);
  const u=q.u;
  if(cut)rings(c,q.x-.06*u,q.y+.075*u,.093*u);
  if(t==null&&cut)return;
- if(t==null&&s.axe)twinkle(q.x,q.y,.37*u,.83);
+ const side=at(logX(LOG.cut),LOG.cut,0,0).x<q.x?1:-1;
  const f=t==null?0:smooth((t-.56)/.37),arc=f*(1-f);
- if(f<1)findArt(c,'log',q.x+(p.x-q.x)*f,q.y+(p.y-.44*p.u-q.y)*f-(quiet?0:2.6*arc*u),
-   u*.53*(1-.88*f),-.34+arc*2.7);
- if(t==null)return;
+ if(!cut)oval(c,q.x+.11*u*side,q.y-.04*u,.32*u,.12*u,'#2611048c',null,0,-.52*side);
+ if(f<1)billet(c,q.x+(p.x-q.x)*f,q.y+(p.y-.44*p.u-q.y)*f-(quiet?0:2.3*arc*u),u*(1-smooth(f)),side,arc);
+ if(t==null){
+   const x=q.x+.23*side*u,y=q.y-.46*u;
+   if(quiet){
+     oval(c,x,y,.048*u,.011*u,'#ffce65');oval(c,x,y,.014*u,.063*u,'#fff3b2')
+   }else twinkle(x,y,.42*u,s.axe?.92:.62);
+   return
+ }
  const {angle,raise,weight,bend}=chopPose(t);
  const handX=p.x+.31*p.u,handY=p.y-(.53+.15*raise-.17*bend)*p.u;
  // Handle pivots about the paws. Blend the blade into the exact exposed

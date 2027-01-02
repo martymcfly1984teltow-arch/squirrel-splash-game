@@ -83,6 +83,37 @@ function makeAxe(){
  }
  return m
 }
+// A broad, partly split billet. The bark wraps the underside. Its top
+// fibres and the slanting end grain catch the light from both approaches.
+let billet;
+function splitBillet(){
+ const m=new Mesh(370),n=20;
+ const rim=(u,v)=>{
+   const a=u*TAU,r=(.197-.021*v)*(1+.045*cos(6*a+v)-.03*sin(9*a-v));
+   const x=r*cos(a),y=Math.min(r*sin(a),.089+.008*cos(11*a+v)-.12*x);
+   return [x+.039+.055*v,y+.067+.112*v,.042+.633*v+(.29*y-.17*x)*(1-2*v)+.009*sin(a*7+v)]
+ };
+ // Split the edges at the bark seam so the flat face keeps its own
+ // normals, warm sapwood and fine longitudinal ripples.
+ for(const cut of [false,true]){
+   const width=cut?6:14,first=cut?2:8;
+   m.grid(width,4,(u,v,i)=>{
+     const t=(first+i)/n,a=t*TAU;
+     const normal=cut?unit([.12+.17*sin(a*7+v),1,-.18]):[cos(a),sin(a),0];
+     const tint=cut?(i%3===0?0xffcc79:0xffe6aa):(i%3===1?0xd39b69:0xffd5a1);
+     m.vertex(rim(t,v),normal,tint,cut?v:u,cut?u:v*.57,cut?M.joinery:M.pondLog)
+   })
+ }
+ for(const end of [0,1]){
+   const center=[.029+.055*end,.062+.112*end,.043+.633*end];
+   const normal=unit([-.17,.29,end?1:-1]);
+   m.grid(n,5,(u,v)=>{
+     const p=mix(center,rim(u,end),v);
+     m.vertex(p,normal,v===1?0xc38647:[1.49,1.34,1.19],u,.84*v,M.pondCap)
+   })
+ }
+ return m
+}
 // Leave a pale split on the branch after harvesting. The detached piece
 // follows an arc into the satchel and is replaced by the saved inventory.
 function chopWood(m,s,frame,hands){
@@ -106,16 +137,22 @@ function chopWood(m,s,frame,hands){
  }
  const v=cut?T.smooth((t-.56)/.37):0;
  const bag=add(add(body.origin,body.x,.237),U,.32);
- const a=add(mix(stub,bag,v),U,.018+.54*4*v*(1-v));
- const r=1-T.smooth((v-.59)/.41);
- const b=add(add(add(a,U,.13*r),axis,.278*r),side,.049*r);
+ // Guide the wood around the cheek towards the near-side pouch.
+ const arc=4*v*(1-v);
+ const a=add(add(mix(stub,bag,v),U,.43*arc),body.x,.32*arc);
+ const r=1-T.smooth(v);
  if(r>.02){
-   m.tube([a,b],[.128*r,.11*r],0xc98e51,M.bark,10);
-   const direction=unit(add(axis,U,.468)),normal=unit(cross(side,direction));
-   m.ell(b,[.104*r,.104*r,.019*r],0xffda8c,M.wood,9,side,normal,direction);
-   if(!cut&&s.axe&&s.z>=LOG.start-2&&s.z<LOG.heel){
-     const light=add(b,U,.16+.041*sin(s.time*4));
-     m.ell(light,[.022,.052,.022],0xffe7a6,M.light,5)
+   m.place(billet??=splitBillet(),a,side,U,axis,r);
+   if(t==null&&s.z>=LOG.start-4&&s.z<LOG.heel+2){
+     // Keep the glint legible from either side. An unequipped player
+     // can still spot the resource and return when carrying the axe.
+     const x=unit([frame.vp[0],0,frame.vp[8]]),facing=cross(x,U);
+     for(let j=0;j<(s.axe?2:1);j++){
+       const phase=s.gentle?0:sin(4*s.time+j*2.7),scale=(j?.67:1)*(1+.28*phase);
+       const q=add(add(add(a,axis,.29+.23*j),side,.155-.193*j),U,.43+.044*j+.028*phase);
+       m.ell(q,[.052*scale,.011,.01],0xffce65,M.light,6,x,U,facing);
+       m.ell(q,[.014,.078*scale,.014],0xfff3b2,M.light,6)
+     }
    }
  }
  if(cut&&t<.84&&!s.gentle)for(let j=0;j<9;j++){

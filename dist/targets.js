@@ -150,6 +150,10 @@ export function targets(s,frame,w,h,nearby){
        if(o.kind==='dig')digTarget(p,o);else offer(p,o,'',o.kind==='curio'?28:22,3)
      }else offer(p,o,'',20,1)
    }
+   if(s.bridge&&T.choice(s)===-1&&!s.charging&&!s.groom&&!s.bound){
+     const z=Math.max(T.BANK-.75,s.z-3.1);
+     offer(track(z,.33,0,.32),{kind:'shore'},'Uferweg',30,5,true)
+   }
    if(s.mode==='walk'&&!s.bridge&&!s.charging&&!s.groom){
      for(const d of T.dens){
        const z=dir===1?d.z:d.end,gap=(z-s.z)*dir;

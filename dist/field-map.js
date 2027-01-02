@@ -321,6 +321,10 @@ export function chart(c,s,page,view){
  }
  const ring=z=>xy(T.homePoint(z));
  ribbon(c,points(0,T.HOME_LENGTH,76,ring),[[17,ink],[13,gold],[2,'#ac6b32',[4,7]]]);
+ for(const end of [-T.RETURN,T.APPROACH]){
+   const mouth=[point(end),point(end*.5),ring(end*.32)];
+   ribbon(c,mouth,[[13,gold],[2,'#ac6b32',[4,7]]])
+ }
  for(const o of T.exits){
    line(c,[ring(o.z),xy(T.homePoint(o.z,-2.16))],ink,5);
    if(o.destination.open)spot(c,...xy(T.homePoint(o.z,-2.16)),7,o.destination.color,ink,2);
@@ -354,7 +358,7 @@ export function chart(c,s,page,view){
  line(c,[[176,222],[198,199],[319,198],[315,245],[197,246]],ink,3,'#f3bc6b');
  label('Vorplatz',252,223,25);
  const p=s.homeRun?xy(T.homePoint(s.z,s.x)):T.high(s)?branchMarker(s,point):
-   point(s.z,s.side,s.x+(s.bridge?.61*T.offset(s)+s.shift:0));
+   point(s.z,s.side,T.paperLane(s,.61));
  const mark=s.album?.pin,flag=mark&&point(mark.z,mark.side,mark.x);
  const pins=interactive?markers(c,page,p,flag):[];
  if(flag)flagMark(c,...flag);

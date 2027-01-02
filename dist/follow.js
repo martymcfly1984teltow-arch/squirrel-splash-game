@@ -79,6 +79,10 @@ export function pose(s){
  let origin=q?homeTrack(s.z,ringX,.022+s.h):track(s.z,s.x+T.offset(s)+s.shift,s.side,s.h+T.deck(s));
  let y=U,z=rotate(f,side,s.yaw+s.openingPose*2.22);
  let angle=q?0:slope(s.z)*cos(s.yaw),tree=0,air=0,load=0,arcTime=-1,pivot=0;
+ if(T.onRamp(s)){
+   const dz=.12*cos(s.yaw),dx=.12*sin(s.yaw);
+   angle=Math.atan((T.rampHeight(s.z+dz,s.x+dx)-T.rampHeight(s.z-dz,s.x-dx))/.24)
+ }
  if(s.mode==='log'){
    const t=s.logMount?.t??1;
    angle=Math.atan(T.logSlope(s.z)*cos(s.yaw))*smooth(t);
@@ -122,8 +126,17 @@ export function pose(s){
      // the hind feet settle. Stay on the same parabola over the rail.
      const t=tr.t;
      load=T.launchCompression(tr.elapsed-tr.prep);
-     z=unit(mix(z,along(tr.z),smooth((t-.53)/.47)));
-     angle=air*clamp(Math.atan2(s.vy,4.6)*.79,-.67,.66)
+     // Align while coiling, then bank into the boards over a constant
+     // radius. A chord blend would snap through this 101-degree turn.
+     if(t===0){
+       z=unit(mix(rotate(f,side,tr.saved.yaw),z,smooth(tr.elapsed/tr.prep)))
+     }else{
+       const turn=cross(z,U),deck=along(tr.z);
+       const bearing=Math.atan2(dot(deck,turn),dot(deck,z));
+       z=rotate(z,turn,bearing*smooth((t-.47)/.53))
+     }
+     const speed=Math.hypot(b[0]-a[0],b[2]-a[2])/tr.duration;
+     angle=air*clamp(Math.atan2(s.vy,speed)*.79,-.67,.66)
    }
  }
  if(s.tree){
@@ -854,7 +867,7 @@ export function camera(s,aspect,previous=null,dt=0){
  if(s.mode==='log'||s.transit?.kind==='shortcut'){
    // Looking downhill needs extra height to clear the bark. Orbit onto
    // the deck around the hero, never across the chord between both eyes.
-   const tr=s.transit,t=tr?.t||0,lip=tr?1:smooth((s.z-T.LOG.heel)/7.6);
+   const tr=s.transit,t=tr?.t||0,lip=tr?1:smooth((s.z-T.LOG.heel)/(T.LOG.tip-T.LOG.heel));
    const takeoff=along(T.LOG.tip),normal=cross(takeoff,U);
    const end=along(T.LOG.landing),landing=track(T.LOG.landing);
    const jump=flat(track(T.LOG.tip,T.logX(T.LOG.tip)),landing);
@@ -871,8 +884,10 @@ export function camera(s,aspect,previous=null,dt=0){
    if(tr)focus=mix(focus,add(landing,U,.5),.17*flight);
    if(s.chop&&manual){
      const u=smooth(s.chop.t/.29)*smooth((1-s.chop.t)/.24);
-     const close=add(add(add(p,takeoff,-1.32),normal,2.1),U,1.34);
-     eye=mix(eye,close,u);focus=mix(focus,add(add(p,U,.39),normal,.135),u)
+     // Keep both the blade and the far end of the split wood in frame.
+     const center=add(add(add(p,U,.39),normal,.16),takeoff,.35);
+     const close=add(add(add(p,takeoff,-1.9),normal,2.49),U,1.55);
+     eye=mix(eye,mix(center,close,max(1,.52/aspect)),u);focus=mix(focus,center,u)
    }
    fov=60+2.6*lip+3*widen
  }
@@ -996,9 +1011,10 @@ export function camera(s,aspect,previous=null,dt=0){
  const shadow=[...p,1];
  if(!s.tree&&s.h>0)shadow[1]-=s.h;
  shadow[3]=1/(1+abs(s.h)*1.95);
- if(s.vault?.exit||s.vault?.roof){
+ if(s.vault?.exit||s.vault?.roof||s.vault?.base!=null){
    const inSpan=s.z>=s.den.z&&s.z<=s.den.end;
-   shadow[1]=T.elevation(s.z)+(inSpan?T.roofHeight(s.x):0);
+   const limb=s.den===T.dens[0]&&abs(s.x-T.rampX(s.z))<.32;
+   shadow[1]=T.elevation(s.z)+(inSpan?T.roofHeight(s.x):limb?T.rampHeight(s.z,s.x):0);
    shadow[3]=1/(1+abs(shadow[1]-p[1])*1.9)
  }
  const {rain,fog,dusk,wind}=s.sky;

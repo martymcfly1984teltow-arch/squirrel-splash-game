@@ -131,3 +131,45 @@ test('V42 · portrait tracking keeps the cut, climb, rail and touchdown in the p
    assert.equal(s.z,LOG.landing)
  }
 });
+
+test('V43 · a save on the missing part of the old log keeps the harvest and returns to the new lip',()=>{
+ const s=log(LOG.cut,true);
+ T.action(s,'act',idle);run(s,2);
+ for(const z of [40.12,41.15])for(const pathDir of [-1,1]){
+   const restored=T.create({...T.snapshot(s),z,x:logX(z),pathDir});
+   assert.equal(restored.mode,'log');assert.equal(restored.z,LOG.tip);
+   assert.equal(restored.x,logX(LOG.tip));assert.equal(T.heading(restored),pathDir);
+   assert.ok(T.atTip(restored)&&restored.axe&&!T.canCutLog(restored));
+   assert.equal(restored.album.timberCount,1)
+ }
+});
+
+test('V43 · manual and guided launches share a longer flight with a visible landing on the deck',()=>{
+ const landing=track(LOG.landing),dt=1/60;
+ for(const manual of [true,false]){
+   const s=log(LOG.heel);
+   if(manual){
+     run(s,4,1);assert.equal(s.mode,'log');assert.ok(T.atTip(s))
+   }
+   T.action(s,'jump',idle);
+   let frame,airborne=0,apex=0,from;
+   for(let i=0;i<360&&s.mode!=='walk';i++){
+     run(s,dt);
+     frame=camera(s,.46,frame,dt);
+     if(!s.transit)continue;
+     const body=frame.body,target=project(frame,landing,414,900);
+     assert.ok(target&&target.x>41&&target.x<373&&target.y>225&&target.y<675);
+     if(!s.transit.t){from=body.origin;continue}
+     if(s.transit.t<1)airborne+=dt;
+     apex=Math.max(apex,body.origin[1]);
+     const [x,y,z]=body.origin,t=s.transit.t;
+     assert.ok(Math.abs(Math.hypot(x-from[0],z-from[2])-t*4.66)<.02);
+     if(Math.abs(dot(across(T.OVER),body.origin)+2.17)<.4)assert.ok(y>5.4)
+   }
+   // The old cut was 3.18 m from the touchdown and gave 0.98 s of flight.
+   const span=Math.hypot(landing[0]-from[0],landing[2]-from[2]);
+   assert.ok(span>4.6&&span<4.7&&airborne>1.17&&airborne<1.23);
+   assert.ok(apex>5.55&&apex<5.61);
+   assert.equal(s.mode,'walk');assert.equal(s.z,LOG.landing)
+ }
+});

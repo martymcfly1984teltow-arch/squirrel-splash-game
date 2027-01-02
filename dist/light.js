@@ -695,7 +695,11 @@ void main(){
  // forest obstruction test for the original course and the home oak.
  // Joinery travels on the pack. It must remain visible when branches
  // between the camera and Sammy are culled.
- bool trunk=kind==2||kind==54||kind==55;
+ // At either hollow, keep the traversable crown under the paws. Once
+ // Sammy drops below the lip, clear the view through any bark in front
+ // of the lens just as for the walls. Pond logs remain unaffected.
+ bool overhead=kind==52&&P.y>shadow.y+.21&&distance(P.xz,gate.xz)<gate.w+3.5;
+ bool trunk=kind==2||kind==54||kind==55||overhead;
  if(landscape.x<0.&&!home&&!animal && kind!=14 && kind!=20&&kind!=28&&kind!=47){
    // Above the oak the valley panorama continues beyond the outer edge
    // of the flat woodland floor. Keep the floor for steep downward views.
