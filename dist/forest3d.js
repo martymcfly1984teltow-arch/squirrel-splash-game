@@ -1,3 +1,4 @@
+import {valleyQueue} from './valley-flow.js';
 import {prepareTextures} from './textures.js';
 import {renderingBudget} from './quality.js';
 import {RenderMesh,U,add} from './mesh.js';
@@ -20,7 +21,7 @@ function prepareTerrain(report){
  const ready=new Promise(resolve=>{
    if(typeof Worker!=='function')return resolve(null);
    let worker;
-   try{worker=new Worker(new URL('./forest-worker.js?v=39',import.meta.url),{type:'module'})}
+   try{worker=new Worker(new URL('./forest-worker.js?v=40',import.meta.url),{type:'module'})}
    catch{return resolve(null)}
    const sections=[];
    const timer=setTimeout(()=>finish(null),15000);
@@ -49,7 +50,8 @@ function createScene(){
  const ctx=canvas.getContext('2d',{alpha:true}),map=mapView(document.getElementById('radar'));
  const compact=(navigator.deviceMemory||8)<=4;
  const reduce=matchMedia('(prefers-reduced-motion: reduce)').matches;
- const actors=new RenderMesh(compact?16384:24576);
+ const actors=new RenderMesh(compact?8192:12288);
+ const valley=valleyQueue(()=>new Worker(new URL('./forest-worker.js?v=40',import.meta.url),{type:'module',name:'waterfall'}));
  // A dense canopy and Sammy's turntable have very different costs.
  // Neither view should inherit the other's drops or recovery history.
  let forest=renderingBudget(compact),portrait=renderingBudget(compact,true);
@@ -69,7 +71,7 @@ function createScene(){
  }
  async function useCanvas(){
    if(retired)return;
-   retired=true;active?.cancel();active=null;hearth=null;render=null;
+   retired=true;valley.stop();active?.cancel();active=null;hearth=null;render=null;
    clearTimeout(recoveryTimer);
    surface.remove();
    delete document.getElementById('stage').dataset.spatial;
@@ -89,7 +91,7 @@ function createScene(){
      const [textures,chunks]=await Promise.all([batch.ready,terrain.ready]);
      if(job!==active||!textures)return;
      hearth=textures.hearth;
-     render=renderer(gl,textures,chunks,program);
+     render=renderer(gl,textures,chunks,program,valley);
      progress=100;frame=null;
      document.getElementById('stage').dataset.spatial='true';
      if(current)draw(current)
@@ -117,7 +119,7 @@ function createScene(){
    surface.addEventListener('webglcontextlost',event=>{
      if(retired)return;
      event.preventDefault();
-     restored=null;active?.cancel();active=null;render=hearth=null;
+     restored=null;valley.stop();active?.cancel();active=null;render=hearth=null;
      if(document.getElementById('stage').dataset.state==='play')document.getElementById('pause').click();
      recovering=true;notify?.('lost');
      // A browser may never send the restoration event. Keep the game
@@ -207,6 +209,7 @@ function createScene(){
    get lastCamera(){return frame},
    reset(){
      if(fallback)return fallback.reset();
+     valley.stop();
      presented=frame=lastPick=current=null;points=[];effects=[];previous=0;map.clear()
    },
    pick(x,y){

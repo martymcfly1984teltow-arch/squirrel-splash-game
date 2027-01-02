@@ -52,7 +52,7 @@ test('All 384 locomotion poses and 22 sequences of 32 frames fit in their textur
 
 test('Only Level 0 remains. Existing saves are isolated',async()=>{
  const html=await file('index.html');
- assert.match(html,/<title>Sammy Waldlauf V39<\/title>/);
+ assert.ok(html.includes('<title>Sammy Waldlauf V'+revision.slice(3)+'</title>'));
  assert.doesNotMatch(html,/level[123]|id="(?:pace|duck|skills|groom|toMap)"|\.\.\//);
  for(const id of ['drop','leap','branch','power','model'])assert.match(html,new RegExp('id="'+id+'"'));
  for(const name of ['assets/abendlicht.webp','props.webp','woodland.webp','dens.webp','sammy.js','water.wav','canopy.webp','brook.webp','bark.webp','cascade.webp']){
@@ -200,13 +200,27 @@ test('Controller responds to the new gestures and keys, cancels held jumps and c
    runInNewContext(controller,{Trail,Zwille,Backup,Atlas,Valley,Guide,Photos,...Controls,Scene,navigator:{getGamepads:()=>pads},innerWidth:100,innerHeight:216,createForestProgress,forestStorage:()=>mem,matchMedia:q=>({matches:!q.includes('reduced-motion')||reduced}),
      document:{getElementById:el,addEventListener},window:{addEventListener,portraitView},requestAnimationFrame:cb=>raf=cb,history:{replaceState(){}},location:{hash:link,pathname:'/',search:'',replace:p=>routes.push(p)}});
    await Promise.resolve();
-   const frames=n=>{for(let i=0;i<n;i++)raf(clock+=1000/60)};
+   const frames=(n,hz=60)=>{for(let i=0;i<n;i++)raf(clock+=1000/hz)};
    const press=(code,on=true)=>handlers[on?'keydown':'keyup']({code,preventDefault(){},target:{}});
    const touch=(id,x,y,pid=1)=>el(id).onpointerdown({button:0,currentTarget:el(id),pointerId:pid,clientX:x,clientY:y,preventDefault(){}});
    const lift=(id,pid=1)=>el(id).onpointerup({pointerId:pid});
    if(!menu&&!link){el('stage').dataset.spatial='false';el('help').onclick();el('resume').onclick()}
    frames(3);
    return {get s(){return s},Scene,el,frames,press,touch,lift,handlers,pads,stirs,portraitView}
+ }
+
+ // At 240 Hz every second refresh reuses an existing simulation tick.
+ // Keep the 120 Hz physics and verify that pausing stops submissions.
+ {
+   const fast=await boot(),start=fast.s.time;
+   let draws=0;
+   fast.Scene.draw=()=>draws++;
+   fast.frames(240,240);
+   assert.ok(Math.abs(fast.s.time-start-1)<.009);
+   assert.ok(draws>=119&&draws<=121);
+   fast.press('KeyP');fast.frames(1,240);
+   const held=draws;
+   fast.frames(240,240);assert.equal(draws,held)
  }
 
  // The new right-hand orbit must not steal a left thumb. A cancelled

@@ -12,7 +12,18 @@ import {cacheBasket} from './basket.js';
 import {discoveries,outdoors,pawprints} from './undergrowth.js';
 import {outside} from './follow.js';
 const {cos,sin,abs}=Math;
-const prizes=T.finds.map(cachePoint),flowers=new Map(nectar.map(o=>[o.index,o.tip]));
+const prizes=T.finds.map(cachePoint),tools=T.denTools.map(toolPoint);
+// The terrain is fixed. Keep the lane basis and height for each flight
+// path, including those near the other arm of the figure-eight crossing.
+const paths=[];
+for(let j=0;j*2.95+.7<T.LENGTH;j++){
+ const z=j*2.95+.7;
+ if(T.dens.some(o=>z>=o.z&&z<=o.end))continue;
+ const {x,y,tx,ty}=T.routePoint(z);
+ const side=z>T.FORK&&z<T.JOIN?(j%2?1:-1):0;
+ paths[j]={x,y,z,j,axis:[tx,0,ty],right:[-ty,0,tx],lane:side*T.split(z),
+   height:T.elevation(z),blossom:nectar.find(o=>o.index===j)?.tip}
+}
 const bounds=[.61,.87,.61],flutterBox=[.23,.23,.23],dustBox=[.034,.034,.034];
 function acorn(m,at,gold,time,scale=1){
  const cap=add(at,U,.083*scale);
@@ -64,6 +75,12 @@ function hatchet(m,q,x,f,r){
    m.tube(rim,[.046,.037,.026,.015,.004].map(t=>t*r),0x637b8c,M.gloss,6)
  }
 }
+// The outline of a mound is shared even during digging. Depth varies
+// along the radius, so height, grade and soil tint update once per row.
+const patchRings=[19,29].map(steps=>Array.from({length:steps+1},(_,i)=>{
+ const a=i/steps*TAU;
+ return {c:cos(a),b:sin(a),width:1+.084*sin(a*5)+.059*cos(a*7)+.094*sin(11*a)}
+}));
 // Build the crown, rim, clods and a shallow, dark hollow on the local slope.
 // The same five pulls drive contact, dirt trajectories and the uncovered prize.
 function patch(m,s,frame,o,done,detail,hands){
@@ -76,13 +93,16 @@ function patch(m,s,frame,o,done,detail,hands){
  const r=random(641+(o.id||0));
  const h=v=>.011+(1-depth)*.149*(1-v*v)+depth*.076*Math.exp(-((v-.67)**2)*39);
  const tones=[0x643a20,0x985e31,0xb67542,0x764924,0x885631];
- const steps=detail?29:19;
- m.grid(steps,7,(u,v)=>{
-   const a=u*TAU,c=cos(a),b=sin(a),radius=v*(1+.084*sin(a*5)+.059*cos(a*7)+.094*sin(11*a));
-   const n=unit(add(normal,add(times(x,c),f,b),(h(v-.05)-h(v+.05))*31));
-   const shade=depth*(1-T.smooth((v-.31)*3.7));
-   const ink=mix([.57,.34,.18],[.133,.075,.05],shade);
-   m.vertex(soil(.405*c*radius,h(v)+.023*r()-.061*T.smooth((v-.69)*3.2),.327*b*radius),n,
+ const ring=patchRings[detail?1:0];
+ let height,rim,grade,ink;
+ m.grid(ring.length-1,7,(u,v,i)=>{
+   if(i===0){
+     height=h(v);rim=.061*T.smooth((v-.69)*3.2);grade=(h(v-.05)-h(v+.05))*31;
+     ink=mix([.57,.34,.18],[.133,.075,.05],depth*(1-T.smooth((v-.31)*3.7)))
+   }
+   const {c,b,width}=ring[i],radius=v*width;
+   const n=unit(add(normal,add(times(x,c),f,b),grade));
+   m.vertex(soil(.405*c*radius,height+.023*r()-rim,.327*b*radius),n,
      times(ink,.78+.4*r()),c*radius*1.72,b*radius*1.82,M.stone)
  });
  for(let i=0;i<(detail?58:32);i++){
@@ -170,22 +190,23 @@ function innerOak(m,s,space){
 // the glance use the same positions, including perched and flushed insects.
 export function meadow(s,p){
  const time=s.time,visitors=[];
- for(let j=0;j*2.95+.7<T.LENGTH;j++){
-   const z=j*2.95+.7,side=z>T.FORK&&z<T.JOIN?(j%2?1:-1):0;
-   const lane=1.19*sin(j*9+time*.94);
-   let q=track(z,lane,side,.68+.31*sin(j+time*1.12));
-   if(distance(p,q)>9||T.dens.some(o=>z>=o.z&&z<=o.end))continue;
+ const shoo=s.dig?T.smooth(s.elapsed/.43)*T.smooth((T.DIG_TIME-s.elapsed)/.5):T.attention(s);
+ for(const path of paths){
+   if(!path)continue;
+   const {x,y,z,j,right,height,blossom}=path;
+   if(abs(p[0]-x)>10.2+abs(path.lane)||abs(p[2]-y)>10.2+abs(path.lane))continue;
+   const lane=path.lane+1.19*sin(j*9+time*.94);
+   let q=[x+right[0]*lane,height+(.68+.31*sin(j+time*1.12)),y+right[2]*lane];
+   const range=distance(p,q);
+   if(range>9)continue;
    // The flutter of the forepaws sends butterflies off toward the verge,
    // keeping the face and the find in view in the close-up.
-   const stir=T.smooth((3.45-distance(p,q))/2.12);
-   const shoo=s.dig?T.smooth(s.elapsed/.43)*T.smooth((T.DIG_TIME-s.elapsed)/.5):
-     T.attention(s);
+   const stir=T.smooth((3.45-range)/2.12);
    const startle=s.flushed?.id===j?T.smooth((time-s.flushed.at)/.37)*T.smooth((2.88-time+s.flushed.at)/1.46):0;
-   const blossom=flowers.get(j);
    const sit=blossom?T.smooth((sin(time*.88+j)+.48)*1.81)*T.smooth((distance(p,blossom)-1.48)/1.44)*(1-startle):0;
    if(sit)q=mix(q,add(blossom,U,.028),sit);
    const lift=(stir*(.35+shoo)+startle)*(1-sit);
-   q=add(add(q,U,lift*1.28),across(z),lift*(j%2?1:-1)*1.3);
+   q=add(add(q,U,lift*1.28),right,lift*(j%2?1:-1)*1.3);
 
    visitors.push({q,sit,j,z})
  }
@@ -280,22 +301,22 @@ export function moving(m,s,frame,detail=true,effects=[]){
      if(o.kind==='nut')pick.push([q,o])
    }
  }
- for(const o of T.denTools){
-   const spot=toolPoint(o);
+ for(let i=0;i<T.denTools.length;i++){
+   const o=T.denTools[i],spot=tools[i];
    if(distance(spot,p)>=11)continue;
    patch(m,s,frame,o,s[o.kind],detail,hands);
    if(T.reachableTool(s)===o)pick.push([spot,o]);
    if(o===T.treasure)for(let j=0;j<10;j++)pick.push([capPoint(T.dens[o.den],j),{kind:'cap'}])
  }
  // Independent hinged wings and rising pollen in lit patches.
- for(const {q,sit,j,z} of butterflies){
-   const a=along(z);
+ for(const {q,sit,j} of butterflies){
+   const {axis:a,right}=paths[j];
    const item={kind:'meadow',id:j};
    if(distance(q,frame.eye)<.96||outside(frame.vp,q,flutterBox))continue;
    const ink=0x3e291b,blue=j%3===0;
    const flap=(sin(time*17+j)*1.06+.42)*(1-sit)+sit*(1.1+.19*sin(time*2.5+j));
    for(const dir of [-1,1]){
-     const w=add(times(across(z),dir*cos(flap)),U,sin(flap)),n=unit(cross(w,a));
+     const w=add(times(right,dir*cos(flap)),U,sin(flap)),n=unit(cross(w,a));
      const front=add(add(q,w,.058),a,.018),back=add(add(q,w,.04),a,-.046);
      m.ell(front,[.069,.005,.047],ink,M.wing,8,w,n,a);
      m.ell(back,[.043,.005,.033],ink,M.wing,7,w,n,a);
@@ -307,7 +328,7 @@ export function moving(m,s,frame,detail=true,effects=[]){
        m.ell(spot,[.006,.007,.008],0xfff0a3,M.light,5,w,n,a)
      }
    }
-   m.ell(q,[.009,.011,.057],ink,M.wing,6,across(z),U,a);
+   m.ell(q,[.009,.011,.057],ink,M.wing,6,right,U,a);
    pick.push([q,item])
  }
  // Fixed nine-metre cells keep pollen in place as Sammy crosses an

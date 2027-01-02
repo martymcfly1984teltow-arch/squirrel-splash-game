@@ -254,11 +254,18 @@ function material(type,img,spr){
  }
  return b
 }
-// Apply an affine projection to one half of a narrow terrain band.
+// The same tiny overlap hides seams in every projected terrain band.
+// A Path2D stays in local coordinates; clip applies the current transform.
+function halfBand(path){
+ path.moveTo(-.006,-.03);path.lineTo(1.032,-.03);path.lineTo(-.006,1.04);path.closePath();
+ return path
+}
+const bandClip=typeof Path2D==='function'?halfBand(new Path2D()):null;
 function tri(c,im,a,b,d,v,k,inverse){
  c.save();const ux=b.x-a.x,uy=b.y-a.y,dx=d.x-a.x,dy=d.y-a.y;
  c.transform(ux,uy,dx,dy,a.x,a.y);
- c.beginPath();c.moveTo(-.006,-.03);c.lineTo(1.032,-.03);c.lineTo(-.006,1.04);c.closePath();c.clip();
+ if(bandClip)c.clip(bandClip);
+ else{c.beginPath();halfBand(c);c.clip()}
  if(inverse){c.translate(1,1);c.scale(-1,-1)}
  c.drawImage(im,0,v,512,k,-.005,-.05,1.01,1.11);
  c.restore()

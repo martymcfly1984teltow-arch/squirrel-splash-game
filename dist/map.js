@@ -35,6 +35,16 @@ export function mapView(map){
    return {start,end,side,marks,track:section(start,end,side)}
  }
  let survey;
+ const terrainLines=new Map();
+ // Keep the compiled outlines of the three long roads. Their gold
+ // progress and endpoints still come from the live route underneath.
+ function ink(points){
+   if(typeof Path2D!=='function')return null;
+   const path=new Path2D();
+   path.moveTo(...points[0]);
+   for(let j=1;j<points.length;j++)path.lineTo(...points[j]);
+   return path
+ }
  function routes(){
    return {
      main:trail(0,LENGTH,-1),fork:trail(FORK,JOIN,1),deck:trail(OVER-HALF_DECK,OVER+HALF_DECK,-1),
@@ -112,12 +122,16 @@ export function mapView(map){
    // paths a little to keep both loops legible on a small touch screen.
    function path(from,to,side,color,width){
      if(to<=from)return;
-     ribbon(mc,section(from,to,side),[[width,color]])
+     const key=from+'|'+to+'|'+side;
+     let line=terrainLines.get(key);
+     if(!line){line=section(from,to,side);terrainLines.set(key,line)}
+     ribbon(mc,line,[[width,color]])
    }
    function dot(z,side,r,color,x=0){
      mc.fillStyle=color;mc.beginPath();mc.arc(...point(z,side,x),r,0,TAU);mc.fill()
    }
-   function road({start,end,side,marks,track}){
+   function road(route){
+     const {start,end,side,marks,track}=route;
      // Keep the gold trace on the same samples as the road. Only the
      // exact ends of each visited interval need a fresh projection.
      function visited(from,to){
@@ -129,7 +143,13 @@ export function mapView(map){
          mc.lineTo(...track[i]);
        mc.lineTo(...point(to,side));mc.stroke()
      }
-     ribbon(mc,track,[[37,'#081d18'],[28,'#fff2ad'],[14,'#c98645']]);
+     const pens=[[37,'#081d18'],[28,'#fff2ad'],[14,'#c98645']];
+     if(route.path===undefined)route.path=ink(track);
+     if(route.path){
+       for(const [w,color] of pens){
+         mc.lineWidth=w;mc.strokeStyle=color;mc.stroke(route.path)
+       }
+     }else ribbon(mc,track,pens);
      if(side===1){
        if(s.side>0||s.visited&2)visited(start,min(end,s.z))
      }else{
@@ -137,12 +157,17 @@ export function mapView(map){
        if(s.side<0||s.visited&1)visited(max(start,FORK),min(end,s.z,JOIN));
        visited(max(start,JOIN),min(end,s.z))
      }
-     mc.beginPath();
-     for(const pts of marks){
-       mc.moveTo(...pts[0]);
-       for(let j=1;j<pts.length;j++)mc.lineTo(...pts[j])
+     mc.strokeStyle='#fff0bf';mc.lineWidth=3.3;
+     if(!route.dashes){
+       const path=route.path?new Path2D():mc;
+       if(!route.path)mc.beginPath();
+       for(const pts of marks){
+         path.moveTo(...pts[0]);
+         for(let j=1;j<pts.length;j++)path.lineTo(...pts[j])
+       }
+       if(route.path)route.dashes=path
      }
-     mc.strokeStyle='#fff0bf';mc.lineWidth=3.3;mc.stroke()
+     if(route.dashes)mc.stroke(route.dashes);else mc.stroke()
    }
    mc.clearRect(0,0,720,342);
    landscape(mc,false,true);

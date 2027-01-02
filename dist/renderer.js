@@ -23,7 +23,7 @@ export function prepareProgram(gl){
  gl.linkProgram(program);
  return program
 }
-export function renderer(gl,images,terrain=null,program=prepareProgram(gl)){
+export function renderer(gl,images,terrain=null,program=prepareProgram(gl),valleyQueue=null){
  if(!gl.getProgramParameter(program,gl.LINK_STATUS)){
    const log=gl.getProgramInfoLog(program);
    gl.deleteProgram(program);throw Error(log||'WebGL-Programm konnte nicht geladen werden.')
@@ -55,9 +55,47 @@ export function renderer(gl,images,terrain=null,program=prepareProgram(gl)){
    }
    return {vao,v,i,staticForest,count:0}
  }
+ // Positions, normals and UVs move on every stride. Pigments usually
+ // stay fixed for thousands of vertices. Compare their actual values,
+ // including the last vertex, so a gesture or new prop can change colour
+ // without changing topology. Keep all attributes in Float32 precision.
+ function streamActors(buf,m){
+   if(!buf.pigment){
+     for(const j of [0,1,3])gl.vertexAttribPointer(j,3,gl.FLOAT,false,36,j===3?24:j*12);
+     buf.pigment=gl.createBuffer();
+     gl.bindBuffer(gl.ARRAY_BUFFER,buf.pigment);
+     gl.vertexAttribPointer(2,3,gl.FLOAT,false,12,0);
+     gl.bindBuffer(gl.ARRAY_BUFFER,buf.v)
+   }
+   const n=m.n,src=m.v;
+   let changed=buf.size!==n;
+   if(!buf.pose||buf.pose.length<n*9){
+     const capacity=Math.ceil(1.25*n);
+     buf.pose=new Float32Array(capacity*9);
+     buf.colors=new Float32Array(capacity*3);
+     changed=true
+   }
+   const pose=buf.pose,colors=buf.colors;
+   for(let j=0,k=0,c=0;j<n*12;j+=12,k+=9,c+=3){
+     pose[k]=src[j];pose[k+1]=src[j+1];pose[k+2]=src[j+2];
+     pose[k+3]=src[j+3];pose[k+4]=src[j+4];pose[k+5]=src[j+5];
+     pose[k+6]=src[j+9];pose[k+7]=src[j+10];pose[k+8]=src[j+11];
+     const r=src[j+6],g=src[j+7],b=src[j+8];
+     if(changed||r!==colors[c]||g!==colors[c+1]||b!==colors[c+2]){
+       colors[c]=r;colors[c+1]=g;colors[c+2]=b;changed=true
+     }
+   }
+   gl.bufferData(gl.ARRAY_BUFFER,pose.subarray(0,n*9),gl.STREAM_DRAW);
+   if(changed){
+     gl.bindBuffer(gl.ARRAY_BUFFER,buf.pigment);
+     gl.bufferData(gl.ARRAY_BUFFER,colors.subarray(0,n*3),gl.STREAM_DRAW);
+     buf.size=n
+   }
+ }
  function upload(buf,m,hint){
    gl.bindVertexArray(buf.vao);gl.bindBuffer(gl.ARRAY_BUFFER,buf.v);
-   gl.bufferData(gl.ARRAY_BUFFER,buf.staticForest?packStatic(m):m.vertices(),hint);
+   if(buf===actors)streamActors(buf,m);
+   else gl.bufferData(gl.ARRAY_BUFFER,buf.staticForest?packStatic(m):m.vertices(),hint);
    // Forest sections and both coat presets normally fit in 16 bits.
    // Keep one scratch array for moving meshes and fall back for large ones.
    let indices=m.triangles();
@@ -146,14 +184,19 @@ export function renderer(gl,images,terrain=null,program=prepareProgram(gl)){
  const chunks=[],nearby=[],actors=buffer();
  let cabin,key,activeRegion,dome,perch,riverMesh;
  const river=new Map(),free=[];
+ let riverFirst,riverLast;
+ function packed(buf,{vertices,indices}){
+   gl.bindVertexArray(buf.vao);gl.bindBuffer(gl.ARRAY_BUFFER,buf.v);
+   gl.bufferData(gl.ARRAY_BUFFER,vertices,gl.STATIC_DRAW);
+   gl.bufferData(gl.ELEMENT_ARRAY_BUFFER,indices,gl.STATIC_DRAW);
+   buf.type=indices instanceof Uint16Array?gl.UNSIGNED_SHORT:gl.UNSIGNED_INT;
+   buf.count=indices.length
+ }
  const parts=[];
  if(terrain?.length){
    for(const {vertices,indices,...section} of terrain){
      const buf=buffer(true);
-     gl.bufferData(gl.ARRAY_BUFFER,vertices,gl.STATIC_DRAW);
-     gl.bufferData(gl.ELEMENT_ARRAY_BUFFER,indices,gl.STATIC_DRAW);
-     buf.type=indices instanceof Uint16Array?gl.UNSIGNED_SHORT:gl.UNSIGNED_INT;
-     buf.count=indices.length;
+     packed(buf,{vertices,indices});
      chunks.push({...section,buf,depth:0})
    }
    terrain.length=0
@@ -240,7 +283,7 @@ export function renderer(gl,images,terrain=null,program=prepareProgram(gl)){
    if(m.spheres)for(const [k,batch] of m.spheres)instances(k,batch);
    if(!frame.valley&&river.size){
      for(const part of river.values())release(part.buf);
-     river.clear();riverMesh=null
+     river.clear();riverMesh=null;riverFirst=riverLast=undefined;valleyQueue?.stop()
    }
    if(frame.portal){
      const {root,front}=frame.portal;
@@ -255,21 +298,34 @@ export function renderer(gl,images,terrain=null,program=prepareProgram(gl)){
        // can resume at any station without building the other 140 m.
        const first=Math.max(-10,Math.floor((pet.z-22)/10)*10);
        const last=Math.min(160,Math.floor((pet.z+22)/10)*10);
-       // Retain one neighbour past each end so rocking around a boundary
-       // does not repeatedly rebuild a slice. Recycle the oldest VAOs.
-       for(const [z,part] of river){
-         if(z>=first-10&&z<=last+10)continue;
-         river.delete(z);free.push(part.buf)
-       }
-       riverMesh??=new Mesh(18000);
-       for(let start=first;start<=last;start+=10)if(!river.has(start)){
-         growValley(mesh=>{
+       if(first!==riverFirst||last!==riverLast||valleyQueue?.needsPlan){
+         // Reuse a neighbour when the camera rocks across a boundary.
+         for(const [z,part] of river){
+           if(z>=first-10&&z<=last+10)continue;
+           river.delete(z);free.push(part.buf)
+         }
+         for(let start=first;start<=last;start+=10)if(!river.has(start)){
            const buf=free.pop()||buffer(true);
-           upload(buf,mesh,gl.STATIC_DRAW);
-           river.set(start,{buf,...bounds(mesh)})
-         },start,start,riverMesh)
+           const chunk=valleyQueue?.take(start);
+           if(chunk){
+             // Once streaming has caught up the local build scratch can go.
+             riverMesh=null;
+             packed(buf,chunk);
+             river.set(start,{buf,middle:chunk.middle,extent:chunk.extent})
+           }else{
+             // First entry, jumps to a distant save and disabled workers
+             // always receive a complete section in the very same frame.
+             riverMesh??=new Mesh(9600);
+             growValley(mesh=>{
+               upload(buf,mesh,gl.STATIC_DRAW);
+               river.set(start,{buf,...bounds(mesh)})
+             },start,start,riverMesh)
+           }
+         }
+         while(free.length)release(free.pop());
+         riverFirst=first;riverLast=last;
+         valleyQueue?.plan(first,last,river)
        }
-       while(free.length)release(free.pop());
        // Over a submerged animal, blend the translucent ripples on
        // top of its paws. Always keep depth writes on to hide the sky.
        const swim=frame.valley[3]>0&&gl.blendFunc;

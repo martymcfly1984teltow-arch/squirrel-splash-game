@@ -432,7 +432,7 @@ import {createForestProgress,forestStorage} from './progress.js';
    if(pet.portrait){
      $('nestTitle').hidden=true;$('exhibitName').hidden=false;
      $('nest').dataset.inspect='false';$('sleep').hidden=$('sleep').disabled=false;
-     setText('daylight','Waldlauf · V39');setText('exhibitName','Sammy');
+     setText('daylight','Waldlauf · V40');setText('exhibitName','Sammy');
      setText('harvest','Zum Drehen wischen · Sammy antippen');
      setText('night','Überraschung');setText('leaveNest','Zurück');
      setText('nestStatus','');
@@ -863,7 +863,7 @@ import {createForestProgress,forestStorage} from './progress.js';
  function backupInfo(message=''){
    candidate=null;
    const note=message?'<p role="alert">'+message+'</p>':'';
-   dialog('backup','Sammy Waldlauf · V39','Spielstand',
+   dialog('backup','Sammy Waldlauf · V40','Spielstand',
      note+'<p>Tag '+book.day+' · '+Trail.collection(state).length+' von '+total+' Waldschätzen</p>'+
      '<p>Eine Sicherung enthält deinen Weg, den Kobel, den Wintervorrat und deine Funde. Sie bleibt auf deinem Gerät.</p>','Zur Pause')
  }
@@ -1094,15 +1094,19 @@ import {createForestProgress,forestStorage} from './progress.js';
    if(achieved){say('Tagesaufgabe geschafft · +3 Eicheln',3);tone(989,1318,.33,.041);write()}
  }
  const setText=(id,msg)=>{const e=$(id);if(e.textContent!==msg)e.textContent=msg};
+ function hide(id,value){
+   const el=$(id);
+   if(el.hidden!==!!value)el.hidden=!!value
+ }
  function disable(el,on){if(el.disabled!==on)el.disabled=on}
  function hud(){
    const s=state,o=Trail.near(s),tap=coarse(),count=Trail.collection(s).length;
    const work=Trail.workAction(s),partNear=Trail.nearbyPart(s),load=Trail.cargo(s);
    const building=String(!!s.assembly);
    if(stage.dataset.building!==building)stage.dataset.building=building;
-   $('takePlan').hidden=!Trail.canTakePlan(s);
-   $('sling').hidden=!Trail.canShoot(s);
-   $('waypost').hidden=!!(s.ascent||s.assembly||s.bound||s.charging||s.transit||s.intent||s.mode!=='walk');
+   hide('takePlan',!Trail.canTakePlan(s));
+   hide('sling',!Trail.canShoot(s));
+   hide('waypost',!!(s.ascent||s.assembly||s.bound||s.charging||s.transit||s.intent||s.mode!=='walk'));
    setText('waypost',({bench:'Bauplatz',basket:'Zum Korb',yard:'Vorplatz'})[shortcut(s)]||'Wegweiser');
    const found=s.region?Trail.tally(s):count,goal=s.region?5:total;
    setText('supplyName',s.valley?'Bachkiesel':'Zuhause');
@@ -1128,27 +1132,28 @@ import {createForestProgress,forestStorage} from './progress.js';
    const exit=s.homeRun&&!s.bound&&!s.charging&&Trail.homeBranch(s);
    const route=s.valley?Valley.pathChoice(s):null;
    const branchPath=s.valley?route:Trail.secretGate(s);
-   $('drop').title=route?route.hint+' (F)':'Hinunterspringen oder den Weg wechseln (F)';
+   const drop=$('drop'),title=route?route.hint+' (F)':'Hinunterspringen oder den Weg wechseln (F)';
+   if(drop.title!==title)drop.title=title;
    const entrance=s.homeRun&&!s.region&&!s.ascent&&!s.bound&&!s.charging&&Math.abs(Trail.homeGap(s.z,Trail.HOME_GATE))<2.1;
-   $('drop').hidden=!path&&!rooftop&&!junction&&!entrance&&!exit&&!branchPath;
-   if(exit||branchPath){
-     setText('dropText',exit?exit.destination.name:route?route.name:s.secret?'Hauptweg':'Nebenweg');$('drop').dataset.link='left'
-   }
-   if(junction||entrance){setText('dropText',junction?'Rundweg':'Hinein');$('drop').dataset.link=Trail.heading(s)<0?'left':'right'}
-   else if(rooftop){setText('dropText','Aufs Dach');$('drop').dataset.link='up'}
-   if(path){
-     setText('dropText',path.label);
-     $('drop').dataset.link=path.kind==='link'?(path.side*Trail.heading(s)>0?'right':'left'):''
+   hide('drop',!path&&!rooftop&&!junction&&!entrance&&!exit&&!branchPath);
+   if(exit||branchPath)setText('dropText',exit?exit.destination.name:route?route.name:s.secret?'Hauptweg':'Nebenweg');
+   if(junction||entrance)setText('dropText',junction?'Rundweg':'Hinein');
+   else if(rooftop)setText('dropText','Aufs Dach');
+   if(path)setText('dropText',path.label);
+   if(!drop.hidden){
+     const link=path?(path.kind==='link'?(path.side*Trail.heading(s)>0?'right':'left'):''):
+       junction||entrance?(Trail.heading(s)<0?'left':'right'):rooftop?'up':'left';
+     if(drop.dataset.link!==link)drop.dataset.link=link
    }
    const showBranch=(rung>=0||s.mode==='top'&&s.band<2);
-   $('branch').hidden=!showBranch&&!entrance;
+   hide('branch',!showBranch&&!entrance);
    if(entrance)setText('branchText','Klettern');else if(showBranch)setText('branchText','Höher klettern');
    const runUp=Trail.runningUp(s),travel=runUp?'runup':s.mode;
    if(stage.dataset.travel!==travel)stage.dataset.travel=travel;
    const crest=String(Trail.readyBranch(s)>=0);
    if(stage.dataset.crest!==crest)stage.dataset.crest=crest;
    if(stick.dataset.low!==String(s.duck))stick.dataset.low=String(s.duck);
-   $('leap').hidden=!!s.ascent||!!(s.valley&&(s.valley.raft||s.valley.swing!=null||s.valley.dive||s.valley.climbing));
+   hide('leap',!!s.ascent||!!(s.valley&&(s.valley.raft||s.valley.swing!=null||s.valley.dive||s.valley.climbing)));
    if(stage.dataset.valley!==String(!!s.valley))stage.dataset.valley=String(!!s.valley);
    const tool=Trail.reachableTool(s);
    const hideAct=(Trail.inDen(s)&&!tool)||s.mode==='roof'||(!work&&!junction&&stage.dataset.spatial==='true'&&door&&!s.intent&&!o);
@@ -1364,11 +1369,22 @@ import {createForestProgress,forestStorage} from './progress.js';
    else if(!txt&&quickTrip(s))txt=load.name+' auf dem Rücken';
    setText('hint',txt)
  }
+ // Avoid waking a full controller poll on every refresh when the browser
+ // can notify us about connections. Older browsers keep polling normally.
+ let scanPad=true;
+ const padEvents=typeof window.GamepadEvent==='function';
+ if(padEvents){
+   const rescan=()=>{scanPad=true};
+   window.addEventListener('gamepadconnected',rescan);
+   window.addEventListener('gamepaddisconnected',rescan);
+   window.addEventListener('focus',rescan)
+ }
  function samplePad(){
+   if(!scanPad)return;
    if(typeof navigator==='undefined'||!navigator.getGamepads)return;
    let device;
    try{for(const p of navigator.getGamepads())if(p?.connected&&p.mapping==='standard'){device=p;break}}catch{return}
-   if(!device&&padIndex===null)return;
+   if(!device&&padIndex===null){scanPad=!padEvents;return}
    if(padIndex!==null&&device?.index!==padIndex){
      endJump('pad',true);pad=readPad(null);padIndex=null;
      if(mode==='play')pause();
@@ -2026,6 +2042,7 @@ import {createForestProgress,forestStorage} from './progress.js';
    }
    if(mode==='album')return;
    if(mode==='photo'){if(redraw)Scene.draw(state,wall);redraw=false;return}
+   let advanced=false;
    if(mode==='play'){
      acc+=dt;
      const i=input();
@@ -2034,6 +2051,7 @@ import {createForestProgress,forestStorage} from './progress.js';
      if(state.cheerAt!=null&&(Math.hypot(i.x,i.z)>.15||state.charging||state.bound||state.time-state.cheerAt>=1.2))delete state.cheerAt;
      const before=state.time,preparing=state.mode==='swing'&&state.elapsed<state.launch;
      while(acc>=1/120&&mode==='play'){
+       advanced=true;
        acc-=1/120;
        const next=Trail.navigate(state,1/120,i,event);
        if(next!==state){
@@ -2083,7 +2101,9 @@ import {createForestProgress,forestStorage} from './progress.js';
      // Input events update immediately. Static text needs at most 30 updates/sec.
      if(state.time>=nextHud||state.charging){hud();nextHud=state.time+1/30}
    }
-   if(state&&(redraw||mode==='play')){Scene.draw(state,wall);redraw=false}
+   // Above 120 Hz a refresh can arrive between two simulation ticks.
+   // Keep input live, but do not submit identical geometry twice.
+   if(state&&(redraw||mode==='play'&&advanced)){Scene.draw(state,wall);redraw=false}
  }
  function openRequest(){
    if(requested==='valley'){
@@ -2103,7 +2123,7 @@ import {createForestProgress,forestStorage} from './progress.js';
    if(requested&&loaded&&!blocked())openRequest()
  });
  Scene.ready.then(()=>{loaded=true;$('model').hidden=false;if(requested&&!blocked())openRequest()}).catch(()=>{
-   requested=false;error=true;dialog('error','Sammy Waldlauf · V39','Wald nicht geladen','<p>Ein Bild fehlt. Prüfe deine Verbindung und lade das Spiel erneut.</p>','Neu laden')
+   requested=false;error=true;dialog('error','Sammy Waldlauf · V40','Wald nicht geladen','<p>Ein Bild fehlt. Prüfe deine Verbindung und lade das Spiel erneut.</p>','Neu laden')
  });
  home();
  $('valleyStart').onclick=()=>{

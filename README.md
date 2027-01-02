@@ -1,10 +1,10 @@
-# Sammy Waldlauf V39
+# Sammy Waldlauf V40
 
 Eigenständiges Waldabenteuer im Hochformat, Stand 2. Januar 2027. Spielbar sind **Level 0 · Wilde Pfade**, das **Wasserfalltal**, der Kobel, die Eichenrunde und der Aufstieg zur Aussicht. Alle künftigen Waldlauf-Fassungen gehören in den Zweig `sammy-waldlauf`.
 
 ## Spielen
 
-Öffne [Sammy Waldlauf V39](https://sammy-waldlauf.enthusiastichelix.chatgpt.site/?v=39) und wähle **Wasserfalltal** oder **In den Wald**. Auf dem Startbildschirm erkennst du die Fassung an der roten **V39**. Auf dem Handy kannst du das Spiel über das Teilen- oder das Browsermenü zum Home-Bildschirm hinzufügen.
+Öffne [Sammy Waldlauf V40](https://sammy-waldlauf.enthusiastichelix.chatgpt.site/?v=40) und wähle **Wasserfalltal** oder **In den Wald**. Auf dem Startbildschirm erkennst du die Fassung an der roten **V40**. Auf dem Handy kannst du das Spiel über das Teilen- oder das Browsermenü zum Home-Bildschirm hinzufügen.
 
 Finde die zehn verschiedenen Waldschätze und kehre zur alten Eiche zurück. Unterwegs kannst du auch die fünf Teile für Sammys Werkbank suchen. Mit **Weitergehen** bleiben alle Funde und der Baufortschritt erhalten. Bei einem bestätigten Neustart liegen Schätze, Werkzeuge, Werkbankteile und die Eicheln aus der Tasche wieder im Wald. Der eingelagerte Vorrat bleibt erhalten.
 
@@ -55,6 +55,14 @@ Der Browser speichert den Weg, die Sammlung und den Abschluss auf diesem Gerät.
 - Öffne auf dem Zielgerät **Pause → Spielstand → Datei auswählen**. Vergleiche Tag und Anzahl der Schätze. Erst **Spielstand ersetzen** übernimmt die Daten. Eine laufende Sprung- oder Grabbewegung startet beim letzten sicheren Stand.
 - Sichere bei Bedarf zuerst den Stand des Zielgeräts. Die Daten bleiben lokal. Ton- und Anzeigeeinstellungen gehören zum jeweiligen Gerät.
 
+## Neu in V40
+
+- **Flüssiger durchs Wasserfalltal.** Während du läufst, bereitet ein Web Worker die nächsten Geländeabschnitte in beiden Richtungen vor. Er hält höchstens zwei zusätzliche Abschnitte bereit. Beim Einstieg, bei einem weit entfernten Spielstand oder wenn der Browser keine Worker unterstützt, kann das Spiel das Gelände direkt aufbauen.
+- **Weniger Arbeit pro Bild.** Bereits übertragene Farbwerte bleiben auf der Grafikkarte. Die Minikarte verwendet vorberechnete Wege. Auf sehr schnellen Displays überspringt das Spiel doppelte Bilder zwischen zwei Physikschritten. Die Steuerung bleibt aktiv.
+- **Stabilere Grafik.** Nach einer zu frühen Erhöhung der Auflösung wartet das Spiel länger, bevor es den nächsten Versuch startet. Auch nach einer Verlangsamung im Energiesparmodus kann sich die Bildqualität wieder erholen.
+- **Weniger Speicher für die vereinfachte Ansicht.** Die Waldwege teilen sich die Grasränder. Auf kleinen Geräten sinkt der rechnerische Speicherbedarf für die vorberechneten Wegflächen von rund 29,7 auf 19,3 MiB. Die Texturen behalten ihre Auflösung.
+- Spielstand, App-Kennung, Sammys Aussehen und Bewegungen bleiben erhalten. Pilzwald, Baumwipfelwald und Winterwald bleiben geschlossen.
+
 ## Neu in V39
 
 - **Am Teich und im Gebirgsbach** siehst du je nach Blickwinkel mehr vom Grund oder vom Spiegelbild der Baumkronen. Schatten folgen dem liegenden Stamm und den Ufern. Regen zeichnet kleine Ringe auf das Wasser.
@@ -104,7 +112,7 @@ Unter **Sammy drehen** kannst du dir die kürzeren Vorderarme von der Seite anse
 
 ## Neu in V34
 
-[Direkt ins Wasserfalltal](https://sammy-waldlauf.enthusiastichelix.chatgpt.site/?v=39#wasserfalltal) kommst du vom Startbild aus, über **Karte → Wege** oder am türkis markierten Abzweig der Eichenrunde. Unter **Talkarte** siehst du die acht Abschnitte, deine Position und den Stand der fünf Bachkiesel. Wähle **Zur Eiche** oder **Zum Wald**, um das Tal zu verlassen. **Weitergehen** lädt den letzten gespeicherten Standort.
+[Direkt ins Wasserfalltal](https://sammy-waldlauf.enthusiastichelix.chatgpt.site/?v=40#wasserfalltal) kommst du vom Startbild aus, über **Karte → Wege** oder am türkis markierten Abzweig der Eichenrunde. Unter **Talkarte** siehst du die acht Abschnitte, deine Position und den Stand der fünf Bachkiesel. Wähle **Zur Eiche** oder **Zum Wald**, um das Tal zu verlassen. **Weitergehen** lädt den letzten gespeicherten Standort.
 
 | Strecke | Was Sammy hier tun kann |
 | --- | --- |
@@ -447,24 +455,39 @@ Am Controller hältst du A und bewegst den linken Stick für jede Stufe einmal n
 
 ## Entwickeln und prüfen
 
-Nach einer Änderung der Hauptversion oder der Modulliste aktualisiert `node design/release.mjs` die Versionsangaben der Browser- und Worker-Einstiege sowie die Importzuordnung. `npm run check` prüft diese Angaben vor der Veröffentlichung.
+Mit Node.js 24 laufen die lokale Vorschau und alle Prüfungen ohne zusätzliche Pakete. `dist/` ist die vollständige Spielwurzel für statisches HTTPS-Hosting. Die Vorschau liefert genau diesen Ordner ohne Browsercache aus. Nach einer Änderung die Seite neu laden.
+
+| Befehl | Zweck |
+| --- | --- |
+| `npm run dev` | Lokale Vorschau auf `http://127.0.0.1:8080`. Mit `npm run dev -- 8090` einen anderen Port wählen. |
+| `npm run check` | Syntax, Importe, Versionsangaben, App-Symbole, Bildprüfsummen und ungenutzte Dateien im Spielordner prüfen. |
+| `npm test` | Spielmechanik, Steuerung, Speicherstände und Darstellung testen. |
+| `npm run bench` | Laufzeit, Datenmenge und Zeichenaufrufe für fünf Szenen in zwei Detailstufen anzeigen. |
+| `npm run verify` | Auslieferung, Tests und die Datenmengen der zehn Messfälle nacheinander prüfen. |
+| `npm run release` | Nach einer Änderung der Hauptversion in `package.json` die Symbole und Versionsangaben erneuern und prüfen. Der Befehl veröffentlicht nichts. Für die Symbole werden `@napi-rs/canvas` und `sharp` benötigt. |
+
+Für Änderungen an der Modulliste genügt `node design/release.mjs`. Bei der Prüfung analysiert V8 die statischen Importe aller Module in einem Prozess. Die Bildprüfung erkennt auch Animationsseiten, denen kein einziges Bild mehr zugeordnet ist.
+
+### Leistung vergleichen
+
+`node tests/performance.mjs ../v39` führt denselben Messlauf für eine benachbarte Kopie von V39 aus. Jede Messung umfasst 40 Bilder zum Aufwärmen und 140 Messbilder. In hoher Detailstufe ergeben sich im Mittel folgende dynamische Datenmengen pro Bild.
+
+| Szene | V39 | V40 |
+| --- | ---: | ---: |
+| Waldlauf | 331.551 Byte | 262.851 Byte |
+| Astsprung | 267.236 Byte | 214.658 Byte |
+| Korb und Werkbank | 321.692 Byte | 243.704 Byte |
+| Porträt | 254.928 Byte | 193.200 Byte |
+| Wasserfalltal | 319.800 Byte | 242.196 Byte |
+
+`npm run bench:check` prüft die mittlere Größe der dynamischen Puffer und Gelenkdaten gegen die Vergleichswerte in `tests/performance.mjs` mit rund zehn Prozent Reserve. Größere Änderungen lassen sich damit gezielt untersuchen. Die gemessenen JavaScript-Zeiten schwanken mit der Rechnerlast und dienen zur Orientierung. Für die Bildrate und den Energieverbrauch auf einem Handy ist ein Test auf dem Gerät erforderlich.
 
 `node design/zwille.mjs` erzeugt die Schulteransichten aus dem aktuellen 3D-Modell und den Pfotenpositionen in `design/range-pose.mjs`. Die Zielübung lädt diese Bildfolgen erst beim Öffnen. Die Prüfsummen in den Dateinamen ändern sich mit dem Bildinhalt.
-
-`dist/` ist die vollständige Spielwurzel für statisches HTTPS-Hosting. Ein Build oder eine externe JavaScript-Bibliothek ist zum Spielen nicht erforderlich. Zum lokalen Test einen HTTP-Server mit diesem Verzeichnis als Wurzel verwenden. Mit Node.js 24 laufen die Prüfungen ohne Installation von Paketen.
-
-```sh
-npm run check
-npm test
-npm run bench
-```
-
-`npm run bench` misst den Zeitbedarf in JavaScript und die dynamischen Daten für die Grafik beim Laufen, am Korb neben der Werkbank, beim Heranzoomen und im Tal in zwei Detailstufen. Beim Laufen in hoher Detailstufe überträgt das Spiel im Mittel 0,53 MB pro Bild an die Grafikschnittstelle. In V34 waren es 1,12 MB. Wiederholte Formen teilen sich ein Modell. Die Zeichenaufrufe steigen in dieser Szene von 14 auf 23. Die Messung umfasst 140 Bilder und läuft in Node ohne echte GPU. Die Bildrate auf dem Handy hängt vom Gerät ab.
 
 | Bereich | Dateien |
 | --- | --- |
 | Start, Installation und Eingabe | `dist/index.html`, `dist/manifest.webmanifest`, `dist/icons/`, `dist/game.js`, `dist/controls.js` |
-| Wasserfalltal | `dist/valley.js`, `dist/valley-guide.js`, `dist/valley-forest.js`, `dist/valley-light.js`, `dist/valley-life.js`, `dist/valley-wildlife.js`, `dist/valley-canvas.js` |
+| Wasserfalltal | `dist/valley.js`, `dist/valley-flow.js`, `dist/valley-guide.js`, `dist/valley-forest.js`, `dist/valley-light.js`, `dist/valley-life.js`, `dist/valley-wildlife.js`, `dist/valley-canvas.js` |
 | Simulation, Funde und Spielstand | `dist/course.js`, `dist/trail.js`, `dist/seasons.js`, `dist/progress.js`, `dist/backup.js` |
 | Bewegung und Kamera | `dist/animal.js`, `dist/reactions.js`, `dist/follow.js`, `dist/camera-math.js` |
 | Teich, Wellen und Bachlauf | `dist/water.js`, `dist/forest.js`, `dist/light.js`, `dist/scene.js` |
@@ -474,7 +497,7 @@ npm run bench
 | Darstellung ohne WebGL 2 | `dist/scene.js`, `dist/limb-art.js` und die gemeinsam genutzten Animationsseiten |
 | Auslieferungsprüfung, Spieltests und Leistungsmessung | `tests/`, `tests/performance.mjs` |
 
-Für eine neue Kachelnummer gibt es das Originalmotiv in `design/sammy.webp` und den Generator `design/kachel.cjs`. Der Generator verwendet `@napi-rs/canvas` und `sharp` für die PNG-Palette. Mit `node design/kachel.cjs 39` entstehen die V39-Dateien. Bei einer neuen Version Dateinamen, Anzeigen, Manifest, Sicherungsnamen und Prüfungen gemeinsam anpassen. Die Kennung der installierten App sowie die Spielstandschlüssel bleiben versionsübergreifend gleich.
+Das Originalmotiv für die App-Symbole liegt in `design/sammy.webp`. Der Generator `design/kachel.cjs` entfernt die fünf Symbole der Vorgängerversion erst, wenn alle neuen Größen vorliegen. Die installierte App und die Spielstände behalten ihre Kennungen.
 
 Mit `node design/lauf.mjs` werden die Ansichten für Bewegung, Ruhe und Drehung erzeugt. Die Serie `watch` enthält die 24 Posen der sitzenden Rückansicht. Die Serien `motion`, `fast`, `leap` und `river` verwenden 104 Bildpunkte pro Meter und einen gemeinsamen Pfotenanker. Für eine einzelne Serie lässt sich `motion`, `fast`, `leap` oder `portrait` als Argument angeben. Mit `node design/reaktionen.mjs` entstehen die Gesten in acht Bildtafeln mit Dateinamen nach dem Muster `dist/wild-0-<Prüfsumme>.webp`. Die Reihenfolge folgt `reactions` in `dist/reactions.js`. Beide Generatoren verwenden `design/raster.mjs` und dasselbe Zeichenpaket wie die Kachel.
 

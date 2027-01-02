@@ -62,6 +62,7 @@ export const Scene=(()=>{
    sunBottom=min(H,Math.ceil(H*.17+radius)+1);
    sun.addColorStop(0,'#fff6b74f');sun.addColorStop(.52,'#ffec870f');sun.addColorStop(1,'#ffdb6b00');
    // Precompute the feathered edges of the light between the branches.
+   if(shafts)return;
    shafts=surface(360,480);
    const c=shafts.getContext('2d');
    for(const [x,w] of [[109,12],[144,33],[193,6],[217,18],[264,43],[308,5]]){
@@ -239,7 +240,7 @@ export const Scene=(()=>{
      a.onload=null;
      if(img[key]===a&&world?.photo)draw(world,world.time)
    };
-   if(gesture){a.decoding='async';a.src=key+'?v=39'}
+   if(gesture){a.decoding='async';a.src=key+'?v=40'}
    else{a.decoding='async';a.src=key}
    return a
  }
@@ -252,9 +253,17 @@ export const Scene=(()=>{
    const page=sheet(sheets[frames[n][0]]);
    return page.complete&&page.naturalWidth?page:null
  }
- const sources=['reviere','kobel','regal','wohneiche','hinterseite','rundweg','forest','trail','trees','items','props','brook','canopy','bark','dens','woodland','cascade','treasures',...resident];
+ // The loader and release check use the same literal paths, including
+ // the artwork that is needed only by the Canvas fallback.
+ const artFiles={
+   reviere:'./assets/reviere.webp',kobel:'./assets/kobel.webp',regal:'./assets/regal.webp',
+   wohneiche:'./assets/wohneiche.webp',hinterseite:'./assets/hinterseite.webp',rundweg:'./assets/rundweg.webp',
+   forest:'./assets/forest.webp',trail:'./assets/trail.webp',trees:'./assets/trees.webp',items:'./assets/items.webp',
+   props:'props.webp',brook:'brook.webp',canopy:'canopy.webp',bark:'bark.webp',dens:'dens.webp',
+   woodland:'woodland.webp',cascade:'cascade.webp',treasures:'treasures.webp'
+ };
+ const sources=[...Object.keys(artFiles),...resident,'axe.svg'];
  let arrived=0,baked=0,complete=false;
- sources.push('axe.svg');
  // Freeze frequently sampled surfaces one at a time. This also keeps
  // Canvas engines from snapshotting a large source for every log strip.
  async function snapshot(tile){
@@ -269,7 +278,7 @@ export const Scene=(()=>{
    i.decoding='async';
    i.onload=()=>{arrived++;i.onload=i.onerror=null;resolve()};
    i.onerror=()=>reject(new Error(key));
-   i.src=key.endsWith('.webp')||key.endsWith('.svg')?key:(['reviere','forest','trail','trees','items','kobel','regal','wohneiche','hinterseite','rundweg'].includes(key)?'./assets/':'')+key+'.webp'
+   i.src=artFiles[key]??key
  }))).then(async()=>{
    await bake();
    // Freeze the composed terrain pages so each draw samples pixels only.
@@ -277,8 +286,7 @@ export const Scene=(()=>{
    if(typeof createImageBitmap==='function'){
      for(const key of ['trunk','skin','collar','log','oak0','oak1','oak2','fern','flowers','rock','moss','bush','shadow','blue','grove','dapple'])
        spr[key]=await snapshot(spr[key]);
-     glow=await snapshot(glow);
-     for(let i=0;i<terrain.length;i++)terrain[i]=await snapshot(terrain[i])
+     glow=await snapshot(glow)
    }
    complete=true
  });
@@ -334,8 +342,11 @@ export const Scene=(()=>{
  // Canvas truncates fractional heights. Use the same whole row count
  // for baking, projecting and wrapping each section in either direction.
  const terrain=[],texels=light?36:48,block=Math.round(stride*texels),rowsPerMetre=block/stride;
- // Composite the repeating banks and paths just once. The perspective pass
- // then needs only one source strip for every output band, even at a junction.
+ // The fork reaches -7.27 m and the pond reaches +10.38 m. Keep every
+ // unique texel at full density; the grass beyond repeats every 2 m.
+ // One shared margin replaces eleven copies on each side of the loop.
+ const leftBank=light?8:12,rightBank=12,fringe=16-leftBank;
+ let grass;
  async function buildTerrain(){
    // The masked sources are read thousands of times while baking. Release
    // these temporary bitmaps as soon as the last tile has consumed them.
@@ -344,10 +355,10 @@ export const Scene=(()=>{
      river=await snapshot(river)
    }
    for(let page=0;page<pages;page++){
-     const tile=surface(32*texels,block+1),c=tile.getContext('2d');
-     c.drawImage(turf,0,0);
+     const tile=surface((leftBank+rightBank)*texels,block+1),c=tile.getContext('2d');
+     c.drawImage(turf,-fringe*texels,0);
      for(let y=0;y<=block;y++){
-       const z=page*stride+(block-y)/rowsPerMetre,u=texels,x=tile.width/2;
+       const z=page*stride+(block-y)/rowsPerMetre,u=texels,x=leftBank*u;
        const n=rows/block,v=min(rows-n,n*y),dy=1,a=1,fork=split(z);
        c.globalAlpha=1;
        const width=560*u/tx;
@@ -376,13 +387,17 @@ export const Scene=(()=>{
        c.drawImage(river,0,v,280,max(n,.05),x+lerp(off-1.42,1.71+.1*sin(margin*3),wide)*u,y,(2.84+5.73*wide)*u,dy)
      }
      }
-     terrain.push(tile);
+     // Resolve this tile's drawing commands before queuing the next one.
+     terrain.push(typeof createImageBitmap==='function'?await snapshot(tile):tile);
      baked=(page+1)/pages;
      // Yield between tiles on older phones so progress, taps and a
      // change of orientation don't wait for the full loop to be painted.
      if(page+1<pages&&typeof setTimeout==='function')
        await new Promise(resolve=>setTimeout(resolve,0))
    }
+   grass=surface(fringe*texels,block+1);
+   grass.getContext('2d').drawImage(turf,0,0);
+   if(typeof createImageBitmap==='function')grass=await snapshot(grass);
    for(const tile of [turf,earth,river]){
      if(tile.close)tile.close();else tile.width=tile.height=1
    }
@@ -651,24 +666,35 @@ export const Scene=(()=>{
    }
    const dy=max(1,Math.ceil(H/bands));
    if(viewDir<0){ctx.save();ctx.translate(W,0);ctx.scale(-1,1)}
-   let opacity=1;
-   for(let y=floor(top);y<H;y+=dy){
-     const k=(y-horizon)/span,depth=D/k-D,z=sample(inverse,camDepth+viewDir*depth),d=z-camZ,u=k*unit;
+   // Each strip ends exactly where the next strip starts.
+   const first=floor(top),rise=D*span;
+   let opacity=1,nearZ=sample(inverse,camDepth+viewDir*(rise/(first-horizon)-D));
+   for(let y=first;y<H;y+=dy){
+     const z=nearZ,d=z-camZ,u=(y-horizon)/span*unit;
+     nearZ=sample(inverse,camDepth+viewDir*(rise/(y+dy-horizon)-D));
      if(d*viewDir>=24)continue;
      const local=wrap(z),x=W*.5+(road(z,local)-camX-slope*d)*u;
-     // Crop each strip before computing its second depth sample. Most of
+     // Keep the visible part of each projected row. Most of
      // the foreground is opaque and can share a single alpha setting.
      const left=max(-16,(-x-1)/u),right=min(16,(W-x+1)/u);
      if(right<=left)continue;
      const v=local*rowsPerMetre,idx=min(terrain.length-1,floor(v/block)),f=v-idx*block;
-     const nearZ=sample(inverse,camDepth+viewDir*(D*span/(y+dy-horizon)-D));
      const n=clamp(rowsPerMetre*viewDir*(z-nearZ),.28,block);
      // Keep the entire source rectangle inside the texture. Otherwise
      // drawImage also clips the output and sky shines through at the join.
      const row=clamp(block-f-(viewDir<0?n:0),0,block+1-n);
      const alpha=d*viewDir<=7?1:smooth((24-d*viewDir)/17);
      if(alpha!==opacity)ctx.globalAlpha=opacity=alpha;
-     ctx.drawImage(terrain[idx],(left+16)*texels,row,(right-left)*texels,n,x+left*u,y,(right-left)*u,dy+.25)
+     const a=max(-leftBank,left),b=min(rightBank,right);
+     if(left<a){
+       const width=min(right,a)-left;
+       ctx.drawImage(grass,(left+16)*texels,row,width*texels,n,x+left*u,y,width*u,dy+.25)
+     }
+     if(b>a)ctx.drawImage(terrain[idx],(a+leftBank)*texels,row,(b-a)*texels,n,x+a*u,y,(b-a)*u,dy+.25);
+     if(right>b){
+       const start=max(left,b),width=right-start;
+       ctx.drawImage(grass,(start-rightBank)*texels,row,width*texels,n,x+start*u,y,width*u,dy+.25)
+     }
    }
    if(viewDir<0)ctx.restore();
    ctx.globalAlpha=1;
@@ -909,7 +935,7 @@ export const Scene=(()=>{
      ctx.restore()
    }
  }
- function paint(o){
+ function paint(o,nearby){
    const s=world,d=depthTo(o.z);
    if(d< -D*.57||d>30)return;
    const k=o.kind;
@@ -962,7 +988,7 @@ export const Scene=(()=>{
      if(!dug)twinkle(x,y-.2*u,.51*u,a);
      stamp(spr[dug?'hole':'dig'],x,y+.11*u,u*.92,(dug?.28:s.depth&&s.dig?.id===o.id?.31:.46)*u,a)
    }else if(k==='oak'||k==='home'){
-     const home=k==='home',active=near(s)?.id===o.id&&!home&&near(s)?.kind==='oak';
+     const home=k==='home',active=!home&&nearby?.kind==='oak'&&nearby.id===o.id;
      const fade=d<-.03?clamp(1+d*1.3,.12,1):1;
      const alpha=a*fade;
      shadow(x,y,w,.64*u,alpha);
@@ -1785,7 +1811,8 @@ export const Scene=(()=>{
      const mid=(lo+hi)>>1;
      if(deco[mid].z>s.z+25*viewDir)lo=mid+1;else hi=mid
    }
-   for(let j=viewDir>0?lo:lo-1;j>=0&&j<deco.length&&depthTo(deco[j].z)>=-D*.57;j+=viewDir)paint(deco[j]);
+   const active=near(s);
+   for(let j=viewDir>0?lo:lo-1;j>=0&&j<deco.length&&depthTo(deco[j].z)>=-D*.57;j+=viewDir)paint(deco[j],active);
    if(arrival)return at(s.x,s.z);
    fieldMouse(s);crossing(s);guide(s);pathTarget(s);questPath(s);
    if(mapTarget(s))trailLights(s,(z,x,h,r)=>{
@@ -1796,7 +1823,7 @@ export const Scene=(()=>{
    });
    const f=s.flight;
    const level=s.mode!=='water'?0:f?lerp(f.side?0:bridgeY(f.from-WATER),bridgeY(f.to-WATER),f.t):bridgeY(s.z-WATER);
-   const p=at(s.x+offset(s)+s.shift,s.z,level),active=near(s),atPatch=s.mode==='digging';
+   const p=at(s.x+offset(s)+s.shift,s.z,level),atPatch=s.mode==='digging';
    if(active){
      const a=at(active.x,active.z);
      ctx.strokeStyle='#ffdb83c9';ctx.lineWidth=scale*2;ctx.beginPath();
@@ -2818,10 +2845,11 @@ export const Scene=(()=>{
    }
    world=s;hit.length=0;
    if(s.groom&&GROOM-s.groom<=.16)gesturePage(s);
-   if(stillView&&(s.homeRun||s.region||s.photo||s.ascent||!['walk','water','link','digging'].includes(s.mode)||inDen(s)))clearGround();
+   const den=inDen(s);
+   if(stillView&&(s.homeRun||s.region||s.photo||s.ascent||!['walk','water','link','digging'].includes(s.mode)||den))clearGround();
    if(s.mode==='nest'){nest(s);return}
    for(let j=wakes.length-1;j>=0;j--)if(s.time-wakes[j].time>2.6)wakes.splice(j,1);
-   const zone=s.mode==='drop'?'descent':high(s)?'crowns':inDen(s)?'den':s.mode==='water'?'brook':'land';
+   const zone=s.mode==='drop'?'descent':high(s)?'crowns':den?'den':s.mode==='water'?'brook':'land';
    const facing=s.reverse>.5?-1:1;
    const turn=facing!==viewDir&&zone===lastZone&&!s.homeRun&&!s.region&&!s.ascent&&(zone==='land'||zone==='den'||zone==='brook');
    viewDir=facing;
@@ -2835,9 +2863,9 @@ export const Scene=(()=>{
    if(s.photo&&!s.homeRun)orbitGrove(s,ctx,W,H,img,spr,{animal,stamp,shadow,cover,cling});
    else if(s.region)hike(s,ctx,W,H,img,spr,{animal,stamp,twinkle,shadow,offer,cling,sheet,mirror,quiet:reduce,compact:profile===1||light});
    else if(s.ascent)climbOak(s);
-   else if(s.homeRun)courtyard(s);else if(high(s)||s.transit?.kind==='bough')canopy(s);else if(s.mode==='drop')descent(s);else if(inDen(s))tunnel(s);else walk(s);
+   else if(s.homeRun)courtyard(s);else if(high(s)||s.transit?.kind==='bough')canopy(s);else if(s.mode==='drop')descent(s);else if(den)tunnel(s);else walk(s);
    const cave=s.valley&&s.z>=102&&s.z<=126;
-   if(!inDen(s)&&!cave){
+   if(!den&&!cave){
      ctx.globalAlpha=1-.86*(s.sky?.rain||0);ctx.fillStyle=sun;ctx.fillRect(0,0,W,sunBottom);
      ctx.globalAlpha=1;
      // Keep the rays behind the resident tree.
@@ -2849,12 +2877,12 @@ export const Scene=(()=>{
      const r=dt*min(W,H)*.29*b.rate,sz=.033*min(W,H);
      stamp(glow,W*.5+r*cos(b.theta),H*.63+r*sin(b.theta)-dt*H*.09,sz,sz,1-dt/.76)
    }
-   if(!inDen(s)&&!cave)pollen(s.time);ctx.fillStyle=shade;ctx.fillRect(0,0,W,H);
+   if(!den&&!cave)pollen(s.time);ctx.fillStyle=shade;ctx.fillRect(0,0,W,H);
    const fade=max(s.blend/.43,1-(s.time-turnedAt)/.16);
    if(fade>0&&previous){
      ctx.globalAlpha=smooth(fade);ctx.drawImage(previous,0,0,W,H);ctx.globalAlpha=1
    }else if(previous)previous=retire(previous);
-   if(!inDen(s)&&!cave&&s.sky){
+   if(!den&&!cave&&s.sky){
      const {rain,fog,dusk}=s.region?.id===3?{...s.sky,rain:0}:s.sky;
      if(rain||fog||dusk){
        ctx.fillStyle=rain?'rgba(26,64,78,'+rain*.28+')':fog?'rgba(229,234,225,'+fog*.15+')':'rgba(126,55,42,'+dusk*.25+')';

@@ -15,8 +15,9 @@ export function random(seed){
 const palette=new Map();
 export function rgb(c){
  if(typeof c!=='number')return c;
- if(!palette.has(c))palette.set(c,[((c>>16)&255)/255,((c>>8)&255)/255,(c&255)/255]);
- return palette.get(c)
+ let tint=palette.get(c);
+ if(!tint){tint=[((c>>16)&255)/255,((c>>8)&255)/255,(c&255)/255];palette.set(c,tint)}
+ return tint
 }
 export const MAT={solid:0,trail:1,bark:2,moss:3,leaves:4,plants:5,litter:6,stone:7,
  water:8,sky:9,wood:10,inner:11,fur:12,gloss:13,light:14,leather:15,ground:16,
@@ -104,11 +105,22 @@ export class Mesh{
  }
  quad(a,b,c,d){this.tri(a,b,d);this.tri(b,c,d)}
  grid(w,h,point){
-   const start=this.n;
-   for(let j=0;j<=h;j++)for(let i=0;i<=w;i++){
-     point(i/w,j/h,i,j);
-     if(i&&j){const t=start+j*(w+1)+i;this.quad(t-w-2,t-w-1,t,t-1)}
+   // Grids have one vertex per sample and two triangles per cell. Keep
+   // the original diagonal and winding with one capacity check per grid.
+   this.reserve((w+1)*(h+1),6*w*h);
+   const start=this.n,idx=this.i;
+   let q=this.count;
+   for(let j=0;j<=h;j++){
+     const v=j/h;
+     for(let i=0;i<=w;i++)point(i/w,v,i,j);
+     if(!j)continue;
+     let a=start+(j-1)*(w+1);
+     for(let i=0;i<w;i++,a++){
+       idx[q++]=a;idx[q++]=a+1;idx[q++]=a+w+1;
+       idx[q++]=a+1;idx[q++]=a+w+2;idx[q++]=a+w+1
+     }
    }
+   this.count=q
  }
  ell(p,r,c,m=0,k=10,x=X,y=U,z=Z){
    const [w,h,d]=r,point=[0,0,0],normal=[0,0,0],color=rgb(c);
@@ -151,6 +163,9 @@ export class Mesh{
      x[1]=y[2]*f[0]-y[0]*f[2];
      x[2]=y[0]*f[1]-y[1]*f[0];
      const slope=(r[lo]-r[hi])/gap,v=m===MAT.fur?j/last:along*.52;
+     // Ring gradients take the row alone. Bark and other angular
+     // patterns take a second argument for the position on the ring.
+     const row=pigment??(c.length===1?rgb(c(j)):null);
      for(let i=0;i<=k;i++){
        const {u,ang,c:cos,s:sin}=circle[i];
        // Follow the grain through the whole limb, including the seam.
@@ -167,7 +182,7 @@ export class Mesh{
        const nx=gx+f[0]*slope+tilt*(y[0]*cos-x[0]*sin);
        const ny=gy+f[1]*slope+tilt*(y[1]*cos-x[1]*sin);
        const nz=gz+f[2]*slope+tilt*(y[2]*cos-x[2]*sin);
-       const inv=1/(Math.sqrt(nx*nx+ny*ny+nz*nz)||1),tint=pigment??rgb(c(j,u));
+       const inv=1/(Math.sqrt(nx*nx+ny*ny+nz*nz)||1),tint=row??rgb(c(j,u));
        dst[slot]=p[0]+gx*width;dst[slot+1]=p[1]+gy*width;dst[slot+2]=p[2]+gz*width;
        dst[slot+3]=nx*inv;dst[slot+4]=ny*inv;dst[slot+5]=nz*inv;
        dst[slot+6]=tint[0];dst[slot+7]=tint[1];dst[slot+8]=tint[2];

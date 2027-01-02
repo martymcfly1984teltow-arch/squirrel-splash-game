@@ -15,3 +15,54 @@ const vec=v=>'vec4('+v.map(n=>n.toFixed(5)).join(',')+')';
 export const stoneLoci=stones.map(p=>[centre(p.z)+p.x,-p.z,p.r,p.h]);
 export const fallLoci=cascades.map(([z,s,w,h])=>[fallX(z,s),-z,w*s,h]);
 export const loci=(name,rows)=>'const vec4 '+name+'['+rows.length+']=vec4['+rows.length+']('+rows.map(vec).join(',')+');';
+
+// Keep at most one CPU-side neighbour beyond either end of the visible
+// valley. The worker gets one job at a time, so a change of direction or
+// a distant checkpoint cannot leave a long queue of obsolete sections.
+export function valleyQueue(spawn){
+ let worker,pending,disabled=false,planned=false;
+ const wanted=new Set(),ready=new Map();
+ function stop(){
+   worker?.terminate();worker=pending=null;
+   wanted.clear();ready.clear();planned=false
+ }
+ function fail(){disabled=true;stop()}
+ function pump(){
+   if(disabled||pending!=null)return;
+   for(const z of wanted){
+     if(ready.has(z))continue;
+     try{
+       if(!worker){
+         const active=worker=spawn();
+         active.onmessage=({data})=>{
+           if(active!==worker)return;
+           if(!data||data.start!==pending){fail();return}
+           if(wanted.has(pending))ready.set(pending,data);
+           pending=null;pump()
+         };
+         active.onerror=active.onmessageerror=()=>{if(active===worker)fail()}
+       }
+       pending=z;
+       worker.postMessage(z)
+     }catch{fail()}
+     return
+   }
+ }
+ function plan(first,last,resident){
+   if(disabled)return;
+   planned=true;
+   wanted.clear();
+   if(last<160&&!resident.has(last+10))wanted.add(last+10);
+   if(first> -10&&!resident.has(first-10))wanted.add(first-10);
+   for(const start of ready.keys())if(!wanted.has(start))ready.delete(start);
+   pump()
+ }
+ function take(start){
+   wanted.delete(start);
+   const part=ready.get(start);ready.delete(start);
+   return part
+ }
+ // A trip to the title or photo menu can end the worker while the same
+ // GPU window is still resident. Refill its edges on the first frame back.
+ return {plan,take,stop,get needsPlan(){return !planned&&!disabled}}
+}

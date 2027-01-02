@@ -315,6 +315,10 @@ function riverSkin(pic,cave){
 // as they come into view. Only the moving deck can change shape. These
 // two arrays are bounded by the path length and retain no drawing state.
 const strips=[[],[]];
+// The projection queue lives for one frame. Recycle the numeric points
+// only, so no reference to a player, drawing callback or image survives.
+const projections=new WeakMap();
+const landmarks=[...V.props,...V.targets];
 function strip(region,z,secret,bridge){
  const row=strips[+secret],i=z*4,q=z-.125;
  const deck=by(q,...V.bridge),lift=deck?1-bridge:0;
@@ -346,11 +350,17 @@ export function valleyTrail(s,c,w,h,img,spr,art,tools){
  // Same projection as follow.project. Test the depth of each corner
  // before allocating its screen coordinates or entering the draw queue.
  const m=f.vp;
+ let points=projections.get(c),used=0;
+ if(!points)projections.set(c,points=[]);
  const pos=p=>{
    const x=p[0],y=p[1],z=p[2],depth=m[3]*x+m[7]*y+m[11]*z+m[15];
    if(depth<.48||depth>29)return;
-   return {x:(1+(m[0]*x+m[4]*y+m[8]*z+m[12])/depth)*w*.5,
-     y:(1-(m[1]*x+m[5]*y+m[9]*z+m[13])/depth)*h*.5,depth,u:focal/depth}
+   const out=points[used]??(points[used]={x:0,y:0,depth:0,u:0});
+   used++;
+   out.x=(1+(m[0]*x+m[4]*y+m[8]*z+m[12])/depth)*w*.5;
+   out.y=(1-(m[1]*x+m[5]*y+m[9]*z+m[13])/depth)*h*.5;
+   out.depth=depth;out.u=focal/depth;
+   return out
  };
  const at=(z,x,v=0,secret=false)=>pos(groundAt(s.region,z,x,secret,v));
  const hero=pos(f.body.origin),cave=by(s.z,102,125);
@@ -376,10 +386,10 @@ export function valleyTrail(s,c,w,h,img,spr,art,tools){
    if(by(q,...V.ravine))return;
    const face=strip(s.region,z,secret,v.bridge);
    const mid=pos(face.mid);
-   const a=pos(face.a);if(!a)return;
    const {pool,deck,log}=face;
    // Rail posts can still be visible when the centre of a deck is not.
    if(!deck&&(!mid||mid.x<=-3*mid.u||mid.x>=w+3*mid.u))return;
+   const a=pos(face.a);if(!a)return;
    const b=pos(face.b),d=pos(face.d),e=pos(face.e);
    if(!b||!d||!e||min(a.y,b.y,d.y,e.y)>h||max(a.y,b.y,d.y,e.y)<0)return;
    const row=(((z*4+1600)%16)+16)%16*32;
@@ -580,7 +590,7 @@ export function valleyTrail(s,c,w,h,img,spr,art,tools){
    stamp(spr.rock,p.x,p.y,1.1*p.u,.39*p.u);
    animal(c,'newt',{...p,y:p.y-.29*p.u},t,oval)
  });
- for(const o of [...V.props,...V.targets]){
+ for(const o of landmarks){
    if(!V.visible(s,o))continue;
    const goal=o.h>.8;
    if(goal&&!V.framed(s,o))continue;
@@ -609,7 +619,8 @@ export function valleyTrail(s,c,w,h,img,spr,art,tools){
    }
  }
  const {x,y,u}=hero,angle=Math.atan2(f.body.z[0],-f.body.z[2])-yaw;
- const feet=at(s.z,s.x,V.bodyOffset(view),s.secret);
+ const feet=!v.raft&&!v.swim&&v.swing==null?at(s.z,s.x,V.bodyOffset(view),s.secret):null;
+ const water=v.swim||feet&&V.swimWater(s.z)?at(s.z,s.x,V.waterLevel(s.z)):null;
  if(v.raft){
    const motion=quiet?{roll:0,dir:1,speed:0,phase:0}:raftMotion(s);
    wake(c,at,s,motion);
@@ -617,19 +628,13 @@ export function valleyTrail(s,c,w,h,img,spr,art,tools){
    art.mirror?.(hero,y+.46*u,angle,t,.22);
    raft(c,hero,motion.roll*cos(yaw),oval,spr.trunk,t)
  }
- else if(feet&&!v.swim&&v.swing==null){
-   if(V.swimWater(s.z)){
-     const water=at(s.z,s.x,V.waterLevel(s.z));
-     if(water)art.mirror?.(hero,water.y,angle,t,.3)
-   }
+ else if(feet){
+   if(water)art.mirror?.(hero,water.y,angle,t,.3);
    shadow(feet.x,feet.y,1.52*feet.u,.36*feet.u,.83/(1+abs(s.h)*2))
  }
- if(v.swim){
-   const water=at(s.z,s.x,V.waterLevel(s.z));
-   if(water){
-     shadow(x+.067*u,water.y+.06*u,1.39*u,.54*u,.72);
-     waterTrail(c,x,water.y,u,t,quiet?0:abs(s.speed)*.5,cave,false)
-   }
+ if(v.swim&&water){
+   shadow(x+.067*u,water.y+.06*u,1.39*u,.54*u,.72);
+   waterTrail(c,x,water.y,u,t,quiet?0:abs(s.speed)*.5,cave,false)
  }
  art.offer({kind:'sammy'},x,y-u*.41,u*.61,u*.48,.86);
  c.save();
@@ -652,17 +657,12 @@ export function valleyTrail(s,c,w,h,img,spr,art,tools){
  else if(index<0||!riverPose(c,img,index,hero,art.sheet))
    art.animal(x,y,u,s.dx,s.dz,s.speed>.02,!!s.bound,'walk',s.gait,1,angle);
  c.restore();
- if(v.swim||v.raft){
-   const p=at(s.z,s.x,V.waterLevel(s.z));
-   if(p){
-     if(v.swim){
-       const tint=c.createRadialGradient(x,p.y,.12*u,x,p.y,1.04*u);
-       tint.addColorStop(0,cave?'#143359d6':'#1a7375cf');tint.addColorStop(1,'#196c7100');
-       c.fillStyle=tint;c.fillRect(x-1.11*u,p.y,2.22*u,1.38*u);
-       if(v.dive<.13)riverPose(c,img,index,hero,art.sheet,p,t);
-       waterTrail(c,p.x,p.y,u,t,quiet?0:abs(s.speed)*.5,cave)
-     }
-   }
+ if(v.swim&&water){
+   const tint=c.createRadialGradient(x,water.y,.12*u,x,water.y,1.04*u);
+   tint.addColorStop(0,cave?'#143359d6':'#1a7375cf');tint.addColorStop(1,'#196c7100');
+   c.fillStyle=tint;c.fillRect(x-1.11*u,water.y,2.22*u,1.38*u);
+   if(v.dive<.13)riverPose(c,img,index,hero,art.sheet,water,t);
+   waterTrail(c,water.x,water.y,u,t,quiet?0:abs(s.speed)*.5,cave)
  }
  if(mist>.02){
    stamp(spr.blue,x+.53*w,y+.28*h,w*1.57,h*1.27,.23*mist);

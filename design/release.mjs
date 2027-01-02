@@ -13,12 +13,15 @@ export function release(){
  const tag=(_,left,file)=>left+file+revision;
  const files={};
  const read=name=>readFileSync(root+name,'utf8');
- files['index.html']=read('index.html').replace(/<script type="importmap">[\s\S]*?<\/script>\n?/,'')
+ // All visible stamps and app icons follow the package version.
+ const stamp=name=>read(name).replace(/(sammy-v|Sammy V|Waldlauf V|Waldlauf · V|Waldlauf-V|Version |>V)\d+/g,(_,label)=>label+major);
+ for(const name of ['manifest.webmanifest','backup.js','game.js'])files[name]=stamp(name);
+ files['index.html']=stamp('index.html').replace(/<script type="importmap">[\s\S]*?<\/script>\n?/,'')
    .replace(/((?:href|src)=")([^"?]+\.(?:webmanifest|css|js))(?:\?v=\d+)?"/g,(...args)=>tag(...args)+'"')
    .replace('<script type="module"',map+'\n<script type="module"');
  // Module workers have their own module map, outside that of the document.
- files['forest3d.js']=read('forest3d.js').replace(/(new Worker\(new URL\(')(\.\/forest-worker\.js)(?:\?v=\d+)?/,tag);
- files['forest-worker.js']=read('forest-worker.js').replace(/(from ')(\.\/[\w-]+\.js)(?:\?v=\d+)?/g,tag);
+ files['forest3d.js']=read('forest3d.js').replace(/(new Worker\(new URL\(')(\.\/forest-worker\.js)(?:\?v=\d+)?/g,tag);
+ files['forest-worker.js']=read('forest-worker.js').replace(/((?:from |import\()')(\.\/[\w-]+\.js)(?:\?v=\d+)?/g,tag);
  files['scene.js']=read('scene.js').replace(/a\.decoding='async';a\.src=key(?:\+'\?v=\d+')?/, "a.decoding='async';a.src=key+'"+revision+"'");
  return files
 }
