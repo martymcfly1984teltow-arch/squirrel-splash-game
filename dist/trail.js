@@ -605,6 +605,31 @@ for(const t of trees){
  })
 }
 export const partner=t=>pairs[t.pair][1-t.branch];
+// Each bough has one growth habit, in metres relative to the line
+// between the roots. Keep the saved tier, launch and landing fixed:
+// the collar grows above or below that line and the wood bows in between.
+const growth=trees.map(t=>t.reach.map((reach,k)=>{
+ const length=reach*t.chord/t.span,seed=1+t.id*3+k;
+ const grade=(elevation(partner(t).z)-elevation(t.z))/t.chord;
+ const light=Math.sin(2.51*seed+.67*Math.sin(t.id*3.13+k));
+ const dir=Math.sign(light),steep=dir*grade<-.18;
+ const collar=dir*Math.min(.86,length*(steep?.078+.027*Math.abs(light):.119+.101*Math.abs(light)));
+ const bow=(steep?.36:1)*Math.min(length,4)*(.044*Math.cos(4.17*seed)+.012*Math.sin(1.82*seed));
+ // Rotate the silhouettes independently of the direction of growth.
+ const end=['fork','taper','break','spur','taper','fork','break'][(seed*5+t.pair*2+4*t.branch)%7];
+ return {collar,bow,end,length,grade,reach,inv:1/length}
+}));
+export const branchProfile=(t,k)=>growth[t.id][k];
+// A clamped cubic plus a broad arch. Both terms have a horizontal
+// tangent at either end so the hand-over and jump retain their contact.
+export function branchLift(t,k,inset){
+ const g=growth[t.id][k],v=clamp(inset/g.reach,0,1),p=v*(1-v);
+ return g.collar*v*v*(3-2*v)+g.bow*16*p*p
+}
+export function branchSlope(t,k,inset){
+ const g=growth[t.id][k],v=clamp(inset/g.reach,0,1);
+ return -v*(1-v)*(6*g.collar+32*g.bow*(1-2*v))*g.inv
+}
 export const TAU=2*Math.PI;
 // Jump from the nearer side of the crown. Looking in from the back swaps
 // screen-left and screen-right, but the pair and the landing stay the same.

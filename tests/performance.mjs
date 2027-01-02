@@ -1,12 +1,12 @@
-// Run from the project root. Compare the same camera and path across releases.
+// Run from the project root. Pass another checkout, e.g.
+// node tests/performance.mjs ../v37, to run the same benchmark there.
 // This measures JS work and the bytes submitted to WebGL, not device FPS.
 import {performance} from 'node:perf_hooks';
-import * as T from '../dist/trail.js';
-import {camera} from '../dist/follow.js';
-import {RenderMesh} from '../dist/mesh.js';
-import {moving} from '../dist/moving.js';
-import {renderer} from '../dist/renderer.js';
-import {levelTextures} from '../dist/light.js';
+import {pathToFileURL} from 'node:url';
+import {resolve} from 'node:path';
+const dist=process.argv[2]?pathToFileURL(resolve(process.argv[2],'dist')+'/'):new URL('../dist/',import.meta.url);
+const [T,{camera},{RenderMesh},{moving},{renderer},{levelTextures}]=await Promise.all(
+ ['trail','follow','mesh','moving','renderer','light'].map(name=>import(new URL(name+'.js',dist))));
 let stream=0,constant=0,calls=0;
 const gl=new Proxy({
  drawingBufferWidth:390,drawingBufferHeight:844,STATIC_DRAW:35044,STREAM_DRAW:35040,
@@ -15,7 +15,7 @@ const gl=new Proxy({
  bufferData:(target,bytes,kind)=>{if(kind===35040)stream+=bytes.byteLength;else constant+=bytes.byteLength},
  drawElements:()=>{calls++},
  drawElementsInstanced:()=>{calls++},
- uniform4fv:(n,data)=>{if(n==='bones[0]')stream+=data.byteLength}
+ uniform4fv:(n,data)=>{if(n==='bones[0]'||n==='skin[0]')stream+=data.byteLength}
 },{get:(o,k)=>o[k]??(()=>true)});
 const m=new RenderMesh(24576);
 const render=renderer(gl,levelTextures);
@@ -25,12 +25,21 @@ for(const detail of [true,false]){
  const bench=T.atBasket(T.create());bench.album.pantry=78;bench.album.built=true;bench.album.delivered=31;
  const view=Object.assign(T.visitor(T.create()),{portrait:true,turntable:.299,zoom:.42});
  const valley=Object.assign(T.journey(T.create(),1),{z:87,walk:1,drive:.9});
- for(const [scene,s] of Object.entries({walk,bench,view,valley})){
+ const tree=T.trees[0],neutral={x:0,z:0},silent=()=>{};
+ const jump=T.create({v:1,realm:'wild',z:tree.z,x:tree.x,side:tree.side,mode:'top',tree:tree.id,band:2,alt:12,found:[]});
+ for(const [scene,s] of Object.entries({walk,jump,bench,view,valley})){
    const samples=[],bytes=[],draws=[];
    let f;
    for(let i=0;i<180;i++){
      stream=calls=0;
-     s.time=i/60;s.gait=i*.055;if(s.portrait)s.turntable=i*.024;
+     if(s===jump){
+       if(i===40&&!T.jumpTo(s,1,silent))throw Error('Branch crossing unavailable');
+       // Include the complete push-off, flight and first paw contact in
+       // the sample. The fixed simulation itself is outside the timer.
+       for(let j=0;j<2;j++)T.step(s,1/120,neutral,silent)
+     }else{
+       s.time=i/60;s.gait=i*.055;if(s.portrait)s.turntable=i*.024
+     }
      const begin=performance.now();
      f=camera(s,390/844,f,1/60);
      moving(m.clear(),s,f,detail);render(f,m,s);

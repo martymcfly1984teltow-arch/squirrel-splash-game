@@ -183,7 +183,8 @@ export function pose(s){
    // On a slope, roll the contact plane with the branch. Ease back to
    // the level landing saddle and preserve the original flight pose.
    if(perch===1&&s.inset>0&&(!tr||elapsed<0)){
-     const incline=Math.atan2(base(b)[1]-root[1],a.chord)*smooth(s.inset/.38)*smooth((T.limbLength(a,k)-s.inset)/.51)*(tr?1-smooth(1+elapsed/T.LOAD):1);
+     const grade=T.branchProfile(a,k).grade+T.branchSlope(a,k,s.inset);
+     const incline=Math.atan(grade)*smooth(s.inset/.38)*smooth((T.limbLength(a,k)-s.inset)/.51)*(tr?1-smooth(1+elapsed/T.LOAD):1);
      const rising=rotate(axis,U,incline);
      z=add(z,sub(rising,axis),dot(z,axis));
      y=rotate(U,axis,-incline);

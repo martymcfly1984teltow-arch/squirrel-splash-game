@@ -1,5 +1,5 @@
 export const sheets=[
-["watch-0-9a724f148a58.webp",1950,1069]
+["watch-0-65c135952f29.webp",1950,1069]
 ];
 export const frames=[
 [0,2,2,240,257,-167,-252],

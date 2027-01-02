@@ -62,16 +62,19 @@ export class Mesh{
  triangles(){return this.i.subarray(0,this.count)}
  // The offline sprite baker and geometry tests use this CPU transform.
  joint(src,origin,x,y,z,scale){this.place(src,origin,x,y,z,scale)}
+ reserve(vertices,indices){
+   if((this.n+vertices)*12>this.v.length){
+     const a=new Float32Array(Math.max(this.v.length*2,(this.n+vertices)*12));a.set(this.v);this.v=a
+   }
+   if(this.count+indices>this.i.length){
+     const a=new Uint32Array(Math.max(this.i.length*2,this.count+indices));a.set(this.i);this.i=a
+   }
+ }
  // The parts that do not deform (skull, cheek fur, etc.) are groomed
  // once in bind space. Copy into the current batch without point arrays.
  place(src,origin,x,y,z,scale){
    const start=this.n,verts=src.n*12;
-   if((start+src.n)*12>this.v.length){
-     const a=new Float32Array(Math.max(this.v.length*2,(start+src.n)*12));a.set(this.v);this.v=a
-   }
-   if(this.count+src.count>this.i.length){
-     const a=new Uint32Array(Math.max(this.i.length*2,this.count+src.count));a.set(this.i);this.i=a
-   }
+   this.reserve(src.n,src.count);
    const dst=this.v,p=src.v;
    for(let j=0,k=start*12;j<verts;j+=12,k+=12){
      const a=p[j]*scale,b=p[j+1]*scale,c=p[j+2]*scale;
@@ -122,18 +125,32 @@ export class Mesh{
    }
  }
  tube(points,r,c,m=0,k=9,repeat=1){
-   let along=0,axis;
+   let along=0;
    const last=points.length-1;
    const woody=m===MAT.bark||m===MAT.oak||m===MAT.bough||m===MAT.pondLog||m===MAT.root||m===MAT.birch;
    const phase=points[0][0]*2.33+points[0][2]*.74;
-   const circle=ring(k),point=[0,0,0],normal=[0,0,0];
+   // Each eyelid, whisker and foreleg is swept every frame. Reserve the
+   // whole run and transport one basis along it without per-ring vectors.
+   this.reserve(points.length*(k+1),6*k*last);
+   const circle=ring(k),f=[0,0,0],x=[0,0,0],y=[0,0,0];
+   const dst=this.v,idx=this.i;
+   let slot=this.n*12,index=this.count;
    const pigment=typeof c==='function'?null:rgb(c);
    for(let j=0;j<=last;j++){
-     const a=points[Math.max(0,j-1)],p=points[j],b=points[Math.min(last,j+1)],f=unit(sub(b,a));
+     const lo=Math.max(0,j-1),hi=Math.min(last,j+1),a=points[lo],p=points[j],b=points[hi];
+     const gap=distance(a,b)||1,invGap=1/gap;
+     for(let q=0;q<3;q++)f[q]=(b[q]-a[q])*invGap;
      if(j)along+=distance(p,a);
-     if(!axis||Math.abs(dot(f,axis))>.97)axis=Math.abs(f[0])<.9?X:Z;
-     const y=unit(cross(f,axis)),x=axis=cross(y,f);
-     const slope=(r[Math.max(0,j-1)]-r[Math.min(last,j+1)])/(distance(a,b)||1);
+     const axis=j&&Math.abs(dot(f,x))<=.97?x:Math.abs(f[0])<.9?X:Z;
+     y[0]=f[1]*axis[2]-f[2]*axis[1];
+     y[1]=f[2]*axis[0]-f[0]*axis[2];
+     y[2]=f[0]*axis[1]-f[1]*axis[0];
+     const norm=1/(Math.sqrt(dot(y,y))||1);
+     y[0]*=norm;y[1]*=norm;y[2]*=norm;
+     x[0]=y[1]*f[2]-y[2]*f[1];
+     x[1]=y[2]*f[0]-y[0]*f[2];
+     x[2]=y[0]*f[1]-y[1]*f[0];
+     const slope=(r[lo]-r[hi])/gap,v=m===MAT.fur?j/last:along*.52;
      for(let i=0;i<=k;i++){
        const {u,ang,c:cos,s:sin}=circle[i];
        // Follow the grain through the whole limb, including the seam.
@@ -146,17 +163,23 @@ export class Mesh{
          tilt=amp*(4.02*Math.sin(a)-5*Math.cos(b))
        }
        // f cross g equals the quarter-turn of the same unit circle.
-       for(let v=0;v<3;v++){
-         const g=x[v]*cos+y[v]*sin;
-         point[v]=p[v]+g*width;
-         normal[v]=g+f[v]*slope+tilt*(y[v]*cos-x[v]*sin)
+       const gx=x[0]*cos+y[0]*sin,gy=x[1]*cos+y[1]*sin,gz=x[2]*cos+y[2]*sin;
+       const nx=gx+f[0]*slope+tilt*(y[0]*cos-x[0]*sin);
+       const ny=gy+f[1]*slope+tilt*(y[1]*cos-x[1]*sin);
+       const nz=gz+f[2]*slope+tilt*(y[2]*cos-x[2]*sin);
+       const inv=1/(Math.sqrt(nx*nx+ny*ny+nz*nz)||1),tint=pigment??rgb(c(j,u));
+       dst[slot]=p[0]+gx*width;dst[slot+1]=p[1]+gy*width;dst[slot+2]=p[2]+gz*width;
+       dst[slot+3]=nx*inv;dst[slot+4]=ny*inv;dst[slot+5]=nz*inv;
+       dst[slot+6]=tint[0];dst[slot+7]=tint[1];dst[slot+8]=tint[2];
+       dst[slot+9]=u*repeat;dst[slot+10]=v;dst[slot+11]=m;slot+=12;
+       if(i&&j){
+         const t=this.n+j*(k+1)+i;
+         idx[index++]=t-k-2;idx[index++]=t-k-1;idx[index++]=t-1;
+         idx[index++]=t-k-1;idx[index++]=t;idx[index++]=t-1
        }
-       const inv=1/(Math.sqrt(dot(normal,normal))||1);
-       normal[0]*=inv;normal[1]*=inv;normal[2]*=inv;
-       const t=this.vertex(point,normal,pigment??c(j,u),u*repeat,m===MAT.fur?j/last:along*.52,m);
-       if(i&&j)this.quad(t-k-2,t-k-1,t,t-1)
      }
    }
+   this.n+=points.length*(k+1);this.count=index
  }
  card(p,w,h,a,rect,m=MAT.plants,c=0xffffff,lean=0){
    const across=[Math.cos(a),0,Math.sin(a)],top=add(add(p,U,h),cross(U,across),lean);
@@ -228,24 +251,67 @@ export class ActorMesh extends Mesh{
 // One ellipsoid now costs a centre, a material, three axes with radii,
 // and a pigment. All instances of the same tessellation share one sphere.
 export const INSTANCE_FLOATS=19;
+// Curved and straight strands share the sphere instance layout. Their
+// roots, pigmentation and comb direction are immutable. Per frame only the
+// basis, size, arch, air and moisture plus 14 skin sections need updating.
+export const COAT_VECTORS=18;
+export function lockTemplate(curved){
+ const m=new Mesh(5);
+ const point=(side,height,tint)=>m.vertex([side,0,0],U,[tint,tint,tint],.5+.5*side,height,-2);
+ point(-1,0,curved?.83:.998);point(1,0,curved?.87:1.02);
+ if(curved){
+   point(1,.56,1);point(-1,.56,1);point(0,1,1.15);
+   m.quad(0,1,2,3);m.tri(2,3,4)
+ }else{
+   point(0,1,1.16);m.tri(0,1,2)
+ }
+ return m
+}
+// One deterministic pattern per quality level, shared across scene resets
+// and all RenderMesh scratch buffers. The WebGL cache keys by these arrays.
+const guideBatches=[];
+function coatGuides(locks,count,detail){
+ let curves=0;
+ if(detail)for(let i=0;i<count;i++)if(locks[i].guard)curves++;
+ const shapes=[instances(count-curves),instances(curves)];
+ for(let i=0;i<count;i++){
+   const {j,v,c,h,length,comb,rise,bend,guard,shade}=locks[i];
+   const batch=shapes[detail&&guard?1:0],d=batch.data,k=batch.count++*INSTANCE_FLOATS;
+   d[k]=j;d[k+1]=v;d[k+2]=c;d[k+3]=h;
+   d[k+4]=length;d[k+5]=comb;d[k+6]=rise;d[k+7]=bend;
+   d[k+8]=guard?.0061:.00106;d[k+9]=guard?2:0;
+   d.set(shade,k+16)
+ }
+ return shapes
+}
+function instances(capacity){return {count:0,data:new Float32Array(capacity*INSTANCE_FLOATS)}}
 export class RenderMesh extends ActorMesh{
  spheres=new Map();
+ skin=new Float32Array(COAT_VECTORS*4);
  // Furniture and tools already have immutable local geometry. Keep their
  // transforms separate so changes of equipment cannot evict Sammy's coat.
  props=new ActorMesh(1);
  clear(){
    this.props?.clear();
    if(this.spheres)for(const batch of this.spheres.values())batch.count=0;
+   this.locks=null;
    return super.clear()
  }
  place(src,origin,x,y,z,scale){
    if(src.n<220||this.props.used===MAX_JOINTS)return super.place(src,origin,x,y,z,scale);
    this.props.joint(src,origin,x,y,z,scale)
  }
+ mantle(locks,count,detail,sections,a,x,up,f,scale,arch,flow,wet){
+   this.locks=guideBatches[detail?1:0]??=coatGuides(locks,count,detail);
+   const b=this.skin;
+   b.set(a);b[3]=scale;b.set(x,4);b[7]=arch;
+   b.set(up,8);b[11]=flow;b.set(f,12);b[15]=wet;
+   for(let j=0;j<sections.length;j++)b.set(sections[j],16+j*4)
+ }
  ell(p,r,c,m=0,k=10,x=X,y=U,z=Z){
    let batch=this.spheres.get(k);
    if(!batch){
-     batch={count:0,data:new Float32Array(16*INSTANCE_FLOATS)};
+     batch=instances(16);
      this.spheres.set(k,batch)
    }
    const j=batch.count++*INSTANCE_FLOATS;

@@ -2,7 +2,6 @@ import {flowers2D,brookFlowers} from './verge.js';
 // The same trail stations, camera, bridge state and animal poses are used
 // in both renderers. Only the Canvas version needs projected river poses.
 import {ridgeCamera,lensView} from './expedition.js';
-import {project} from './follow.js';
 import {groundAt} from './districts.js';
 import {plan,smooth} from './trail.js';
 import {sheets,frames} from './river-poses.js';
@@ -18,7 +17,8 @@ function wash(c,x,y,width,height,colors){
  c.fillStyle=g;c.fillRect(x,y,width,height)
 }
 function ink(c,points,col,pen=0){
- c.beginPath();c.moveTo(...points[0]);for(let k=1;k<points.length;k++)c.lineTo(...points[k]);
+ c.beginPath();c.moveTo(points[0][0],points[0][1]);
+ for(let k=1;k<points.length;k++)c.lineTo(points[k][0],points[k][1]);
  if(pen){c.lineWidth=pen;c.strokeStyle=col;c.stroke()}
  else{c.closePath();c.fillStyle=col;c.fill()}
 }
@@ -261,15 +261,19 @@ export function valleyTrail(s,c,w,h,img,spr,art,tools){
  const f=lensView(ridgeCamera(s,w/h),s,w/h);
  const yaw=Math.atan2(f.focus[0]-f.eye[0],f.eye[2]-f.focus[2]);
  const focal=h/(2*Math.tan(f.fov*PI/360));
+ // Same projection as follow.project. Test the depth of each corner
+ // before allocating its screen coordinates or entering the draw queue.
+ const m=f.vp;
  const pos=p=>{
-   const a=project(f,p,w,h);
-   if(!a||a.depth<.48||a.depth>29)return;
-   a.u=focal/a.depth;return a
+   const x=p[0],y=p[1],z=p[2],depth=m[3]*x+m[7]*y+m[11]*z+m[15];
+   if(depth<.48||depth>29)return;
+   return {x:(1+(m[0]*x+m[4]*y+m[8]*z+m[12])/depth)*w*.5,
+     y:(1-(m[1]*x+m[5]*y+m[9]*z+m[13])/depth)*h*.5,depth,u:focal/depth}
  };
  const at=(z,x,v=0,secret=false)=>pos(groundAt(s.region,z,x,secret,v));
  const hero=pos(f.body.origin),cave=by(s.z,102,125);
  const list=[],add=(p,draw,bias=0)=>{
-   if(p&&p.x>-3*p.u&&p.x<w+3*p.u)list.push({d:p.depth+bias,draw:()=>draw(p)})
+   if(p&&p.x>-3*p.u&&p.x<w+3*p.u)list.push({d:p.depth+bias,draw,p})
  };
  // The stepped path shares the original high-resolution forest textures.
  const panorama=cave?img.dens:s.z<66?img.cascade:img.brook;
@@ -285,13 +289,16 @@ export function valleyTrail(s,c,w,h,img,spr,art,tools){
    const q=z-.125;
    if(by(q,...V.ravine))return;
    const face=strip(s.region,z,secret,v.bridge);
+   const mid=pos(face.mid);
    const a=pos(face.a);if(!a)return;
    const {pool,deck,log}=face;
+   // Rail posts can still be visible when the centre of a deck is not.
+   if(!deck&&(!mid||mid.x<=-3*mid.u||mid.x>=w+3*mid.u))return;
    const b=pos(face.b),d=pos(face.d),e=pos(face.e);
    if(!b||!d||!e||min(a.y,b.y,d.y,e.y)>h||max(a.y,b.y,d.y,e.y)<0)return;
    const row=(((z*4+1600)%16)+16)%16*32;
    const tex=pool?img.brook:material(deck?'deck':log?'bark':'trail',img,spr);
-   add(pos(face.mid),()=>{
+   add(mid,()=>{
      const shift=pool?400+(row+.65*t*32)%384:row;
      tri(c,tex,a,b,d,shift,32,false);tri(c,tex,e,d,b,shift,32,true);
      if(pool||by(z,102,124)){
@@ -305,7 +312,8 @@ export function valleyTrail(s,c,w,h,img,spr,art,tools){
        if(pool)for(let k=0;k<6;k++){
          const v=.48+.43*cos(q*19+5.6*k+t*.64);
          const x=a.x+(b.x-a.x)*v,y=a.y+(b.y-a.y)*v;
-         oval(c,x,y,max(.31,.139*a.u*sin(4*t+z+k)**2),max(.66,.006*a.u),'#d0fff76e')
+         const r=max(.31,.139*a.u*sin(4*t+z+k)**2),ry=max(.66,.006*a.u);
+         if(x+r>=-1&&x-r<=w+1&&y+ry>=-1&&y-ry<=h+1)oval(c,x,y,r,ry,'#d0fff76e')
        }
      }
      if(deck||log){line(c,a,d,.072*a.u,'#402916');line(c,b,e,.066*b.u,'#734021')}
@@ -333,7 +341,9 @@ export function valleyTrail(s,c,w,h,img,spr,art,tools){
          stamp(spr.rock,p.x,p.y,u,.617*u);
          const light=.76+.12*sin(z*1.41-.78*t);
          stamp(spr.blue,p.x,p.y+.21*u,1.48*u,1.47*u,light);
-         crystal(c,p.x,p.y-.15*u,(.58+.18*sin(z*1.71+side))*u,side>0,t,z+side)
+         const r=(.58+.18*sin(z*1.71+side))*u;
+         if(p.x+.65*r>=-1&&p.x-.65*r<=w+1&&p.y-.15*u-1.1*r<=h+1&&p.y>=-1)
+           crystal(c,p.x,p.y-.15*u,r,side>0,t,z+side)
        }else stamp(k<.28?spr.fern:k>.76?spr.rock:spr.moss,p.x,p.y,u,.599*u)
      });
      if(z%3===0&&!grotto&&(!cave||abs(s.z-z)<9))add(at(z,x*1.83,-.2,secret),p=>{
@@ -341,7 +351,7 @@ export function valleyTrail(s,c,w,h,img,spr,art,tools){
      })
    }
  };
- const opened=V.status(s).secret;
+ const {secret:opened,built}=V.status(s);
  for(let z=max(0,floor(s.z)-20);z<=min(V.length,s.z+24);z+=.25){
    if(z)bed(z,false);
    if(z%1===0)verge(z,false);
@@ -396,7 +406,7 @@ export function valleyTrail(s,c,w,h,img,spr,art,tools){
      }
    },-.16)
  }
- if(!v.raft&&V.status(s).built)for(const z of V.docks){
+ if(!v.raft&&built)for(const z of V.docks){
    if(abs(z-s.z)<8)add(at(z,-1.62,.097+.026*sin(t*1.7)),p=>raft(c,p,.018*sin(t*2.08),oval),-.29)
  }
  const rope=V.vine(s),a=pos(rope.end),b=pos(rope.top);
@@ -459,7 +469,7 @@ export function valleyTrail(s,c,w,h,img,spr,art,tools){
    stamp(spr.blue,p.x,p.y+.46*p.u,1.29*p.u,1.28*p.u,.88);
    stamp(spr.pebbles,p.x,p.y,.58*p.u,.46*p.u);twinkle(p.x,p.y-.27*p.u,.44*p.u,.9)
  },-.29);
- for(const obj of list.sort((a,b)=>b.d-a.d))obj.draw();
+ for(const obj of list.sort((a,b)=>b.d-a.d))obj.draw(obj.p);
  if(!hero)return;
  if(s.charging&&!s.photo){
    const b=plan(s);

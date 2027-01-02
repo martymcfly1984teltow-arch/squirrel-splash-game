@@ -244,7 +244,15 @@ function material(type,img,spr){
      for(const x of [19,491])oval(c,x,i*32+17,4,4,'#352620')
    }
  }
- textures.set(type,b);return b
+ textures.set(type,b);
+ // Start with the live canvas and swap in one immutable source for all
+ // subsequent terrain triangles. A failed snapshot leaves the canvas live.
+ if(typeof createImageBitmap==='function'){
+   try{createImageBitmap(b).then(image=>{
+     textures.set(type,image);b.width=b.height=1
+   },()=>{})}catch{}
+ }
+ return b
 }
 // Apply an affine projection to one half of a narrow terrain band.
 function tri(c,im,a,b,d,v,k,inverse){

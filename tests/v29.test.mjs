@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import * as T from '../dist/trail.js';
 import {branchSection,limb,branchGrowth,airPoint} from '../dist/forest.js';
 import {camera,pose,project} from '../dist/follow.js';
-import {distance,dot,sub,unit,U,Mesh,MAT} from '../dist/mesh.js';
+import {distance,dot,sub,unit,Mesh,MAT} from '../dist/mesh.js';
 import {sammy} from '../dist/animal.js';
 
 const quiet=()=>{},bridge=T.trees.filter(T.bridgeOak);
@@ -137,7 +137,7 @@ test('The articulated coat and all four feet turn with the branch on both qualit
  run(s,120,-1);
  for(const detail of [true,false]){
    const b=pose(s);sammy(m.clear(),s,b,detail,joints);
-   assert.ok(dot(b.y,U)<-.999&&m.n<(detail?47000:24000));
+   assert.ok(dot(b.y,branchSection(s.tree,s.band,s.inset).up)<-.99999&&m.n<(detail?47000:24000));
    assert.ok(m.vertices().every(Number.isFinite));
    let warm=0;
    for(let i=0;i<m.n*12;i+=12)if(m.v[i+11]===MAT.hair&&m.v[i+10]===1&&m.v[i+6]>.84&&m.v[i+7]>.4)warm++;

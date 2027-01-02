@@ -1,7 +1,7 @@
 import {interior} from './hearth.js';
 import {homeTree} from './forest.js';
 import {valleyVertex,valleyLight} from './valley-light.js';
-import {MAX_JOINTS,COPPER,rgb} from './mesh.js';
+import {MAX_JOINTS,COAT_VECTORS,COPPER,rgb} from './mesh.js';
 import {regions} from './districts.js';
 import {MAX_WAVES,FISH} from './water.js';
 import {WATER} from './course.js';
@@ -54,7 +54,7 @@ layout(location=6) in vec4 axisY;
 layout(location=7) in vec4 axisZ;
 layout(location=8) in vec3 pigment;
 uniform mat4 vp;
-uniform vec4 bones[${4*MAX_JOINTS}];
+uniform vec4 bones[${4*MAX_JOINTS}],skin[${COAT_VECTORS}];
 uniform vec4 roomCrop;
 uniform float time;
 uniform vec3 eye, hero, portrait;
@@ -92,7 +92,31 @@ void brushPast(inout vec3 point,inout vec3 axis,float freeTip){
 }
 void main(){
  P=position;N=normal.xyz;C=color;uv=uvType.xy;kind=int(uvType.z+.5);
- if(uvType.z<-.5){
+ if(uvType.z< -1.5){
+   // Match mantle()'s CPU baker. Interpolate the two adjacent skin rings
+   // before leaning the free end back, preserving the root as Sammy turns.
+   mat3 frame=mat3(skin[1].xyz,skin[2].xyz,skin[3].xyz);
+   int ring=int(centreKind.x)+4;
+   vec3 lo=skin[ring].xyz,hi=skin[ring+1].xyz,q=mix(lo,hi,centreKind.y);
+   vec2 radial=centreKind.zw,taper=(lo.yz-hi.yz)*radial;
+   float scale=skin[0].w;
+   P=skin[0].xyz+scale*(frame*vec3(q.yz*radial+vec2(0.,skin[1].w*axisX.w),q.x));
+   N=normalize(frame*vec3(radial,dot(taper,radial)/(hi.x-lo.x)));
+   vec3 dir=normalize(frame*vec3(taper-vec2(0.,.016),lo.x-hi.x));
+   vec3 across=normalize(cross(dir,N));
+   bool middle=uv.y>0.&&uv.y<1.,wide=axisY.y>1.;
+   if(uv.y>0.){
+     float fan=skin[2].w*(.76+.24*radial.y),wet=skin[3].w;
+     float len=axisX.x*scale*(1.+.18*fan-.19*wet);
+     float lift=(axisX.z+.07)*(1.-.65*fan-.26*wet)*len;
+     if(wide)lift+=.0018*(1.-wet)*(1.-fan)*scale;
+     vec3 tip=dir*len+N*lift+across*(len*axisX.y);
+     P+=middle?.45*tip+N*(.149-.064*fan-.071*wet)*len:tip;
+   }
+   P+=across*(axisY.x*scale*position.x*(middle?(wide?.714:.433):1.));
+   C=pigment*color.x;kind=18;
+   uv.x=axisY.y+.5+position.x*(middle&&wide?.357:.5);
+ }else if(uvType.z<-.5){
    mat3 shape=mat3(axisX.xyz,axisY.xyz,axisZ.xyz);
    vec3 radius=vec3(axisX.w,axisY.w,axisZ.w);
    P=centreKind.xyz+shape*(position*radius);
@@ -169,7 +193,7 @@ void main(){
    float air=sin(1.76*time+P.z*1.71+P.y*2.);
    P+=uv.y*vec3(.049*air,.023*sin(3.7*time+P.x*6.),.028*air);
  }
- if(kind>=23&&kind<=25){
+ if((kind>=23&&kind<=25)||kind==33){
    float flex=1.-smoothstep(.34,1.08,distance(P,twig.xyz));
    P.y+=flex*twig.w;
    vec3 touch=P-hero;

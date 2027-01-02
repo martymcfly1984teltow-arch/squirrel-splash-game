@@ -5,7 +5,7 @@ import {vertex,fragment,samplers} from './light.js';
 import {STRIDE,packStatic} from './static-mesh.js';
 import {forest,track,arch,bounds} from './forest.js';
 import {WATER,BANK,stops,spanX,OVER,dens,bench,homePoint,partCount,smooth,trees} from './trail.js';
-import {Mesh,INSTANCE_FLOATS} from './mesh.js';
+import {Mesh,INSTANCE_FLOATS,lockTemplate} from './mesh.js';
 import {cupboard,hearth,portraitPerch} from './cabinet.js';
 import {visible,outside} from './follow.js';
 import {packWaves,MAX_WAVES,FISH,sampleShoal} from './water.js';
@@ -33,7 +33,7 @@ export function renderer(gl,images,terrain=null,program=prepareProgram(gl)){
  const uniforms=Object.fromEntries(['vp','eye','hero','shadow','gate','grotto','time','twig','skyState','furWind','damp','bodyScale','portrait','landscape','pressureBoard','opening'].map(name=>[name,loc(name)]));
  const joints=loc('joints[0]'),workLight=loc('workLight'),shop=homePoint(bench.z,bench.x);
  const roomCrop=loc('roomCrop'),glass=loc('glass'),identity=[1,1,0,0],valley=loc('valley');
- const bones=loc('bones[0]'),coats=new Map();
+ const bones=loc('bones[0]'),skin=loc('skin[0]'),coats=new Map();
  const impulses=loc('impulses[0]'),waves=new Float32Array(8*MAX_WAVES);
  const shoal=loc('pondFish[0]'),fish=new Float32Array(4*FISH);
  const reflectedHead=loc('reflectedHead'),faceAxis=new Float32Array(4);
@@ -83,16 +83,17 @@ export function renderer(gl,images,terrain=null,program=prepareProgram(gl)){
  function release(buf){
    gl.deleteVertexArray(buf.vao);gl.deleteBuffer(buf.v);gl.deleteBuffer(buf.i)
  }
- // Keep the sphere and instance data in separate buffers. Only the small
- // rows with divisor one change between frames, even in a pollen cloud.
- const spheres=new Map();
- function ellipsoids(k,{data,count}){
+ // Keep each template and its instances in separate buffers. Single-use
+ // keys are avoided: a sphere resolution or one of three coat templates.
+ const shapes=new Map();
+ function instances(k,{data,count}){
    if(!count)return;
-   let buf=spheres.get(k);
+   const key=k<0?data:k;
+   let buf=shapes.get(key);
    if(!buf){
-     const sphere=new Mesh((k+1)*(Math.max(4,k>>1)+1));
-     sphere.ell([0,0,0],[1,1,1],0xffffff,-1,k);
-     buf=buffer();upload(buf,sphere,gl.STATIC_DRAW);
+     const shape=k<0?lockTemplate(k===-2):new Mesh((k+1)*(Math.max(4,k>>1)+1));
+     if(k>0)shape.ell([0,0,0],[1,1,1],0xffffff,-1,k);
+     buf=buffer();upload(buf,shape,gl.STATIC_DRAW);
      buf.instances=gl.createBuffer();
      gl.bindBuffer(gl.ARRAY_BUFFER,buf.instances);
      for(let j=0;j<5;j++){
@@ -100,12 +101,13 @@ export function renderer(gl,images,terrain=null,program=prepareProgram(gl)){
        gl.vertexAttribPointer(j+4,j<4?4:3,gl.FLOAT,false,INSTANCE_FLOATS*4,j*16);
        gl.vertexAttribDivisor(j+4,1)
      }
-     spheres.set(k,buf)
+     if(k<0)gl.bufferData(gl.ARRAY_BUFFER,data,gl.STATIC_DRAW);
+     shapes.set(key,buf)
    }else{
      gl.bindVertexArray(buf.vao);
-     gl.bindBuffer(gl.ARRAY_BUFFER,buf.instances)
+     if(k>0)gl.bindBuffer(gl.ARRAY_BUFFER,buf.instances)
    }
-   gl.bufferData(gl.ARRAY_BUFFER,data.subarray(0,count*INSTANCE_FLOATS),gl.STREAM_DRAW);
+   if(k>0)gl.bufferData(gl.ARRAY_BUFFER,data.subarray(0,count*INSTANCE_FLOATS),gl.STREAM_DRAW);
    gl.drawElementsInstanced(gl.TRIANGLES,buf.count,buf.type,0,count)
  }
  function rig(m,key){
@@ -212,7 +214,11 @@ export function renderer(gl,images,terrain=null,program=prepareProgram(gl)){
    if(m.used)rig(m,m.parts[0]);
    if(m.props?.used)rig(m.props,'props');
    if(m.count){upload(actors,m,gl.STREAM_DRAW);draw(actors)}
-   if(m.spheres)for(const [k,batch] of m.spheres)ellipsoids(k,batch);
+   if(m.locks){
+     gl.uniform4fv(skin,m.skin);
+     instances(-1,m.locks[0]);instances(-2,m.locks[1])
+   }
+   if(m.spheres)for(const [k,batch] of m.spheres)instances(k,batch);
    if(!frame.valley&&river.size){
      for(const part of river.values())release(part.buf);
      river.clear();riverMesh=null

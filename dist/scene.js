@@ -15,6 +15,8 @@ import {brookStation,openWater,droplet,FISH,sampleShoal,floatingLeaves,stirWater
 import {roomLife,roomWindow,atmosphere,thresholdLife} from './habitat.js';
 import {mapView} from './map.js';
 import {meadows,createGlade,flutter,butterfly} from './glade.js';
+import {limbArt,bakeLimb,bakeCollar} from './limb-art.js';
+import {branchLift,branchProfile,limbLength} from './trail.js';
 import {lens,followDrop,chaseLens} from './bough.js';
 import {sheets as closeSheets,frames as closeFrames,rear} from './jump-poses.js';
 import {sheets as sillSheets,frames as sillFrames} from './threshold.js';
@@ -37,7 +39,7 @@ export const Scene=(()=>{
  let seed=35297;
  function random(){seed=(Math.imul(seed,1664525)+1013904223)>>>0;return seed/4294967296}
  let W,H,scale,horizon,unit,D,earth,shade,sun,flare,glow,world,camX,camZ,span,slope,top,focus,shafts;
- let floorLine=.64,profile=0;
+ let floorLine=.64,profile=0,sunBottom=0;
  const screenView=globalThis.portraitView;
  const reduce=matchMedia('(prefers-reduced-motion: reduce)').matches;
  function surface(w,h){let c=document.createElement('canvas');c.width=w;c.height=h;return c}
@@ -49,12 +51,14 @@ export const Scene=(()=>{
    if(W===nextW&&H===nextH)return;
    scale=density;
    W=canvas.width=nextW;H=canvas.height=nextH;
-   previous=retire(previous);landingLayer=retire(landingLayer);lastZone='';hit.length=0;branchTarget=null;
+   previous=retire(previous);landingLayer=retire(landingLayer);clearGround();lastZone='';hit.length=0;branchTarget=null;
    // Keep the feet clear of the lower action row, including on short phones.
    floorLine=clamp(1-(max(44,h*.059)+2*max(46,h*.0645)+max(14,h*.024)+53)/h,.506,.657);
    shade=ctx.createRadialGradient(W/2,H*.43,H*.13,W/2,H*.45,Math.hypot(W/2,H*.6));
    shade.addColorStop(0,'#0000');shade.addColorStop(.63,'#07160011');shade.addColorStop(1,'#0211049e');
-   sun=ctx.createRadialGradient(W*.53,H*.17,0,W*.53,H*.17,max(W*.27,H*.36));
+   const radius=max(W*.27,H*.36);
+   sun=ctx.createRadialGradient(W*.53,H*.17,0,W*.53,H*.17,radius);
+   sunBottom=min(H,Math.ceil(H*.17+radius)+1);
    sun.addColorStop(0,'#fff6b74f');sun.addColorStop(.52,'#ffec870f');sun.addColorStop(1,'#ffdb6b00');
    // Precompute the feathered edges of the light between the branches.
    shafts=surface(360,480);
@@ -116,6 +120,8 @@ export const Scene=(()=>{
    take('hollow','woodland',0,0,620,605);
    take('grotto','woodland',627,29,627,563);
    take('limb','woodland',0,786,624,313);
+   spr.skin=bakeLimb(surface,spr.limb);
+   spr.collar=bakeCollar(surface,spr.limb);
    take('stump','woodland',628,662,626,522);
    spr.blue=halo(['#cdfff9','#39d7ff70','#16739a00']);
    for(const [key,x,y,w,h] of [
@@ -205,7 +211,7 @@ export const Scene=(()=>{
      a.onload=null;
      if(img[key]===a&&world?.photo)draw(world,world.time)
    };
-   if(gesture){a.decoding='async';a.src=key+'?v=37'}
+   if(gesture){a.decoding='async';a.src=key+'?v=38'}
    else{a.decoding='async';a.src=key}
    return a
  }
@@ -221,6 +227,15 @@ export const Scene=(()=>{
  const sources=['reviere','kobel','regal','wohneiche','hinterseite','rundweg','forest','trail','trees','items','props','brook','canopy','bark','dens','woodland','cascade','treasures',...resident];
  let arrived=0,baked=0,complete=false;
  sources.push('axe.svg');
+ // Freeze frequently sampled surfaces one at a time. This also keeps
+ // Canvas engines from snapshotting a large source for every log strip.
+ async function snapshot(tile){
+   try{
+     const fixed=await createImageBitmap(tile);
+     tile.width=tile.height=1;
+     return fixed
+   }catch{return tile}
+ }
  const ready=Promise.all(sources.map(key=>new Promise((resolve,reject)=>{
    const i=img[key]=new Image();
    i.decoding='async';
@@ -232,24 +247,30 @@ export const Scene=(()=>{
    // Freeze the composed terrain pages so each draw samples pixels only.
    // Canvas stays usable in engines without bitmap snapshots.
    if(typeof createImageBitmap==='function'){
-     try{const tile=spr.trunk;spr.trunk=await createImageBitmap(tile);tile.width=tile.height=1}catch{}
-     for(let i=0;i<terrain.length;i++){
-       const page=terrain[i];
-       try{terrain[i]=await createImageBitmap(page);page.width=page.height=1}catch{}
-     }
+     for(const key of ['trunk','skin','collar','log','oak0','oak1','oak2','fern','flowers','rock','moss','bush','shadow','blue'])
+       spr[key]=await snapshot(spr[key]);
+     glow=await snapshot(glow);
+     for(let i=0;i<terrain.length;i++)terrain[i]=await snapshot(terrain[i])
    }
    complete=true
  });
- const wrap=z=>(z%LENGTH+LENGTH)%LENGTH;
+ const wrap=z=>z>=0&&z<LENGTH?z:(z%LENGTH+LENGTH)%LENGTH;
  // Sample the continuous track once, then use its local tangent instead of
  // keeping an unrelated series of bends in the perspective view. Height
  // changes affect both the ground texture and all of its contact points.
  const hz=64,N=LENGTH*hz;
- const line=Array.from({length:N+1},(_,i)=>routePoint(i/hz));
+ // Only the two centreline coordinates enter the projection. Keep them
+ // contiguous instead of retaining a full frame at every 1/64 metre.
+ const lineX=new Float64Array(N+1),lineY=new Float64Array(N+1);
+ const ahead=new Float32Array(N+1),behind=new Float32Array(N+1);
+ for(let i=0;i<=N;i++){
+   const z=i/hz,p=routePoint(z),rise=.96*elevation(z);
+   lineX[i]=p.x;lineY[i]=p.y;
+   ahead[i]=z+rise;behind[i]=z-rise
+ }
  // Depth grows in the viewing direction. Keep uphill and downhill
  // lookup tables paired so the ground stays under the same paws.
- function depthProfile(dir){
-   const distance=Float32Array.from(line,(_,i)=>i/hz+dir*.96*elevation(i/hz));
+ function depthProfile(distance){
    const inverse=new Float32Array(N+1);
    for(let i=0,j=0;i<=N;i++){
      const t=i/hz;
@@ -258,18 +279,18 @@ export const Scene=(()=>{
    }
    return {distance,inverse}
  }
- const outward=depthProfile(1),returning=depthProfile(-1);
+ const outward=depthProfile(ahead),returning=depthProfile(behind);
  let {distance,inverse}=outward,viewDir=1;
  const depthTo=z=>(z-camZ)*viewDir;
  const viewYaw=s=>s.yaw+(reduce?0:2.22*smooth(s.openingPose))-(viewDir<0?PI:0);
- function sample(table,z){
-   const f=wrap(z)*hz,i=floor(f);
-   return z-wrap(z)+lerp(table[i],table[i+1],f-i)
+ function sample(table,z,local=wrap(z)){
+   const f=local*hz,i=floor(f);
+   return z-local+lerp(table[i],table[i+1],f-i)
  }
  let tangent=routePoint(0),camDepth=0;
- function road(z){
-   const f=wrap(z)*hz,i=floor(f),a=line[i],b=line[i+1];
-   const x=lerp(a.x,b.x,f-i)-tangent.x,y=lerp(a.y,b.y,f-i)-tangent.y;
+ function road(z,local=wrap(z)){
+   const f=local*hz,i=floor(f);
+   const x=lerp(lineX[i],lineX[i+1],f-i)-tangent.x,y=lerp(lineY[i],lineY[i+1],f-i)-tangent.y;
    return (y*tangent.tx-x*tangent.ty)*.44
  }
  function bank(z){
@@ -286,6 +307,12 @@ export const Scene=(()=>{
  // Composite the repeating banks and paths just once. The perspective pass
  // then needs only one source strip for every output band, even at a junction.
  async function buildTerrain(){
+   // The masked sources are read thousands of times while baking. Release
+   // these temporary bitmaps as soon as the last tile has consumed them.
+   if(typeof createImageBitmap==='function'){
+     earth=await snapshot(earth);
+     river=await snapshot(river)
+   }
    for(let page=0;page<pages;page++){
      const tile=surface(32*texels,block+1),c=tile.getContext('2d');
      c.drawImage(turf,0,0);
@@ -326,7 +353,9 @@ export const Scene=(()=>{
      if(page+1<pages&&typeof setTimeout==='function')
        await new Promise(resolve=>setTimeout(resolve,0))
    }
-   for(const tile of [turf,earth,river]){tile.width=1;tile.height=1}
+   for(const tile of [turf,earth,river]){
+     if(tile.close)tile.close();else tile.width=tile.height=1
+   }
    turf=earth=river=null
  }
  let bands=light?384:480,slow=0,quick=0;
@@ -496,6 +525,11 @@ export const Scene=(()=>{
      if(o.z<36)deco.push({...o,z:o.z+LENGTH});
      if(o.z>LENGTH-30)deco.push({...o,z:o.z-LENGTH})
    }
+   // The two crossings are fixed, including after the loop is extended.
+   for(let j=deco.length-1;j>=0;j--){
+     const o=deco[j];
+     if(!o.side&&abs(o.x)<2.9&&LINKS.some(z=>abs(z-o.z)<2.35))deco.splice(j,1)
+   }
    deco.sort((a,b)=>b.z-a.z);return buildTerrain()
  }
  function camera(s){
@@ -542,14 +576,14 @@ export const Scene=(()=>{
    camZ=z
  }
  function at(x,z,h=0,side=world.side){
-   const d=z-camZ,k=D/max(D*.28,D+viewDir*(sample(distance,z)-camDepth)),u=k*unit;
-   return {x:W*.5+viewDir*(x+road(z)+side*split(z)-camX-slope*d)*u,y:horizon+span*k-h*u,u}
+   const local=wrap(z),d=z-camZ,k=D/max(D*.28,D+viewDir*(sample(distance,z,local)-camDepth)),u=k*unit;
+   return {x:W*.5+viewDir*(x+road(z,local)+(side?side*split(z):0)-camX-slope*d)*u,y:horizon+span*k-h*u,u}
  }
  function cover(pic,cx,cy,zoom=1){
    const factor=max(W/pic.width,H/pic.height)*zoom,w=pic.width*factor,h=pic.height*factor;
    ctx.drawImage(pic,(W-w)*cx,(H-h)*cy,w,h)
  }
- function ground(){
+ function backdrop(){
    const azimuth=viewDir*(slope*.21+.032*world.x+.075*sin(camZ*.123));
    const look=.48+clamp(azimuth,-.23,.24);
    const clear=max(smooth((camZ-FORK+10)/10)*smooth((JOIN+4-camZ)/11),smooth((camZ-dens[1].end-3.2)/7)*smooth((OVER-.75-camZ)/9));
@@ -572,26 +606,57 @@ export const Scene=(()=>{
    }
    const dy=max(1,Math.ceil(H/bands));
    if(viewDir<0){ctx.save();ctx.translate(W,0);ctx.scale(-1,1)}
+   let opacity=1;
    for(let y=floor(top);y<H;y+=dy){
      const k=(y-horizon)/span,depth=D/k-D,z=sample(inverse,camDepth+viewDir*depth),d=z-camZ,u=k*unit;
      if(d*viewDir>=24)continue;
-     const x=W*.5+(road(z)-camX-slope*d)*u;
-     const v=wrap(z)*texels,idx=min(terrain.length-1,floor(v/block)),f=v-idx*block;
+     const local=wrap(z),x=W*.5+(road(z,local)-camX-slope*d)*u;
+     // Crop each strip before computing its second depth sample. Most of
+     // the foreground is opaque and can share a single alpha setting.
+     const left=max(-16,(-x-1)/u),right=min(16,(W-x+1)/u);
+     if(right<=left)continue;
+     const v=local*texels,idx=min(terrain.length-1,floor(v/block)),f=v-idx*block;
      const far=sample(inverse,camDepth+viewDir*(depth+D*span*dy/((y-horizon)**2)));
      const n=min(viewDir>0?block-f:f,max(.28,texels*viewDir*(far-z)));
-     ctx.globalAlpha=smooth((24-d*viewDir)/17);
-     // Crop each strip to the visible span before handing it to the compositor.
-     const left=max(-16,(-x-1)/u),right=min(16,(W-x+1)/u);
-     if(right>left)ctx.drawImage(terrain[idx],(left+16)*texels,block-f-(viewDir<0?n:0),(right-left)*texels,max(n,.04),x+left*u,y,(right-left)*u,dy+.25)
+     const alpha=d*viewDir<=7?1:smooth((24-d*viewDir)/17);
+     if(alpha!==opacity)ctx.globalAlpha=opacity=alpha;
+     ctx.drawImage(terrain[idx],(left+16)*texels,block-f-(viewDir<0?n:0),(right-left)*texels,max(n,.04),x+left*u,y,(right-left)*u,dy+.25)
    }
    if(viewDir<0)ctx.restore();
    ctx.globalAlpha=1;
+ }
+ // Only cache an unchanged camera, never a moving stretch of trail. The
+ // layer contains no water highlights, animals, plants, hits or weather.
+ let terrainFrame=null,stillView=null;
+ function clearGround(){
+   terrainFrame=retire(terrainFrame);stillView=null
+ }
+ function ground(){
+   const fog=world.sky?.fog||0;
+   const same=stillView&&stillView.z===camZ&&stillView.x===camX&&stillView.lane===world.x&&
+     stillView.slope===slope&&stillView.unit===unit&&stillView.horizon===horizon&&stillView.span===span&&
+     stillView.dir===viewDir&&stillView.bands===bands&&stillView.fog===fog&&stillView.D===D&&stillView.top===top;
+   if(!same||landingLayer||previous){
+     if(terrainFrame)clearGround();
+     stillView={z:camZ,x:camX,lane:world.x,slope,unit,horizon,span,dir:viewDir,bands,fog,D,top};
+     backdrop()
+   }else{
+     if(!terrainFrame){
+       terrainFrame=surface(W,H);
+       const main=ctx;
+       ctx=terrainFrame.getContext('2d');
+       try{backdrop()}finally{ctx=main}
+     }
+     ctx.drawImage(terrainFrame,0,0)
+   }
    if(!reduce){
      ctx.fillStyle='#fff9d6';
      for(let i=0;i<89;i++){
        let z=camZ+viewDir*(-1.6+((i*.25+50-world.time*.48)%22+22)%22);
-       if(bank(z)===0)continue;
-       const p=at(bank(z)*(4+.84*cos(i*67)+.18*sin(z))+(z>WATER&&z<BANK?4.65*(i%13)/13:0),z,0,0);
+       const side=bank(z);
+       if(!side)continue;
+       const p=at(side*(4+.84*cos(i*67)+.18*sin(z))+(z>WATER&&z<BANK?4.65*(i%13)/13:0),z,0,0);
+       if(p.x>W||p.x+.2*p.u<0||p.y>H)continue;
        ctx.globalAlpha=.35+.26*sin(world.time*2+i);
        ctx.fillRect(p.x,p.y,p.u*(.11+.087*sin(i)),max(1,p.u*.009))
      }
@@ -693,6 +758,7 @@ export const Scene=(()=>{
    floatingLeaves(world,creek,({x,z,size,angle,colour})=>{
      if(depthTo(z)<-2.7||depthTo(z)>14)return;
      const p=at(x,z,.009,0),r=p.u*size;
+     if(p.x+r+1<0||p.x-r-1>W||p.y+r+1<0||p.y-r-1>H)return;
      ctx.save();ctx.translate(p.x,p.y);ctx.scale(1,.44);ctx.rotate(angle);
      ctx.fillStyle='#'+colour.toString(16);
      ctx.beginPath();ctx.ellipse(0,0,r,.51*r,0,0,TAU);ctx.fill();
@@ -706,8 +772,9 @@ export const Scene=(()=>{
    for(let i=0;i<school.length;i+=4){
      const x=school[i],z=school[i+1],d=depthTo(z);
      if(d< -2.7||d>9)continue;
-     const a=at(x,z,0,0),b=at(x+.1*school[i+2],z+.1*school[i+3],0,0);
-     const r=a.u*.18;
+     const a=at(x,z,0,0),r=a.u*.18;
+     if(a.x+1.6*r<0||a.x-1.6*r>W||a.y+1.6*r<0||a.y-1.6*r>H)continue;
+     const b=at(x+.1*school[i+2],z+.1*school[i+3],0,0);
      ctx.save();ctx.translate(a.x,a.y);ctx.rotate(Math.atan2(b.y-a.y,b.x-a.x));
      ctx.globalAlpha=.73*smooth((9-d)/4);
      ctx.fillStyle=i%8?'#436865':'#75541f';
@@ -724,6 +791,7 @@ export const Scene=(()=>{
      if(d< -2.7||d>11)continue;
      const shy=smooth((2.21-Math.hypot(s.z-pad.z,offset(s)+s.x-pad.x))/1.77);
      const p=padPose(s,pad,pad.phase,shy),a=at(pad.x+p.dx,pad.z+p.dz,p.height+.164,0);
+     if(a.x+.61*a.u<0||a.x-.61*a.u>W||a.y+.23*a.u<0||a.y-1.41*a.u>H)continue;
      const air=1-p.rest,t=reduce?pad.phase:s.time+pad.phase;
      ctx.save();ctx.translate(a.x,a.y);ctx.scale(a.u,a.u);ctx.globalAlpha=smooth((11-d)/3);
      const oval=(x,y,w,h,tilt,col)=>{
@@ -762,12 +830,11 @@ export const Scene=(()=>{
    const s=world,d=depthTo(o.z);
    if(d< -D*.57||d>30)return;
    const k=o.kind;
-   if(!o.side&&Math.abs(o.x)<2.9&&LINKS.some(z=>Math.abs(z-o.z)<2.35))return;
-   const alt=s.bridge&&o.z>BANK&&o.z<MERGE&&k==='nut'?spanX(o.z):0;
-   const {x,y,u}=at(o.x+alt,o.z,0,o.side);
    let a=smooth((25-d)/16)*smooth((d+D*.57)/(D*.14));
    if(k.startsWith('oak')&&k!=='oak')a*=.97*smooth((15-d)/10);
    if(a<.006)return;
+   const alt=s.bridge&&o.z>BANK&&o.z<MERGE&&k==='nut'?spanX(o.z):0;
+   const {x,y,u}=at(o.x+alt,o.z,0,o.side);
    if(o.side&&s.side&&o.side!==s.side&&split(o.z)>1.1&&k==='oak')a*=.54;
    const w=u*(o.w||3.05);
    if(x+w*.6<0||x-w*.6>W)return;
@@ -1052,7 +1119,7 @@ export const Scene=(()=>{
      const z=WATER+stops[j];
      if(depthTo(z)<-D*.68)continue;
      const p=point(z),q=point(z,-.12);
-     if(q.y>H+q.u*1.1)continue;
+     if(q.y>H+q.u*1.1||q.x+1.09*q.u+scale<0||q.x-1.09*q.u-scale>W)continue;
      shadow(q.x,q.y+.12*q.u,q.u*1.98,q.u*.54,.76);
      stamp(spr.moss,p.x,p.y+.74*p.u,p.u*1.64,p.u*.93);
      if(!reduce)for(let j=0;j<3;j++){
@@ -1074,9 +1141,14 @@ export const Scene=(()=>{
      ctx.save();ctx.translate(p.x,p.y);ctx.rotate(angle);
      const step=max(1.25,len/179),persp=p.u/q.u;
      for(let i=0;i<len;i+=step){
-       const f=i/len,v=f/(persp+(1-persp)*f);
+       const f=i/len,u=lerp(p.u,q.u,f),cx=lerp(p.x,q.x,f),cy=lerp(p.y,q.y,f);
+       // Enclose the rotated strip, including its overlap with the next
+       // one. The first-person end can extend several screens behind us.
+       const pad=.73*u+step+2;
+       if(cx+pad<0||cx-pad>W||cy+pad<0||cy-pad>H)continue;
+       const v=f/(persp+(1-persp)*f);
        const b=min(1,(i+step+.8)/len),t=b/(persp+(1-persp)*b);
-       const u=lerp(p.u,q.u,f),from=(start-z0+(end-start)*v)/(z1-z0),w=(end-start)*(t-v)/(z1-z0);
+       const from=(start-z0+(end-start)*v)/(z1-z0),w=(end-start)*(t-v)/(z1-z0);
        ctx.drawImage(pic,from*pic.width,0,max(.08,w*pic.width),pic.height,i,-.58*u,step+.92,1.31*u)
      }
      ctx.restore()
@@ -1347,6 +1419,9 @@ export const Scene=(()=>{
    if(alpha>.37)offer({kind:'down'},x,y-.25*r,max(.92*r,24*scale),.83*r,.56)
  }
  function plank(a,b,c,d,i){
+   const pad=max(2,a.u*.026);
+   if(max(a.x,b.x,c.x,d.x)<-pad||min(a.x,b.x,c.x,d.x)>W+pad||
+     max(a.y,b.y,c.y,d.y)<-pad||min(a.y,b.y,c.y,d.y)>H+pad)return;
    // Texture the boards along their long axis and bevel the exposed edge.
    ctx.save();
    ctx.beginPath();ctx.moveTo(a.x,a.y);ctx.lineTo(b.x,b.y);ctx.lineTo(c.x,c.y);ctx.lineTo(d.x,d.y);ctx.closePath();
@@ -1431,6 +1506,7 @@ export const Scene=(()=>{
        const z=brookStation(i*1.139+(reduce?0:world.time));
        if(depthTo(z)<-2.7||depthTo(z)>18)continue;
        const water=brookAt(z),p=at(water.x+.8*water.width*sin(i*7.7),z,.016,0);
+       if(p.x>W||p.x+.23*p.u<0||p.y>H)continue;
        ctx.globalAlpha=(.43+.32*sin(i*5+z*2))*smooth((18-depthTo(z))/6);
        ctx.fillRect(p.x,p.y,(z>72?.23:.12)*p.u,max(1,p.u*.018))
      }
@@ -1727,7 +1803,7 @@ export const Scene=(()=>{
        const breeze=reduce?0:.024*sin(world.time*1.76+rough+i)+.011*sin(world.time*3.1+i*3);
        const y=base+(.25*depth+breeze*amt)*u;
        if(fade<.006)continue;
-       ctx.save();ctx.translate(cx+dx,y);ctx.rotate(-side*(.14+.09*cos(i+rough)-breeze));
+       ctx.save();ctx.translate(cx+dx,y);ctx.rotate(-side*(.074+.277*cos(2.44*i+rough)-breeze));
        ctx.scale(side,1);ctx.globalAlpha=fade;
        ctx.drawImage(spr.bough,-1.62*amt*u*span,-.53*u,3.24*amt*u*span,(.74+.2*span)*u);ctx.restore();
        stamp(spr.crown,cx+dx+u*1.55*l*span,y+(.38+1.55*amt*breeze)*u,u*(1.38*span+.3+.98*amt),u*(1.17+.59*amt*span),fade*.97)
@@ -1764,46 +1840,6 @@ export const Scene=(()=>{
  function atBranch(x,y){
    const b=branchTarget;
    return !!b&&Math.hypot((x*scale-b.x)/b.rx,(y*scale-b.y)/b.ry)<=1
- }
- // The bough has a load-bearing centerline. Project each short segment
- // separately, including the moss underneath the paws and the thinner tip.
- function foreshortened(lens,tree,k,other,load,alpha){
-   const {project,side}=lens;
-   const r=reachFor(tree,k),y=branchHeight(tree,k),origin=other?tree.span:0,sign=other?-1:1;
-   const flex=load+(reduce?0:.013*sin(world.time*1.78+tree.id+2*k)+.009*sin(world.time*3.13+k));
-   function edge(v){
-     const x=v*(r+.56);
-     return project(origin+sign*x,y-.11*(1-v)-flex*Math.min(1.46,(x/r)**2))
-   }
-   const contact=edge(r/(r+.56));
-   if(alpha<.005)return contact;
-   const start=edge(0),last=edge(1),pic=spr.limb;
-   const size=(r+.56)*max(start.u,last.u);
-   if(min(start.y,last.y)>H+size*.7||max(start.y,last.y)<-size*.7)return contact;
-   const n=bands<400?12:22;
-   let a=start;
-   ctx.save();ctx.globalAlpha=alpha;
-   for(let j=0;j<n;j++){
-     const b=edge((j+1)/n),p=j/n;
-     const len=Math.hypot(b.x-a.x,b.y-a.y);
-     if(len>.1){
-       // The bearing changes continuously. Bias the texture so its mossy
-       // upper ridge, instead of the center of the sprite, touches the feet.
-       const signX=sign*side;
-       const theta=Math.atan2(signX*(b.y-a.y),signX*(b.x-a.x));
-       const height=a.u*(.57+.31*r);
-       ctx.save();ctx.translate(a.x,a.y);ctx.rotate(theta);ctx.scale(signX,1);
-       const slope=-(.41-.34*p)*height,ds=height*.34/n/len;
-       ctx.transform(1,ds,0,1,0,0);
-       ctx.drawImage(pic,p*pic.width,0,pic.width/n+.23,pic.height,0,slope,len+1.01,height);
-       ctx.restore()
-     }
-     a=b
-   }
-   ctx.restore();
-   stamp(spr.moss,contact.x,contact.y+.236*contact.u,.82*contact.u,.297*contact.u,alpha);
-   stamp(spr.fern,start.x,start.y+.214*start.u,.94*start.u,.62*start.u,alpha*.97);
-   return contact
  }
  function trackedPose(n,x,y,u,sign){
    const p=floor(n),d=poseFraction(n-p);
@@ -1858,9 +1894,11 @@ export const Scene=(()=>{
    if(!fade)return;
    const tree=other?partner(s.tree):s.tree;
    const tier=other?rig.dest:s.band;
-   const a=rig.project(other?tree.span-.15:.15,branchHeight(tree,tier)-.18);
+   const crown=branchProfile(tree,tier);
+   const a=rig.project(other?tree.span-.15:.15,branchHeight(tree,tier)-.24+min(0,.84*crown.collar));
    const side=other?-rig.side:rig.side,u=a.u;
-   const w=u*(2.08-.17*tier),tilt=.25+.036*tier;
+   const habit=cos(2.6*tree.id+1.91*tier);
+   const w=u*(1.93-.17*tier+.24*habit),tilt=.27+.036*tier-.126*habit;
    const load=b?.t>0?.048*Math.exp(-b.t*11)*cos(31*b.t):.015*rig.load;
    const flex=branch(tree.id,a.x,a.y,w,side,load,fade,tilt);
    const x=a.x+side*.88*w,y=a.y+w*(tilt*.88+flex*.774+.02);
@@ -1987,7 +2025,8 @@ export const Scene=(()=>{
    ctx.fillText((k<s.band?'↓ ':'')+branchHeight(partner(s.tree),k)+' m',x,y+.055*f);ctx.restore();
    offer(selection,x,y,.6*w,.9*sz,.37);
    offer(selection,tip.x,tip.y-.1*tip.u,.64*tip.u,.46*tip.u,.51);
-   const mid=rig.project(s.tree.span-.46*reachFor(partner(s.tree),k),branchHeight(partner(s.tree),k)-.058);
+   const tree=partner(s.tree),reach=reachFor(tree,k);
+   const mid=rig.project(tree.span-.46*reach,branchHeight(tree,k)+branchLift(tree,k,.54*reach));
    offer(selection,mid.x,mid.y,.58*mid.u,.42*mid.u,.41)
  }
  // Blend only the scenery, never two images of Sammy. Once the trail
@@ -2056,7 +2095,7 @@ export const Scene=(()=>{
      if(alpha*(1-obstacle)>.004)oak(o,q.x,q.y,q.u,isOther?(farSide(s)?PI:0):a,radius*q.u,alpha*(1-obstacle),v);
      for(const k of [0,1,2]){
        const selected=k===(isOther?rig.dest:s.band);
-       const tip=foreshortened(rig,o,k,isOther,selected&&!isOther?v*flex:0,visible*(selected?1:1-obstacle));
+       const tip=limbArt(ctx,spr,rig,o,k,isOther,selected&&!isOther?v*flex:0,visible*(selected?1:1-(rig.chase||0)),H,bands<400,reduce?0:s.time);
        if(selected&&isOther)to=tip;
        if(isOther)goals[k]=tip;else levels[k]=tip;
        if(k===2)stamp(spr.crown,q.x-.65*q.u*dir,tip.y-q.u*1.71,q.u*4.91,q.u*2.75,visible*(1-obstacle))
@@ -2069,9 +2108,9 @@ export const Scene=(()=>{
    if(fly&&!rig.chase)lowerLimb(rig,s,true);
    if(!s.transit&&!fly)for(const o of kitFinds(s)){
      if(o.tree!==s.tree.id||hasFind(s,o))continue;
-     const tip=levels[o.band],k=trunkPos.u;
-     const x=lerp(trunkPos.x,tip.x,.34)+side*.26*k;
-     const y=tip.y-.32*k;
+     const inset=.73*limbLength(s.tree,o.band);
+     const pad=project(reachFor(s.tree,o.band)-inset,branchHeight(s.tree,o.band)+branchLift(s.tree,o.band,inset));
+     const k=pad.u,x=pad.x,y=pad.y-.26*k;
      if(y<-k||y>H+k)continue;
      findArt(ctx,o.key,x,y,.68*k);twinkle(x,y,.46*k,1)
    }
@@ -2123,11 +2162,24 @@ export const Scene=(()=>{
    const profile=smooth((Math.abs(cos(s.grip))-.84)/.145)*rig.spread*(1-smooth(v/.34));
    // Bind all four paws to the branch until push-off. Continue the
    // tangent through the jump without inheriting the rebounding tip.
-   const planted=v*u*rig.tierScale*(.11*.56/(rig.pawReach+.56)+.035);
-   const off=planted+v*u*rig.tierScale*(bounce+pressure);
+   const travel=clamp(1-(s.inset||0)/rig.reach,0,1);
+   const off=v*u*(.021+rig.tierScale*(.035+bounce+pressure)*travel*travel);
    const py=cy+(diving?off*(1-smooth(f/.24)):off-rig.height*u);
    const px=cx+radius*u*(sin(lag)+.518*profile*side);
    const size=lerp(1.039,.857+.14*smooth(s.band/2)*(1-f)+.14*smooth(rig.dest/2)*f,v)*u;
+   // Rotate about the contacts while running along the sloped part.
+   // Return to the neutral take-off angle before the flight camera turns.
+   let tilt=0;
+   if(v>.01&&s.inset>.001&&f<.18){
+     const layer=branchHeight(s.tree,s.band);
+     const ahead=project(rig.track+.16,layer+branchLift(s.tree,s.band,s.inset-.16));
+     const behind=project(rig.track-.16,layer+branchLift(s.tree,s.band,s.inset+.16));
+     tilt=clamp(Math.atan2(side*(ahead.y-behind.y),max(.15*u,abs(ahead.x-behind.x))),-.52,.52)
+        *v*smooth(s.inset/.38)*(1-smooth(f/.18))
+   }
+   if(tilt){
+     ctx.save();ctx.translate(px,py);ctx.rotate(tilt);ctx.translate(-px,-py)
+   }
    if(s.wrap){
      const r=woodRadius(s.tree,s.band,s.inset)*u;
      ctx.save();
@@ -2167,6 +2219,7 @@ export const Scene=(()=>{
      }else trackedPose(0,px,py,size,side)
    }
    pack(s,px,py,size,side*1.12*v,1-v);
+   if(tilt)ctx.restore();
    if(!reduce&&rest>0){
      for(let j=0;j<10;j++){
        const q=j*2.35+s.tree.id;
@@ -2615,6 +2668,7 @@ export const Scene=(()=>{
    }
    world=s;hit.length=0;
    if(s.groom&&GROOM-s.groom<=.16)gesturePage(s);
+   if(stillView&&(s.homeRun||s.region||s.photo||s.ascent||!['walk','water','link','digging'].includes(s.mode)||inDen(s)))clearGround();
    if(s.mode==='nest'){nest(s);return}
    for(let j=wakes.length-1;j>=0;j--)if(s.time-wakes[j].time>2.6)wakes.splice(j,1);
    const zone=s.mode==='drop'?'descent':high(s)?'crowns':inDen(s)?'den':s.mode==='water'?'brook':'land';
@@ -2634,7 +2688,7 @@ export const Scene=(()=>{
    else if(s.homeRun)courtyard(s);else if(high(s)||s.transit?.kind==='bough')canopy(s);else if(s.mode==='drop')descent(s);else if(inDen(s))tunnel(s);else walk(s);
    const cave=s.valley&&s.z>=102&&s.z<=126;
    if(!inDen(s)&&!cave){
-     ctx.globalAlpha=1-.86*(s.sky?.rain||0);ctx.fillStyle=sun;ctx.fillRect(0,0,W,H);
+     ctx.globalAlpha=1-.86*(s.sky?.rain||0);ctx.fillStyle=sun;ctx.fillRect(0,0,W,sunBottom);
      ctx.globalAlpha=1;
      // Keep the rays behind the resident tree.
      if(!s.homeRun)skylight(s)
@@ -2674,7 +2728,7 @@ export const Scene=(()=>{
  return {ready,setQuality,chart:map.chart,get progress(){return complete?100:Math.floor(arrived*74/sources.length+22*baked)},draw,emit,atLog,atBranch,pick,stir,frameTime,reset:()=>{
    glade.reset();hit.length=wakes.length=0;map.clear();bursts.length=0;
    world=branchTarget=null;lastZone='';turnedAt=-1;primed=0;
-   previous=retire(previous);landingLayer=retire(landingLayer);
+   previous=retire(previous);landingLayer=retire(landingLayer);clearGround();
    for(const key of pagesByUse.keys())dropPage(key)
  }};
 })();

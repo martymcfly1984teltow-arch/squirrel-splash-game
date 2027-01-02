@@ -1,6 +1,6 @@
 // The camera looks along the diagonal between the oaks. The local coordinate
 // reverses at touchdown, but the lens and its projection remain continuous.
-import {clamp,smooth,delta,partner,farSide,crossingSide,reachFor,branchHeight,HEIGHT,TAU,LOAD,SETTLE,SPAN,crossingRoom,landingView,discoveryZoom} from './trail.js';
+import {clamp,smooth,delta,partner,farSide,crossingSide,reachFor,branchLift,branchHeight,HEIGHT,TAU,LOAD,SETTLE,SPAN,crossingRoom,landingView,discoveryZoom} from './trail.js';
 const {PI,abs,sin,cos,min,max}=Math;
 const mix=(a,b,t)=>a+(b-a)*t;
 export {SPAN};
@@ -16,7 +16,7 @@ export function lens(s,w,h,reduce=false,floorLine=.64){
  // In a descending crossing the optical centre follows the falling
  // component. The animal still rises from the limb with a positive push.
  const drop=from-to,fall=drop>0;
- const alt=mix(s.alt,mix(from,to,t*t),v);
+ const alt=mix(s.alt,mix(from+branchLift(s.tree,s.band,s.inset||0),to,t*t),v);
  const height=(4*s.arc-drop)*t*(1-t);
  const blend=smooth(t);
  const follow=reduce?0:1,view=farSide(s)?PI:0;
@@ -94,11 +94,12 @@ export function lens(s,w,h,reduce=false,floorLine=.64){
 // orientation and scale are independent of which branch Sammy left.
 export function followDrop(rig,s,w,h,reduce=false,floorLine=.64){
  const b=s.transit,t=b.t,load=smooth(1+(b.elapsed-b.prep)/LOAD);
- const r=reduce?0:1,side=rig.side,land=b.land,alt=t===0?rig.alt:s.h;
+ const r=reduce?0:1,side=rig.side,land=b.land;
+ const alt=t===0?rig.alt:s.h+(rig.alt-b.height)*(1-t);
  const fall=b.height/HEIGHT,shift=smooth(t);
  const open=smooth(t/.54)*(1-smooth((t-.55)/.45));
  const tilt=smooth(t/.56)*(1-smooth((t-.57)/.43));
- const lift=t===0?0:clamp((alt-b.height)/b.lift,0,1);
+ const lift=t===0?0:clamp((s.h-b.height)/b.lift,0,1);
  const foot=mix(rig.cy,h*floorLine,shift)-r*h*(.045*lift+(.113+.074*fall)*tilt)
    +h*r*(.008*sin(PI*land)**2);
  const size=min(w*.219,h*.17)*(1+.52*(s.camera||0));
