@@ -62,19 +62,106 @@ export const posts=[
  {z:T.LENGTH-5,dir:1,x:1.61,to:T.LENGTH,name:'Kobel'},
  {z:3,dir:-1,x:-1.56,to:0,name:'Kobel'}
 ];
-function plank(c,name,metres,side,lean){
- c.save();c.rotate(lean*.035);c.scale(lean,1);
- line(c,[[-91,-18],[-45,-20],[10,-18],[75,-19],[96,0],[74,20],[8,18],[-91,19],[-86,8],[-92,6]],'#3c240e',4,'#da9a56');
- line(c,[[-86,-15],[-52,-17],[70,-16],[89,0]],'#ffda8b',2.4);
- line(c,[[-86,14],[-43,12],[14,14],[72,12],[87,2]],'#995221',1.8);
- for(const x of [-82,69])spot(c,x,0,2.2,'#633715');
- c.scale(lean,1);
- const badge=side!==null;
- if(badge){spot(c,-57,0,14,paper);motif(c,side,-57,0,13)}
- c.fillStyle='#371e0c';c.font='700 21px DM,sans-serif';c.textBaseline='middle';c.textAlign='center';
- c.fillText(name+' '+metres+' m',badge?12:-3,1,badge?103:131);c.restore()
+// The same chiselled outlines are mirrored for both directions. Keep the
+// wood and the route emblems independent so the type always reads upright.
+function timber(c,x,y,tones){
+ const g=c.createLinearGradient(0,-y*.5,x,y*.5);
+ tones.forEach((tone,i)=>g.addColorStop(i/(tones.length-1),tone));return g
 }
-export function waymarks(c,s,w,h,project){
+function stake(c,x,foot,low){
+ c.save();c.translate(x,0);
+ c.fillStyle='#1f180c55';
+ for(const r of [26,19,14]){
+   c.beginPath();c.ellipse(1,foot,r,r*.18,-.07,0,T.TAU);c.fill()
+ }
+ c.translate(-11,0);
+ line(c,[[1,-34],[7,-37],[21,-34],[20,12],[23,foot-2],[16,foot+2],[-1,foot],[2,foot*.63]],
+   '#331c0d',2,timber(c,22,0,['#ffe0a1','#c38444','#93512a','#663317','#40200e']));
+ line(c,[[7,-33],[19,-32],[18,foot*.55],[20,foot-4]],'#35150677',1.8);
+ line(c,[[4,foot-4],[6,foot*.76],[5,foot*.48],[9,0]],'#602d1288',1.4);
+ line(c,[[10,foot-14],[10,foot*.75],[12,foot*.75-8],[11,foot*.5]],'#ffda8966',1.3);
+ for(let i=0;i<7;i++){
+   const k=i*2.7+3;
+   c.beginPath();c.moveTo(k,low+20);c.bezierCurveTo(k+3,foot-59,k-3,foot-29,k+2,foot);
+   c.strokeStyle=i%2?'#ffcd7745':'#3e150c4d';c.lineWidth=.9;c.stroke()
+ }
+ c.fillStyle='#2e150b77';c.fillRect(1,low+19,20,16);
+ for(const i of [1,0,-1]){
+   const h=low+37+i*3.4;
+   line(c,[[1,h-2],[8,h],[22,h+1]],'#4b2a12',5);
+   line(c,[[1,h-3],[8,h-1],[21,h+.4]],i===0?'#d29651':'#efc67d',2.4)
+ }
+ for(let i=3;i<21;i+=3.8)line(c,[[i,32+low+i*.14],[i-2,41+low+i*.14]],'#592a1177',1);
+ c.translate(11,foot);
+ for(const d of [-1,1]){
+   c.save();c.scale(d,1);
+   for(let j=0;j<5;j++){
+     const x=4+j*2.6,y=11+sin(j*3.8+d)*5;
+     c.beginPath();c.moveTo(x-3,2);c.quadraticCurveTo(x,y*-.72,x+j*3-3,-y);
+     c.quadraticCurveTo(x+j-1,-y*.32,x+2,2);
+     c.fillStyle=j%2?'#83903b':'#39451b';c.fill()
+   }
+   c.restore()
+ }
+ c.restore()
+}
+const arrow=[[-111,-22],[-71,-23],[-22,-22],[46,-23],[87,-22],[90,-26],[119,0],[90,25],[86,21],
+ [24,22],[-34,21],[-111,22],[-109,11],[-102,8],[-111,7]];
+function emblem(c,name,side,x){
+ spot(c,x,0,18,'#49220e','#e7a859',1.4);spot(c,x,0,15.6,paper);
+ if(side!==null)return motif(c,side,x,0,14.7);
+ c.save();c.translate(x,0);
+ for(const y of [5,10])line(c,[[-14+y*.6,y],[-3,y-1],[4,y+1],[14-y*.6,y]],'#217c86',2.4);
+ if(name==='Teich'){
+   for(const i of [-1,1]){
+     line(c,[[i*1.5,4],[i*5,-9]],moss,2.1);
+     line(c,[[i*4,-5],[i*5,-10]],rust,3.8)
+   }
+ }else{
+   line(c,[[-11,1],[0,-2],[11,1]],ink,3.8);line(c,[[-11,-5],[0,-8],[11,-5]],ink,1.9);
+   for(const x of [-9,0,9])line(c,[[x,-8],[x,1]],ink,2.2)
+ }
+ c.restore()
+}
+function plank(c,name,metres,side,lean,pin){
+ c.save();c.rotate(lean*.019);c.scale(lean,1);
+ c.translate(0,4);
+ line(c,arrow,'#2d160b',3,'#582a10');
+ c.translate(0,-4);
+ const oak=timber(c,0,50,['#ffdf95','#ac5827','#8d421a','#713015','#48200e']);
+ line(c,arrow,'#41220e',2.5,oak);
+ // Broad and fine fibres flow round a knot at the sawn end.
+ c.save();c.clip();
+ for(let i=0;i<16;i++){
+   const y=i*2.9-22,n=sin(i*2.27+lean)*2.5,lift=14/(1+abs(y+12)*.4);
+   c.beginPath();c.moveTo(-113,y);
+   c.bezierCurveTo(-88,y+(y<-12?-lift:lift),-61,y+n,-17,y+.52*n);
+   c.bezierCurveTo(22,y-2.7*n,64,y+2*n,116,y-1.6*n);
+   c.strokeStyle=i%2?'#ffcb6933':'#41190655';c.lineWidth=i%3?.86:1.6;c.stroke()
+ }
+ c.restore();
+ line(c,[[-109,-20],[-76,-21],[-37,-20],[23,-21],[88,-20],[91,-23],[116,0]],'#ffe0a0',2.4);
+ line(c,[[-108,19],[-31,18],[42,19],[88,18],[91,21],[114,1]],'#d38a46',2.3);
+ line(c,[[-111,7],[-87,9],[-106,10]],null,0,'#562008');
+ line(c,[[21,-21],[34,-20],[46,-17],[36,-22]],null,0,'#7b3718');
+ line(c,[[56,21],[59,18],[79,14],[62,19],[70,20]],null,0,'#4e1b09');
+ line(c,[[89,-14],[104,0],[89,14],[96,0]],'#5a2811',1.7,'#ffd678');
+ for(const r of [6,3]){
+   c.beginPath();c.ellipse(-100,-12,r,r*.57,-.2,0,T.TAU);
+   c.strokeStyle='#4b1f0c99';c.lineWidth=1.6;c.stroke()
+ }
+ c.scale(lean,1);
+ for(const y of [-17,17]){
+   spot(c,pin,y,3,'#45210e');spot(c,pin,y-.45,2,'#aa8454');spot(c,pin-.65,y-1.1,.94,'#fff5b8')
+ }
+ const center=-10*lean;
+ emblem(c,name,side,center-78);
+ const label=name+' '+metres+' m',x=center+20,width=151;
+ c.font='700 24px DM,sans-serif';c.textBaseline='middle';c.textAlign='center';
+ c.lineWidth=2.2;c.strokeStyle='#341306';c.strokeText(label,x,1.8,width);
+ c.fillStyle='#fff4c9';c.fillText(label,x,.6,width);c.restore()
+}
+export function waymarks(c,s,w,h,project,targets=[],density=1){
  if(s.homeRun||s.region||s.photo||s.bridge||!['walk','fork'].includes(s.mode))return;
  const dir=T.heading(s);
  c.save();c.lineCap='round';c.lineJoin='round';
@@ -94,17 +181,37 @@ export function waymarks(c,s,w,h,project){
    if(p.dir!==dir||d<-.25||d>12||p.side&&s.side!==p.side)continue;
    const a=project(p.x,p.z,1.55,p.side||0),b=project(p.x,p.z,0,p.side||0);
    if(!a||!b||a.x<0||a.x>w||a.y<h*.158||a.y>.73*h)continue;
-   const scale=min(w/455,.93,max(.37,(b.y-a.y)/173));
-   const x=T.clamp(a.x,98*scale,w-98*scale),y=a.y;
-   c.save();c.globalAlpha=T.smooth((12-d)/3)*T.smooth((d+.25)/1.4);
-   line(c,[[b.x,b.y],[x,y-24*scale]],'#452811',14*scale);
-   line(c,[[b.x,b.y-3],[x,y-22*scale]],'#9c6336',8*scale);
+   const scale=min(w/510,1.05*density,max(.52*density,(b.y-a.y)/178));
+   const span=124*scale,x=T.clamp(a.x,span,w-span),low=p.fork?60:0;
+   let y=min(a.y,b.y-(low+85)*scale);
+   // Reserve the complete touch area of each nearby action. On a tight
+   // bend the stake can sit off centre under the arrows, as on a real post.
+   const marks=targets.filter(t=>t.label&&abs(t.x-x)<span+t.rx&&t.y-t.ry<b.y+6*scale&&t.y+t.ry>y-38*scale);
+   // Mount the paired arrows towards the verge. Choose the closest clear
+   // position to the ground projection, even while the boards hug an edge.
+   const pin=T.clamp(b.x-(p.fork?42*scale:0),x-66*scale,x+66*scale);
+   let pole=pin;
+   if(marks.length){
+     const space=t=>t.rx+28*scale;
+     for(const t of marks)y=min(y,t.y-t.ry-(low+35)*scale);
+     const clear=u=>marks.every(t=>abs(t.x-u)>=space(t)-.01);
+     if(!clear(pin)){
+       pole=Infinity;
+       for(const t of marks)for(const u of [t.x-space(t),t.x+space(t)]){
+         if(clear(u)&&abs(u-b.x)<abs(pole-b.x))pole=u
+       }
+     }
+   }
+   const offset=(pole-x)/scale;
+   if(abs(offset)>=87)continue;
+   c.save();c.globalAlpha=T.smooth((12-d)/3)*T.smooth((d+.25)/1.4)*T.smooth((87-abs(offset))/20);
    c.translate(x,y);c.scale(scale,scale);
    const length=Math.round(abs(p.to-p.z));
+   stake(c,offset,(b.y-y)/scale,low);
    if(p.fork){
-     plank(c,'Farnweg',length,-1,-dir);c.translate(0,44);
-     plank(c,'Pilzpfad',length,1,dir)
-   }else plank(c,p.name,length,p.name==='Kobel'?0:p.side||null,-Math.sign(p.x)*dir);
+     plank(c,'Farnweg',length,-1,-dir,offset);c.translate(0,low);
+     plank(c,'Pilzpfad',length,1,dir,offset)
+   }else plank(c,p.name,length,p.name==='Kobel'?0:p.side||null,-Math.sign(p.x)*dir,offset);
    c.restore()
  }
  c.restore()

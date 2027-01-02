@@ -123,28 +123,83 @@ export function climbDetail(c,s,x,u,root,spin,edge,height){
  }
  c.restore();
  if(edge<-.2*u||edge>height+1.2*u)return;
- c.save();c.translate(x+.72*u,edge-.143*u);c.scale(.79*u,.79*u);
- dot(c,0,.08,.54,.138,'#351e1094');dot(c,0,-.134,.457,.176,'#442613');
- for(let i=-1;i<2;i++){
-   dot(c,.167*i,-.192,.101,.135,'#69babe',i*.36);
-   dot(c,.167*i-.025,-.219,.061,.092,'#bcebe2',i*.36);
-   for(let j=0;j<5;j++)dot(c,.167*i+.05*cos(2*j),-.25+.053*sin(7*j),.009,.013,'#785744')
+ c.save();c.translate(x+.85*u,edge+.028*u);c.scale(u,u);
+ clawTable(c,t);
+ c.restore()
+}
+
+// Match the summit silhouette in the spatial view. Keep the twig
+// below the display and the bird clear of the fossil's pointed end.
+function clawTable(c,t){
+ c.lineCap=c.lineJoin='round';
+ dot(c,0,.026,.467,.112,'#331b0dcc');
+ thread(c,-.12,.154,-.666,.12,'#452517',.089);
+ thread(c,-.12,.133,-.666,.109,'#aa6830',.049);
+ thread(c,-.49,.114,-.64,.099,'#faca7b',.013);
+ for(const side of [-1,1]){
+   thread(c,side*.26,-.311,side*.26,-.059,'#65381d',.077);
+   dot(c,.29*side,.066,.094,.035,'#28130999');
+   const a=.27*side,b=.297*side;
+   thread(c,a,-.267,b,.036,'#442019',.086);
+   thread(c,a,-.265,b,.032,'#b36a31',.062);
+   thread(c,a-.013,-.238,b-.014,.019,'#ebad58',.016);
+   for(const [x,y] of [[a,-.174],[b,.02]]){
+     dot(c,x,y,.053,.031,'#653419');
+     dot(c,x,y-.009,.048,.019,y<0?'#e0953e':'#ac632e');
+     dot(c,x-.01,y-.014,.029,.009,'#ffe099')
+   }
  }
- c.lineCap='round';
- for(let i=0;i<19;i++){
-   const a=.042*cos(8*i),w=.454-.105*i/19;
-   c.beginPath();c.moveTo(-w,-.17+a+i*.008);
-   c.quadraticCurveTo(a*3,.20-i*.005,w+.036*cos(i),-.17+i*.008-.84*a);
-   c.strokeStyle=['#a56729','#60391e','#d0944e','#482815'][i%4];c.lineWidth=.021;c.stroke()
+ thread(c,-.26,-.251,.26,-.251,'#733916',.087);
+ c.fillStyle='#54291a';c.fillRect(-.404,-.489,.808,.192);
+ for(let i=0;i<3;i++){
+   const y=-.487+i*.044;
+   const grain=c.createLinearGradient(-.36,y,.4,y);
+   grain.addColorStop(0,'#c68444');grain.addColorStop(.33,'#f8cc85');grain.addColorStop(1,'#c98e4c');
+   c.fillStyle=grain;c.fillRect(-.401,y,.802,.041);
+   for(let j=0;j<2;j++){
+     c.beginPath();c.moveTo(-.39,y+.012+.015*j);
+     c.bezierCurveTo(-.157,y+.046,.016,y-.01,.39,y+.016+.018*j);
+     c.lineWidth=.006;c.strokeStyle='#73391680';c.stroke()
+   }
  }
- for(let i=0;i<35;i++){
-   const x=.36*sin(7.86*i),y=.028-.81*x*x+.034*cos(5.77*i),k=i%2?1:-1;
-   c.beginPath();c.moveTo(x-.094,y+.036*k);
-   c.quadraticCurveTo(x,y+.017,x+.081,y-.035*k);
-   c.strokeStyle=['#ffdc90','#8d5126','#573220','#c8934c','#b2a443'][i%5];
-   c.lineWidth=.009+.005*(i%3);c.stroke()
+ thread(c,-.393,-.326,.393,-.326,'#a86031',.051);
+ thread(c,-.4,-.352,.399,-.352,'#ffd181',.015);
+ thread(c,-.391,-.314,.39,-.314,'#71391b',.009);
+ for(const side of [-1,1]){
+   dot(c,.315*side,-.326,.018,.018,'#542c19');
+   dot(c,.315*side,-.329,.012,.012,'#ffde81')
  }
- tit(c,.36,-.102,.48,t,-1);c.restore()
+ dot(c,0,-.418,.36,.069,'#5d3517');
+ dot(c,0,-.43,.355,.067,'#ffc962');
+ dot(c,0,-.433,.317,.057,'#215047');
+ dot(c,-.024,-.435,.243,.027,'#112924');
+ thread(c,-.156,-.43,-.156,-.546,'#d39239',.032);
+ thread(c,-.165,-.43,-.165,-.542,'#ffe587',.01);
+ // Amber joint, a raised central rib and the sharp inner bevel.
+ const horn=c.createLinearGradient(-.12,-.81,.004,-.492);
+ horn.addColorStop(0,'#e1a563');horn.addColorStop(.27,'#75412c');horn.addColorStop(.64,'#392323');horn.addColorStop(1,'#15141a');
+ c.beginPath();c.moveTo(-.278,-.536);
+ c.bezierCurveTo(-.298,-.688,-.158,-.833,.007,-.818);
+ c.bezierCurveTo(.19,-.805,.267,-.619,.256,-.454);
+ c.bezierCurveTo(.216,-.602,.119,-.681,.018,-.649);
+ c.bezierCurveTo(-.069,-.62,-.078,-.54,-.108,-.495);
+ c.quadraticCurveTo(-.211,-.437,-.278,-.536);c.closePath();
+ c.fillStyle=horn;c.fill();c.strokeStyle='#281817';c.lineWidth=.014;c.stroke();
+ c.beginPath();c.moveTo(-.261,-.626);
+ c.bezierCurveTo(-.18,-.845,.074,-.86,.186,-.685);
+ c.strokeStyle='#ffcb7a';c.lineWidth=.013;c.stroke();
+ c.beginPath();c.moveTo(-.199,-.553);
+ c.bezierCurveTo(-.169,-.754,.089,-.823,.209,-.604);
+ c.strokeStyle='#b78458';c.lineWidth=.009;c.stroke();
+ c.beginPath();c.moveTo(-.1,-.507);
+ c.bezierCurveTo(-.032,-.693,.122,-.697,.216,-.551);
+ c.strokeStyle='#f8ba6e';c.lineWidth=.012;c.stroke();
+ for(const [dy,col] of [[0,'#562d1b'],[-.01,'#c37f42'],[-.033,'#f3bf73'],[-.05,'#72503a']]){
+   c.beginPath();c.moveTo(-.272,-.5+dy);
+   c.quadraticCurveTo(-.22,-.417+dy,-.11,-.479+dy);
+   c.strokeStyle=col;c.lineWidth=.028;c.stroke()
+ }
+ tit(c,-.515,.086,.416,t,1)
 }
 
 // Hand-cut boards sit on braces that run back into the real branch.

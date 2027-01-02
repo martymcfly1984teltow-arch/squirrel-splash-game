@@ -279,8 +279,7 @@ main:not([data-state="title"]) #menuNest{display:none}
 #nest[data-hearth=true] .brand::before,#nest[data-hearth=true] .brand::after{content:"";width:8%;height:1.5px;background:#f9c560}
 #nest[data-hearth=true] #nestTitle{font-size:clamp(1.86rem,min(calc(var(--vw)*10.4),5.72vh),3.7rem);margin:.12em 0;letter-spacing:-.03em}
 #nest[data-hearth=true] #nestTitle em{color:#ffcd62}
-#nest[data-hearth=true] #harvest{display:flex;align-items:center;justify-content:center;gap:.56em;font-size:clamp(.92rem,2.1vh,1.28rem)}
-#nest[data-hearth=true] #harvest::before{content:"";width:.69em;height:.97em;border-radius:49% 49% 60% 60%;background:linear-gradient(#ffca62 26%,#6e391c 27% 32%,#ffca62 33%);transform:rotate(21deg);box-shadow:0 -.41em 0 -.28em #ffca62}
+#nest[data-hearth=true] #harvest{display:none}
 #nest[data-outside=true] #nestNav{display:flex}
 #nestNav #circuit{gap:9px;padding:8px 26px;background:#113622f0;border:1.5px solid #ffc968;font-size:1.08rem}
 #circuit svg{width:20px;height:20px;color:var(--gold)}

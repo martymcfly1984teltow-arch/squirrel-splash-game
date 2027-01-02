@@ -1,6 +1,6 @@
 import {roomMark} from './districts.js';
 import {bedside} from './hearth.js';
-import {visibleNuts,hasCrystal} from './seasons.js';
+import {hasCrystal} from './seasons.js';
 const {sin,cos,min,max,abs,PI}=Math;
 const tau=2*PI;
 function halo(c,x,y,r,color){
@@ -10,7 +10,7 @@ function halo(c,x,y,r,color){
 function ellipse(c,x,y,w,h,fill,rot=0){
  c.fillStyle=fill;c.beginPath();c.ellipse(x,y,w,h,rot,0,tau);c.fill()
 }
-// Project the existing window, lamp and winter stores onto the receding
+// Project the existing window, lamp and pendants onto the receding
 // room. The lintel occludes them as the hinged door swings closed.
 export function thresholdLife(c,s,w,h,picture,x,y,width,height,flat=false){
  const a=max(0,min(1,(1.41-s.doorRoute.t)/.81));
@@ -77,7 +77,7 @@ export function roomLife(c,s,w,h,picture,flat=false){
  c.save();
  c.translate(w*v.left,h*v.top);c.scale(w*v.width/941,h*v.height/1672);
  const rain=s.sky.rain,night=max(s.sky.night||0,s.veil);
- // The near lip of the wicker basket and the knitted blanket pass in
+ // The carved edge of the bed and the knitted blanket pass in
  // front of Sammy. Sample the same texels as the room, including on Canvas.
  if(picture&&mark.nap>.86){
    c.save();c.globalAlpha=Math.min(1,(mark.nap-.86)/.13);
@@ -171,23 +171,7 @@ export function roomLife(c,s,w,h,picture,flat=false){
  // Both keepsakes hang from existing branches, outside the ten shelf slots.
  if(hasCrystal(s.album))pendant(c,778,242,t,true);
  if(s.album.fernStar)pendant(c,469,337,t,false);
- // Leave the woven rims exposed. The counter keeps the full harvest.
- const nuts=visibleNuts(s);
- for(let j=nuts-1;j>=0;j--){
-   const col=[0,-1,1][Math.floor(j/2)],right=j%2;
-   const x=(right?849:116)+col*41+2*sin(j*7);
-   const y=(right?937:1119)-(col?6:15);
-   c.save();
-   // The front weave and the handle pass in front of the shells.
-   c.beginPath();c.rect(x-39,y-72,78,(right?948:1136)-y+72);c.clip();
-   c.translate(x,y);c.rotate(.49*sin(3.43*j));c.scale(1.34,1.34);
-   ellipse(c,0,3,18,22,'#251307ac');
-   const g=c.createLinearGradient(-18,0,16,0);
-   g.addColorStop(0,'#512407');g.addColorStop(.4,'#db8734');g.addColorStop(.74,'#a24e16');g.addColorStop(1,'#48200c');
-   ellipse(c,0,0,16,22,g);ellipse(c,0,-12,18,10,'#542c0d');
-   for(let i=0;i<8;i++)ellipse(c,(i%4-1.6)*7,-10-5*Math.floor(i/4),3.7,2.4,i%2?'#956137':'#ad7740',.32);
-   ellipse(c,-1,-21,2.5,6,'#855630',.44);c.restore()
- }
+ // Both full baskets are part of the room painting, independent of the trail.
  c.restore()
 }
 function pendant(c,x,y,t,ice){

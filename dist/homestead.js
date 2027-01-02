@@ -7,7 +7,7 @@ const {sin,cos,max}=Math;
 export function makeOakFrame(root,front){
  const right=cross(U,front);
  const at=(x,y,z)=>add(add(add(root,right,x),U,y),front,z);
- return {right,front,root,at,door:at(0,1.495,1.46),lamp:at(-1.26,1.758,1.68),nest:at(3.24,12.16,-.76)}
+ return {right,front,root,at,door:at(0,1.495,1.46),lamp:at(-1.26,1.758,1.68),claw:at(2.91,12.68,-1.017),perch:at(3.20,11.965,-1.462)}
 }
 // One hinged panel in object space. Its brass latch and window travel with
 // the boards, while light from the inner chamber stays fixed in the tree.
@@ -229,7 +229,7 @@ export function house(m,oak){
 // The climbing strip follows the right-hand face. Knots and offshoots
 // grow on the front and back faces and never enter the paw corridor.
 function upperBoughs(m,oak){
- const {at,right:x,front:f,nest}=oak;
+ const {at,right:x,front:f}=oak;
  const fork=(points,w)=>m.tube(points.map(a=>at(...a)),w,0xe5bb86,M.oak,7);
  for(const [j,[cx,cy,cz,side]] of [[.34,4.14,1.12,1],[-.04,5.63,-.89,-1],
    [.11,6.69,.67,1],[-.017,8.52,.184,1],[.045,9.81,-.918,-1]].entries()){
@@ -250,35 +250,86 @@ function upperBoughs(m,oak){
      ivy(m,a,add(add(a,x,i%2?.13:-.13),U,-.17-.065*cos(j+i)),n,.078,i+j)
    }
  }
- // The nest is carried on an outboard fork, away from the plan and the
- // landing slats. A spiral of willow twigs wraps around the moss lining.
- fork([[2.03,11.67,-.73],[2.65,11.73,-.84],[2.93,11.96,-.76],[3.3,12.07,-.76],[3.82,12.35,-.84]],
-   [.19,.14,.118,.091,.032]);
- fork([[2.85,11.92,-.76],[3.14,12.08,-.51],[3.58,12.16,-.51]],[.109,.061,.021]);
- m.ell(nest,[.284,.097,.241],0x756034,M.velour,10,x,U,f);
+ // Carry the last three deck boards on a fork. Keep the table beyond
+ // the landing and the blue tit on its own twig, below the tabletop.
+ fork([[2.03,11.67,-.73],[2.65,11.73,-.84],[3.26,11.82,-.81],[3.67,12.01,-.79],[4.02,12.08,-.72]],
+   [.19,.14,.114,.046,.017]);
+ fork([[2.54,11.72,-.83],[2.89,11.81,-.4],[3.41,11.87,-.33]],[.118,.096,.053]);
+ fork([[3.09,11.79,-.81],[3.20,11.916,-1.462],[3.22,11.94,-1.595]],[.071,.048,.012]);
  for(let j=0;j<3;j++){
-   const line=Array.from({length:19},(_,i)=>{
-     const a=TAU*i/18+1.6*j,r=.242+.024*j+.015*sin(5*a+j);
-     return add(add(add(nest,x,r*cos(a)),f,r*.87*sin(a)),U,.045*j-.026+.021*cos(a*3+j))
-   });
-   m.tube(line,line.map(()=>.027),j%2?0xdfaa5b:0xaf7439,M.wood,5)
+   const a=2.75+.29*j;
+   m.ell(at(a,11.956,-.77),[.173,.044,.756-.018*j],j%2?0xe9aa64:0xd0904d,M.wood,14,x,U,f);
+   for(const side of [-1,1])m.ell(at(a,11.982,-.77+.49*side),[.024,.012,.024],0x714621,M.wood,6)
  }
- for(const i of [-1,0,1]){
-   const p=add(add(add(nest,x,.116*i),f,i===0?.077:-.025),U,.102);
-   m.ell(p,[.069,.093,.069],i?0x87cecf:0xbce7dc,M.solid,8,x,U,f)
- }
+ clawTable(m,oak);
  for(let i=0;i<3;i++){
-   const q=at(3.79+.15*i,12.31+i*.064,-.84+.13*i);
+   const q=at(4.01+.15*i,12.06+i*.064,-.71+.13*i);
    m.card(q,1.34,.86,.64+i*.76,[630,674,621,484],M.leaves,i===1?0xffdc6b:0xd9e78f,.24)
  }
 }
-// A blue tit visits the feeder and tends the nest. Use the existing
+// A turned oak table, angled across the slats so that the hook reads
+// in profile from both ends of the summit camera move.
+function clawTable(m,oak){
+ const x=unit(add(times(oak.right,-1),oak.front,.48)),z=cross(x,U);
+ const base=add(oak.claw,U,-.68);
+ const at=(a,b,c=0)=>add(add(add(base,x,a),U,b),z,c);
+ const spot=(p,r,c,mat)=>m.ell(p,r,c,mat,8,x,U,z);
+ for(const side of [-1,1]){
+   for(const end of [-1,1]){
+     const leg=h=>at(end*(.293-.069*h),h,side*(.157-.05*h));
+     m.tube([-.03,.044,.063,.17,.274,.305,.36].map(leg),[.038,.046,.036,.03,.044,.05,.05],0xb26938,M.joinery,8);
+     spot(leg(.271),[.049,.021,.049],0xf5b95e,M.gold);
+     spot(leg(.006),[.064,.022,.056],0x68401c,M.solid)
+   }
+   spot(at(side*.311,.391,.249),[.021,.021,.01],0xf1ba60,M.gold);
+   m.tube([at(-.285,.33,side*.14),at(.285,.33,side*.14)],[.044,.044],0x8c4c26,M.joinery,8)
+ }
+ // Chamfered oak slats, with a bright edge above the shadow of the apron.
+ const profile=[[-.071,.358],[-.081,.37],[-.081,.415],[-.067,.43],[.067,.43],[.081,.415],[.081,.37],[.071,.358]];
+ for(const j of [-1,0,1]){
+   const row=j*.166;
+   m.grid(1,8,(u,v,i,k)=>{
+     const [a,b]=profile[k%8],n=unit(add(times(z,a),U,(b-.394)*2.5));
+     m.vertex(at((.5-u)*.8,b,a+row),n,j===0?0xd29054:0xefad62,u,v,M.joinery)
+   });
+   for(const end of [-1,1]){
+     const center=m.vertex(at(end*.4,.394,row),times(x,end),0x93532f);
+     for(const [a,b] of profile)m.vertex(at(end*.4,b,a+row),times(x,end),0xbd7541);
+     for(let i=0;i<8;i++)m.tri(center,center+1+i,center+1+(i+8+end)%8)
+   }
+ }
+ // The broad joint rests on a felt pad. A small brass cradle keeps
+ // the sickle upright, with its fine tip just clear of the pad.
+ m.ell(at(0,.43),[.356,.028,.183],0xe9b660,M.gold,18,x,U,z);
+ m.ell(at(0,.433),[.321,.031,.146],0x205249,M.velour,18,x,U,z);
+ m.tube([at(-.156,.456),at(-.156,.543)],[.023,.014],0xeeba5f,M.gold,7);
+ // A flattened cross-section along the curved spine gives the fossil
+ // a raised keel, a dark groove and a thin amber cutting edge.
+ const spine=[[-.177,.452,0],[-.187,.469,.068],[-.192,.532,.101],[-.187,.568,.11],
+   [-.18,.591,.102],[-.163,.626,.118],[-.126,.674,.115],[-.071,.709,.104],
+   [-.009,.731,.088],[.055,.735,.073],[.114,.721,.061],[.171,.685,.047],
+   [.213,.633,.032],[.241,.574,.018],[.254,.514,.008],[.254,.469,0]];
+ const horn=[0xe7b170,0x714229,0x3b2420,0x86513b,0x211c1c,0x49332b,0xfee1a4];
+ m.grid(12,spine.length-1,(u,v,i,j)=>{
+   const [a,b,r]=spine[j],prev=spine[max(0,j-1)],next=spine[j+1]||spine[j];
+   const out=unit(add(times(x,prev[1]-next[1]),U,next[0]-prev[0]));
+   const h=cos(TAU*u),d=sin(TAU*u),k=Math.min(i,12-i);
+   const p=add(at(a,b,d*r*.62),out,h*r);
+   const colour=j<4?[0x885631,0xffd69a,0xd78d4f,0x613721][j]:j>13?0x452619:horn[k];
+   m.vertex(p,unit(add(times(out,h),z,d/.62)),colour,u,v,M.gloss)
+ });
+ for(const side of [-1,1]){
+   const ridge=spine.slice(4,-2).map(([a,b,r])=>at(a,b,r*.615*side));
+   m.tube(ridge,ridge.map((_,j)=>.006-.00054*j),0xb5865b,M.gloss,5)
+ }
+}
+// A blue tit visits the feeder and the summit. Use the existing
 // sphere instances, with no simulation state and no extra tap target.
 export function oakVisitor(m,oak,s){
  const upper=!!s.ascent;
  const {right:x,front:f}=oak;
  const t=s.gentle?0:s.time;
- const base=upper?oak.at(3.57,12.245,-.812):oak.at(-1.69,2.214,-1.69);
+ const base=upper?oak.perch:oak.at(-1.69,2.214,-1.69);
  const lean=max(0,sin(2.34*t))**7,turn=.6*sin(1.38*t);
  const forward=unit(add(times(x,upper?-1:1),f,turn-.36));
  const side=cross(U,forward);

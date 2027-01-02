@@ -1114,6 +1114,8 @@ test('Reverse entrance, turning round on the log and edge steering do not trap S
 });
 
 test('Crown and lower branch touch targets track all portrait sizes, new poses use the correct atlas',async()=>{
+ const {jumpMotion}=await import('../dist/ground-jump.js');
+ const {jumpLens}=await import('../dist/ground-lens.js');
  const {sheets:base,frames:ordinary}=await import('../dist/sammy.js');
  const {sheets:extra,frames:more,clip}=await import('../dist/atlas.js');
  const {sheets:closeSheets,frames:closeFrames,rear}=await import('../dist/jump-poses.js');
@@ -1156,7 +1158,7 @@ test('Crown and lower branch touch targets track all portrait sizes, new poses u
  }
  const screen=canvas(),map=canvas();
  let resize;
- const env={...FallenArt,chopPose,...WaterArt,...LimbArt,...FlowerArt,...OakDetail,...Trail,...Water,...Lens,...Glade,...Habitat,...Walks,mapView,jumpGuide,runGuide,digIcon,ordinary,more,base,extra,clip,closeSheets,closeFrames,rear,turnSheets,turnFrames,nearFrames,hearthFrames,sillSheets,sillFrames,watchSheets,watchFrames,Image:Picture,matchMedia:()=>({matches:false}),
+ const env={jumpMotion,jumpLens,...FallenArt,chopPose,...WaterArt,...LimbArt,...FlowerArt,...OakDetail,...Trail,...Water,...Lens,...Glade,...Habitat,...Walks,mapView,jumpGuide,runGuide,digIcon,ordinary,more,base,extra,clip,closeSheets,closeFrames,rear,turnSheets,turnFrames,nearFrames,hearthFrames,sillSheets,sillFrames,watchSheets,watchFrames,Image:Picture,matchMedia:()=>({matches:false}),
    document:{getElementById:id=>id==='game'?screen:map,createElement:canvas},
    innerWidth:960,innerHeight:540,devicePixelRatio:1,addEventListener:(k,cb)=>{if(k==='resize')resize=cb}};
  runInNewContext(code,env);const scene=env.Scene;await scene.ready;

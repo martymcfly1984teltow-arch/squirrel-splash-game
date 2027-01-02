@@ -362,7 +362,7 @@ export function renderer(gl,images,terrain=null,program=prepareProgram(gl),valle
          if(pet.zoom>=.984)return
        }
      }
-     const id=[frame.hearth,pet.album.items,pet.album.gold,pet.album.pantry,pet.found.length,pet.status].join('/');
+     const id=[frame.hearth,pet.album.items,pet.album.gold,pet.status].join('/');
      if(key!==id){
        cabin??=buffer();
        const room=frame.hearth?hearth(new Mesh(4000),pet,frame.hearth):cupboard(new Mesh(24000),pet);

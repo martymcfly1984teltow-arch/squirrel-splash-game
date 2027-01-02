@@ -53,7 +53,7 @@ function measure(s,detail,yaw=0,pose={}){
  })
 }
 
-test('V35 · resting paws stay at chest height through the turn and hold both sides of the acorn',()=>{
+test('V35 / V53 · resting paws stay at chest height through a turn and relax against the bib at home',()=>{
  const s=Object.assign(T.visitor(T.create()),{time:1.55,portrait:true});
  for(const detail of [true,false])for(let i=0;i<8;i++){
    s.time=1.55+i*.23;
@@ -67,9 +67,10 @@ test('V35 · resting paws stay at chest height through the turn and hold both si
  }
  const [left,right]=measure({...s,atHearth:true,portrait:false},true);
  assert.ok(left.foot[0]<-.07&&right.foot[0]>.07);
- for(const {foot,length} of [left,right]){
-   assert.ok(length<.34);
-   assert.ok(distance(foot,[0,.405,-.244])<.09)
+ for(const {foot,elbow,length} of [left,right]){
+   assert.ok(length>.265&&length<.315);
+   assert.ok(elbow[1]<foot[1]);
+   assert.ok(distance(foot,[Math.sign(foot[0])*.08,.405,-.188])<.025)
  }
 });
 

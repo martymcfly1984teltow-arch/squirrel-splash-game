@@ -438,7 +438,7 @@ import {createForestProgress,forestStorage} from './progress.js';
    if(pet.portrait){
      $('nestTitle').hidden=true;$('exhibitName').hidden=false;
      $('nest').dataset.inspect='false';$('sleep').hidden=$('sleep').disabled=false;
-     setText('daylight','Waldlauf · V52');setText('exhibitName','Sammy');
+     setText('daylight','Waldlauf · V53');setText('exhibitName','Sammy');
      setText('harvest','Zum Drehen wischen · Sammy antippen');
      setText('night','Überraschung');setText('leaveNest','Zurück');
      setText('nestStatus','');
@@ -460,7 +460,7 @@ import {createForestProgress,forestStorage} from './progress.js';
    }
    $('sleep').hidden=false;
    setText('daylight',pet.nap?'Gute Nacht':'Tag '+book.day);
-   setText('harvest',stash(book.pantry)+' im Wintervorrat'+(Trail.pocket(state)?' · '+Trail.pocket(state)+' in der Tasche':''));
+   setText('harvest','')
    setText('album','Schätze · '+Trail.collection(state).length+' / '+Trail.curios.length);
    setText('night',pet.nap?'Schläft …':'Schlafen');
    setText('nestStatus',msg);
@@ -869,7 +869,7 @@ import {createForestProgress,forestStorage} from './progress.js';
  function backupInfo(message=''){
    candidate=null;
    const note=message?'<p role="alert">'+message+'</p>':'';
-   dialog('backup','Sammy Waldlauf · V52','Spielstand',
+   dialog('backup','Sammy Waldlauf · V53','Spielstand',
      note+'<p>Tag '+book.day+' · '+Trail.collection(state).length+' von '+total+' Waldschätzen</p>'+
      '<p>Eine Sicherung enthält deinen Weg, den Kobel, den Wintervorrat und deine Funde. Sie bleibt auf deinem Gerät.</p>','Zur Pause')
  }
@@ -2239,7 +2239,7 @@ import {createForestProgress,forestStorage} from './progress.js';
    if(requested&&loaded&&!blocked())openRequest()
  });
  Scene.ready.then(()=>{loaded=true;$('model').hidden=false;if(requested&&!blocked())openRequest()}).catch(()=>{
-   requested=false;error=true;dialog('error','Sammy Waldlauf · V52','Wald nicht geladen','<p>Ein Bild fehlt. Prüfe deine Verbindung und lade das Spiel erneut.</p>','Neu laden')
+   requested=false;error=true;dialog('error','Sammy Waldlauf · V53','Wald nicht geladen','<p>Ein Bild fehlt. Prüfe deine Verbindung und lade das Spiel erneut.</p>','Neu laden')
  });
  home();
  $('valleyStart').onclick=()=>{

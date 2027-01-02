@@ -1,5 +1,5 @@
 import {MAT as M,X,U,Z,TAU,random,unit,cross,sub,add,times,mix,rgb} from './mesh.js';
-import {curios,owns,visibleNuts} from './seasons.js';
+import {curios,owns} from './seasons.js';
 import {hearthView,shelf} from './hearth.js';
 
 const {cos,sin}=Math;
@@ -214,7 +214,7 @@ function furnishings(m){
    m.tube([add(add(lamp,d,.097),U,.104),add(lamp,d,.119),add(lamp,U,-.16)],[.008,.007,.012],0xb77637,M.wood,5);
    m.ell(add(add(lamp,d,.112),U,.113),[.023,.022,.024],0xd68532,M.gold,6)
  }
- // Weave a shallow basket around the acorn pile. Each strand alternates
+ // Weave a shallow basket around the hazelnuts. Each strand alternates
  // over and under the stakes instead of occupying the same radius.
  for(let j=0;j<6;j++){
    const pts=[],rad=[];
@@ -287,7 +287,7 @@ export function portraitPerch(m){
  return m
 }
 export function cupboard(m,s){
- const r=random(408),p=[-.21,1.57,-1.23],n=visibleNuts(s);
+ const r=random(408),p=[-.21,1.57,-1.23];
  const amount=curios.filter(o=>owns(s,o)).length;
  // Curved walls enclosing a round daylight opening with a raised bark rim.
  m.grid(72,10,(u,v)=>{
@@ -381,14 +381,14 @@ export function cupboard(m,s){
    m.ell(q,[.024,.027,.02],j%2?0xffcc63:0xffad6d,M.light,6)
  }
  if(amount===curios.length)twigRing(m,...p,.496,.022,0xffb84f);
- // One low layer leaves the wicker edge in view even after many laps.
- for(let i=0;i<n;i++){
-   const a=i*2.4,v=i?.129:0;
-   const q=[-.47+v*cos(a),.163+.013*sin(i*.88)+(i?0:.046),.68+v*sin(a)];
-   const up=unit([.77*sin(i*7.77),1,.71*cos(i*2.26)]),u=cross(up,Z),v1=unit(u),v2=cross(v1,up);
-   m.ell(q,[.052,.074,.053],i%3?0xc57928:0xdb9331,M.gold,10,v1,up,v2);
-   m.ell(add(q,up,.049),[.062,.037,.063],0x854518,M.wood,10,v1,up,v2);
-   m.tube([add(q,up,.072),add(q,up,.11)],[.012,.008],0xe8a04a,M.wood,5)
+ // The rotating portrait has its own basket. Fill it in fixed rings,
+ // with a paler, flat scar on each hazelnut and no acorn cups.
+ for(let i=0;i<13;i++){
+   const a=i*2.4,radius=i<8?.143:i===12?0:.077;
+   const q=[-.47+radius*cos(a),.177+.008*sin(i*.88)+(i<8?0:i===12?.121:.075),.68+radius*sin(a)];
+   const up=unit([.77*sin(i*7.77),1,.71*cos(i*2.26)]),v1=unit(cross(up,Z)),v2=cross(v1,up);
+   m.ell(q,[.056,.061,.053],[0x9b4722,0xbb682e,0xd78c47][i%3],M.wood,9,v1,up,v2);
+   m.ell(add(q,up,.054),[.027,.007,.026],0xf0bd78,M.wood,6,v1,up,v2)
  }
  for(let j=0;j<4;j++){
    const q=[.47+j*.068,.12,.622+.076*cos(j*2.1)],h=.054+r()*.146;

@@ -1,5 +1,6 @@
 import {stepCrown} from './branch-step.js';
 import {stepPath,stepPads} from './ground-step.js';
+import {isGroundJump} from './ground-lens.js';
 export {padTiming} from './ground-step.js';
 import {regions,stepRegion,tripPlan,slippery,spanAt,gaps} from './districts.js';
 import {LOG,logX,logHeight,logSlope,onLog,nearLog,boardLog,stepLog,logAction} from './windfall.js';
@@ -1627,7 +1628,7 @@ export function aimJump(s,aim){
 export function prepare(s){
  if(s.ascent||s.assembly||s.valley&&!Valley.canJump(s))return false;
  if(s.mode!=='walk'||s.h||s.bound||s.wait||s.charging||s.status!=='play')return false;
- s.intent=null;s.takeoff=s.speed;s.groom=0;s.duck=false;s.align=null;
+ s.intent=null;s.takeoff=s.speed;s.groom=0;s.duck=false;s.align=null;s.groundJump=null;
  s.charging=true;s.dragAim=null;s.charge=0;s.vz=s.vx=s.speed=0;
  return true
 }
@@ -1720,6 +1721,14 @@ export function release(s,emit){
  if(s.dragAim?.cancel){cancelCharge(s);return}
  const jump=plan(s);
  jump.aimed=s.charge>.12||!!s.dragAim;
+ // Charging has stopped the feet. Keep the actual incoming pace, even
+ // with a half-deflected stick or a short jump aimed across the path.
+ if(isGroundJump(jump)&&!s.region&&!s.bridge&&!s.homeRun){
+   const {range,lift,duration}=jump;
+   s.groundJump={speed:s.takeoff,range,lift,duration,landed:null,
+     startYaw:s.yaw+s.openingPose*2.22,lead:s.gait<.5?1:-1,gait:s.gait,
+     seated:smooth(Math.max(s.poise,s.openingPose))*(1-s.crouch)}
+ }
  cancelCharge(s);
  if(jump.roof){startRoof(s,jump,emit);return}
  // Preserve the launching foot and its last pressure through take-off.
@@ -2907,6 +2916,11 @@ function move(s,dt,i,emit){
    // Even a short hop needs a visible landing. A longer jump loads
    // the paws and hips more deeply without delaying the next input.
    s.plant=clamp(-s.vy*.039,.11,.235);
+   if(s.groundJump){
+     const a=s.groundJump;
+     a.landed=0;a.x=s.x;a.z=s.z;a.yaw=s.yaw;
+     a.vx=s.vx;a.vz=s.vz
+   }
    s.h=s.vy=0;s.gait=.32;s.crouch=Math.max(s.crouch,.45+1.68*s.plant);s.bound=null;emit('land')
  }
  if(s.region){stepRegion(s,prev,oldX,dt,emit);return}
@@ -3018,7 +3032,11 @@ export function step(s,dt,i,emit){
  s.handoff=Math.max(0,(s.handoff||0)-dt);
  s.buffer=Math.max(0,s.buffer-dt);
  const inset=s.inset,wrap=s.wrap,wasHooked=s.hook;
+ const jump=s.groundJump;
+ if(jump&&jump.landed!==null)jump.landed+=dt;
  move(s,dt,i,emit);
+ if(jump&&(s.mode!=='walk'||s.transit||s.bridge||s.groom||s.duck||
+    (jump.landed===null?!s.bound:jump.landed>=.32)))s.groundJump=null;
  if(s.tree){
    s.sideStep=mix(s.sideStep||0,s.wrapStride||0,1-Math.exp(-dt*17));
    s.wrapStride=0;

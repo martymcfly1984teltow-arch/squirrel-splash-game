@@ -1,7 +1,9 @@
 'use strict';
 import {sheets as watchSheets,frames as watchFrames} from './idle-poses.js';
 import {LOG,chopPose} from './windfall.js';
-import {OAK_RAMP,rampX,rampHeight,roofHeight} from './trail.js';
+import {OAK_RAMP,rampX,rampHeight,roofHeight,plan} from './trail.js';
+import {jumpLens} from './ground-lens.js';
+import {jumpMotion} from './ground-jump.js';
 import {logSkin,windfall,splitWood} from './windfall-canvas.js';
 import {flowers2D} from './verge.js';
 import {thresholdDetail,climbDetail,oakDeck} from './oak-canvas.js';
@@ -244,7 +246,7 @@ export const Scene=(()=>{
      a.onload=null;
      if(img[key]===a&&world?.photo)draw(world,world.time)
    };
-   if(gesture){a.decoding='async';a.src=key+'?v=52'}
+   if(gesture){a.decoding='async';a.src=key+'?v=53'}
    else{a.decoding='async';a.src=key}
    return a
  }
@@ -260,7 +262,7 @@ export const Scene=(()=>{
  // The loader and release check use the same literal paths, including
  // the artwork that is needed only by the Canvas fallback.
  const artFiles={
-   reviere:'./assets/reviere.webp',kobel:'./assets/kobel.webp',regal:'./assets/regal.webp',
+   reviere:'./assets/reviere.webp',kobel:'./assets/kobel-v53.webp',regal:'./assets/regal.webp',
    wohneiche:'./assets/wohneiche.webp',hinterseite:'./assets/hinterseite.webp',rundweg:'./assets/rundweg.webp',
    forest:'./assets/forest.webp',trail:'./assets/trail.webp',trees:'./assets/trees.webp',items:'./assets/items.webp',
    props:'props.webp',brook:'brook.webp',canopy:'canopy.webp',bark:'bark.webp',dens:'dens.webp',
@@ -609,13 +611,18 @@ export const Scene=(()=>{
    const portrait=clamp((.88-W/H)*2.65,.45,1);
    // Ease the pull-back off both stops. The filtered lead follows
    // ground velocity and so never zooms on the individual paw strokes.
-   const low=reduce?0:s.crouch,fast=reduce?0:freeTrail(s)?lerp(s.lead,smooth(s.lead),.55):s.lead;
+   const jump=s.bound||(s.charging&&plan(s)),hop=!reduce&&jumpLens(s,jump);
+   // The feet compress sharply on contact. Do not zoom the entire forest
+   // in and out with that stroke, even when a short hop ends in a sprint.
+   const planted=s.groundJump?.landed;
+   const low=reduce||hop?0:s.crouch*(planted==null?1:smooth(planted/.2));
+   const fast=reduce?0:freeTrail(s)||hop?lerp(s.lead,smooth(s.lead),.55):s.lead;
    const rest=reduce?0:smooth(s.poise),follow=reduce?0:s.sway;
    const look=reduce?0:smooth(s.rest)*s.poise;
    const under=s.bound?.opening?smooth(s.bound.t*1.22):0;
    const closeUp=reduce?0:attention(s);
    unit=min(H*.174,W*.246)*(1-.32*portrait*junction)* (1-(.11+.17*portrait)*pond)*(1+.057*low-.114*fast+.27*closeUp+.127*rest+.095*under);
-   const focusJump=reduce||!s.bound?0:sin(PI*s.bound.t)**2;
+   const focusJump=hop?hop.widen:reduce||!s.bound||s.gentle||s.photo?0:sin(PI*s.bound.t)**2;
    const stones=reduce||!s.bridge?0:smooth((z-WATER-LOG_END+4)/4)*smooth((BANK+3-z)/3);
    const gradeAt=q=>(elevation(q+3.6*viewDir)-elevation(q-.76*viewDir))/4.36;
    const grade=.5*gradeAt(z)+.25*(gradeAt(z-.53)+gradeAt(z+.53));
@@ -651,6 +658,7 @@ export const Scene=(()=>{
    }
    camX-=glimpse*lane*.79;slope-=viewDir*glimpse*lane*.19;
    camX+=viewDir*(.21*stones+.16*focusJump);
+   if(hop)camX+=.15*focusJump*(jump.toX-s.x)
    if(notice)camX+=.18*notice*(s.notice.item.x-s.x);
    if(s.bridge){
      // Look across the log when there is room, then follow the far bank.
@@ -789,9 +797,9 @@ export const Scene=(()=>{
  // Touch targets are recorded after projection, in the same picture that
  // the player sees. Small things retain a fingertip-sized hit area on phones.
  const glade=createGlade(),hit=[],wakes=[];
- function offer(o,x,y,rx,ry,priority=0){
+ function offer(o,x,y,rx,ry,priority=0,label=''){
    if(x<0||y<0||x>W||y>H)return;
-   hit.push({o,x,y,rx:max(rx,24*scale),ry:max(ry,24*scale),priority})
+   hit.push({o,x,y,rx:max(rx,24*scale),ry:max(ry,24*scale),priority,label})
  }
  function pick(x,y){
    let best=Infinity,chosen=null;
@@ -1326,6 +1334,7 @@ export const Scene=(()=>{
    }
    const yaw=heading??viewYaw(s);
    const a=((yaw*20/PI)%40+40)%40;
+   const hop=mode==='walk'?jumpMotion(s):null;
    const motion=mode==='walk'&&!air&&freeTrail(s)&&s.groundGait?.stride!=null?s.groundGait:null;
    let remaining=1;
    if(s.poise>.012&&!s.groom&&!s.charging&&!s.duck&&s.crouch<.03&&s.mode==='walk'&&!air){
@@ -1345,8 +1354,9 @@ export const Scene=(()=>{
    if(!air&&(s.mode==='walk'||s.mode==='log'||mode==='den'||mode==='top')){
      // Keep the first contact frame through touchdown. The recovery
      // advances on simulation time even if a display frame is skipped.
-     if(s.plant>0&&s.touchTime<.115){
-       const catchWeight=remaining*(1-smooth(s.touchTime/.115));
+     const settle=hop?.recover??.115;
+     if((hop||s.plant>0)&&s.touchTime<settle){
+       const catchWeight=remaining*(1-smooth(s.touchTime/settle));
        poseGrid(33*40,33*40,0,a,40,catchWeight);
        remaining-=catchWeight
      }
@@ -1364,7 +1374,7 @@ export const Scene=(()=>{
      const t=s.logMount?.t??s.transit?.t??s.bound?.t??s.vault?.t??s.flight?.t??(s.mode==='swing'?phase:clamp(.5-s.vy/8.4,0,1));
      // On a bole the forepaws reach up. Hold the extension until the
      // climbing frames take over instead of showing the floor landing.
-     const p=clamp(t,0,1)*(s.bound?.oak?5.7:9);
+     const p=hop?hop.phase:clamp(t,0,1)*(s.bound?.oak?5.7:9);
      frame=24+floor(p);next=min(33,frame+1);blend=poseFraction(p%1)
    }else if(s.plant>0&&(!moving||s.mode==='water')){
      const p=5+3*smooth(1-s.plant/.16);
@@ -1652,7 +1662,7 @@ export const Scene=(()=>{
      const x=clamp(q.x+dir*tool.x*q.u,pad,W-pad);
      const y=clamp(q.y-.49*q.u,.235*H,min(foot-1.11*u,.645*H));
      digIcon(ctx,x,y,scale);
-     offer(tool,x,y,pad,pad,1.8)
+     offer(tool,x,y,pad,pad,1.8,'paw')
    }
  }
  function flecks(s,x,y,u){
@@ -1967,7 +1977,7 @@ export const Scene=(()=>{
      const pad=24*scale;
      if(dig){
        const tx=clamp(x,pad,W-pad),ty=clamp(y-.59*u,H*.24,H*.66);
-       digIcon(ctx,tx,ty,scale);offer(o,tx,ty,pad,pad,1.9)
+       digIcon(ctx,tx,ty,scale);offer(o,tx,ty,pad,pad,1.9,'paw')
      }
      offer(o,x,y-u*.14,max(pad,u*.44),max(pad,u*.28),.93)
    }
@@ -3295,7 +3305,7 @@ export const Scene=(()=>{
        }
      }
    }
-   map.waymarks(ctx,s,W,H,at);
+   map.waymarks(ctx,s,W,H,at,hit,scale);
    atmosphere(ctx,s,W,H);
    map.radar(s)
  }

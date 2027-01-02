@@ -1,9 +1,9 @@
 // Coordinates in the 941 × 1672 interior painting. Both renderers use
 // these same anchors for the shelves, touch targets, rug and lamp.
-export const interior='./assets/kobel.webp';
+export const interior='./assets/kobel-v53.webp';
 const seats=[
- [619,787],[708,786],[618,491],[786,489],[869,643],
- [615,643],[759,642],[802,786],[871,482],[891,787]
+ [607,772],[704,772],[696,492],[786,490],[867,635],
+ [607,637],[754,636],[797,772],[871,488],[886,772]
 ];
 export function hearthView(aspect){
  const width=Math.min(1.13,Math.max(1,.54/aspect));
@@ -16,7 +16,7 @@ export function hearthView(aspect){
 }
 export function shelf(o,aspect){
  const {left,top,width,height}=hearthView(aspect),[x,y]=seats[o.id];
- const scale=[.309,.323,.34,.327,.276,.346,.34,.283,.334,.266][o.id];
+ const scale=[.309,.323,.34,.327,.276,.295,.34,.283,.334,.266][o.id];
  return {x:left+width*x/941,y:top+height*y/1672,size:scale*width}
 }
 // Register the resting surface to the cushion in the original painting.

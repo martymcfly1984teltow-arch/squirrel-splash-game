@@ -42,7 +42,13 @@ test('V41 · a running jump keeps its take-off foot and no longer snaps to a dif
    assert.ok(last&&s.touchTime===0);
    const land=joints(s);
    assert.ok(land.every((p,i)=>distance(p,last[i])<.058));
-   assert.ok(land.every(p=>p[1]>.028&&p[1]<.042))
+   // The wrists take the first beat and the hocks come down on the next.
+   const down=p=>p[1]>.028&&p[1]<.042;
+   assert.ok(down(land[1])||down(land[3]));
+   assert.ok(land[0][1]>.1&&land[2][1]>.1);
+   for(let j=0;j<hz/12;j++)T.step(s,1/hz,{z:1,x:0},()=>{});
+   const caught=joints(s);
+   assert.ok(down(caught[0])&&down(caught[2]))
  }
 });
 

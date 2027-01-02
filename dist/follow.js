@@ -1,3 +1,4 @@
+import {jumpLens} from './ground-lens.js';
 import {ridgeCamera,oakCamera} from './expedition.js';
 import {matrix,interpolateAxes} from './camera-math.js';
 import * as T from './trail.js';
@@ -75,9 +76,9 @@ function trailBearing(z,look,heading,weight,pace){
 // A quick tap can start and stop a run within one stride. Give the
 // lens time to settle on the new speed or heading. Keep this history
 // with the view so replaying a pose or taking a photo never moves Sammy.
-function trailMotion(s,previous,dt){
- if(s.mode!=='walk'||s.bound||s.transit||s.handoff||s.transfer||s.regrip||s.charging||s.bridge||
-   !s.groundGait&&abs(s.dz)<.5||s.gentle||s.photo||s.groom||s.assembly||
+function trailMotion(s,previous,dt,hop){
+ if(s.mode!=='walk'||!hop&&(s.bound||s.charging)||s.transit||s.handoff||s.transfer||s.regrip||s.bridge||
+   !hop&&!s.groundGait&&abs(s.dz)<.5||s.gentle||s.photo||s.groom||s.assembly||
    Math.hypot(s.orbit.pan,s.orbit.tilt)>.32)return null;
  const last=dt>0&&previous?.motion;
  const damp=(key,t,rate)=>last?lerp(last[key],t,1-Math.exp(-dt*rate)):t;
@@ -658,10 +659,10 @@ const alongZero=()=>along(0);
 // Keep both Sammy and a distant landing inside a narrow portrait frame.
 // Translate the lens in its own plane and pull back just enough to fit
 // both points. The existing camera damping handles entry and release.
-function frameLanding(s,aspect,eye,focus,fov,hero){
+function frameLanding(s,aspect,eye,focus,fov,hero,b){
  if(s.dragAim?.cancel||s.gentle||s.photo||abs(s.orbit.pan)>.04||abs(s.orbit.tilt)>.04)
    return {eye,focus};
- const b=s.bound||T.plan(s);
+ b??=s.bound||T.plan(s);
  const point=s.homeRun?homeTrack(b.toZ,b.toX,.022):
    track(b.toZ,b.toX+(s.bridge?T.spanX(b.toZ):0),s.side,b.rise||0);
  const forward=unit(sub(focus,eye)),right=unit(cross(forward,U)),up=cross(right,forward);
@@ -799,7 +800,10 @@ export function camera(s,aspect,previous=null,dt=0){
  if(s.ascent)return oakCamera(s,aspect,homeTree);
  if(s.homeRun)return courtyardCamera(s,aspect,previous,dt);
  if(previous?.room)previous=null;
- const motion=trailMotion(s,previous,dt);
+ // Keep the walking shoulder through the gather, flight and first step.
+ // Otherwise the portrait offset disappears as soon as the feet lift.
+ const jump=s.bound||(s.charging&&T.plan(s)),hop=jumpLens(s,jump);
+ const motion=trailMotion(s,previous,dt,hop);
  const body=pose(s),p=body.origin,lead=motion?.lead??s.lead;
  let carrier=p;
  const f=along(s.z),right=across(s.z),d=1-(s.camera||0);
@@ -823,7 +827,7 @@ export function camera(s,aspect,previous=null,dt=0){
  // Use the damped speed, independent of the vertical phase of a bound.
  const pace=s.gentle?0:smooth(lead)*(1-under)*(1-s.openingPose);
  const heading=cos(PI*reverse),slopeHere=sightSlope(s.z)*heading;
- const trail=s.mode==='walk'&&!s.bridge&&!s.transfer&&!s.transit&&!s.handoff&&!s.charging?
+ const trail=s.mode==='walk'&&!s.bridge&&!s.transfer&&!s.transit&&!s.handoff&&(!s.charging||hop)?
    manual*(1-under)*(1-overlook)*(1-s.openingPose):0;
  const free=trail*heading*heading;
  // A quiet shoulder view at walking pace, a little more room for the
@@ -846,7 +850,7 @@ export function camera(s,aspect,previous=null,dt=0){
  eye[1]+=lerp(1.82+.13*lead,1.12,under)*d-.24*s.h-.78*Math.sin(slopeHere);
  eye[1]=max(eye[1],T.elevation(s.z-range*cos(PI*reverse))+.64);
  let focus=add(add(p,U,.611+.19*Math.sin(slopeHere)),look,1.14);
- if(s.mode==='walk'&&!s.bridge&&!s.bound&&!s.transfer){
+ if(s.mode==='walk'&&!s.bridge&&(!s.bound||hop)&&!s.transfer){
    const curve=(s.bank||0)*(1-under);
    focus=add(focus,side,.165*curve);
    eye=add(eye,side,-.062*curve);
@@ -881,8 +885,11 @@ export function camera(s,aspect,previous=null,dt=0){
      const pivot=motion ? .64*sin(PI*reverse)+.36*sin(PI*s.reverse) : 0;
      const resting=motion?1-motion.moving:0;
      eye=add(add(eye,side,portrait*(-.56-.1*jog+turn*(1-pivot)-.17*rest)),look,
-       -portrait*(.46+.64*Math.hypot(.10,turn)+1.08*pivot+.24*rest));
-     focus=add(focus,side,portrait*((-.23-.142*walk-.09*resting)*(1-.73*pivot)+turn*(.44-.22*pivot)))
+       -portrait*(.46+.64*Math.hypot(.10,turn)+1.08*pivot+.24*rest+resting*max(0,1-d)));
+     // At close zoom a diagonal landing leaves the nose just outside
+     // the frame on the far verge. Keep that margin as the feet settle.
+     const edge=max(0,1-d)*clamp(s.x*heading,-1,1)*smooth(abs(sin(s.yaw-bearing))/.45);
+     focus=add(focus,side,portrait*((-.23-.142*walk-.09*resting)*(1-.73*pivot)+turn*(.44-.22*pivot)+.86*edge))
    }
  }
  // Ease the whole foot of the log into tall screens while Sammy stays
@@ -899,7 +906,7 @@ export function camera(s,aspect,previous=null,dt=0){
  }
  // On the last descent pan towards the relocated porch. Rotate around
  // Sammy so he stays centred when the opening first comes into view.
- if(s.mode==='walk'&&s.z>T.LENGTH-12&&!s.bound){
+ if(s.mode==='walk'&&s.z>T.LENGTH-12&&(!s.bound||hop)){
    const turn=.54*smooth((s.z-T.LENGTH+11)/8)*smooth((T.LENGTH+.2-s.z)/4)*(1-reverse);
    const swing=v=>add(p,rotate(sub(v,p),cross(sub(v,p),U),turn));
    const y=eye[1],fy=focus[1];eye=swing(eye);focus=swing(focus);eye[1]=y;focus[1]=fy
@@ -969,8 +976,8 @@ export function camera(s,aspect,previous=null,dt=0){
    focus=mix(focus,centre,work.view)
  }
  // Make room for a leap without mirroring its high frequency motion.
- const leap=manual&&!s.tree&&!s.homeRun&&(s.flight||s.bound);
- const widen=leap?smooth(leap.t/.32)*smooth((1-leap.t)/.37):0;
+ const leap=manual&&!s.tree&&!s.homeRun&&(s.flight||jump);
+ const widen=hop?hop.widen:leap&&!s.charging?smooth(leap.t/.32)*smooth((1-leap.t)/.37):0;
  const vistaDeck=!s.gentle&&!s.tree&&!s.homeRun?smooth((T.HALF_DECK-Math.abs(s.z-T.OVER))/3.12):0;
  if(widen){
    const ease=widen*manual*(s.flight?.47:1);
@@ -985,12 +992,24 @@ export function camera(s,aspect,previous=null,dt=0){
      // about the runner and return to the chase line before touchdown.
      const diagonal=smooth((leap.toX-leap.x)*heading/1.49);
      const sideRoom=s.side?.69:1;
-     const sweep=.524*sideRoom*free*(1-diagonal)*smooth(((leap.range||0)-1.46)/1.85)*sin(PI*leap.t)**2;
+     const reveal=hop ? .194*widen : .524*smooth(((leap.range||0)-1.46)/1.85)*sin(PI*leap.t)**2;
+     const sweep=sideRoom*free*(1-diagonal)*reveal;
      const arc=v=>{
        const offset=sub(v,p);offset[1]=0;
        return add(v,add(times(offset,cos(sweep)-1),cross(offset,U),-sin(sweep)))
      };
-     eye=arc(eye);focus=add(arc(focus),side,-1.21*sweep-.081*ease)
+     eye=arc(eye);focus=add(arc(focus),side,-1.21*sweep-.081*ease);
+     if(hop){
+       // Lead the paws toward the actual destination, reading the ground
+       // beyond a crest without pulling focus down with the descending body.
+       const goal=track(jump.toZ,jump.toX,s.side),line=sub(goal,p);
+       line[1]+=s.h;
+       focus=add(focus,line,.12*free*ease);
+       // In portrait a diagonal launch can put the end of the brush
+       // opposite the aiming mark. Ease back before the legs extend.
+       const spread=smooth(abs(jump.toX-jump.x)/1.4)*smooth((.71-aspect)/.3);
+       eye=add(eye,look,-spread*(.77+4.4*max(0,1-d))*smooth(ease/.37))
+     }
    }
  }
  if(vistaDeck){
@@ -1306,7 +1325,7 @@ export function camera(s,aspect,previous=null,dt=0){
  // Glance into the path, retaining both Sammy and the find in portrait.
  // Releasing this weight restores the normal heading without touching
  // the user's orbit or changing the direction of their next input.
- if(free&&s.notice?.lens&&!s.bound&&!s.lensZoom){
+ if(free&&s.notice?.lens&&(!s.bound||hop)&&!s.lensZoom){
    const {item,lens}=s.notice;
    const w=free*lens;
    const prize=track(item.z,item.x,item.side,.24);
@@ -1398,7 +1417,7 @@ export function camera(s,aspect,previous=null,dt=0){
    }
  }
  if(s.charging||free&&s.bound&&!s.bound.oak&&!s.bound.opening)
-   ({eye,focus}=frameLanding(s,aspect,eye,focus,fov,hero));
+   ({eye,focus}=frameLanding(s,aspect,eye,focus,fov,hero,jump));
  fov-=(s.tree?1.86:3.74)*T.discoveryZoom(s);
  let brushReturn=previous?.brushReturn&&s.mode==='walk'?smooth(s.regrip/.56):0;
  if(s.transit?.kind==='bough'&&s.transit.t>.65){
@@ -1434,6 +1453,16 @@ export function camera(s,aspect,previous=null,dt=0){
      s.tree?lerp(.38,.69,tether):s.transit?.kind==='cross'||s.transit?.kind==='shortcut'?.93:.49;
    const delta=times(sub(carrier,previous.carrier||previous.body.origin),previous.onTree!==!!s.tree?0:carriage);
    if(bounce||previous.bounce)delta[1]-=carriage*(bounce-(previous.bounce||0));
+   if(motion){
+     // The carrier loses its running velocity on a hold and regains it
+     // at lift-off. Let the lens coast through both corners, then brake
+     // with the planted paws instead of copying their instantaneous stop.
+     const last=previous.motion,flow=hop?1:max(0,(last?.flow||0)-dt/.25);
+     motion.flow=flow;
+     const velocity=times(delta,1/dt);
+     motion.travel=flow&&last?.travel?mix(velocity,last.travel,Math.exp(-dt*12)*smooth(flow)):velocity;
+     if(flow)for(let k=0;k<3;k++)delta[k]=motion.travel[k]*dt
+   }
    const start=add(previous.eye,delta),from=add(previous.focus,delta);
    const changing=!s.tree&&!previous.onTree&&!s.handoff&&!bark&&
      (abs((previous.reverse??reverse)-reverse)>.0001||previous.followTurn);

@@ -1,10 +1,10 @@
-# Sammy Waldlauf V52
+# Sammy Waldlauf V53
 
 Eigenständiges Waldabenteuer im Hochformat, Stand 2. Januar 2027. Spielbar sind **Level 0 · Wilde Pfade**, das **Wasserfalltal**, der Kobel, die Eichenrunde und der Aufstieg zur Aussicht. Alle künftigen Waldlauf-Fassungen gehören in den Zweig `sammy-waldlauf`.
 
 ## Spielen
 
-Öffne [Sammy Waldlauf V52](https://sammy-waldlauf.enthusiastichelix.chatgpt.site/?v=52) und wähle **Wasserfalltal** oder **In den Wald**. Auf dem Startbildschirm erkennst du die Fassung an der roten **V52**. Auf dem Handy kannst du das Spiel über das Teilen- oder das Browsermenü zum Home-Bildschirm hinzufügen.
+Öffne [Sammy Waldlauf V53](https://sammy-waldlauf.enthusiastichelix.chatgpt.site/?v=53) und wähle **Wasserfalltal** oder **In den Wald**. Auf dem Startbildschirm erkennst du die Fassung an der roten **V53**. Auf dem Handy kannst du das Spiel über das Teilen- oder das Browsermenü zum Home-Bildschirm hinzufügen.
 
 Finde die zehn verschiedenen Waldschätze und kehre zur alten Eiche zurück. Unterwegs kannst du auch die fünf Teile für Sammys Werkbank suchen. Mit **Weitergehen** bleiben alle Funde und der Baufortschritt erhalten. Bei einem bestätigten Neustart liegen Schätze, Werkzeuge, Werkbankteile und die Eicheln aus der Tasche wieder im Wald. Der eingelagerte Vorrat bleibt erhalten.
 
@@ -58,6 +58,14 @@ Der Browser speichert den Weg, die Sammlung und den Abschluss auf diesem Gerät.
 - Wähle **Pause → Spielstand → Sicherung speichern**, um den aktuellen Waldlauf als kleine JSON-Datei zu sichern. Die Sicherung enthält nur Spielwerte.
 - Öffne auf dem Zielgerät **Pause → Spielstand → Datei auswählen**. Vergleiche Tag und Anzahl der Schätze. Erst **Spielstand ersetzen** übernimmt die Daten. Eine laufende Sprung- oder Grabbewegung startet beim letzten sicheren Stand.
 - Sichere bei Bedarf zuerst den Stand des Zielgeräts. Die Daten bleiben lokal. Ton- und Anzeigeeinstellungen gehören zum jeweiligen Gerät.
+
+## Neu in V53
+
+- **Sprünge auf dem Waldweg** · Tippe aus dem Stand oder während eines Schritts auf **Springen**. Sammy drückt sich mit den Hinterpfoten ab. Je schneller er anläuft, desto weiter streckt er sich im Flug. Beim Landen setzt eine Vorderpfote zuerst auf, dann die zweite. Die Hinterpfoten ziehen einzeln nach. Die Schwanzspitze schwingt noch kurz weiter.
+- **Kamera** · Du behältst den Blick über dieselbe Schulter. Bei weiten Sprüngen öffnet sich der Bildausschnitt schon beim Zielen. Die Kamera fängt den Übergang zum nächsten Schritt sanft ab. Tempostufen, Reichweiten und Landepunkte bleiben erhalten.
+- **Wegweiser** · Geschnitzte Pfeile mit Holzmaserung, hellen Buchstaben und eigenen Wegsymbolen zeigen die Richtung. Der Pfosten lässt Platz für die Pfote zum Graben.
+- **Kobel** · Im geschnitzten Holzgewölbe leuchtet eine Glaslaterne. Beide Körbe sind immer mit Hasel- und Walnüssen gefüllt. Die gesammelten Eicheln zählst du draußen am Vorratskorb. Die zehn Waldschätze behalten ihre Plätze im Regal.
+- **Aussichtsplattform** · Klettere an der alten Eiche bis auf 12 m. Auf dem kleinen Eichentisch liegt eine Raptorklaue auf grünem Filz. Die Blaumeise sitzt nebenan auf einem Zweig.
 
 ## Neu in V52
 
@@ -174,7 +182,7 @@ Mit `npm run bench` lässt sich auch der Sprung von der oberen zur mittleren Ast
 
 - **Waldkarte und Talkarte** zeigen Hügel, Waldinseln, Ufer, Brücken und markante Orte. Das Baumhaus kennzeichnet Sammys Zuhause. Im Wasserfalltal liegen die fünf nummerierten Kiesel entlang des Bachs, am Wasserfall und beim Geheimweg. Die kleinen Karten zeigen eine vereinfachte Ansicht.
 - **Vergrößern** funktioniert auf beiden Karten mit zwei Fingern, dem Mausrad oder den Tasten + und −. Ziehe die Karte zum Verschieben. Tippe auf die Prozentzahl für die Gesamtansicht. Die Fähnchen und die Fundliste gehören zur Waldkarte.
-- **An der alten Eiche** findest du Efeu, Baumpilze und ein Eichelschild an der Tür. Schau dir das Licht im Kobel an und klettere zur Aussichtsplattform. Neben dem Bauplan sitzt eine Blaumeise am Nest.
+- **An der alten Eiche** findest du Efeu, Baumpilze und ein Eichelschild an der Tür. Schau dir das Licht im Kobel an und klettere zur Aussichtsplattform. In V37 saß neben dem Bauplan eine Blaumeise am Nest. Seit V53 steht dort der Tisch mit der Raptorklaue.
 - **Sammy drehen** zeigt das neu gezeichnete Fell an Schläfen, Ohren und Schweif. Im Stand verlagert Sammy sein Gewicht und schaut sich um. Beim Rennen hebt er die Hinterpfoten an. Achte beim Klettern auf die abwechselnde Bewegung der Schultern.
 - **Auf beiden Strecken** bewegen sich kleine Blütengruppen am Weg. In der Kristallhöhle schimmert das Licht an den Kristallkanten. Die vereinfachte Ansicht hat neu berechnete Bilder für Bewegung, Gesten, Schwimmen und Nahaufnahmen.
 - Die Spielstände, die Kennung der installierten App, die Wege und die Fundorte bleiben erhalten. Pilzwald, Baumwipfelwald und Winterwald bleiben geschlossen.
@@ -354,7 +362,7 @@ Die volle Fellbewegung, Lichtbrechung und Kamerafahrt sind in der 3D-Ansicht mit
 ## Neu in V19
 
 - **Zum Korb** führt zu dem geflochtenen Korb vor dem Kobel. Mit **Ablegen**, der Taste **E** oder einem Tipp auf den Korb legt Sammy alle Eicheln aus der Tasche hinein. Das kleine Holzschild zählt den eingelagerten Wintervorrat. Korb und Schild bleiben gleich groß. Ein Werkbankteil auf Sammys Rücken bleibt dabei an seinem Platz.
-- Im Kobel sind die beiden Körbe zunächst leer. Später liegen in jedem höchstens drei Eicheln. Die genaue Anzahl bleibt gespeichert. Eicheln aus einer laufenden älteren Runde sind beim ersten Laden in der Tasche. Zum Abschluss wandert der Rest der Runde wie bisher automatisch in den Vorrat.
+- Bis V52 zeigten die beiden Körbe im Kobel jeweils bis zu drei Eicheln an. Seit V53 ist der Korb vor dem Haus die Anzeige für den gespeicherten Vorrat. Eicheln aus einer laufenden älteren Runde sind beim ersten Laden in der Tasche. Zum Abschluss wandert der Rest der Runde wie bisher automatisch in den Vorrat.
 - **Vorplatz** auf der Karte öffnet den Außenbereich. An der Lichtung führt der Zugang von beiden Seiten zur Eiche. Wähle im Wegweiser den Korb oder die Werkbank. Sammy läuft auf dem kürzeren Bogen des Rundwegs zum Ziel. Mit **Stopp** oder durch Lenken übernimmst du wieder. Von weiter entfernten Stellen im Wald gibt es einen direkten Weg zum Ziel und mit **Zum Wald** geht es an derselben Stelle weiter.
 - Zwischen **Farnweg** und **Pilzpfad** fließt ein schmaler Bach über moosige Steine. An beiden Holzstegen kannst du das Ufer wechseln.
 
@@ -461,7 +469,7 @@ Am Controller hältst du A und bewegst den linken Stick für jede Stufe einmal n
 - Der begehbare Rundweg um den Wohnbaum ist 4,4 m breit und auf der Mittellinie 31,4 m lang. Die Waldacht behält ihre 187,5 m. **Zum Rundweg** auf der Karte öffnet die Eichenrunde auch unterwegs.
 - Die drei gesperrten Abzweige, die Position des Spielers und die Haustür nutzen dieselben Ortsangaben aus `dist/trail.js`. Die Ziele in `exits` sind für spätere Karten reserviert.
 - Der Kobel hat jetzt ein rundes Fenster, eine Eichellampe, ein Moosbett und drei Regale. An den zehn Plätzen erscheinen die tatsächlich gefundenen Schätze. `dist/hearth.js` koordiniert Modell, Regalböden und Tippflächen in beiden Ansichten.
-- Sammys Kopf und Schwanz sind etwas schlanker. Im Sprung streckt er den Rücken und die Beine weiter aus. Im Kobel hält er eine Eichel zwischen den Vorderpfoten.
+- Sammys Kopf und Schwanz sind etwas schlanker. Im Sprung streckt er den Rücken und die Beine weiter aus. Bis V52 hielt er im Kobel eine Eichel zwischen den Vorderpfoten.
 - Bestehende Spielstände bleiben gültig. Beim Speichern auf dem Rundweg ergänzt `homeWalk` die bisherige Waldposition. Bei einem Besuch während eines Sprungs bleibt dessen aktueller Verlauf bis zur Rückkehr im Speicher.
 - `node design/rundweg.mjs` und `node design/regal.mjs` erzeugen den Waldboden der Eichenrunde und die Regalobjekte für die Canvas-Ansicht.
 
@@ -560,15 +568,15 @@ Für Änderungen an der Modulliste genügt `node design/release.mjs`. Bei der Pr
 
 `node tests/performance.mjs ../v39` führt denselben Messlauf für eine benachbarte Kopie von V39 aus. Jede Messung umfasst 40 Bilder zum Aufwärmen und 140 Messbilder. In hoher Detailstufe ergeben sich im Mittel folgende dynamische Datenmengen pro Bild.
 
-| Szene | V39 | V40 | V41 | V42 | V43 | V44 | V45 | V46 | V47 | V48 | V49 | V50 | V51 | V52 |
-| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
-| Waldlauf | 331.551 Byte | 262.851 Byte | 267.465 Byte | 261.406 Byte | 261.406 Byte | 261.406 Byte | 261.406 Byte | 261.406 Byte | 261.866 Byte | 261.866 Byte | 261.866 Byte | 261.866 Byte | 261.866 Byte | 261.866 Byte |
-| Astsprung | 267.236 Byte | 214.658 Byte | 219.498 Byte | 219.498 Byte | 219.498 Byte | 219.498 Byte | 219.498 Byte | 222.361 Byte | 222.358 Byte | 222.036 Byte | 222.036 Byte | 222.036 Byte | 222.036 Byte | 222.036 Byte |
-| Korb und Werkbank | 321.692 Byte | 243.704 Byte | 248.024 Byte | 248.024 Byte | 248.024 Byte | 248.024 Byte | 248.024 Byte | 248.024 Byte | 248.024 Byte | 248.024 Byte | 248.024 Byte | 248.024 Byte | 248.024 Byte | 248.024 Byte |
-| Porträt | 254.928 Byte | 193.200 Byte | 197.520 Byte | 197.520 Byte | 197.520 Byte | 197.520 Byte | 197.520 Byte | 197.520 Byte | 197.520 Byte | 197.520 Byte | 197.520 Byte | 197.520 Byte | 197.520 Byte | 197.520 Byte |
-| Wasserfalltal | 319.800 Byte | 242.196 Byte | 246.516 Byte | 246.516 Byte | 246.516 Byte | 246.516 Byte | 246.516 Byte | 246.516 Byte | 246.516 Byte | 246.516 Byte | 246.516 Byte | 246.516 Byte | 246.516 Byte | 246.516 Byte |
-| Sprungbaum mit Axt | – | – | – | 258.745 Byte | 257.748 Byte | 257.748 Byte | 257.748 Byte | 257.748 Byte | 257.748 Byte | 257.748 Byte | 257.748 Byte | 257.748 Byte | 257.748 Byte | 257.748 Byte |
-| Kopfüber am Ast | – | – | – | – | – | 214.132 Byte | 211.948 Byte | 211.948 Byte | 210.328 Byte | 206.896 Byte | 208.084 Byte | 208.084 Byte | 208.084 Byte | 208.084 Byte |
+| Szene | V39 | V40 | V41 | V42 | V43 | V44 | V45 | V46 | V47 | V48 | V49 | V50 | V51 | V52 | V53 |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| Waldlauf | 331.551 Byte | 262.851 Byte | 267.465 Byte | 261.406 Byte | 261.406 Byte | 261.406 Byte | 261.406 Byte | 261.406 Byte | 261.866 Byte | 261.866 Byte | 261.866 Byte | 261.866 Byte | 261.866 Byte | 261.866 Byte | 261.866 Byte |
+| Astsprung | 267.236 Byte | 214.658 Byte | 219.498 Byte | 219.498 Byte | 219.498 Byte | 219.498 Byte | 219.498 Byte | 222.361 Byte | 222.358 Byte | 222.036 Byte | 222.036 Byte | 222.036 Byte | 222.036 Byte | 222.036 Byte | 222.036 Byte |
+| Korb und Werkbank | 321.692 Byte | 243.704 Byte | 248.024 Byte | 248.024 Byte | 248.024 Byte | 248.024 Byte | 248.024 Byte | 248.024 Byte | 248.024 Byte | 248.024 Byte | 248.024 Byte | 248.024 Byte | 248.024 Byte | 248.024 Byte | 248.024 Byte |
+| Porträt | 254.928 Byte | 193.200 Byte | 197.520 Byte | 197.520 Byte | 197.520 Byte | 197.520 Byte | 197.520 Byte | 197.520 Byte | 197.520 Byte | 197.520 Byte | 197.520 Byte | 197.520 Byte | 197.520 Byte | 197.520 Byte | 197.520 Byte |
+| Wasserfalltal | 319.800 Byte | 242.196 Byte | 246.516 Byte | 246.516 Byte | 246.516 Byte | 246.516 Byte | 246.516 Byte | 246.516 Byte | 246.516 Byte | 246.516 Byte | 246.516 Byte | 246.516 Byte | 246.516 Byte | 246.516 Byte | 246.516 Byte |
+| Sprungbaum mit Axt | – | – | – | 258.745 Byte | 257.748 Byte | 257.748 Byte | 257.748 Byte | 257.748 Byte | 257.748 Byte | 257.748 Byte | 257.748 Byte | 257.748 Byte | 257.748 Byte | 257.748 Byte | 257.748 Byte |
+| Kopfüber am Ast | – | – | – | – | – | 214.132 Byte | 211.948 Byte | 211.948 Byte | 210.328 Byte | 206.896 Byte | 208.084 Byte | 208.084 Byte | 208.084 Byte | 208.084 Byte | 208.084 Byte |
 
 `npm run bench:check` prüft die mittlere Größe der dynamischen Puffer und Gelenkdaten gegen die Vergleichswerte in `tests/performance.mjs` mit rund zehn Prozent Reserve. Größere Änderungen lassen sich damit gezielt untersuchen. Die gemessenen JavaScript-Zeiten schwanken mit der Rechnerlast und dienen zur Orientierung. Für die Bildrate und den Energieverbrauch auf einem Handy ist ein Test auf dem Gerät erforderlich.
 
