@@ -303,7 +303,9 @@ export const Scene=(()=>{
  let turf,river;
  // Divide the complete circuit evenly so the last tile joins the first.
  const pages=Math.ceil(LENGTH/18),stride=LENGTH/pages;
- const terrain=[],texels=light?36:48,block=stride*texels;
+ // Canvas truncates fractional heights. Use the same whole row count
+ // for baking, projecting and wrapping each section in either direction.
+ const terrain=[],texels=light?36:48,block=Math.round(stride*texels),rowsPerMetre=block/stride;
  // Composite the repeating banks and paths just once. The perspective pass
  // then needs only one source strip for every output band, even at a junction.
  async function buildTerrain(){
@@ -317,7 +319,7 @@ export const Scene=(()=>{
      const tile=surface(32*texels,block+1),c=tile.getContext('2d');
      c.drawImage(turf,0,0);
      for(let y=0;y<=block;y++){
-       const z=page*stride+(block-y)/texels,u=texels,x=tile.width/2;
+       const z=page*stride+(block-y)/rowsPerMetre,u=texels,x=tile.width/2;
        const n=rows/block,v=min(rows-n,n*y),dy=1,a=1,fork=split(z);
        c.globalAlpha=1;
        const width=560*u/tx;
@@ -615,12 +617,15 @@ export const Scene=(()=>{
      // the foreground is opaque and can share a single alpha setting.
      const left=max(-16,(-x-1)/u),right=min(16,(W-x+1)/u);
      if(right<=left)continue;
-     const v=local*texels,idx=min(terrain.length-1,floor(v/block)),f=v-idx*block;
-     const far=sample(inverse,camDepth+viewDir*(depth+D*span*dy/((y-horizon)**2)));
-     const n=min(viewDir>0?block-f:f,max(.28,texels*viewDir*(far-z)));
+     const v=local*rowsPerMetre,idx=min(terrain.length-1,floor(v/block)),f=v-idx*block;
+     const nearZ=sample(inverse,camDepth+viewDir*(D*span/(y+dy-horizon)-D));
+     const n=clamp(rowsPerMetre*viewDir*(z-nearZ),.28,block);
+     // Keep the entire source rectangle inside the texture. Otherwise
+     // drawImage also clips the output and sky shines through at the join.
+     const row=clamp(block-f-(viewDir<0?n:0),0,block+1-n);
      const alpha=d*viewDir<=7?1:smooth((24-d*viewDir)/17);
      if(alpha!==opacity)ctx.globalAlpha=opacity=alpha;
-     ctx.drawImage(terrain[idx],(left+16)*texels,block-f-(viewDir<0?n:0),(right-left)*texels,max(n,.04),x+left*u,y,(right-left)*u,dy+.25)
+     ctx.drawImage(terrain[idx],(left+16)*texels,row,(right-left)*texels,n,x+left*u,y,(right-left)*u,dy+.25)
    }
    if(viewDir<0)ctx.restore();
    ctx.globalAlpha=1;

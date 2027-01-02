@@ -16,7 +16,12 @@ test('V38 · a still camera reuses one backdrop while pollen and touch targets s
    const ctx=new Proxy({createLinearGradient:gradient,createRadialGradient:gradient,
      set globalAlpha(n){this.opacity=n;alphas++},get globalAlpha(){return this.opacity??1},
      drawImage(img,...args){
-       if(img.terrain&&args.length===8){strips++;assert.ok(args.every(Number.isFinite))}
+       if(img.terrain&&args.length===8){
+         strips++;assert.ok(args.every(Number.isFinite));
+         const [,row,,height]=args;
+         assert.ok(row>=0&&height>0&&row+height<=Math.floor(img.height)+1e-8,
+           'a clipped source strip exposes a horizontal seam across the trail')
+       }
        if(out===game&&img!==game&&img.width===game.width&&img.height===game.height)backdrop=img;
        if(out===game&&img.width===128&&args.length===4&&args[2]===args[3])pollen.push(args[0])
      }
@@ -66,5 +71,9 @@ test('V38 · a still camera reuses one backdrop while pollen and touch targets s
  Scene.reset();assert.equal(cache.width,1);
  assert.ok(frame().strips>100);
  s.reverse=1;
- assert.ok(frame().strips>100)
+ assert.ok(frame().strips>100);
+ for(const reverse of [0,1])for(let i=0;i<32;i++){
+   Object.assign(s,{reverse,z:i/32});
+   assert.ok(frame().strips>100)
+ }
 });
