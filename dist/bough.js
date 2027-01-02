@@ -16,7 +16,7 @@ export function lens(s,w,h,reduce=false,floorLine=.64){
  // In a descending crossing the optical centre follows the falling
  // component. The animal still rises from the limb with a positive push.
  const drop=from-to,fall=drop>0;
- const alt=mix(s.alt,mix(from+branchLift(s.tree,s.band,s.inset||0),to,t*t),v);
+ const alt=mix(s.hook?.alt??s.alt,mix(from+branchLift(s.tree,s.band,s.inset||0),to,t*t),v);
  const height=(4*s.arc-drop)*t*(1-t);
  const blend=smooth(t);
  const follow=reduce?0:1,view=farSide(s)?PI:0;
@@ -44,7 +44,11 @@ export function lens(s,w,h,reduce=false,floorLine=.64){
  const amount=mix(s.band,dest,blend);
  const glide=sin(PI*t)**2;
  const detail=1+.035*follow*discoveryZoom(s);
- const unit=mix(wide,jump*(1+follow*(.034*load*(1-smooth(t/.37))+.051*glide)),v)*detail;
+ // Under a low limb the brush and head occupy the space below the
+ // paws. Leave room for both and lift the whole grove above the pad.
+ const hanging=s.hook?v:abs(sin(.5*(s.wrap||0)));
+ const normal=mix(wide,jump*(1+follow*(.034*load*(1-smooth(t/.37))+.051*glide)),v)*detail;
+ const unit=mix(normal,min(normal,h*(floorLine-.3)/1.94,.205*w),hanging);
  const rise=follow*.027*(s.rise||0);
  const anchor=clamp(.596-.205*smooth((alt-.6)/11.4)+rise,.34,floorLine-.022);
  const seat=k=>min([.568,.436,.347][k],floorLine-.048);
@@ -53,8 +57,9 @@ export function lens(s,w,h,reduce=false,floorLine=.64){
  // Ease ahead of takeoff. Let the body pass through the centre in flight.
  // The view holds the landing area while Sammy turns on the planted paws.
  const lead=(.166-.011*amount)*(1-2*blend)+.027*follow*load*(1-smooth(t/.4));
- const cx=w*(.5-side*mix(.259*spread,lead,v));
- const cy=feet+unit*((s.climbFloat||0)*(1-v)+follow*(height*(.18+.16*smooth(t))+.044*glide));
+ const cx=w*(.5-side*(mix(.259*spread,lead,v)-.062*hanging));
+ const lift=max(0,feet+1.94*unit-h*(floorLine-.02))*hanging;
+ const cy=feet-lift+unit*((s.climbFloat||0)*(1-v)+follow*(height*(.18+.16*smooth(t))+.044*glide));
  const focal=mix(11.4,7.92,v),co=cos(yaw),si=sin(yaw);
  let across=mix(clamp(.164*w/wide,1,2.4),max(1,(.184-.009*amount)*w/jump),v);
  // Short displays need extra clearance below the 4 m tip for both thumbs.
@@ -70,7 +75,7 @@ export function lens(s,w,h,reduce=false,floorLine=.64){
    const along=(l-track)*foreshorten,ahead=along*co;
    const r=unit*focal/max(2.4,focal+ahead);
    return {x:cx+side*r*along*si*spread*across,
-     y:cy+((alt-y)*tierScale-(.29+.117*v)*ahead)*r,u:r,depth:ahead}
+     y:cy+((alt-y)*tierScale-(.29+.117*v-.32*hanging)*ahead)*r,u:r,depth:ahead}
  }
  // The height buttons stay on the right, whichever way Sammy faces.
  // Frame the farthest available tip once, so changing rows during a

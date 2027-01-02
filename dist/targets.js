@@ -40,7 +40,7 @@ export function targets(s,frame,w,h,nearby){
    if(!s.nap&&!s.exhibit)offerSammy(0);
    return list
  }
- if(s.mode==='digging'||s.mode==='swing'||s.transit||s.vault||s.bound)return list;
+ if(s.mode==='digging'||s.mode==='swing'||s.hook||s.transit||s.vault||s.bound)return list;
  if(s.homeRun){
    if(s.valley&&!s.charging&&s.valley.swing==null&&!s.valley.diveTime){
      for(const p of Valley.props){

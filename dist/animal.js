@@ -359,6 +359,23 @@ function brush(m,p,x,s,pose,seat,drive,phase,low,detail,gesture,drink,pelvis){
      for(let k=0;k<3;k++)v[k]+=t*recoil[k]
    }
  }
+ // At the fork a trailing brush would run straight through the trunk.
+ // Let the crest fall below the rump and keep the live sideways sway,
+ // gradually allowing the tail to stream back as the stem recedes.
+ if(s.tree&&s.wrap){
+   const section=branchSection(s.tree,s.band,s.inset);
+   const axis=cross(U,section.right),root=curve[0];
+   const room=dot(sub(section.center,base(s.tree)),axis);
+   const drape=smooth((2.42-room)/1.01)*(s.hook?smooth((1-tree)/.44):smooth(abs(s.wrap)/1.93));
+   if(drape)for(let j=1;j<=rows;j++){
+     const {a,crest}=plumeSections[j],v=curve[j];
+     const sway=dot(sub(v,root),section.right);
+     const bend=scale*(.27*crest-.04*a);
+     const sag=scale*a*(1.17+.052*sin(t*3-3*a));
+     const point=add(add(add(root,U,-sag),axis,bend),section.right,sway);
+     curve[j]=mix(v,point,drape)
+   }
+ }
  let previous,transport=x;
  const profile=brushRings(width),normal=[0,0,0],point=[0,0,0];
  for(let j=0;j<=rows;j++){
@@ -559,7 +576,7 @@ export function gripOnLimb(s,section,foot,clearance){
 // coordinate in the cross-section of the wood as the body crosses a
 // bend. The contact normal includes both taper and the stem's lean.
 function gripOnTrunk(s,pose,root,hold,clearance){
- const {origin,y}=pose;
+ const {origin}=pose,y=pose.stemNormal||pose.y;
  const h=hold[1]-root[1],tangent=unit(cross(U,y));
  const across=dot(sub(hold,origin),tangent);
  if(s.ascent){
@@ -1239,7 +1256,7 @@ export function sammy(m,s,pose,detail=true,shade=null,visitors=null,wetHead=null
  // On a live branch, changing modes happens in one simulation tick.
  // Ease the side-to-side balance out during the approach, and only
  // bring it back once the weight has passed to the receiving branch.
- const stance=s.mode==='top'?1:s.tree&&s.mode==='swing'?1-smooth(s.elapsed/min(.21,s.launch||.21)):0;
+ const stance=s.hook?1-tree:s.mode==='top'?1:s.tree&&s.mode==='swing'?1-smooth(s.elapsed/min(.21,s.launch||.21)):0;
  const supported=s.tree&&s.impact?smooth((SETTLE-s.impact)/.34):1;
  const perch=(1-tree)*(1-air)*(1-engaged)*(1-sleep)*stance*supported;
  const balance=perch*(.019+.013*s.band)*sin(t*2.65+.54*s.band);
@@ -1362,7 +1379,7 @@ export function sammy(m,s,pose,detail=true,shade=null,visitors=null,wetHead=null
  const lean=(s.heave||0)*(1-air)*(1-seat);
  const bank=(s.bank||0)*(1-air)*(1-tree)*(1-seat);
  const hangingGrip=1-cos(s.wrap||0),crossStep=s.sideStep||0;
- const hold=s.tree&&!s.transit&&s.perch===1&&s.inset>0&&!s.impact&&
+ const hold=s.hook?1:s.tree&&!s.transit&&s.perch===1&&s.inset>0&&!s.impact&&
    (s.mode==='top'||s.mode==='swing'&&pushTime<0)?smooth(woodLeft(s)/.47):0;
  const wood=hold?branchSection(s.tree,s.band,s.inset):null;
  const lateralStep=crossStep*cos(PI*smooth(s.backing||0));
@@ -1732,6 +1749,7 @@ export function sammy(m,s,pose,detail=true,shade=null,visitors=null,wetHead=null
        foot[1]+=clamp(error,-.128,.128)*(1-max(smooth(pace.lift*3)*running,smooth(stretchPaw*2)))*(1-seat)*(1-pivot)*(1-smooth(g.hop*5))
      }
      let padNormal=up;
+     const freeGrip=foot;
      if(tree){
        const windup=drive*grip.sweep;
        const reach=(front?.268:-.204)+grip.travel*drive+(front?.026:-.023)*descent
@@ -1747,7 +1765,7 @@ export function sammy(m,s,pose,detail=true,shade=null,visitors=null,wetHead=null
        let hold=p(j*(spread+rotateAnkle),inset-press+.102*grip.lift*drive+.027*windup,reach);
        if(bark){
          const contact=gripOnTrunk(s,pose,bark,hold,(.036-press+.103*grip.lift*drive+.027*windup)*size);
-         const wrap=smooth((tree-.28)/.72);
+         const wrap=s.hook?1:smooth((tree-.28)/.72);
          hold=mix(hold,contact.point,wrap);
          padNormal=unit(mix(up,contact.normal,wrap*(1-.65*grip.lift*drive)))
        }
@@ -1826,12 +1844,15 @@ export function sammy(m,s,pose,detail=true,shade=null,visitors=null,wetHead=null
      const contact=front?(j<0?g.left:g.right):0;
      // Keep the loaded pads on their ring as the chest moves. Peel
      // each wrist away separately and open the fingers in the free step.
-     const palm=hold*(1-sleep)*(front?1-max(seat,cleaning,engaged):1)*(1-smooth(g.hop*5));
+     // Reach first with one wrist, then the other. The hind pair
+     // supports the turn on the stem until both wrists have caught.
+     const catchWeight=s.hook?smooth((1-tree-(front?.105:.505)-j*.036)/.326):1;
+     const palm=hold*catchWeight*(1-sleep)*(front?1-max(seat,cleaning,engaged):1)*(1-smooth(g.hop*5));
      const plant=palm*(1-smooth(cycle/.7));
      if(palm){
-       const grip=gripOnLimb(s,wood,foot,size*(.033-.003*pace.pressure*running+.071*cycle));
+       const grip=gripOnLimb(s,wood,s.hook?freeGrip:foot,size*(.033-.003*pace.pressure*running+.071*cycle));
        foot=mix(foot,grip.point,palm*(1-.63*cycle));
-       padNormal=unit(mix(up,grip.normal,palm*(1-.55*cycle)))
+       padNormal=unit(mix(padNormal,grip.normal,palm*(1-.55*cycle)))
      }
      const bend=front?-.092+.049*rest+.074*air-.042*digging-.018*climb-.055*pressure-.052*relief-.042*cycle-.046*chestCatch+.066*contact-.072*fold+.017*fingers:
        .132-.116*toeOff+.038*pressure+.061*relief+.031*cycle+.045*hipCatch+.057*tuck+.038*catchHind-.104*bound*pace.kick;

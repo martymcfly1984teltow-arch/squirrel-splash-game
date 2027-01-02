@@ -1,7 +1,7 @@
 import {ridgeCamera,oakCamera} from './expedition.js';
 import {matrix,interpolateAxes} from './camera-math.js';
 import * as T from './trail.js';
-import {homeTree,homeTrack,track,base,across,along,limb,airPoint,trunkAt,trunkWidth} from './forest.js';
+import {homeTree,homeTrack,track,base,across,along,limb,branchSection,airPoint,trunkAt,trunkWidth} from './forest.js';
 import {U,add,sub,times,unit,cross,mix,distance,dot} from './mesh.js';
 
 const {max,min,abs,sin,cos,PI}=Math,{smooth,clamp}=T;
@@ -70,6 +70,38 @@ function handOver(body,transfer,t){
  return {...b,origin,x:rot(1,0,0),y:rot(0,1,0),z:rot(0,0,-1),
    load:.38*sin(PI*v),tree:lerp(a.tree,b.tree,v),scale:lerp(a.scale,b.scale,v)}
 }
+// Turn around the bole first. The wrist reaches under the collar while
+// the hind paws are still on the stem. Pitch into the inverted grip in
+// the plane of the bough, without passing through its upper surface.
+function catchBough(s,root,axis,radial,tangent){
+ const {t,alt,grip,band}=s.hook;
+ const turn=Math.atan2(dot(axis,tangent),dot(axis,radial));
+ const settle=.23+.37*abs(turn)/PI;
+ const around=smooth(t/settle),bend=smooth((t-settle*.75)/(1-settle*.75));
+ const outward=rotate(radial,tangent,turn*around);
+ const tip=branchSection(s.tree,band,s.inset);
+ // On a falling limb the hip must clear the stem early. On an
+ // ascending one the hind claws push higher before moving out.
+ const reach=bend*(1-1.14*tip.axis[1]*(1-bend));
+ const inset=lerp(T.limbLength(s.tree,band),s.inset,reach);
+ const ring=branchSection(s.tree,band,inset);
+ const under=add(ring.center,ring.up,-ring.radius);
+ const contact=add(tip.center,tip.up,-tip.radius);
+ const ready=min(alt,contact[1]-root[1]-.96);
+ const h=lerp(lerp(alt,ready,smooth(t/settle)),under[1]-root[1],bend*(1.72-.72*bend));
+ const stem=add(trunkAt(s.tree,h,root),outward,trunkWidth(h));
+ const origin=mix(stem,contact,reach);
+ origin[1]=root[1]+h;
+ // Match the exact slope and cross-section used by walkAround at
+ // release. Both ends of the arc have zero angular velocity.
+ const pitch=(PI*.5-Math.asin(ring.axis[1]))*bend*(1+.19*(1-bend));
+ const y=rotate(outward,U,-pitch),along=rotate(U,outward,pitch);
+ const heading=T.delta(grip,0)*(1-around);
+ const z=rotate(along,cross(U,outward),heading);
+ return {origin,x:cross(z,y),y,z,tree:1-bend,air:0,angle:0,arcTime:-1,pivot:0,
+   load:0,scale:1+.22*smooth(s.alt/3),twig:[...limb(s.tree,band,inset),0],
+   stemNormal:outward}
+}
 export function pose(s){
  let twig=[0,-50,0,0];
  const tr=s.transit,b=s.vault||s.bound||s.flight;
@@ -78,7 +110,9 @@ export function pose(s){
  const ringX=s.enterArc!=null&&s.handoff?lerp(s.x,s.enterArc,smooth(s.handoff/.48)):s.x;
  let origin=q?homeTrack(s.z,ringX,.022+s.h):track(s.z,s.x+T.offset(s)+s.shift,s.side,s.h+T.deck(s));
  let y=U,z=rotate(f,side,s.yaw+s.openingPose*2.22);
- let angle=q?0:slope(s.z)*cos(s.yaw),tree=0,air=0,load=0,arcTime=-1,pivot=0;
+ // On wood the contact axes already include the inclination. The
+ // slope of the trail far below must not pitch the animal a second time.
+ let angle=q||s.tree?0:slope(s.z)*cos(s.yaw),tree=0,air=0,load=0,arcTime=-1,pivot=0;
  if(T.onRamp(s)){
    const dz=.12*cos(s.yaw),dx=.12*sin(s.yaw);
    angle=Math.atan((T.rampHeight(s.z+dz,s.x+dx)-T.rampHeight(s.z-dz,s.x-dx))/.24)
@@ -144,6 +178,7 @@ export function pose(s){
    const cameraSide=times(cross(axis,U),Math.sign(b.x-a.x));
    const radial=rotate(cameraSide,times(axis,Math.sign(b.x-a.x)),s.azimuth);
    const tangential=unit(cross(U,radial));
+   if(s.hook)return catchBough(s,root,axis,radial,tangential);
    // Match the flare at the foot and taper above the first fork.
    const radius=trunkWidth(s.alt);
    const stem=trunkAt(a,max(.35,s.alt),root);
@@ -213,7 +248,8 @@ export function pose(s){
    // the level landing saddle and preserve the original flight pose.
    if(perch===1&&s.inset>0&&(!tr||elapsed<0)){
      const grade=T.branchProfile(a,k).grade+T.branchSlope(a,k,s.inset);
-     const incline=Math.atan(grade)*smooth(s.inset/.38)*smooth((T.limbLength(a,k)-s.inset)/.51)*(tr?1-smooth(1+elapsed/T.LOAD):1);
+     const metre=a.chord/a.span;
+     const incline=Math.atan(grade)*smooth(s.inset*metre/.38)*smooth((T.limbLength(a,k)-s.inset)*metre/.39)*(tr?1-smooth(1+elapsed/T.LOAD):1);
      const rising=rotate(axis,U,incline);
      z=add(z,sub(rising,axis),dot(z,axis));
      y=rotate(U,axis,-incline);
@@ -714,7 +750,14 @@ export function camera(s,aspect,previous=null,dt=0){
    const underside=(.5-.5*cos(wrap))*freeView;
    const flank=smooth(abs(wrap)/1.61)*freeView;
    const sideView=sin(.59*wrap)*freeView*(s.gentle?.69:1.016);
-   const radial=rotate(out,crosswise,yaw*orbit-sideView);
+   let orbitAngle=yaw*orbit-sideView;
+   if(s.hook){
+     // Frame the handhold from the side that Sammy approaches. A
+     // shortest arc also works when he starts behind the trunk.
+     const end=sin(.59*PI)*s.hook.sign*(s.gentle?.69:1.016);
+     orbitAngle=T.delta(lookAngle,end)*perched
+   }
+   const radial=rotate(out,crosswise,orbitAngle);
    const lateral=cross(U,radial);
    const vista=smooth(s.vista||0);
    // From the trunk the line of sight crosses the full run-up before
@@ -787,10 +830,11 @@ export function camera(s,aspect,previous=null,dt=0){
    // torso. Track part of the stem's bow without copying the gait.
    // Follow the curvature of the bole ahead of the gripping paw. Brake
    // the look-ahead near a selected fork instead of overshooting it.
+   const altitude=s.hook?p[1]-a[1]:s.alt;
    const stop=s.ladder>=0?T.branchHeight(t,s.ladder):advance>0?T.HEIGHT:0;
-   const leadIn=advance*smooth(abs(stop-s.alt)/1.07)*(s.gentle?.45:1);
-   const next=trunkAt(t,s.alt+.92*leadIn,a),stem=trunkAt(t,s.alt,a);
-   const climb=add(mix(a,[hero[0],a[1],hero[2]],.69),U,max(1.04,s.alt+(s.climbFloat||0)+.43+.24*advance+.16*leadIn));
+   const leadIn=advance*smooth(abs(stop-altitude)/1.07)*(s.gentle?.45:1);
+   const next=trunkAt(t,altitude+.92*leadIn,a),stem=trunkAt(t,altitude,a);
+   const climb=add(mix(a,[hero[0],a[1],hero[2]],.69),U,max(1.04,altitude+(s.climbFloat||0)+.43+.24*advance+.16*leadIn));
    climb[0]+=(next[0]-stem[0])*.42;
    climb[2]+=(next[2]-stem[2])*.42;
    // Look past the gripping paw when moving around a trunk. The shoulder
@@ -804,7 +848,10 @@ export function camera(s,aspect,previous=null,dt=0){
    // shrinks continuously as the player rounds the far side of the tree.
    const angle=-.831*dot(axis,crosswise)*(1-stepIn)*(s.gentle?.56:1);
    const elbow=rotate(radial,cross(radial,U),angle);
-   const hook=add(add(tetherPoint,elbow,lerp(wide,3.87,stepIn)),U,.21-.35*advance);
+   // When looking straight along the branch, stay under its lower
+   // lip until the side view has cleared the run of the wood.
+   const duck=smooth((dot(out,axis)-.9)/.1)*(1-stepIn)*smooth((altitude-.66)/1.07);
+   const hook=add(add(tetherPoint,elbow,lerp(wide,3.87,stepIn)),U,.21-.35*advance-1.42*duck);
    eye=mix(hook,chase,perched);
    focus=mix(tetherPoint,stare,perched);
    if(wrap&&s.sight){

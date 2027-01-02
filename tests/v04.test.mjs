@@ -107,8 +107,11 @@ test('Outer branches vary independently without changing any of the 48 landing s
 
 test('Ascending and descending show the near paws in three-quarter view on every oak',()=>{
  for(const tree of T.trees)for(const z of [-1,1]){
-   const s=T.create({v:1,realm:'wild',mode:'climb',tree:tree.id,x:tree.x,z:tree.z,side:tree.side,alt:z>0?1:10,found:[]});
+   // Measure a full second of uninterrupted climbing on the clear side.
+   const azimuth=Math.sign(tree.x)*.65;
+   const s=T.create({v:1,realm:'wild',mode:'climb',tree:tree.id,x:tree.x,z:tree.z,side:tree.side,azimuth,alt:z>0?1:10,found:[]});
    for(let i=0;i<120;i++)T.step(s,1/120,{x:0,z},()=>{});
+   assert.ok(!s.hook&&s.mode==='climb');
    const f=camera(s,320/740),q=project(f,f.hero,320,740);
    const angle=dot(unit(sub(f.eye,f.hero)),f.body.y);
    assert.ok(angle>.46&&angle<.83);

@@ -10,7 +10,7 @@ const dist=other?pathToFileURL(resolve(other,'dist')+'/'):new URL('../dist/',imp
 // The amount of geometry is reproducible even on a busy CI runner. Leave
 // roughly 10% headroom on the V40 measurements. Timings are advisory.
 const limits={walk:[290000,214000],jump:[237000,166000],bench:[269000,211000],
- view:[213000,153000],valley:[267000,209000],windfall:[290000,214000]};
+ view:[213000,153000],valley:[267000,209000],windfall:[290000,214000],grasp:[245000,180000]};
 const [T,{camera},{RenderMesh},{moving},{renderer},{levelTextures}]=await Promise.all(
  ['trail','follow','mesh','moving','renderer','light'].map(name=>import(new URL(name+'.js',dist))));
 let stream=0,constant=0,calls=0;
@@ -34,12 +34,19 @@ for(const detail of [true,false]){
  const tree=T.trees[0],neutral={x:0,z:0},silent=()=>{};
  const jump=T.create({v:1,realm:'wild',z:tree.z,x:tree.x,side:tree.side,mode:'top',tree:tree.id,band:2,alt:12,found:[]});
  const windfall=T.LOG?T.create({v:1,realm:'wild',z:T.LOG.cut-.55,x:T.LOG.x,mode:'log',axe:true,found:[]}):null;
- for(const [scene,s] of Object.entries({walk,jump,bench,view,valley,...(windfall?{windfall}:{})})){
+ const oak=T.trees[7],grasp=T.catchHeight?T.create({v:1,length:T.LENGTH,realm:'wild',mode:'climb',
+   tree:oak.id,z:oak.z,x:oak.x,side:oak.side,alt:7.1,azimuth:.72,found:[]}):null;
+ for(const [scene,s] of Object.entries({walk,jump,bench,view,valley,...(windfall?{windfall}:{}),...(grasp?{grasp}:{})})){
    const samples=[],bytes=[],draws=[];
    let f;
    for(let i=0;i<180;i++){
      stream=calls=0;
-     if(s===windfall){
+     if(s===grasp){
+       if(i===22||i===120)T.action(s,'grasp',silent);
+       if(i===94&&Math.abs(s.wrap)!==Math.PI)throw Error('Missing upside-down grip');
+       const input=i>=94&&i<118?{x:0,z:1}:neutral;
+       for(let j=0;j<2;j++)T.step(s,1/120,input,silent)
+     }else if(s===windfall){
        if(i===41)T.action(s,'act',silent);
        if(i===120)T.action(s,'jump',silent);
        for(let j=0;j<2;j++)T.step(s,1/120,neutral,silent)

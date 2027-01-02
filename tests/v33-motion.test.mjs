@@ -41,6 +41,7 @@ test('The camera glides at steady speed through the alternating pulls on both ki
  for(const sign of [-1,1]){
    const oak=Object.assign(T.oakClimb(T.create()),{alt:5});
    for(const s of [oak,trunk(5,sign)]){
+     if(s.tree)s.azimuth=-.65; // Climb past the fork on the clear side.
      let prev=camera(s,.46);
      const eye=[],speed=[];
      for(let i=0;i<158;i++){

@@ -39,7 +39,11 @@ test('A complete path through the tree, log, soil, workbench, backup and restart
  let s=plan();const [log,vine,resin,holder]=T.kitFinds(s);
  const events=[],emit=(k,o)=>{if(k==='material')events.push(o.key)};
  s=path(s,vine);T.markFind(s,vine);T.action(s,'act',emit);
- assert.equal(s.mode,'climb');run(s,6,1,emit);
+ assert.equal(s.mode,'climb');run(s,2.85,1,emit);
+ assert.equal(Math.abs(s.wrap),Math.PI);
+ assert.deepEqual(events,['vine']);
+ T.action(s,'next',emit);run(s,4,0,emit);
+ assert.equal(s.band,1);assert.equal(s.mode,'top');
  assert.deepEqual(events,['vine','resin']);assert.ok(!T.mapTarget(s));
  assert.equal(T.kitCount(s),2);assert.equal(vine.tree,resin.tree);
  run(s,6,-1,emit);assert.deepEqual(events,['vine','resin']);

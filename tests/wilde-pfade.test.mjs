@@ -211,6 +211,37 @@ test('Controller responds to the new gestures and keys, cancels held jumps and c
    return {get s(){return s},Scene,el,frames,press,touch,lift,handlers,pads,stirs,portraitView}
  }
 
+ // At the last fork coming home, the upward stick and the grab button
+ // both reach the same underside. The button then changes in place.
+ {
+   const t=Trail.trees[7];
+   for(const byStick of [false,true]){
+     mem.setItem(Trail.SAVE,JSON.stringify({...at(t.z,t.x,t.side),tree:t.id,mode:'climb',alt:7.1,azimuth:.72}));
+     const a=await boot();
+     assert.equal(a.el('grasp').hidden,false);
+     assert.equal(a.el('graspText').textContent,'Festhalten');
+     if(byStick){a.touch('stick',50,1);a.frames(7);a.lift('stick')}
+     else{a.touch('grasp');a.lift('grasp')}
+     assert.ok(a.s.hook);
+     a.frames(100);
+     assert.equal(Math.abs(a.s.wrap),Math.PI);
+     assert.equal(a.el('grasp').hidden,false);
+     assert.equal(a.el('graspText').textContent,'Auf den Ast');
+     assert.equal(a.el('what').textContent,'Absteigen');
+     assert.equal(a.el('leapText').textContent,'Springen');
+     const here=a.s.inset;
+     a.touch('stick',50,4);a.frames(24);a.lift('stick');a.frames(10);
+     assert.ok(a.s.inset<here-.22&&Math.abs(a.s.wrap)===Math.PI);
+     const stop=a.s.inset;
+     if(byStick){a.press('KeyG');a.press('KeyG',false)}
+     else{a.touch('grasp');a.lift('grasp')}
+     a.frames(72);
+     assert.ok(!a.s.wrap&&a.s.inset===stop&&a.el('grasp').hidden);
+     a.touch('leap');a.lift('leap');a.frames(12);
+     assert.equal(a.s.mode,'swing');
+     mem.removeItem(Trail.SAVE);mem.removeItem(Trail.NEST)
+   }
+ }
  // The real pointer handlers must switch from search to the axe, remember
  // the cut, and still let the same player jump after re-opening the game.
  {

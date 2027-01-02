@@ -94,7 +94,7 @@ test('Front and rear loading alternate. Climbing has two surges and is independe
  assert.ok(flightCycle(.87,1,1).catchPad>.98&&flightCycle(.8,-1,1).hock>.98);
  for(const dir of [-1,1]){
    const sim=hz=>{
-     const s=T.create(checkpoint(T.trees[0].z,{x:T.trees[0].x,mode:'climb',tree:0,alt:6,grip:dir<0?Math.PI:0}));
+     const s=T.create(checkpoint(T.trees[0].z,{x:T.trees[0].x,mode:'climb',tree:0,alt:6,azimuth:-.65,grip:dir<0?Math.PI:0}));
      const speeds=[];
      for(let i=0;i<hz;i++){
        T.step(s,1/hz,{z:dir,x:0},quiet);speeds.push(s.speed);

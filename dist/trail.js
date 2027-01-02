@@ -86,12 +86,12 @@ export function woodRadius(t,k,inset){
 function gripRoom(s){
  const {tree:t,band:k,inset}=s,left=woodLeft(s);
  return Math.min((limbLength(t,k)-inset)*t.chord/t.span-.07,
-   left-.32,(woodRadius(t,k,inset)-.201)*16)
+   left-.08,(woodRadius(t,k,inset)-.166)*16)
 }
 export const canWrap=s=>s.mode==='top'&&s.perch===1&&s.perched&&!s.impact&&gripRoom(s)>.32;
 export const branchHeight=(t,k)=>levels[k][t.branch];
 export function rung(s){
- if(s.mode!=='climb'||s.perch>.1)return -1;
+ if(s.mode!=='climb'||s.perch>.1||s.hook)return -1;
  return levels.findIndex((a,k)=>k!==2&&Math.abs(a[s.branch]-s.alt)<1.17)
 }
 export function mouth(s){
@@ -528,6 +528,7 @@ export function passageAt(s){
 function startTransit(s,emit,through=false){
  const p=passageAt(s);
  if(!p)return;
+ s.pullUp=null;
  const link=p.kind==='link';
  const distance=link?Math.abs(s.x+s.side*(split(s.z)+split(p.z))):0;
  // Air time scales with the fall, with a little extra time to tuck the paws.
@@ -683,6 +684,21 @@ export const TAU=2*Math.PI;
 // screen-left and screen-right, but the pair and the landing stay the same.
 export const farSide=s=>Math.cos(s.azimuth)<0;
 export const crossingSide=s=>Math.sign(partner(s.tree).x-s.tree.x)*(farSide(s)?-1:1);
+// The rung labels describe the landing, not the height of the fork.
+// Reach with the forepaws while there is room for the head below the wood.
+export function catchHeight(tree,k){
+ return branchHeight(tree,k)+branchLift(tree,k,limbLength(tree,k))+.58*branchProfile(tree,k).grade-1.42
+}
+export function graspBand(s){
+ if(s.mode!=='climb'||s.hook||s.perch>0||s.transit||s.transfer)return -1;
+ for(let k=0;k<levels.length;k++){
+   const gap=catchHeight(s.tree,k)-s.alt;
+   if(gap<=.68&&gap>=-.56&&s.alt<branchHeight(s.tree,k))return k
+ }
+ return -1
+}
+export const canGrasp=s=>!s.transit&&!s.pullUp&&s.aimBand==null&&(
+ s.mode==='top'?s.perched&&!!s.wrap&&s.homeward==null:graspBand(s)>=0);
 // Keep the save point at the launch tree until the paws are planted. Only
 // the moving map marker interpolates across the verge during a crossing.
 export function crownPosition(s){
@@ -858,6 +874,7 @@ export function place(s){
  if(s.mode==='roof')return 'Auf dem Stamm';
  if(inDen(s))return s.den.name;
  if(s.mode==='swing')return 'Ziel · '+branchHeight(partner(s.tree),s.toBand)+' m';
+ if(s.mode==='top'&&Math.abs(s.wrap)>Math.PI*.78)return 'Kopfüber · '+s.alt+' m';
  if(s.mode==='top')return (s.band===2?'Krone':'Ast')+' · '+Math.round(s.alt)+' m';
  if(s.mode==='climb')return s.alt.toFixed(1).replace('.',',')+' m';
  if(s.mode==='water')return s.z<WATER+LOG_END+.2?'Über den Ast':'Moossteine';
@@ -1241,6 +1258,10 @@ export function create(save=null){
  return s
 }
 export function snapshot(s){
+ // Never reload in mid-air between the trunk and the limb. Commit the
+ // destination grip using the existing saved angle and bark coordinates.
+ if(s.hook)return snapshot({...s,hook:null,mode:'top',perched:true,
+   alt:branchHeight(s.tree,s.band),wrap:s.hook.sign*Math.PI});
  if(s.region||s.ascent)return {...snapshot(s.homeRun),album:{...s.album},paceId:s.paceId,
    outing:s.ascent?{oak:true,alt:s.alt}:{id:s.region.id,z:s.bound?.toZ??s.z,x:s.bound?.toX??s.x,secret:s.secret,yaw:s.yaw,
      ...(s.valley?Valley.checkpoint(s):{})}};
@@ -1927,6 +1948,7 @@ export function aimAt(s,k){
  s.aimBand=k;s.groom=0;return true
 }
 function jumpBranch(s,k,emit,target=k){
+ s.pullUp=null;
  const initial=clamp(s.speed/APPROACH_SPEED,0,1)*(1-s.backing);
  s.groom=0;s.band=k;s.toBand=target;s.mode='swing';s.elapsed=s.speed=s.turn=0;
  // Give a chained return enough time to plant the paws and face back.
@@ -1974,7 +1996,7 @@ function changeSupport(s,tree,duration){
  return {from:{...s,transfer:null},start:s.time,tree,duration}
 }
 function mount(s,t){
- s.coil=null;s.transfer=null;
+ s.coil=null;s.transfer=null;s.hook=s.pullUp=null;
  s.groom=0;s.crouch=0;s.duck=false;s.align=null;s.rapid=0;s.ladder=-1;s.intent=null;
  s.inset=s.backing=s.wrap=s.wrapStride=s.sideStep=0;s.homeward=null;s.crossInput=0;s.topStop=0;
  s.tree=t;s.branch=t.branch;s.x=t.x;s.z=t.z;s.speed=0;s.vx=s.vz=0;s.turn=0;
@@ -2011,6 +2033,7 @@ function strideOnLimb(s,dt,speed){
  s.rise*=Math.exp(-dt*12);s.traverse*=Math.exp(-dt*12)
 }
 function toTrunk(s,k){
+ s.pullUp=null;
  s.homeward=k;s.turn=0;s.ladder=-1;s.holdStill=false;s.groom=0;s.wait=0
 }
 const wrapTime=angle=>angle?.19+Math.abs(angle)/4.3:0;
@@ -2023,11 +2046,39 @@ function rollOnWood(s,next,dt){
 function rightSammy(s,start,elapsed,dt){
  rollOnWood(s,start*(1-smooth(elapsed/wrapTime(start))),dt)
 }
+// Ease the body around the junction. The climbing camera, paw contacts
+// and map use the same phase. The hands arrive before the hind feet.
+function hookBranch(s,band,emit){
+ const {tree,alt,azimuth,grip}=s;
+ const turn=Math.abs(delta(Math.sign(partner(tree).x-tree.x)*Math.PI/2,azimuth));
+ const distance=Math.hypot(.84,branchHeight(tree,band)-alt-.58,.38*turn);
+ s.hook={band,alt,azimuth,grip,sign:crossingSide(s),t:0,duration:.81+.29*turn,distance};
+ s.band=band;s.inset=reachFor(tree,band)-1.15*tree.span/tree.chord;
+ s.turn=s.wait=s.groom=s.impact=s.backing=s.topStop=s.crossInput=0;
+ s.coil=s.homeward=null;s.ladder=-1;s.perched=s.landed=s.holdStill=false;
+ emit('branch')
+}
+function catchBranch(s,dt,emit){
+ const h=s.hook,prev=smooth(h.t);
+ h.t=Math.min(1,h.t+dt/h.duration);
+ const u=smooth(h.t),rise=branchHeight(s.tree,h.band)-h.alt;
+ s.alt=h.alt+rise*u;s.perch=h.t;s.wrap=h.sign*Math.PI*u;
+ s.speed=(u-prev)*h.distance/dt;
+ s.walk+=s.speed*dt;s.rise*=Math.exp(-dt*5);s.traverse*=Math.exp(-dt*8);
+ if(h.t<1)return;
+ s.hook=null;s.mode='top';s.perched=true;s.alt=branchHeight(s.tree,h.band);
+ s.speed=s.traverse=s.rise=0;s.wait=.13;
+ emit('perch')
+}
 // Left and right move across the bark, up and down along it. Holding
 // the stick stops underneath. Reversing reaches the top without needing
 // to release at exactly the right frame.
 function walkAround(s,x,z,dt,sprint){
- const room=gripRoom(s),recover=s.wrap&&z&&room<=.32,held=Math.sign(x);
+ const room=gripRoom(s),held=Math.sign(x);
+ // At either end a reverse step is still safe. Only roll upright when
+ // continuing *towards* the trunk or the narrow tip.
+ const nearRoot=(limbLength(s.tree,s.band)-s.inset)*s.tree.chord/s.tree.span<=.39;
+ const recover=s.wrap&&room<=.32&&(nearRoot?z<0:z>0);
  // Roll back to the crown on the same curve as a thumb-controlled
  // turn. This also brakes the last steps before the paws move axially.
  if(recover)x=-Math.sign(s.wrap);
@@ -2060,6 +2111,15 @@ function walkAround(s,x,z,dt,sprint){
 // Integral of smoothstep. Use the same analytic distances at 30 and 120 Hz.
 const ramp=u=>u*u*u*(1-.5*u);
 function canopy(s,dt,i,emit){
+ if(s.hook){catchBranch(s,dt,emit);return}
+ if(s.pullUp){
+   const p=s.pullUp;
+   p.elapsed+=dt;rightSammy(s,p.start,p.elapsed,dt);
+   if(!s.wrap){
+     s.pullUp=null;s.topStop=Math.sign(i.x);s.speed=0;emit('perch')
+   }
+   return
+ }
  if(s.mode==='swing'){
    s.elapsed+=dt;s.perch=clamp(s.perch+dt*2.12,0,1);
    if(s.wrap){rightSammy(s,s.launchWrap,s.elapsed,dt);if(s.elapsed<=s.runStart)return}
@@ -2160,6 +2220,13 @@ function canopy(s,dt,i,emit){
  // angle corresponds to a shorter distance travelled by a planted paw.
  const distance=Math.hypot(travel*(stemWidth((prev+s.alt)/2)+.028),s.alt-prev);
  s.walk+=distance;s.speed=distance/dt;
+ // A deliberate upward stick meets the limb on its side of the trunk.
+ // Keep the clear side, downward travel and explicit height routes free.
+ if(z>0&&!s.turn&&Math.abs(x)<.43&&s.mode==='climb'&&!s.perch&&
+   Math.sin(s.azimuth)*Math.sign(partner(s.tree).x-s.tree.x)>=-.075){
+   const k=graspBand(s);
+   if(k>=0&&s.alt>=catchHeight(s.tree,k)){hookBranch(s,k,emit);return}
+ }
  if(s.mode==='climb'&&s.alt>=HEIGHT){
    s.mode='top';s.band=2;s.inset=limbLength(s.tree,2);s.turn=0;s.perched=!x&&Math.abs(Math.cos(s.azimuth))>.95;
    if(!x)s.speed=0;
@@ -2169,7 +2236,7 @@ function canopy(s,dt,i,emit){
 // A tap on a height follows the bark to that limb. Either stick axis
 // interrupts the climb. Only a separate jump input changes trees.
 export function seekLimb(s,k){
- if(!Number.isInteger(k)||k<0||k>=levels.length||s.transit)return;
+ if(!Number.isInteger(k)||k<0||k>=levels.length||s.transit||s.hook)return;
  if(s.mode==='top'&&s.band!==k){
    if(s.perched&&s.inset<limbLength(s.tree,s.band)-.001)return toTrunk(s,k);
    s.groom=0;s.mode='climb'
@@ -2184,7 +2251,13 @@ function ascend(s){
  s.holdStill=false;s.ladder=k<0?2:k;s.perched=false;s.turn=1;s.mode='climb';s.landed=false
 }
 export function action(s,key,emit,automatic=false){
- if(s.status!=='play'||s.transit||s.mode==='digging'||s.assembly)return;
+ if(s.status!=='play'||s.transit||s.mode==='digging'||s.assembly||s.hook)return;
+ if(key==='grasp'){
+   if(automatic||!canGrasp(s))return;
+   if(s.mode==='climb')hookBranch(s,graspBand(s),emit);
+   else{s.pullUp={start:s.wrap,elapsed:0};s.holdStill=false;s.groom=0;emit('branch')}
+   return
+ }
  if(s.mode==='log'&&key!=='pace'){
    if(!automatic)logAction(s,key,emit,canCutLog(s));
    return

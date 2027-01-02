@@ -244,7 +244,7 @@ export const Scene=(()=>{
      a.onload=null;
      if(img[key]===a&&world?.photo)draw(world,world.time)
    };
-   if(gesture){a.decoding='async';a.src=key+'?v=43'}
+   if(gesture){a.decoding='async';a.src=key+'?v=44'}
    else{a.decoding='async';a.src=key}
    return a
  }
@@ -1137,14 +1137,37 @@ export const Scene=(()=>{
  }
  function transfer(s,x,y,size,side,alpha=1){
    // Follow the intended grip. Moving up from a perch must not start a headfirst descent.
-   const reverse=cos(s.gripTarget)<-.05,offset=reverse?1660:1648;
+   // The headfirst descent sequence, reflected about the horizontal
+   // plane, plants the front paws underneath before the hind pair.
+   const reverse=!!s.hook||cos(s.gripTarget)<-.05,offset=reverse?1660:1648;
    const v=smooth(s.perch),p=v*11,idx=floor(p),mix=smooth(p-idx);
    ctx.save();ctx.translate(x,y);
-   ctx.rotate(delta(s.grip,reverse?PI:0)*smooth(1-v*1.6));
-   ctx.scale(side,1);
+   ctx.rotate(delta(s.grip,reverse&&!s.hook?PI:0)*smooth(1-v*1.6));
+   ctx.scale(side,s.hook?-1:1);
    shadow(.05*size,0,lerp(.83,1.56,v)*size,lerp(1.86,.24,v)*size,.85*alpha);
    posePair(offset+idx,offset+min(idx+1,11),mix);
    showPose(0,0,size/96,alpha);
+   ctx.restore()
+ }
+ // Keep the strap, wood and sling on the same side of the bark as
+ // Sammy. Use the resident gait while the hand-over atlas decodes.
+ function suspended(s,x,y,size,side,profile,v){
+   const taking=!!s.hook;
+   const reach=taking?smooth(v/.17):1;
+   const hand=taking&&requestPose(1660)?1-smooth((v-.81)/.19):0;
+   if(reach<1)cling(s,x,y,size,1-reach*reach,side,profile);
+   if(reach&&hand)transfer(s,x,y,size,side,reach*hand);
+   ctx.save();ctx.translate(x,y);
+   const roll=taking?side*PI*.5*(1+v):s.wrap;
+   const yaw=side*(taking?-1:cos(roll))*(1.12-PI*smooth(s.backing||0));
+   ctx.rotate(roll);
+   if(reach&&hand<1){
+     const alpha=reach*(1-hand*hand);
+     shadow(0,.026*size,1.14*size,.167*size,.8*alpha*abs(cos(roll)));
+     bodyPose(0,0,size,side,0,s.speed>.04,false,'top',0,alpha,yaw)
+   }
+   if(taking)ctx.rotate(s.wrap-roll);
+   pack(s,0,0,size,yaw*v,1-v);
    ctx.restore()
  }
  // Additional model projections share the exact same paw contact point.
@@ -2429,7 +2452,7 @@ export const Scene=(()=>{
      findArt(ctx,o.key,x,y,.68*k);twinkle(x,y,.46*k,1)
    }
    if(diving&&b.t>.56){approachGround(s,rig);return}
-   if(s.mode==='climb'&&v<.35){
+   if(s.mode==='climb'&&!s.hook&&v<.35){
      const opacity=(1-smooth(v/.35))*rig.spread;
      for(let k=0;k<levels.length;k++)heightMark(s,levels[k],k,side,opacity);
      const k=rung(s);
@@ -2478,30 +2501,46 @@ export const Scene=(()=>{
    // tangent through the jump without inheriting the rebounding tip.
    const travel=clamp(1-(s.inset||0)/rig.reach,0,1);
    const off=v*u*(.021+rig.tierScale*(.035+bounce+pressure)*travel*travel);
-   const py=cy+(diving?off*(1-smooth(f/.24)):off-rig.height*u);
-   const px=cx+radius*u*(sin(lag)+.518*profile*side);
+   let py=cy+(diving?off*(1-smooth(f/.24)):off-rig.height*u);
+   let px=cx+radius*u*(sin(lag)+.518*profile*side);
    const size=lerp(1.039,.857+.14*smooth(s.band/2)*(1-f)+.14*smooth(rig.dest/2)*f,v)*u;
    // Rotate about the contacts while running along the sloped part.
    // Return to the neutral take-off angle before the flight camera turns.
+   const hanging=!!(s.wrap||s.hook);
    let tilt=0;
+   // limbArt draws each ring as a vertical strip. Follow its shaded
+   // edge, including the taper, before rotating the pose at the claws.
+   const depth=s.hook?1:.5-.5*cos(s.wrap||0);
+   function contact(d){
+     const inset=s.inset-d,layer=branchHeight(s.tree,s.band);
+     if(!hanging)return project(rig.track+d,layer+branchLift(s.tree,s.band,inset));
+     const load=v*flex*(1-inset/rig.reach)**2;
+     const q=project(rig.reach-inset,layer+branchLift(s.tree,s.band,inset)-load);
+     q.y+=q.u*(.021+depth*(2*woodRadius(s.tree,s.band,inset)-.042));
+     return q
+   }
+   if(hanging){
+     const pad=contact(0);
+     if(s.hook){
+       const start=project(0,s.hook.alt),bend=.5*PI*v;
+       // Grip the collar first, then reach out along the wood.
+       px=lerp(start.x+px-cx,pad.x,1-cos(bend));
+       py=lerp(start.y,pad.y,sin(bend))
+     }else{
+       px=pad.x+.52*woodRadius(s.tree,s.band,s.inset)*u*sin(s.wrap);
+       py=pad.y
+     }
+   }
    if(v>.01&&s.inset>.001&&f<.18){
-     const layer=branchHeight(s.tree,s.band);
-     const ahead=project(rig.track+.16,layer+branchLift(s.tree,s.band,s.inset-.16));
-     const behind=project(rig.track-.16,layer+branchLift(s.tree,s.band,s.inset+.16));
+     const ahead=contact(.16),behind=contact(-.16);
      tilt=clamp(Math.atan2(side*(ahead.y-behind.y),max(.15*u,abs(ahead.x-behind.x))),-.52,.52)
         *v*smooth(s.inset/.38)*(1-smooth(f/.18))
    }
    if(tilt){
      ctx.save();ctx.translate(px,py);ctx.rotate(tilt);ctx.translate(-px,-py)
    }
-   if(s.wrap){
-     const r=woodRadius(s.tree,s.band,s.inset)*u;
-     ctx.save();
-     ctx.translate(px+r*sin(s.wrap),py+r*(1-cos(s.wrap)));
-     ctx.rotate(s.wrap);
-     bodyPose(0,0,size,side,0,s.speed>.04,false,'top',0,1,side*cos(s.wrap)*(1.12-PI*smooth(s.backing||0)));
-     ctx.restore()
-   }else if(v<.998){
+   if(hanging)suspended(s,px,py,size,side,profile,v);
+   else if(v<.998){
      const reach=smooth(v/.18);
      if(reach<1)cling(s,px,py,size,1-reach*reach,side,profile);
      if(reach>0)transfer(s,px,py,size,side,reach)
@@ -2532,7 +2571,7 @@ export const Scene=(()=>{
        trackedPose(.94+.94*cos(s.time*2.35),px,py,size*breath,side)
      }else trackedPose(0,px,py,size,side)
    }
-   pack(s,px,py,size,side*1.12*v,1-v);
+   if(!hanging)pack(s,px,py,size,side*1.12*v,1-v);
    if(tilt)ctx.restore();
    if(!reduce&&rest>0){
      for(let j=0;j<10;j++){
@@ -3010,6 +3049,7 @@ export const Scene=(()=>{
      if(group===1)requestPose(LEAPS+closeFrames.length);
      else if(group===2){
        requestPose(LEAPS+202);requestPose(LEAPS+226);
+       requestPose(1660);
        for(let i=1440;i<1632;i+=48)requestPose(i)
      }else if(group===3){
        const yaw=(Math.round(s.yaw*40/TAU)%40+40+(s.reverse>.5?20:0))%40;
