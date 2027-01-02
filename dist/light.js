@@ -728,24 +728,19 @@ void main(){
    }
    // Leave the perch under the hind feet visible, masking only geometry
    // on the camera side of the rider while crossing the canopy.
-   if(twig.y>-40.){
-     float facing=dot(P.xz-hero.xz,normalize(line.xz));
-     if(kind==26&&facing<-.19&&along<.48)discard;
+   if(twig.y>-40.&&(trunk||kind==26||kind==10||kind==11||kind==33||(kind>=23&&kind<=25))){
+     float facing=dot(P.xz-hero.xz,line.xz)/max(.001,length(line.xz));
      float offAxis=length(cross(P-eye,normalize(line)));
-     if(trunk&&facing<-.3&&along<-.18&&offAxis<1.53)discard;
-     if((kind==26||trunk||kind==24)&&facing<-.42&&offAxis<1.46)discard;
-     // Keep the silhouettes of ears, face and paws clear when a higher
-     // limb crosses the camera line. Leave the support underfoot intact.
-     if((trunk||kind==10||kind==11||kind==33||(kind>=23&&kind<=25))&&along<0.&&offAxis<1.54){
-       float edge=1.-smoothstep(1.21,1.49,offAxis);
-     // Use the axis from the paws to the chest as the local up
-     // direction, so the support survives when the paws grip from below.
+     // Feather the near bole as the sightline grazes it. Retain the
+     // bark under the pads, including when Sammy is upside down.
      vec3 attachment=hero-shadow.xyz;
      float above=dot(P-shadow.xyz,attachment)/max(.01,length(attachment));
      float front=smoothstep(.0,.18,-along)*smoothstep(.012,.085,above);
-       if(kind>=23&&kind<=25)front=max(front,smoothstep(.66,1.,-along));
-       if(front*edge>fract(52.982*fract(dot(gl_FragCoord.xy,vec2(.06711,.005837)))))discard;
-     }
+     if(kind>=23&&kind<=25)front=max(front,smoothstep(.66,1.,-along));
+     if(kind==26||trunk||kind==24)
+       front=max(front,smoothstep(.16,.42,-facing)*(1.-smoothstep(.0,.35,along)));
+     float edge=1.-smoothstep(1.2,1.72,offAxis);
+     if(front*edge>fract(52.982*fract(dot(gl_FragCoord.xy,vec2(.06711,.005837)))))discard;
    }
    // Feather foreground leaves into a stipple instead of popping entire
    // cards in and out. A clear central corridor protects the landing.
@@ -757,7 +752,16 @@ void main(){
      float veil=(1.-smoothstep(.04,.88,along))*(1.-smoothstep(.66,1.28,radius));
      if((kind==21||kind==30||kind==25)&&P.y>shadow.y+.062)
        veil=max(veil,(1.-smoothstep(.0,.32,along))*(1.-smoothstep(.61,1.43,radius)));
-     if(kind==4)veil=max(veil,(1.-smoothstep(.62,1.58,along))*(1.-smoothstep(1.31,2.63,radius)));
+     if(kind==4){
+       // Expand the opening towards the moving brush instead of
+       // removing a whole cluster when the tail sweeps to one side.
+       if(twig.y>-40.&&bodyScale>0.&&along<0.){
+         vec3 ray=joints[4]-eye;
+         float at=clamp(dot(P-eye,ray)/max(.01,dot(ray,ray)),.0,1.);
+         radius=min(radius,distance(P,eye+at*ray)+.75);
+       }
+       veil=max(veil,(1.-smoothstep(.62,1.58,along))*(1.-smoothstep(1.31,2.63,radius)));
+     }
      // Keep the bent tips beside the feet readable. Tall foliage in
      // front of the face still fades on the original camera corridor.
      if(kind==21||kind==30){
@@ -768,7 +772,10 @@ void main(){
    }
    if(twig.y>-40.&&along<-.61&&kind==22)discard;
    if(kind==21&&along<-.83&&dist<length(line)*.45)discard;
-   if((trunk||kind==3||kind==7||kind==6||kind==11||kind==10||kind==33)&&length(line)>4.4&&dist<length(line)*.66)discard;
+   if((trunk||kind==3||kind==7||kind==6||kind==11||kind==10||kind==33)&&dist<length(line)*.71){
+     float cut=smoothstep(4.12,4.59,length(line))*(1.-smoothstep(.57,.71,dist/length(line)));
+     if(cut>fract(52.982*fract(dot(gl_FragCoord.xy,vec2(.06711,.005837)))))discard;
+   }
    float t=dot(P-eye,line)/max(dot(line,line),.001);
    // The water and the stone under Sammy's feet are below the sight
    // line. Dithering them would punch holes in the reflected silhouette.

@@ -1,6 +1,6 @@
 import {landscape,treeHouse,ribbon} from './relief.js';
 import {paintValley} from './valley-guide.js';
-import {bearing,branchLine,branchMarker,windfallMap,chart,flagMark,waymarks} from './field-map.js';
+import {bearing,branchLine,branchMarker,sidePaths,windfallMap,chart,flagMark,waymarks} from './field-map.js';
 import {mapTarget,targetLane,targetPoint,paperLane,APPROACH,RETURN} from './trail.js';
 import {curios,owns,high,crownPosition,spanX,station,HALF_DECK,routePoint,TAU,FORK,JOIN,LENGTH,WATER,MERGE,OVER,LINKS,boughs,trees,dens,finds} from './trail.js';
 import {bend,gaps,taken} from './districts.js';
@@ -98,7 +98,9 @@ export function mapView(map){
    const lane=marker===s&&!s.homeRun?paperLane(s,.53):marker.x;
    const run=s.homeRun||s;
    const pin=s.album?.pin,angle=bearing(s);
-   const terrain=[!!s.homeRun,Math.floor(run.z),run.side,high(s)?s.band:0,s.visited,s.found.length,s.album?.items,s.album?.tracked,
+   const spur=high(s)&&s.tree?.spur;
+   const terrain=[!!s.homeRun,Math.floor(run.z),run.side,high(s)?s.band:0,spur?s.tree.index:-1,
+    spur?(s.mode==='swing'?s.toBand:s.aimBand):null,s.visited,s.found.length,s.album?.items,s.album?.tracked,
     s.album?.marker,s.album?.cargo,s.album?.delivered,pin?.z,pin?.side].join('|');
    const key=[terrain,Math.round(marker.z*4),s.bridge,Math.round(lane*4),Math.round(angle*21),s.reverse>.5].join('|');
    if(lastMap===key)return;lastMap=key;
@@ -191,11 +193,12 @@ export function mapView(map){
    road(deck);windfallMap(mc,point);
    for(const t of boughs){
      if(!t.branch){
-       const [a,p,q,b]=branchLine(t,high(s)?s.band:0,point);
+       const [a,p,q,b]=branchLine(t,high(s)&&!s.tree?.spur?s.band:0,point);
        mc.strokeStyle='#bbea8bb8';mc.lineWidth=3.5;mc.beginPath();
        mc.moveTo(...a);mc.lineTo(...p);mc.lineTo(...q);mc.lineTo(...b);mc.stroke()
      }
    }
+   sidePaths(mc,s,point,true);
    for(const t of trees){
      dot(t.z,t.side,11.8,'#103723',t.x);dot(t.z,t.side,8.5,'#8dc073',t.x)
    }

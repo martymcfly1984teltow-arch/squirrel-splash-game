@@ -41,9 +41,11 @@ test('V48 · each walkable axis projects onto its own along and lateral coordina
      close(Math.atan2(dot(axis,right),dot(axis,along)),pad.yaw);
      for(const inset of [0,T.limbLength(t,k)/2,T.limbLength(t,k)]){
        const p=flat(sub(limb(t,k,inset),root)),scale=1-inset/T.reachFor(t,k);
-       close(distance(unit(p),axis),0);
-       close(dot(p,along),pad.along*scale);
-       close(dot(p,right),pad.side*scale);
+       const bend=T.branchCurve(t,k,inset);
+       close(dot(p,axis),T.branchProfile(t,k).length*scale);
+       close(dot(p,cross(axis,U)),bend);
+       close(dot(p,along),pad.along*scale-Math.sin(pad.yaw)*bend);
+       close(dot(p,right),pad.side*scale+Math.cos(pad.yaw)*bend);
        close(T.limbFraction(t,k,inset),dot(p,along)/t.chord)
      }
    }

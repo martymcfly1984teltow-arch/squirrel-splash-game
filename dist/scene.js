@@ -29,7 +29,7 @@ import {UNDER,OVER,HALF_DECK,deck,LINKS,routePoint,elevation,passageAt,woodRadiu
 import {PORCH,DOOR_PATH,curios,owns,bedside,shelf,HOME_RADIUS,HOME_LENGTH,HOME_GATE,homeGap,ringScale,exits,LOAD,SETTLE,denTools,digging,reachableTool} from './trail.js';
 import {sheets as base,frames as ordinary} from './sammy.js';
 import {sheets as extra,frames as more,clip} from './atlas.js';
-import {GROOM,reactions,attention,dens,inDen,branchHeight,reachFor,rung,flightPlan,bandRow,branchSpring,branchFlex,branchRelease,launchCompression,discoveryZoom} from './trail.js';
+import {GROOM,reactions,attention,dens,inDen,branchHeight,highestLanding,metres,reachFor,rung,flightPlan,bandRow,branchSpring,branchFlex,branchRelease,launchCompression,discoveryZoom} from './trail.js';
 const sheets=[...base,...extra,...closeSheets],EXTRA=ordinary.length,LEAPS=EXTRA+more.length;
 const frames=[...ordinary,...more.map(([sheet,...row])=>[sheet+base.length,...row]),...closeFrames.concat(rear).map(([sheet,...row])=>[sheet+base.length+extra.length,...row])];
 import {choice,wantsLog,spanX,spanSlope,offset,WATER,BANK,MERGE,LOG_START,LOG_END,stops,station,bridgeY} from './trail.js';
@@ -244,7 +244,7 @@ export const Scene=(()=>{
      a.onload=null;
      if(img[key]===a&&world?.photo)draw(world,world.time)
    };
-   if(gesture){a.decoding='async';a.src=key+'?v=48'}
+   if(gesture){a.decoding='async';a.src=key+'?v=49'}
    else{a.decoding='async';a.src=key}
    return a
  }
@@ -2288,7 +2288,7 @@ export const Scene=(()=>{
  function heightMark(s,tip,k,side,alpha){
    const meters=branchHeight(s.tree,k),chosen=s.ladder===k,here=rung(s)===k;
    const size=clamp(W*.035,12*scale,16*scale);
-   const w=size*(meters===12?3.83:3.34),h=size*1.88;
+   const w=size*(s.tree.spur?4.25:meters===12?3.83:3.34),h=size*1.88;
    const x=W*.5+side*clamp((tip.x-W*.5)*side+.22*tip.u,-.054*W,.3*W);
    const y=tip.y-.63*tip.u-h*.5;
    const fade=alpha*smooth((y/H-.135)/.064)*(1-smooth((y/H-.681)/.078));
@@ -2303,7 +2303,7 @@ export const Scene=(()=>{
    ctx.roundRect(x-w*.5,y-h*.5,w,h,h*.5);ctx.fill();ctx.stroke();
    ctx.fillStyle=here?'#30220c':chosen?'#ffe09a':'#fff9e2';
    ctx.font='600 '+size+'px system-ui, sans-serif';ctx.textAlign='center';ctx.textBaseline='middle';
-   ctx.fillText(meters+' m',x,y+.035*size);ctx.restore();
+   ctx.fillText(metres(meters),x,y+.035*size);ctx.restore();
    if(fade>.32)offer({kind:'height',band:k},x,y,w*.55,h*.7,.42)
  }
  // The canvas fallback uses the same fixed height rows as the 3D view
@@ -2315,7 +2315,7 @@ export const Scene=(()=>{
    const {arc}=flightPlan(s.tree,s.band,j);
    const x=W-42*scale,gold='#ffde88',ink='#362712';
    ctx.save();
-   if(s.inset>0)runGuide(ctx,{x:rig.cx,y:rig.cy},rig.project(a,from),scale);
+   if(s.inset>0)runGuide(ctx,{x:rig.cx,y:rig.cy},rig.project(a,from,s.band),scale);
    ctx.lineWidth=2*scale;ctx.strokeStyle=ink;ctx.fillStyle=gold;
    let last=tip;
    for(let i=47;i>2;i--){
@@ -2327,7 +2327,7 @@ export const Scene=(()=>{
    landingRing(tip.x,tip.y,max(.48*tip.u,15*scale),1);
    ctx.strokeStyle=gold;ctx.lineWidth=1.5*scale;
    ctx.textAlign='center';ctx.textBaseline='middle';ctx.font='bold '+14*scale+'px system-ui, sans-serif';
-   for(let k=0;k<=s.band;k++){
+   for(let k=0;k<=highestLanding(s.tree,s.band);k++){
      const y=bandRow(H/scale,k)*scale;
      if(k===j){
        ctx.beginPath();ctx.moveTo(tip.x,tip.y);ctx.lineTo(x,y);ctx.stroke()
@@ -2335,7 +2335,7 @@ export const Scene=(()=>{
      ctx.beginPath();ctx.roundRect(x-34*scale,y-16*scale,68*scale,32*scale,16*scale);
      ctx.fillStyle=k===j?gold:ink;ctx.fill();ctx.stroke();
      ctx.fillStyle=k===j?ink:gold;
-     ctx.fillText((k<s.band?'↓ ':'')+branchHeight(other,k)+' m',x,y)
+     ctx.fillText((k<s.band?'↓ ':k>s.band?'↑ ':'')+metres(branchHeight(other,k)),x,y)
    }
    ctx.restore()
  }
@@ -2343,7 +2343,7 @@ export const Scene=(()=>{
  // The next tree can be on either side after a return or a half turn.
  function landingChoice(s,tip,k,side,alpha,rig){
    const f=clamp(.035*W,12*scale,16*scale);
-   const sz=f*1.95,w=f*(k===2||k<s.band?4.1:3.26);
+   const sz=f*1.95,w=f*(s.tree.spur?5.1:k===2||k<s.band?4.1:3.26);
    const x=clamp(tip.x+side*(.52*tip.u+.5*w),w*.66,W-w*.66);
    const y=tip.y-.27*tip.u;
    const selection={kind:'landing',band:k,rail:true};
@@ -2357,11 +2357,11 @@ export const Scene=(()=>{
    ctx.fillStyle='#ffdf99';ctx.beginPath();ctx.roundRect(x-.5*w,y-.5*sz,w,sz,sz*.5);ctx.fill();
    ctx.strokeStyle='#553614';ctx.lineWidth=scale;ctx.stroke();ctx.fillStyle='#312009';
    ctx.font='bold '+f+'px system-ui, sans-serif';ctx.textBaseline='middle';ctx.textAlign='center';
-   ctx.fillText((k<s.band?'↓ ':'')+branchHeight(partner(s.tree),k)+' m',x,y+.055*f);ctx.restore();
+   ctx.fillText((k<s.band?'↓ ':k>s.band?'↑ ':'')+metres(branchHeight(partner(s.tree),k)),x,y+.055*f);ctx.restore();
    offer(selection,x,y,.6*w,.9*sz,.37);
    offer(selection,tip.x,tip.y-.1*tip.u,.64*tip.u,.46*tip.u,.51);
    const tree=partner(s.tree),reach=reachFor(tree,k);
-   const mid=rig.project(tree.span-.46*reach,branchHeight(tree,k)+branchLift(tree,k,.54*reach));
+   const mid=rig.project(tree.span-.46*reach,branchHeight(tree,k)+branchLift(tree,k,.54*reach),k);
    offer(selection,mid.x,mid.y,.58*mid.u,.42*mid.u,.41)
  }
  // Blend only the scenery, never two images of Sammy. Once the trail
@@ -2484,7 +2484,7 @@ export const Scene=(()=>{
        const tip=limbArt(ctx,spr,rig,o,k,isOther,selected&&!isOther?v*flex:0,visible*(selected?1:1-(rig.chase||0)),H,bands<400);
        if(selected&&isOther)to=tip;
        if(isOther)goals[k]=tip;else levels[k]=tip;
-       if(k===2)stamp(spr.crown,q.x-.65*q.u*dir,tip.y-q.u*1.71,q.u*4.91,q.u*2.75,visible*(1-obstacle))
+       if(k===2&&!o.spur)stamp(spr.crown,q.x-.65*q.u*dir,tip.y-q.u*1.71,q.u*4.91,q.u*2.75,visible*(1-obstacle))
      }
    };
    branchTarget=null;
@@ -2493,9 +2493,9 @@ export const Scene=(()=>{
    if(preview)return;
    if(!rig.chase)descentMark(rig,s);
    if(!s.transit&&!fly)for(const o of kitFinds(s)){
-     if(o.tree!==s.tree.id||hasFind(s,o))continue;
+     if(s.tree.spur||o.tree!==s.tree.id||hasFind(s,o))continue;
      const inset=.73*limbLength(s.tree,o.band);
-     const pad=project(reachFor(s.tree,o.band)-inset,branchHeight(s.tree,o.band)+branchLift(s.tree,o.band,inset));
+     const pad=project(reachFor(s.tree,o.band)-inset,branchHeight(s.tree,o.band)+branchLift(s.tree,o.band,inset),o.band);
      const k=pad.u,x=pad.x,y=pad.y-.26*k;
      if(y<-k||y>H+k)continue;
      findArt(ctx,o.key,x,y,.68*k);twinkle(x,y,.46*k,1)
@@ -2512,7 +2512,7 @@ export const Scene=(()=>{
        branchTarget={x:goal.x,y:goal.y,rx:max(.66*goal.u,26*scale),ry:max(.4*goal.u,23*scale)}
      }
    }
-   const targetOpacity=s.transit||s.relay?0:v*(fly?1-smooth((t-.35)/.48):1)*smooth((land-.41)/.46);
+   const targetOpacity=s.transit||s.relay||s.detour?0:v*(fly?1-smooth((t-.35)/.48):1)*smooth((land-.41)/.46);
    if(s.band===2&&s.tree.link==null&&!s.found.some(id=>finds[id].tree===s.tree.pair)){
      const gold=goals[2];
      nut(gold.x,gold.y,.449*gold.u,true,targetOpacity*(rig.fall?1-smooth(rig.u):1),1)
@@ -2537,7 +2537,7 @@ export const Scene=(()=>{
    if(s.mode==='top'&&v>.72&&!s.transit&&targetOpacity>.2){
      if(s.aimBand!=null)branchGuide(s,goals,rig);
      else{
-       for(let k=0;k<=s.band;k++)landingChoice(s,goals[k],k,side,targetOpacity,rig);
+       for(let k=0;k<=highestLanding(s.tree,s.band);k++)landingChoice(s,goals[k],k,side,targetOpacity,rig);
        landingRing(to.x,to.y,.48*to.u,targetOpacity*.88);
        twinkle(to.x,to.y-.25*to.u,.307*to.u,targetOpacity)
      }
@@ -2587,6 +2587,14 @@ export const Scene=(()=>{
      const ahead=contact(.16),behind=contact(-.16);
      tilt=clamp(Math.atan2(side*(ahead.y-behind.y),max(.15*u,abs(ahead.x-behind.x))),-.52,.52)
         *v*smooth(s.inset/.38)*(1-smooth(f/.18))
+     // Use the same delayed counterweight in the sprite view. Keep the
+     // rotation centred at the bark even as the wrists take the brake.
+     const gait=s.crownGait;
+     if(gait&&!reduce&&!s.transit){
+       const brake=-min(0,s.heave||0)*cos(PI*smooth(s.backing||0));
+       const lean=.119*gait.lean-.064*gait.tip+.062*brake;
+       tilt+=side*cos(s.wrap||0)*lean*smooth(s.inset/.58)*v
+     }
    }
    if(tilt){
      ctx.save();ctx.translate(px,py);ctx.rotate(tilt);ctx.translate(-px,-py)

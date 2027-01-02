@@ -1,7 +1,7 @@
 import {ridgeCamera,oakCamera} from './expedition.js';
 import {matrix,interpolateAxes} from './camera-math.js';
 import * as T from './trail.js';
-import {homeTree,homeTrack,track,base,across,along,limb,limbAxis,branchSection,airPoint,trunkAt,trunkWidth} from './forest.js';
+import {homeTree,homeTrack,track,base,across,along,limb,limbAxis,branchSection,airPoint,trunkAt,trunkWidth,canopyGrowth} from './forest.js';
 import {U,add,sub,times,unit,cross,mix,distance,dot} from './mesh.js';
 
 const {max,min,abs,sin,cos,PI}=Math,{smooth,clamp}=T;
@@ -196,17 +196,34 @@ function dropTrack(start,end,tr,t,push,drift){
  point[1]=end[1]+T.boughHeight(tr,t)+(start[1]-end[1]-tr.height)*(1-smooth(t));
  return point
 }
+// A lower route on a sloping bank may pass beside, above or below the
+// usual first fork. Compare actual pieces of wood instead of tier IDs.
+const descentWood=new WeakMap();
+function descentRings(tree){
+ let rings=descentWood.get(tree);
+ if(!rings){
+   rings=[];
+   for(let k=0;k<3;k++){
+     const length=T.limbLength(tree,k),count=Math.ceil(length*tree.chord/tree.span/.16);
+     for(let j=0;j<=count;j++)rings.push({...branchSection(tree,k,length*j/count),k})
+   }
+   descentWood.set(tree,rings)
+ }
+ return rings
+}
 function dropRoute(start,end,tr,tree){
  const root=base(tree),forward=limbAxis(tree,tr.band),right=cross(forward,U);
  const side=dot(sub(end,start),right);
  const fork=1-smooth((dot(sub(start,root),forward)-.58)/.94);
  const room=(.94+.155*fork)*(1-smooth((abs(side)-.35)/.78));
  const push=times(forward,.34*fork),preferred=(Math.sign(side)||1)*room;
- const wood=[];
- for(const a of [tree,T.oppositeLimb(tree)])for(let k=0;k<tr.band;k++){
-   const length=T.limbLength(a,k);
-   const count=Math.ceil(length*a.chord/a.span/.18);
-   for(let j=0;j<=count;j++)wood.push(branchSection(a,k,length*j/count))
+ const wood=[],main=T.trees[tree.id];
+ for(const a of [main,T.oppositeLimb(main),T.spurAt(main)]){
+   if(!a)continue;
+   for(const ring of descentRings(a)){
+     if(a===tree&&ring.k===tr.band||ring.center[1]>start[1]+1.5)continue;
+     wood.push(ring)
+   }
  }
  function open(drift){
    for(let n=0;n<29;n++){
@@ -338,7 +355,7 @@ export function pose(s){
    // The climbing grip stays in one fixed trunk frame. Only the pads
    // stepping onto the wood turn towards this particular branch.
    const a=s.tree,b=T.partner(a),root=base(a),line=flat(root,base(b));
-   const axis=limbAxis(a,s.band),sign=Math.sign(b.x-a.x);
+   const axis=limbAxis(a,s.band,s.inset),sign=Math.sign(b.x-a.x);
    const radial=rotate(times(cross(line,U),sign),times(line,sign),s.azimuth);
    const tangential=unit(cross(U,radial));
    if(s.hook)return catchBough(s,root,axis,radial,tangential);
@@ -348,7 +365,9 @@ export function pose(s){
    const attach=add(stem,radial,radius);
    const perch=smooth(s.perch),k=s.band;
    let branch=limb(a,k,s.inset);
-   const lineUp=(1-smooth(T.woodLeft(s)/1.57))*perch*(1-smooth(abs(s.wrap||0)/.19));
+   // Track the tangent through the bend. Turn towards the landing only
+   // over the final steps, while both pairs of paws have room to pivot.
+   const lineUp=(1-smooth(T.woodLeft(s)/.82))*perch*(1-smooth(abs(s.wrap||0)/.19));
    let direction=unit(mix(axis,flat(branch,limb(b,k)),lineUp));
    const elapsed=s.mode==='swing'?s.elapsed-s.launch:tr?tr.elapsed-tr.prep:0;
    if(s.mode==='swing'){
@@ -438,7 +457,7 @@ export function pose(s){
    // On a slope, roll the contact plane with the branch. Ease back to
    // the level landing saddle and preserve the original flight pose.
    if(perch===1&&s.inset>0&&(!tr||elapsed<0)){
-     const grade=T.branchProfile(a,k).grade+T.branchSlope(a,k,s.inset);
+     const grade=(T.branchProfile(a,k).grade+T.branchSlope(a,k,s.inset))/Math.hypot(1,T.branchBend(a,k,s.inset));
      const metre=a.chord/a.span;
      // Keep the full tangent under every grip, including on short limbs.
      const ease=T.gripMargin(s);
@@ -694,6 +713,49 @@ function courtyardCamera(s,aspect,previous,dt){
  return {vp:matrix(eye,focus,fov,aspect),circuit:true,craft,body,hero,eye,focus,fov,twig:body.twig,time:s.time,
    sky:[rain,fog,dusk,wind],gate:[...homeTree.door,-1],shadow:[p[0],.022,p[2],1/(1+1.95*s.h)]}
 }
+// One centreline per physical oak, shared by every route through it.
+// The inner crown is a soft obstacle. Individual moving sprays are
+// handled by the foliage shader, so the lens never chases the wind.
+const oakViews=T.trees.map(t=>{
+ const root=base(t),growth=canopyGrowth(t),back=flat(base(T.partner(t)),root);
+ const stem=Array.from({length:14},(_,i)=>trunkAt(t,i,root));
+ const crown=add(add(root,back,.81),cross(back,U),-.44*growth.lean);
+ crown[1]+=14.9+.43*growth.rise;
+ return {root,stem,crown,radius:1.96*growth.opening}
+});
+function oakSidestep(eye,hero,last){
+ const dx=eye[0]-hero[0],dy=eye[1]-hero[1],dz=eye[2]-hero[2];
+ const span=Math.hypot(dx,dz),length2=span*span+dy*dy;
+ if(span<.7)return 0;
+ const x=dx/span,z=dz/span;
+ let best=0;
+ for(let i=0;i<oakViews.length;i++){
+   const {root,stem,crown,radius}=oakViews[i];
+   let u=root[0]-hero[0],v=root[2]-hero[2],depth=u*x+v*z;
+   if(depth< -2||depth>span+3||abs(v*x-u*z)>3.4)continue;
+   const h=hero[1]+dy*clamp(depth/span,0,1)-root[1];
+   let side=0,push=0;
+   if(h>=0&&h<13){
+     const j=Math.floor(h),a=stem[j],b=stem[j+1];
+     u=lerp(a[0],b[0],h-j)-hero[0];v=lerp(a[2],b[2],h-j)-hero[2];
+     depth=u*x+v*z;side=v*x-u*z;
+     const clearance=trunkWidth(h)+.32;
+     push=max(0,clearance-abs(side))*smooth((depth-.45)/.65)*smooth((span+.53-depth)/.6)*smooth(13-h)
+   }
+   if(h>11.5){
+     u=crown[0]-hero[0];v=crown[2]-hero[2];
+     const y=crown[1]-hero[1],t=clamp((u*dx+v*dz+y*dy)/length2,0,1);
+     const brush=(radius+.32-Math.hypot(u-t*dx,v-t*dz,y-t*dy))*smooth(t/.48);
+     if(brush>push){push=brush;depth=t*span;side=v*x-u*z}
+   }
+   if(!push)continue;
+   // Keep the chosen shoulder across the centre of an obstruction.
+   const sign=abs(side)<.16&&abs(last)>.025?Math.sign(last):side>0?-1:1;
+   const turn=sign*min(.21,Math.atan2(push,max(.45,depth)));
+   if(abs(turn)>abs(best))best=turn
+ }
+ return best
+}
 export function camera(s,aspect,previous=null,dt=0){
  if(s.mode==='nest')return nestCamera(s,aspect);
  if(s.region)return ridgeCamera(s,aspect);
@@ -906,6 +968,7 @@ export function camera(s,aspect,previous=null,dt=0){
    eye[1]-=bounce*(s.flight?.61:.52);
    focus[1]-=bounce*(s.flight?.26:.48)
  }
+ let climbAdvance=clamp(s.rise,-1,1);
  if(s.tree){
    const t=s.tree,b=T.partner(t),a=base(t),g=base(b);
    const line=flat(a,g),sign=Math.sign(b.x-t.x);
@@ -923,15 +986,21 @@ export function camera(s,aspect,previous=null,dt=0){
    // Compose from the actual support point towards the selected tip.
    // Interpolate the look-ahead while dragging through the height rows.
    const k=s.band,station=limb(t,k,s.inset);
-   const height=clamp(k-(swing?(s.launchAim||0):s.depression),0,k),row=Math.floor(height);
-   let goal=mix(limb(b,row),limb(b,min(k,row+1)),height-row);
+   const height=clamp(k-(swing?(s.launchAim||0):s.depression),0,T.levels.length-1),row=Math.floor(height);
+   let goal=mix(limb(b,row),limb(b,min(T.levels.length-1,row+1)),height-row);
    if(swing)goal=mix(goal,limb(b,s.toBand),move);
    const nearTip=limb(t,k);
-   const bias=.59*smooth(T.woodLeft(s)/1.8)*(1-move)*max(s.sight,smooth(T.woodLeft(s)/2.1));
+   const run=T.woodLeft(s);
+   const bias=.59*smooth(run/1.8)*(1-move)*max(s.sight,smooth(run/2.1));
    const sightline=flat(station,mix(goal,nearTip,bias));
-   const toward=max(move,s.sight,1-smooth(T.woodLeft(s)/1.57));
+   // Read the bend a stride ahead. Blend into the actual landing
+   // bearing before the paws reach the tip, even on a short run-up.
+   const stride=smooth(abs(s.speed)/2.7)*(1-move)*(1-s.sight)*(1-smooth(abs(s.wrap||0)/PI))*perched;
+   const ahead=max(0,s.inset-.81*t.span/t.chord);
+   const guide=stride?unit(mix(axis,limbAxis(t,k,ahead),.58*stride)):axis;
+   const toward=max(move,s.sight,1-smooth(run/(1.57+.56*stride)));
    const alignment=perched*toward*(1-(abs(s.wrap||0)/PI)*(1-s.sight));
-   let follow=unit(mix(axis,sightline,alignment));
+   let follow=unit(mix(guide,sightline,alignment));
    if(impact>0){
      const from=flat(station,limb(b,k+(s.arrivalDrop||0)));
      const bearing=unit(mix(from,sightline,smooth(1-impact/T.SETTLE)));
@@ -989,16 +1058,20 @@ export function camera(s,aspect,previous=null,dt=0){
    const vista=smooth(s.vista||0);
    // From the trunk the line of sight crosses the full run-up before
    // the gap. Ease towards the steeper tip view as that distance shrinks.
-   const run=T.woodLeft(s),approach=run/(run+2.6);
+   const approach=run/(run+2.6);
    let pitch=lerp(.56+.065*s.band,.076,vista);
    // Ease through the same tracking angle used in the dive. The residual
    // weight decays on cancellation and while the paws load for take-off.
+   // The lower forks are much closer vertically. An uphill crossing
+   // can even have a downward label, so read the actual gap at the pads.
+   const forkPitch=t.spur?clamp(.46-.81*Math.atan2(goal[1]-nearTip[1],
+     Math.hypot(goal[0]-nearTip[0],goal[2]-nearTip[2])),.12,1.06):0;
    const tiltTo=drop=>drop<1?lerp(.56,.965,drop):lerp(.965,1.12,drop-1);
    if(s.sight>.001){
-     const below=clamp(s.depression/s.sight,0,2);
+     const below=clamp(s.depression/s.sight,-1,2);
      const grade=clamp((a[1]-g[1])/t.chord,0,.4);
-     const descent=tiltTo(below)+(.116+.29*grade)*min(1,below);
-     pitch=lerp(pitch,lerp(descent,.43+.084*below,approach),s.sight)
+     const descent=tiltTo(below)+(.116+.29*grade)*clamp(below,0,1);
+     pitch=lerp(pitch,t.spur?lerp(forkPitch,.35,approach*.59):lerp(descent,.43+.084*below,approach),s.sight);
      // On long, uphill boughs keep both tips below the top of the HUD.
      if(t.link!=null)pitch-=s.sight*smooth((run-2.8)/4.4)*(.04+.058*below)
    }
@@ -1008,12 +1081,13 @@ export function camera(s,aspect,previous=null,dt=0){
      const steep=tiltTo(fall);
      // Carry the downhill angle through push-off after a held preview.
      // Otherwise the camera looks back up, then down a second time.
-     const held=fall?lerp(s.sight,1,move)*(1-diving):0;
-     pitch=lerp(pitch,steep+.116*held+diving*(fall?.12:.07),move);
+     const held=fall>0?lerp(s.sight,1,move)*(1-diving):0;
+     const chase=t.spur?lerp(forkPitch,.58,diving):steep+.116*held+diving*(fall?.12:.07);
+     pitch=lerp(pitch,chase,move);
      pitch-=sideArc*(fall?.076:.157)*(1-held)
    }
    if(impact>0){
-     const angle=s.arrivalDrop===2?1.24:s.arrivalDrop===1?1.085:.63;
+     const angle=t.spur?.58:s.arrivalDrop===2?1.24:s.arrivalDrop===1?1.085:.63;
      pitch=lerp(pitch,angle,smooth((impact-.36)/.72))
    }
    if(drop){
@@ -1035,11 +1109,11 @@ export function camera(s,aspect,previous=null,dt=0){
    // Avoid coupling the camera to the very fast wrist extension.
    const reach=T.crossingRoom(s);
    const room=swing?smooth((elapsed+.23)/(.23+.15*s.duration))*smooth((1-flight)/.39):0;
-   const widen=approach*(.51+.65*s.sight+1.52*min(1,s.depression||0)*(1-move));
+   const widen=approach*(.51+.65*s.sight+1.52*min(1,abs(s.depression||0))*(1-move));
    // Leave room for the tip to settle beside the backpack. Give up the
    // margin before sighting a landing or reaching the launch point.
    const crown=perched*smooth(run/.92)*(1-flank)*(1-move)*(1-s.sight)*(1-reaction);
-   const brushRoom=flank*(2.27+.79*smooth((.51-aspect)/.16))+.86*crown*smooth((.68-aspect)/.24);
+   const brushRoom=flank*(2.27+.87*smooth((.51-aspect)/.16))+1.01*crown*smooth((.68-aspect)/.24);
    // The brush projects toward the lens on the approach and swings out
    // again after landing. Make room before the crouch and keep it through
    // the turn, including a return queued before the rear paws have landed.
@@ -1055,7 +1129,7 @@ export function camera(s,aspect,previous=null,dt=0){
    const lensUp=rotate(U,radial,-pitch);
    // Shift just enough to separate the lowest perch from Sammy's
    // silhouette. Centre the lens again before his paws leave the wood.
-   const peek=min(1,s.depression||0)*(1-move);
+   const peek=clamp(s.depression||0,0,1)*(1-move)*(t.spur?.45:1);
    const width=range*cos(pitch);
    const offset=lerp(min(.97,.29*width)*(1-.33*crossingView-.38*portrait),width*.341,sweep);
    const shoulder=(1-.68*s.sight*(1-move))*(offset*(1-.48*body.pivot)+(.45+.49*(d-1)+.84*(1-smooth(run/1.04)))*peek*(1-.94*approach)*(1-portrait))*(1-flank);
@@ -1075,13 +1149,15 @@ export function camera(s,aspect,previous=null,dt=0){
    stare[1]-=.082*(swing?lerp(s.depression,s.band-s.toBand,move)*(1-landing):s.depression);
    // Lead by a handhold, then hold the horizon still as the feet catch
    // up. The shoulder stays on the same side of the tree throughout.
-   const advance=clamp(s.rise,-1,1);
+   if(previous?.onTree&&dt>0)
+     climbAdvance=lerp(previous.climbAdvance??climbAdvance,climbAdvance,1-Math.exp(-dt*12));
+   const advance=climbAdvance;
    // A three-quarter view separates the near wrist and ankle from the
    // torso. Track part of the stem's bow without copying the gait.
    // Follow the curvature of the bole ahead of the gripping paw. Brake
    // the look-ahead near a selected fork instead of overshooting it.
    const altitude=s.hook?p[1]-a[1]:s.alt;
-   const stop=s.ladder>=0?T.branchHeight(t,s.ladder):advance>0?T.HEIGHT:0;
+   const stop=s.mode==='top'?altitude:s.ladder>=0?T.branchHeight(t,s.ladder):advance>0?T.branchHeight(t,2):0;
    const leadIn=advance*smooth(abs(stop-altitude)/1.07)*(s.gentle?.45:1);
    const next=trunkAt(t,altitude+.92*leadIn,a),stem=trunkAt(t,altitude,a);
    const climb=add(mix(a,[hero[0],a[1],hero[2]],.69),U,max(1.04,altitude+(s.climbFloat||0)+.43+.24*advance+.16*leadIn));
@@ -1095,7 +1171,7 @@ export function camera(s,aspect,previous=null,dt=0){
    // rear feet take the load and Sammy has climbed his first step.
    const gripRoom=smooth(firstGrip/.5)*smooth((.78-aspect)/.34);
    climb[1]-=.43*gripRoom;
-   const wide=(4.49+.72*smooth(s.alt/3)+.24*advance*advance+.62*gripRoom)*lerp(1,d,.57);
+   const wide=(4.49+.72*smooth((s.alt+(s.climbFloat||0))/3)+.24*advance*advance+.62*gripRoom)*lerp(1,d,.57);
    const stepIn=smooth(s.perch/.82);
    const tetherPoint=mix(climb,add(hero,U,.48),stepIn);
    // Ease back to the true jump axis before the launch. The turn
@@ -1142,6 +1218,17 @@ export function camera(s,aspect,previous=null,dt=0){
    const reveal=T.landingView(s);
    if(reveal)focus=mix(focus,limb(b,s.toBand),.081*reveal);
    fov=59+2.35*reach+1.65*arc+1.26*sweep+2.8*reveal+3.75*manual*vista*(1-move)*(1-reaction);
+   if(swing&&!s.photo){
+     // Keep the landing in view on wide diagonals. Ease out along the
+     // lens axis before takeoff and finish the return before touchdown.
+     const gap=T.landingDistance(t,k,s.toBand);
+     const open=smooth((elapsed+T.LOAD)/(T.LOAD+.28*s.duration))*smooth((1-flight)/.58);
+     const span=smooth((gap-4.9)/2.25)*open;
+     const lead=(.049*span*arc+.058*open*Number(s.toBand>k))*manual;
+     if(lead)focus=mix(focus,goal,lead);
+     eye=add(eye,unit(sub(eye,focus)),span*(.57+.17*manual*arc));
+     fov+=1.38*span
+   }
    if(drop){
      // Pull back along the optical axis. Keep the steering hand and
      // falling brush visible without moving the player's zoom setting.
@@ -1210,6 +1297,25 @@ export function camera(s,aspect,previous=null,dt=0){
  // Orbit on the sphere centred at Sammy, preserving the original framing
  // when the finger is released. Limit elevation at the pole and on slopes.
  const pan=s.orbit?.pan||0,tilt=s.orbit?.tilt||0;
+ let sidestep=0;
+ if(s.tree&&previous?.onTree&&dt>0&&!pan&&!tilt&&!s.orbit?.hold&&!s.photo){
+   const last=previous.sidestep||0;
+   const free=!s.transit&&!s.transfer&&!s.hook&&!s.relay&&!s.impact;
+   // Leave the aim fixed at takeoff and contact. A small correction
+   // remains available at the apex of an arc through the crowns.
+   const run=s.mode==='swing'?smooth((s.launch-s.elapsed)/.52)+.14*sin(PI*max(0,body.arcTime))**2:1;
+   const weight=free?run*(1-s.sight)*(1-smooth(abs(s.wrap||0)))*(s.gentle?.45:1):0;
+   const target=weight?weight*oakSidestep(eye,hero,last):0;
+   sidestep=last+arcStep((target-last)*(1-Math.exp(-dt*10)),.94*dt);
+   if(sidestep){
+     // Turn the whole rig around the subject, preserving screen space
+     // and range. The regular follow spring eases the final movement.
+     const c=cos(sidestep),b=sin(sidestep);
+     const ex=eye[0]-hero[0],ez=eye[2]-hero[2],fx=focus[0]-hero[0],fz=focus[2]-hero[2];
+     eye[0]=hero[0]+c*ex-b*ez;eye[2]=hero[2]+c*ez+b*ex;
+     focus[0]=hero[0]+c*fx-b*fz;focus[2]=hero[2]+c*fz+b*fx
+   }
+ }
  if(pan||tilt){
    const relative=sub(eye,hero),r=distance(eye,hero),a=Math.atan2(relative[2],relative[0])-pan;
    const pitch=clamp(Math.asin(relative[1]/r)+tilt,.064-.53*(1-cos(s.wrap||0)),1.364);
@@ -1355,7 +1461,7 @@ export function camera(s,aspect,previous=null,dt=0){
  }
  const {rain,fog,dusk,wind}=s.sky;
  const roll=lowView*.021*s.bank*smooth(s.speed/2.5);
- return {vp:matrix(eye,focus,fov,aspect,roll),roll,pan,realign,reverse,followTurn,orbitEye,reaction,bounce,brushReturn,grip,firstGrip,sky:[rain,fog,dusk,wind],support:s.transfer ? .51 : max(0,(previous?.support||0)-dt),onTree:!!s.tree,twig:body.twig,body,carrier,eye,hero,shadow,gate,grotto:den.id===1,focus,fov,time:s.time}
+ return {vp:matrix(eye,focus,fov,aspect,roll),roll,pan,realign,reverse,followTurn,orbitEye,reaction,bounce,brushReturn,grip,firstGrip,climbAdvance,sidestep,sky:[rain,fog,dusk,wind],support:s.transfer ? .51 : max(0,(previous?.support||0)-dt),onTree:!!s.tree,twig:body.twig,body,carrier,eye,hero,shadow,gate,grotto:den.id===1,focus,fov,time:s.time}
 }
 export function project(frame,p,w,h){
  const a=frame.vp,[x,y,z]=p;

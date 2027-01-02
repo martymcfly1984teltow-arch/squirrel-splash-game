@@ -49,10 +49,10 @@ export function limbArt(c,spr,lens,t,k,other,load,alpha,height,compact){
  // perspective projection of its base and its collar diverge. Ease
  // the first few rings back into the cylinder, never move the tip.
  const seat=chase?lens.project(origin,0):null;
- const drift=chase?seat.x-lens.project(origin,y+collar).x:0;
+ const drift=chase?seat.x-lens.project(origin,y+collar,k).x:0;
  const point=f=>{
    const inset=reach*(1-f);
-   const p=lens.project(origin+sign*reach*f,y+branchLift(t,k,inset)-load*f*f);
+   const p=lens.project(origin+sign*reach*f,y+branchLift(t,k,inset)-load*f*f,k);
    if(chase&&f<.53){
      const root=(1-f/.53)**2;
      p.x+=drift*root;
@@ -65,7 +65,9 @@ export function limbArt(c,spr,lens,t,k,other,load,alpha,height,compact){
  if(alpha<.005)return tip;
  const start=point(0),ext=max(start.u,tip.u)*(1.55+abs(collar));
  if(min(start.y,tip.y)>height+ext||max(start.y,tip.y)<-ext)return tip;
- const n=clamp(Math.round(abs(tip.x-start.x)/(compact?21:15)),6,compact?12:19);
+ // A long limb seen nearly end-on still needs several strips to show
+ // its bow. Keep the existing strip budget on small screens.
+ const n=clamp(Math.round(max(abs(tip.x-start.x)/(compact?21:15),length*1.7)),8,compact?12:19);
  const theta=Math.atan2(Math.sign(tip.x-start.x)*(tip.y-start.y),max(.01,abs(tip.x-start.x)))*chase;
  const nx=-sin(theta),ny=cos(theta);
  c.save();c.globalAlpha=alpha;
@@ -81,7 +83,7 @@ export function limbArt(c,spr,lens,t,k,other,load,alpha,height,compact){
  for(let j=1;j<=4;j++){
    const u=j/4,r=h*tipScale(u);
    const p=lens.project(origin+sign*reach*(1+shoot.length*u/length),
-     lip+r-h+shoot.dip*shoot.length*u*u);
+     lip+r-h+shoot.dip*shoot.length*u*u,k);
    p.h=2*p.u*r;
    band(c,spr.skin,a,p,.85+.15*(j-1)/4,.85+.15*u,nx,ny);
    a=p

@@ -206,6 +206,28 @@ test('Controller responds to the new gestures and keys, cancels held jumps and c
    return {get s(){return s},Scene,el,frames,press,touch,lift,handlers,pads,stirs,portraitView}
  }
 
+ // The side fork stays on this trunk until an actual landing is chosen.
+ for(const device of ['touch','keyboard','pad']){
+   const t=Trail.trees[0];
+   mem.setItem(Trail.SAVE,JSON.stringify({...at(t.z,t.x,t.side),tree:t.id,mode:'top',band:0,alt:4}));
+   const a=await boot();
+   assert.equal(a.el('detour').hidden,false);
+   if(device==='touch'){a.touch('detour');a.lift('detour')}
+   if(device==='keyboard'){a.press('KeyN');a.press('KeyN',false)}
+   if(device==='pad'){
+     const buttons=[];buttons[10]={pressed:true};
+     a.pads.push({connected:true,mapping:'standard',index:0,buttons,axes:[0,0]});
+     a.frames(4);buttons[10].pressed=false
+   }
+   a.frames(250);
+   assert.equal(a.s.tree,Trail.spurAt(t));assert.equal(a.s.band,1);
+   assert.equal(a.el('detourText').textContent,'Waldacht');
+   a.press('Space');a.press('ArrowUp');a.frames(24);
+   assert.equal(a.s.aimBand,2);a.press('ArrowUp',false);a.press('Space',false);
+   a.frames(225);assert.equal(a.s.tree,Trail.partner(Trail.spurAt(t)));
+   assert.equal(a.s.alt,5.5);assert.ok(a.s.landed);
+   mem.removeItem(Trail.SAVE);mem.removeItem(Trail.NEST)
+ }
  // A short press continues the circuit only on release.
  {
    const t=Trail.circuit[0];

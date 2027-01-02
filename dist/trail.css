@@ -117,6 +117,11 @@ main:has(#sheet:not([hidden])) #tools{display:none}
  #options[data-grip="true"] button{padding:0 6px}
 }
 kbd{display:none}
+#detour{border:1px solid #fff4cf;background:linear-gradient(160deg,#dbffef,#79dfc4);color:#10372e;box-shadow:0 3px #34896e,0 5px 12px #0005;border-radius:26px}
+#options[data-route="true"] button{padding:0 6px;font-size:clamp(.81rem,3.55vw,.96rem)}
+#options[data-route="true"] :is(button svg,kbd){display:none}
+#options[data-route="true"] #detour{flex:1.28}
+#options[data-route="true"] #drop{background:var(--panel);color:var(--cream);border:var(--line);box-shadow:0 3px 8px #08110459}
 .keepsake{display:flex;align-items:center;justify-content:center;gap:12px;color:#ffe4a0;font-weight:700}
 .keepsake i{display:block;flex:0 0 42px;height:42px;background:url(treasures.webp) 0 0/300% auto no-repeat}
 .keepsake i.axe{background:url(axe.svg) center/contain no-repeat;filter:drop-shadow(0 2px 2px #170e0970)}

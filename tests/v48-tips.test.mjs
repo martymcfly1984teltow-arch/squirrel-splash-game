@@ -24,9 +24,9 @@ test('V48 · the portrait overview spreads the other rows around the occupied br
  }
 });
 
-test('V48 · all 96 bark tubes narrow to a single bare point, leaving four metres of daylight',()=>{
+test('V48 · all bark tubes narrow to a single bare point, leaving four metres of daylight',()=>{
  const contacts=new Map();
- for(const t of T.boughs)for(const k of [0,1,2]){
+ for(const t of T.allBoughs)for(const k of [0,1,2]){
    const p=limb(t,k);
    contacts.set(key(p),{p,t,k});
    let radius=Infinity;
@@ -37,7 +37,7 @@ test('V48 · all 96 bark tubes narrow to a single bare point, leaving four metre
    }
    assert.equal(radius,T.tipRadius(t,k))
  }
- assert.equal(contacts.size,96);
+ assert.equal(contacts.size,T.allBoughs.length*3);
  // Start at each exact paw contact. The texture U coordinate restarts
  // at every ring, and V is the distance travelled along that same tube.
  const ends=new Map();
@@ -74,7 +74,7 @@ test('V48 · all 96 bark tubes narrow to a single bare point, leaving four metre
    assert.ok(distance(first.p,second.p)>=4);
    assert.ok(distance(ends.get(a),ends.get(b))>=4)
  }
- for(const [id,{t,k}] of contacts)for(let j=0;j<=k;j++){
+ for(const [id,{t,k}] of contacts)for(let j=0;j<=T.highestLanding(t,k);j++){
    const a=ends.get(id),b=ends.get(key(limb(T.partner(t),j)));
    assert.ok(Math.hypot(a[0]-b[0],a[2]-b[2])>=4)
  }
@@ -84,7 +84,7 @@ test('V48 · Canvas tapers each projection past the last footfall without drawin
  const spr={skin:{width:396,height:112},collar:{},fern:{}};
  const c={save:quiet,restore:quiet,transform:quiet,translate:quiet,rotate:quiet,scale:quiet,
    drawImage(pic){assert.ok(pic===spr.skin||pic===spr.collar||pic===spr.fern)}};
- for(const t of T.boughs)for(const k of [0,1,2])for(const other of [true,false]){
+ for(const t of T.allBoughs)for(const k of [0,1,2])for(const other of [true,false]){
    const trace=[];
    const lens={side:1,project(d,y){
      const u=40,p={x:d*u,y:700-y*u,u};

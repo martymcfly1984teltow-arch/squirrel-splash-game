@@ -25,7 +25,7 @@ export function trunkAt(t,y,root=base(t)){
 export const trunkWidth=T.stemWidth;
 // The two routes from each trunk share a root. Reuse terrain samples when the four
 // paws independently probe a curved bough each frame.
-const spans=T.boughs.map(t=>{
+const spans=T.allBoughs.map(t=>{
  const from=base(t),to=base(T.partner(t));
  const right=unit(cross(sub(to,from),U)),along=cross(U,right);
  const arms=t.stations.map(({yaw})=>{
@@ -34,17 +34,23 @@ const spans=T.boughs.map(t=>{
  });
  return {from,to,arms}
 });
-export const limbAxis=(t,k)=>spans[T.limbIndex(t)].arms[k].forward;
+export function limbAxis(t,k,inset=0){
+ const {forward,right}=spans[T.limbIndex(t)].arms[k],bend=T.branchBend(t,k,inset);
+ return bend?unit(add(forward,right,bend)):forward
+}
 export function limb(t,k,inset=0){
  const {from,arms}=spans[T.limbIndex(t)],g=T.branchProfile(t,k);
  const run=(g.reach-inset)*t.chord/t.span;
- const p=add(from,arms[k].forward,run);
+ const p=add(add(from,arms[k].forward,run),arms[k].right,T.branchCurve(t,k,inset));
  p[1]+=T.branchHeight(t,k)+g.grade*run+T.branchLift(t,k,inset);
  return p
 }
 export function branchSection(t,k,inset=0){
- const {right}=spans[T.limbIndex(t)].arms[k],slope=T.branchProfile(t,k).grade+T.branchSlope(t,k,inset);
- const axis=unit([right[2],slope,-right[0]]);
+ // The derivative has one metre along the original axis, plus the
+ // sideways bend and rise. Rotate every bark ring and paw with it.
+ const arm=spans[T.limbIndex(t)].arms[k],tangent=add(arm.forward,arm.right,T.branchBend(t,k,inset));
+ tangent[1]=T.branchProfile(t,k).grade+T.branchSlope(t,k,inset);
+ const axis=unit(tangent),right=unit(cross(axis,U));
  const up=cross(right,axis),radius=T.woodRadius(t,k,inset);
  return {right,up,axis,radius,center:add(limb(t,k,inset),up,-radius)}
 }
@@ -116,7 +122,7 @@ function rock(m,p,h,r){
    m.tri(top,b,a);m.quad(a,b,b+1,a+1);m.tri(bottom,a+1,b+1)
  }
 }
-const lanes=T.boughs.filter(t=>!t.branch).map(t=>{
+const lanes=T.allBoughs.filter(t=>t.spur?t.index%2===0:!t.branch).map(t=>{
  const root=base(t),line=sub(base(T.partner(t)),root);return {root,line}
 });
 function leaves(m,p,h,r,birch=false){
@@ -557,7 +563,7 @@ const inBridgeStand=p=>abs(p[0]*deckForward[0]+p[2]*deckForward[2])<T.HALF_DECK+
 // Across the bends a shortcut through the crowns can pass several metres
 // outside the trail. Clear the real chords, including the seam at station
 // zero, from the underside of the first branch up through all three jumps.
-const canopyLanes=T.boughs.filter(t=>t.id<T.partner(t).id)
+const canopyLanes=T.allBoughs.filter(t=>t.id<T.partner(t).id)
  .map(t=>{
    const {from,to}=spans[T.limbIndex(t)];
    const [dx,dy,dz]=sub(to,from);
@@ -600,7 +606,7 @@ function wildTree(m,p,w,h,r){
  const head=add(q,[crown()-.5,.99-.46*broad,crown()-.5],2.42);
  const drift=[crown()-.5,0,crown()-.5];
  const trunk=v=>add(add(mix(p,q,v),drift,sin(v*PI*2.4)*sin(v*PI)*(1.43-.45*broad)),[.47,.0,.21],exposure*v*v);
- const birch=w<.49&&sin(1.37*p[0]+p[2])>.16;
+ const birch=w<.54&&sin(1.37*p[0]+p[2])>.05;
  const wood=[0xb7b895,0xb5ab94,0x959c89,0xcfbf9d][Math.floor(crown()*4)];
  const trunkMat=birch?M.birch:M.bark;
  const sprayLeaves=(o,size,rng)=>leaves(m,o,min(size,max(1.48,distance(o,logClearing)-.6)),rng,birch);
@@ -832,6 +838,8 @@ function oak(m,t,r,accept){
  }
  for(let k=0;k<3;k++)bough(m,t,k,random(41+t.id*137+k*61));
  for(let k=0;k<3;k++)bough(m,T.oppositeLimb(t),k,random(853+t.id*137+k*61));
+ const spur=T.spurAt(t);
+ if(spur)for(let k=0;k<3;k++)bough(m,spur,k,random(3941+t.id*157+k*41));
  // Cull the crown as a whole when the camera is inside its lower
  // forks. Clipping individual twigs would leave them hanging in the air.
  m=new Mesh(3072);
@@ -859,7 +867,8 @@ function oak(m,t,r,accept){
      const leader=add(add(add(join,out,side*(.66+.77*grow())),U,.47+grow()*1.16),dir,.34+.43*grow());
      m.tube([join,add(mix(join,leader,.61),U,-.13),leader],[.069,.037,.005],0xc6b18c,M.bark,6);
      leaves(m,leader,1.34+grow()*.86,grow);
-     if(j<2&&side>0)spray(m,join,out,.64,grow);
+     // Keep the low sprays out of the tail's sweep above the top fork.
+     if(j<2&&side>0)spray(m,join,out,.39+.25*T.smooth((join[1]-p[1]-13.15)/.6),grow);
      if(side<0&&j<4){
        // A finer sun-seeking fork under the leaf fans gives the crown
        // a different silhouette from below and from the upper perch.

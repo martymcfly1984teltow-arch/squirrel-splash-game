@@ -233,12 +233,34 @@ export function branchLine(t,k,project,target=k){
  const u=T.partner(t),a=project(t.z,t.side,t.x),b=project(u.z,u.side,u.x);
  return [a,tip(t,k,a,b),tip(u,target,b,a),b]
 }
+// Trace both approaches separately. Only the gap is dashed. The same
+// geometry and selected level are used for the pocket map and the chart.
+export function sidePaths(c,s,project,mini=false){
+ const active=T.high(s)&&s.tree?.spur;
+ const lines=T.spurs.filter(t=>!(t.index%2)).map(t=>{
+   const chosen=active&&Math.floor(t.index/2)===Math.floor(s.tree.index/2);
+   const k=chosen?s.band:1;
+   const j=chosen?(s.mode==='swing'?s.toBand:s.aimBand??k):k;
+   return branchLine(chosen?s.tree:t,k,project,j)
+ });
+ c.strokeStyle=mini?'#75f7df':'#086662';c.lineWidth=mini?3.5:4.7;c.beginPath();
+ for(const [a,p,q,b] of lines){
+   c.moveTo(...a);c.lineTo(...p);c.moveTo(...q);c.lineTo(...b)
+ }
+ c.stroke();c.setLineDash([3,5]);c.beginPath();
+ for(const [,p,q] of lines){c.moveTo(...p);c.lineTo(...q)}
+ c.stroke();c.setLineDash([])
+}
 export function branchMarker(s,project){
  const t=s.tree,k=s.band,swing=s.mode==='swing';
  const [a,p,q]=branchLine(t,k,project,swing?s.toBand:k);
- const reach=T.smooth(s.perch)*(1-(s.inset||0)/t.reach[k]);
+ const v=T.smooth(s.perch),reach=v*(1-(s.inset||0)/t.reach[k]);
+ // Rotate the scaled branch vector a quarter turn to obtain the local
+ // lateral direction on either map, at the same scale as the pad.
+ const bend=v*T.branchCurve(t,k,s.inset)/T.branchProfile(t,k).length;
+ const offset=[(a[1]-p[1])*bend,(p[0]-a[0])*bend];
  const air=swing?T.clamp((s.elapsed-s.launch)/s.duration,0,1):0;
- return a.map((x,i)=>(x+(p[i]-x)*reach)*(1-air)+q[i]*air)
+ return a.map((x,i)=>(x+(p[i]-x)*reach+offset[i])*(1-air)+q[i]*air)
 }
 // Distances here are in the original 720 × 438 ink coordinates. A
 // leader joins displaced numbers back to the exact surveyed position.
@@ -324,7 +346,7 @@ export function chart(c,s,page,view){
  // the ends of the deck, never an intermediate crossing of the eight.
  bridge(c,point(start),point(end),22,20);
  windfallMap(c,point);
- const lines=T.boughs.filter(t=>!t.branch).map(t=>branchLine(t,T.high(s)?s.band:0,point));
+ const lines=T.boughs.filter(t=>!t.branch).map(t=>branchLine(t,T.high(s)&&!s.tree?.spur?s.band:0,point));
  c.strokeStyle=moss;c.lineWidth=4.2;c.beginPath();
  for(const [a,p,q,b] of lines){
    c.moveTo(...a);c.lineTo(...p);c.moveTo(...q);c.lineTo(...b)
@@ -332,6 +354,7 @@ export function chart(c,s,page,view){
  c.stroke();c.setLineDash([5,6]);c.lineWidth=3.8;c.beginPath();
  for(const [,p,q] of lines){c.moveTo(...p);c.lineTo(...q)}
  c.stroke();c.setLineDash([]);
+ sidePaths(c,s,point);
  for(const t of T.trees){
    const p=point(t.z,t.side,t.x);
    spot(c,...p,8.5,'#4e8b3c','#193f28',2.8);spot(c,p[0]-1.5,p[1]-2,4.4,'#a8cd4d')

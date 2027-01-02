@@ -1,6 +1,6 @@
 // The camera looks along the diagonal between the oaks. The local coordinate
 // reverses at touchdown, but the lens and its projection remain continuous.
-import {clamp,smooth,delta,partner,farSide,crossingSide,reachFor,branchLift,branchHeight,HEIGHT,TAU,LOAD,SETTLE,SPAN,crossingRoom,landingView,discoveryZoom} from './trail.js';
+import {clamp,smooth,delta,partner,farSide,crossingSide,reachFor,branchLift,branchHeight,branchCurve,HEIGHT,TAU,LOAD,SETTLE,SPAN,crossingRoom,landingView,discoveryZoom} from './trail.js';
 const {PI,abs,sin,cos,min,max}=Math;
 const mix=(a,b,t)=>a+(b-a)*t;
 export {SPAN};
@@ -66,8 +66,10 @@ export function lens(s,w,h,reduce=false,floorLine=.64){
  const cy=feet-lift+unit*((s.climbFloat||0)*(1-v)+follow*(height*(.18+.16*smooth(t))+.044*glide));
  const focal=mix(11.4,7.92,v),co=cos(yaw),si=sin(yaw);
  let across=mix(clamp(.164*w/wide,1,2.4),max(1,(.184-.009*amount)*w/jump),v);
- // Short displays need extra clearance below the 4 m tip for both thumbs.
- const tier=k=>k===2?.704-.096*smooth((.62-floorLine)/.11):k===1?.76:1;
+ // Compress the taller trees to clear the thumb controls. The three
+ // close-set branches on a side route need their full vertical spacing.
+ const compactRows=branchHeight(s.tree,2)-branchHeight(s.tree,0)<=4;
+ const tier=k=>compactRows?1:k===2?.704-.096*smooth((.62-floorLine)/.11):k===1?.76:1;
  const tierScale=mix(1,mix(tier(s.band),tier(dest),blend),v);
  // Keep the opposite tip inside the portrait, even when starting a
  // bridge crossing at the trunk. At the tip the scale is unchanged.
@@ -79,13 +81,18 @@ export function lens(s,w,h,reduce=false,floorLine=.64){
  // Pivot around the collars and centre the occupied row under the paws.
  // Ease onto the crossing axis as the chase lens takes over.
  const fan=spread*smooth((land-.26)/.57)*(1-smooth(s.sight||0))*(1-load);
- function project(l,y){
-   const along=(l-track)*foreshorten,ahead=along*co;
+ // Project the curved spine in the same frame as the running pads.
+ // Drawn bark carries its exact row, even when two collars overlap.
+ const seatBend=branchCurve(s.tree,s.band,reach-track);
+ function project(l,y,k){
+   const near=l<=span*.5,oak=near?s.tree:next,d=near?l:span-l;
+   if(k==null)k=y<(branchHeight(oak,0)+branchHeight(oak,1))*.5?0:
+     y<(branchHeight(oak,1)+branchHeight(oak,2))*.5?1:2;
+   const extent=oak.reach[k],drift=(near?1:-1)*branchCurve(oak,k,extent-d)-seatBend;
+   const bend=drift*foreshorten*spread,along=(l-track)*foreshorten,ahead=along*co-bend*si;
    const r=unit*focal/max(2.4,focal+ahead);
-   let x=cx+side*r*along*si*spread*across;
+   let x=cx+side*r*(along*si*spread+bend*co)*across;
    if(fan>0){
-     const near=l<=span*.5,oak=near?s.tree:next,d=near?l:span-l;
-     const k=clamp(Math.round(y/4)-1,0,2),extent=oak.reach[k];
      const offset=oak.stations[k].side-v*oak.stations[s.band].side;
      const f=clamp(d/extent,0,1)*(1-smooth((d-extent-.34)/.75));
      // Limit the angle of the whole limb, never a pixel within a bark
@@ -94,7 +101,7 @@ export function lens(s,w,h,reduce=false,floorLine=.64){
      const shift=clamp(offset*min(r*.30,w*.044),-limit,limit);
      x+=side*(near?1:-1)*shift*f*fan
    }
-   return {x,
+   return {x,drift,
      y:cy+((alt-y)*tierScale-(.29+.117*v-.32*hanging)*ahead)*r,u:r,depth:ahead}
  }
  // The height buttons stay on the right, whichever way Sammy faces.
@@ -133,8 +140,8 @@ export function followDrop(rig,s,w,h,reduce=false,floorLine=.64){
  const size=min(w*.219,h*.17)*(1+.52*(s.camera||0));
  const u=mix(rig.unit,size,shift)*(1+r*(.024*load*(1-shift)-(.16+.27*fall)*open));
  const cx=mix(rig.cx,w*.5,shift)+r*side*w*.064*sin(PI*t)**2;
- const project=(x,y)=>{
-   const q=rig.project(x,y),k=u/rig.unit;
+ const project=(x,y,band)=>{
+   const q=rig.project(x,y,band),k=u/rig.unit;
    return {x:cx+(q.x-rig.cx)*k-side*u*2.48*shift,
      y:foot+(q.y-rig.cy+(alt-rig.alt)*q.u*rig.tierScale)*k,u:q.u*k,depth:q.depth}
  };
@@ -171,13 +178,13 @@ export function chaseLens(rig,s,w,h){
    anchor-=.64*gap*gap/(gap+.018*h)
  }
  const cx=mix(rig.cx,w*.465,weight),cy=mix(rig.cy,anchor,weight);
- const project=(x,y)=>{
+ const project=(x,y,band)=>{
    const flat=(x-rig.track)*direction,rise=y-altitude;
    const depth=flat*cos(down)-rise*sin(down);
    const ratio=unit*4.8/max(1.7,4.8+depth);
-   const from=rig.project(x,y);
+   const from=rig.project(x,y,band);
    return {
-     x:mix(from.x,w*.465+flat*ratio*shoulder,weight),
+     x:mix(from.x,w*.465+(flat*shoulder+direction*from.drift)*ratio,weight),
      y:mix(from.y,anchor-(rise*cos(down)+flat*sin(down))*ratio,weight),
      u:mix(from.u,ratio,weight),depth:mix(from.depth,depth,weight)
    }

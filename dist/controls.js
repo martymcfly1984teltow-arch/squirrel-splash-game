@@ -9,6 +9,7 @@ export function readPad(pad){
  result.x=(+pressed(15)-pressed(14))||x*amount;
  result.z=(+pressed(12)-pressed(13))||z*amount;
  result.hold=pressed(2);result.sprint=pressed(5)||pressed(7);
+ if(pressed(10))result.buttons.push('detour');
  for(const [n,k] of [[0,'jump'],[1,'duck'],[2,'act'],[3,'groom'],[4,'branch'],[6,'drop'],[8,'map'],[9,'pause'],[11,'home']])
    if(pressed(n))result.buttons.push(k);
  return result
@@ -41,7 +42,7 @@ export function slideAim(a,x,y,spacing){
  const pos=a.first+(a.y-y)/spacing;
  const extra=Math.min(8,spacing*.12)/spacing;
  if(Math.abs(pos-a.band)>.5+extra)
-   a.band=Math.max(0,Math.min(a.level,Math.round(pos)))
+   a.band=Math.max(0,Math.min(a.ceiling??a.level,Math.round(pos)))
 }
 
 // From the jump button the thumb travels up to the actual height labels.
@@ -53,7 +54,7 @@ export function reachBranch(a,x,y,bottom,spacing){
  if(a.y-y<20||y>bottom+.68*spacing){a.band=a.level;return}
  const pos=(bottom-y)/spacing;
  if(Math.abs(pos-a.band)>.5+Math.min(7,spacing*.1)/spacing)
-   a.band=Math.max(0,Math.min(a.level,Math.round(pos)))
+   a.band=Math.max(0,Math.min(a.ceiling??a.level,Math.round(pos)))
 }
 
 // Keep a normal tap or sustained press until the thumb moves up on purpose.

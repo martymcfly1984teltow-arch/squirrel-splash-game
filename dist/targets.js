@@ -74,16 +74,16 @@ export function targets(s,frame,w,h,nearby){
    return list
  }
  if(T.high(s)){
-   if(s.relay)return list;
+   if(s.relay||s.detour)return list;
    const k=T.readyBranch(s),other=T.partner(s.tree);
    const onBranch=k>=0&&s.perch>.75;
    // During the turn the previous tree is still behind the camera. Keep
    // the landing clear and reveal the new set of choices together.
    if(onBranch&&s.impact>.18)return list;
    for(let j=0;j<3;j++){
-     if(j<=k){
+     if(j<=T.highestLanding(s.tree,k)){
        const p=limb(other,j);
-       const label=T.branchHeight(other,j)+' m',q=point(p);
+       const label=T.metres(T.branchHeight(other,j)),q=point(p);
        if(onBranch){
          const x=w-42,y=T.bandRow(h,j);
          // Very low limbs are below the field of view. Leave a short
@@ -102,9 +102,9 @@ export function targets(s,frame,w,h,nearby){
        const q=point(p);
        if(onBranch){
          const x=42,y=h*.32+(2-j)*Math.max(46,h*.095);
-         list.push({x,y,px:x,py:y,rx:29,ry:22,p,label:T.branchHeight(s.tree,j)+' m',
+         list.push({x,y,px:x,py:y,rx:29,ry:22,p,label:T.metres(T.branchHeight(s.tree,j)),
            item:{kind:'height',band:j},priority:6})
-       }else if(q&&(q.y>h*.17&&q.y<h*.76||k>=0&&j===k+1))offer(p,{kind:'height',band:j},T.branchHeight(s.tree,j)+' m',23,6,true)
+       }else if(q&&(q.y>h*.17&&q.y<h*.76||k>=0&&j===k+1))offer(p,{kind:'height',band:j},T.metres(T.branchHeight(s.tree,j)),23,6,true)
      }
    }
    if(k>=0){
@@ -291,7 +291,7 @@ export function marks(ctx,frame,w,h,items,s){
    else ctx.rect(x-width,y-radius,width*2,radius*2);
    ctx.fillStyle=target?'#ffde88':gold?'#362712e8':'#0b2b21e8';ctx.fill();ctx.stroke();
    ctx.fillStyle=target?'#311801':accent;ctx.font=big?'700 18px DM,sans-serif':'700 14px DM,sans-serif';
-   const lower=item.item.kind==='landing'&&item.item.band<s.band;
-   ctx.fillText(lower?'↓ '+label:label,x,y+.8)
+   const tier=item.item.kind==='landing'?item.item.band-s.band:0;
+   ctx.fillText((tier<0?'↓ ':tier>0?'↑ ':'')+label,x,y+.8)
  }
 }
