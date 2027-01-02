@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import * as T from '../dist/trail.js';
 import {house,doorPanel,oakVisitor} from '../dist/homestead.js';
-import {roomLife} from '../dist/habitat.js';
+import {roomWindow,roomLife} from '../dist/habitat.js';
 import {camera,project} from '../dist/follow.js';
 import {homeTree,forest} from '../dist/forest.js';
 import {MAT,Mesh,distance,dot,sub} from '../dist/mesh.js';
@@ -64,7 +64,12 @@ test('V37 · the lamp, canopy and droplets in the room respect motion settings a
      ellipse(...args){assert.ok(args.every(Number.isFinite));dots.push(args)},
      createRadialGradient:gradient,createLinearGradient:gradient},
      {get:(o,k)=>o[k]??noop});
-   s.time=time;roomLife(c,s,390,844,null,true);
+   s.time=time;roomWindow(c,s,390,844);
+   assert.equal(depth,0);
+   assert.ok(dots.some(([x,y,w])=>x===255&&y===406&&w===129));
+   const foreground=dots.length;
+   roomLife(c,s,390,844,null,true);
+   assert.ok(!dots.slice(foreground).some(([x,y,w])=>x===255&&y===406&&w===129));
    assert.equal(depth,0);return dots
  }
  s.sky.rain=0;

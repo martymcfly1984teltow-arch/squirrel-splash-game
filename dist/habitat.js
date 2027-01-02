@@ -12,12 +12,64 @@ function ellipse(c,x,y,w,h,fill,rot=0){
 }
 // Project the existing window, lamp and winter stores onto the receding
 // room. The lintel occludes them as the hinged door swings closed.
-export function thresholdLife(c,s,w,h,picture,x,y,width,height){
+export function thresholdLife(c,s,w,h,picture,x,y,width,height,flat=false){
  const a=max(0,min(1,(1.41-s.doorRoute.t)/.81));
  if(!a)return;
  c.save();c.translate(x,y);c.scale(width/w,height/h);
  c.beginPath();c.rect(0,0,w,h);c.clip();c.globalAlpha=a*a*(3-2*a);
+ if(flat)roomWindow(c,s,w,h);
  roomLife(c,s,w,h,picture);
+ c.restore()
+}
+// The room and its moving window share a background layer on Canvas.
+// In WebGL the same effect uses the wall's depth in glassWeather.
+export function roomWindow(c,s,w,h){
+ const v=bedside(w/h,roomMark(s),s.gentle),t=s.gentle?0:s.time;
+ const rain=s.sky.rain,night=max(s.sky.night||0,s.veil);
+ c.save();c.translate(w*v.left,h*v.top);c.scale(w*v.width/941,h*v.height/1672);
+ // Weather is clipped to the opening, with muntins kept in front.
+ c.save();c.beginPath();c.ellipse(255,406,129,130,0,0,tau);c.clip();
+ c.fillStyle='rgba(16,31,77,'+(.82*night+.19*rain)+')';c.fillRect(100,250,316,320);
+ if(rain>.01){
+   c.lineWidth=2;c.strokeStyle='rgba(226,249,255,'+.56*rain+')';c.beginPath();
+   for(let j=0;j<46;j++){
+     const x=136+((j*91+26*t)%277),y=240+(j*77+430*t)%337;
+     c.moveTo(x,y);c.lineTo(x-3,y+19)
+   }
+   c.stroke()
+   // Condensation on the glass travels much more slowly than the
+   // rain outside. Leave a small crescent of light on every bead.
+   for(let j=0;j<12;j++){
+     const x=142+(j*67)%235,y=267+(j*87+t*(4+j%4))%278;
+     const r=2.2+1.6*sin(j*7)**2;
+     ellipse(c,x,y,r,1.29*r,'rgba(87,101,93,'+.42*rain+')');
+     ellipse(c,x-.34*r,y-.5*r,r*.46,r*.38,'rgba(240,253,255,'+.83*rain+')')
+   }
+ }
+ if(night<.92){
+   c.save();c.globalAlpha*=(1-night)*.72;
+   // The tree outside sways behind the two bars, leaving the central
+   // panes open. The tiny copper leaf turns on its way to the ground.
+   const gust=sin(.91*t)+.21*sin(2.35*t);
+   for(let j=0;j<8;j++){
+     const a=3.19+j*.344,d=119+9*sin(2.3*j)+5*gust;
+     const x=255+cos(a)*d,y=406+sin(a)*d;
+     ellipse(c,x,y,17,7.2,j%2?'#79932e':'#bfbe37',a+.61*sin(j+t*.61))
+   }
+   if(!s.gentle){
+     const fall=(t%11.7)/5.2;
+     if(fall<1){
+       const x=172+143*fall+33*sin(10.21*fall);
+       ellipse(c,x,249+315*fall,10,2+4*cos(11*fall)**2,'#d58a26',2.4*sin(fall*8.74))
+     }
+   }
+   c.restore()
+ }
+ if(night>.2)for(let j=0;j<29;j++)ellipse(c,112+(67*j)%281,273+(44*j)%267,1.8,1.8,'#fff7b2');
+ if(rain+night>.23){
+   c.strokeStyle='#49250799';c.lineWidth=11;c.beginPath();c.moveTo(244,250);c.lineTo(258,536);c.moveTo(110,399);c.lineTo(396,411);c.stroke()
+ }
+ c.restore();
  c.restore()
 }
 export function roomLife(c,s,w,h,picture,flat=false){
@@ -72,49 +124,6 @@ export function roomLife(c,s,w,h,picture,flat=false){
    halo(c,645,350,236,'#ffb74757');halo(c,462,923,378,'#ffad3826');
    c.restore()
  }
- // Weather is clipped to the opening, with muntins kept in front.
- c.save();c.beginPath();c.ellipse(255,406,129,130,0,0,tau);c.clip();
- c.fillStyle='rgba(16,31,77,'+(.82*night+.19*rain)+')';c.fillRect(100,250,316,320);
- if(rain>.01){
-   c.lineWidth=2;c.strokeStyle='rgba(226,249,255,'+.56*rain+')';c.beginPath();
-   for(let j=0;j<46;j++){
-     const x=136+((j*91+26*t)%277),y=240+(j*77+430*t)%337;
-     c.moveTo(x,y);c.lineTo(x-3,y+19)
-   }
-   c.stroke()
-   // Condensation on the glass travels much more slowly than the
-   // rain outside. Leave a small crescent of light on every bead.
-   for(let j=0;j<12;j++){
-     const x=142+(j*67)%235,y=267+(j*87+t*(4+j%4))%278;
-     const r=2.2+1.6*sin(j*7)**2;
-     ellipse(c,x,y,r,1.29*r,'rgba(87,101,93,'+.42*rain+')');
-     ellipse(c,x-.34*r,y-.5*r,r*.46,r*.38,'rgba(240,253,255,'+.83*rain+')')
-   }
- }
- if(night<.92){
-   c.save();c.globalAlpha*=(1-night)*.72;
-   // The tree outside sways behind the two bars, leaving the central
-   // panes open. The tiny copper leaf turns on its way to the ground.
-   const gust=sin(.91*t)+.21*sin(2.35*t);
-   for(let j=0;j<8;j++){
-     const a=3.19+j*.344,d=119+9*sin(2.3*j)+5*gust;
-     const x=255+cos(a)*d,y=406+sin(a)*d;
-     ellipse(c,x,y,17,7.2,j%2?'#79932e':'#bfbe37',a+.61*sin(j+t*.61))
-   }
-   if(!s.gentle){
-     const fall=(t%11.7)/5.2;
-     if(fall<1){
-       const x=172+143*fall+33*sin(10.21*fall);
-       ellipse(c,x,249+315*fall,10,2+4*cos(11*fall)**2,'#d58a26',2.4*sin(fall*8.74))
-     }
-   }
-   c.restore()
- }
- if(night>.2)for(let j=0;j<29;j++)ellipse(c,112+(67*j)%281,273+(44*j)%267,1.8,1.8,'#fff7b2');
- if(rain+night>.23){
-   c.strokeStyle='#49250799';c.lineWidth=11;c.beginPath();c.moveTo(244,250);c.lineTo(258,536);c.moveTo(110,399);c.lineTo(396,411);c.stroke()
- }
- c.restore();
  // Dust is restricted to the sun patch between window and rug, well
  // away from the collection. All coordinates follow the bedside crop.
  const daylight=(1-night)*(1-rain)*(1-mark.nap);

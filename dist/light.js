@@ -230,7 +230,7 @@ uniform sampler2D dirt,bark,leaves,plants,litter,horizon,forest,brook,sammyMap,h
 uniform vec4 landscape,workLight;
 uniform vec4 valley;
 uniform vec3 eye,hero;
-uniform vec4 shadow,gate,twig,skyState,roomCrop,opening;
+uniform vec4 shadow,gate,twig,skyState,roomCrop,opening,glass;
 uniform vec4 stones[5],piers[6];
 uniform vec3 bankOaks[4];
 uniform vec4 pondFish[${FISH}];
@@ -426,6 +426,42 @@ vec3 portraitRoom(vec3 base){
  bg+=light*light*vec3(.084,.062,.015)+vec3(.414,.289,.121)*opening;
  return mix(base,bg,smoothstep(.12,.98,portrait.z));
 }
+// Paint onto the cabin wall itself so the depth test puts Sammy in
+// front of the glass, including on the way out through the arched door.
+vec3 glassWeather(vec3 room,vec2 coord){
+ vec2 p=coord*vec2(941.,1672.)-vec2(255.,406.);
+ float r=length(p);
+ if(r>130.)return room;
+ float rain=glass.x,night=glass.y,t=glass.z;
+ float bar=min(abs(p.x+4.-.049*p.y),abs(p.y+1.-.042*p.x));
+ float pane=smoothstep(5.,8.,bar)*(1.-smoothstep(124.,130.,r));
+ vec3 sky=mix(room,vec3(.063,.122,.302),min(.96,.82*night+.19*rain));
+ if(rain>.01){
+   vec2 streak=(p+vec2(.16*p.y,-t*430.))/vec2(26.,59.);
+   vec2 d=fract(streak+vec2(0.,hash(vec2(floor(streak.x),2.))))-.5;
+   sky+=vec3(.23,.31,.36)*rain*(1.-smoothstep(.48,1.,length(d*vec2(18.,5.))));
+   vec2 cell=(p-vec2(0.,t*5.))/64.;
+   vec2 bead=64.*(fract(cell)-.25-.5*vec2(hash(floor(cell)),hash(floor(cell)+7.)));
+   sky+=rain*vec3(.5,.62,.7)*(1.-smoothstep(.3,1.8,length(bead+1.)));
+   sky*=1.-.28*rain*(1.-smoothstep(1.,3.,length(bead-1.)));
+ }
+ if(night>.2){
+   vec2 stars=p/44.;
+   vec2 q=fract(stars)-.16-.68*vec2(hash(floor(stars)),hash(floor(stars)+3.));
+   sky+=night*vec3(.94,.88,.62)*(1.-smoothstep(.012,.053,length(q)));
+ }
+ if(night<.92){
+   float crown=noise((p+vec2(6.*sin(t),0.))/17.);
+   float rim=smoothstep(96.,121.,r)*(1.-smoothstep(-15.,12.,p.y));
+   sky=mix(sky,vec3(.62,.66,.17),rim*smoothstep(.35,.76,crown)*(1.-night));
+   float a=mod(t,11.7)/5.2;
+   vec2 leaf=p-vec2(-83.+143.*a+33.*sin(10.21*a),-157.+315.*a);
+   float b=2.4*sin(a*8.74);
+   leaf=mat2(cos(b),-sin(b),sin(b),cos(b))*leaf;
+   sky=mix(sky,vec3(.84,.54,.15),glass.w*(1.-night)*(1.-smoothstep(.8,1.,length(leaf/vec2(10.,4.)))));
+ }
+ return mix(room,sky,pane);
+}
 ${valleyLight}
 void main(){
  if(kind==38){
@@ -458,7 +494,7 @@ void main(){
    if(z<1.135&&z> -3.2&&length(vec2(x/.587,(P.y-1.474)/.781))<bore)discard;
  }
  if(kind==45){
-   vec3 c=texture(hearth,uv).rgb;
+   vec3 c=glassWeather(texture(hearth,uv).rgb,uv);
    vec2 lamp=(uv-vec2(.676,.213))*vec2(1.,1.78);
    c+=vec3(1.,.51,.12)*(.045+.03*sin(time*2.7))*exp(-45.*dot(lamp,lamp));
    outColor=vec4(c,1.);return;
@@ -466,7 +502,7 @@ void main(){
  if(kind==37){
    vec2 cushion=(uv-vec2(.148,.438))*vec2(12.,28.);
    float hollow=exp(-dot(cushion,cushion))*skyState.y;
-   vec3 room=texture(hearth,uv-vec2(0.,.0047*hollow)).rgb*(1.-.084*hollow);
+   vec3 room=glassWeather(texture(hearth,uv-vec2(0.,.0047*hollow)).rgb,uv)*(1.-.084*hollow);
    vec2 glow=(uv-vec2(.676,.213))*vec2(1.,1.78);
    float night=clamp(-1.-skyState.w,0.,1.);
    room*=mix(vec3(1.),vec3(.56,.51,.55),night);

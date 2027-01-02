@@ -12,7 +12,7 @@ import {roomMark} from './districts.js';
 import {hike,landscape,orbitGrove,woodBundle,workDrawing,basketDrawing,buildCloseup,valley} from './paths-canvas.js';
 import {bench,basket,parts,inForest,cargo,brookAt,SOURCE,SINK,canDrink,drinkPose,mapTarget,trailLights} from './trail.js';
 import {brookStation,openWater,droplet,FISH,sampleShoal,floatingLeaves,stirWater,lilyPads,padPose,muzzleDrop} from './water.js';
-import {roomLife,atmosphere,thresholdLife} from './habitat.js';
+import {roomLife,roomWindow,atmosphere,thresholdLife} from './habitat.js';
 import {mapView} from './map.js';
 import {meadows,createGlade,flutter,butterfly} from './glade.js';
 import {lens,followDrop,chaseLens} from './bough.js';
@@ -2501,7 +2501,7 @@ export const Scene=(()=>{
        const slot=shelf(item,W/H);
        shelfPiece(item,left+(slot.x-v.left)/v.width*w,top+(slot.y-v.top)/v.height*h,slot.size*w/v.width*256/590)
      }
-     thresholdLife(ctx,s,W,H,img.kobel,left-v.left*w/v.width,top-v.top*h/v.height,w/v.width,h/v.height);
+     thresholdLife(ctx,s,W,H,img.kobel,left-v.left*w/v.width,top-v.top*h/v.height,w/v.width,h/v.height,true);
      if(open<1){
        ctx.translate(cx-.214*u,dy);ctx.scale(cos(open*1.48),1);ctx.translate(-cx+.214*u,-dy);
        stamp(img.wohneiche,cx,y,u,u*1.5)
@@ -2548,6 +2548,7 @@ export const Scene=(()=>{
    }
    const aspect=W/H,mark=roomMark(s),v=bedside(aspect,mark,s.gentle);
    ctx.drawImage(img.kobel,v.left*W,v.top*H,v.width*W,v.height*H);
+   roomWindow(ctx,s,W,H);
    if(s.exhibit){
      const u=W*.5,h=H*.578;
      ctx.fillStyle='#170e08ce';ctx.fillRect(0,0,W,H);

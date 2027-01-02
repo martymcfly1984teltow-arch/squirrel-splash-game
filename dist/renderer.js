@@ -32,7 +32,7 @@ export function renderer(gl,images,terrain=null,program=prepareProgram(gl)){
  const loc=name=>gl.getUniformLocation(program,name);
  const uniforms=Object.fromEntries(['vp','eye','hero','shadow','gate','grotto','time','twig','skyState','furWind','damp','bodyScale','portrait','landscape','pressureBoard','opening'].map(name=>[name,loc(name)]));
  const joints=loc('joints[0]'),workLight=loc('workLight'),shop=homePoint(bench.z,bench.x);
- const roomCrop=loc('roomCrop'),identity=[1,1,0,0],valley=loc('valley');
+ const roomCrop=loc('roomCrop'),glass=loc('glass'),identity=[1,1,0,0],valley=loc('valley');
  const bones=loc('bones[0]'),coats=new Map();
  const impulses=loc('impulses[0]'),waves=new Float32Array(8*MAX_WAVES);
  const shoal=loc('pondFish[0]'),fish=new Float32Array(4*FISH);
@@ -167,6 +167,10 @@ export function renderer(gl,images,terrain=null,program=prepareProgram(gl)){
    gl.uniform1f(uniforms.time,frame.time);gl.uniform4fv(uniforms.twig,frame.twig);
    const sky=frame.sky;
    gl.uniform4fv(uniforms.skyState,pet?.gentle&&sky[3]>0?[sky[0],sky[1],sky[2],0]:sky);
+   if(frame.hearth||frame.portal)gl.uniform4fv(glass,[
+     pet?.sky?.rain||0,Math.max(pet?.sky?.night||0,pet?.veil||0),
+     pet?.gentle?0:frame.time,pet?.gentle?0:1
+   ]);
    if(pet&&!frame.room&&!pet.region&&!pet.homeRun&&pet.z>WATER-14&&pet.z<BANK+14){
      gl.uniform4fv(shoal,sampleShoal(pet,fish));
      const {sip,z}=frame.body;
