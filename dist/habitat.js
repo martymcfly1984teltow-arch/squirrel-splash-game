@@ -82,12 +82,64 @@ export function roomLife(c,s,w,h,picture,flat=false){
      c.moveTo(x,y);c.lineTo(x-3,y+19)
    }
    c.stroke()
+   // Condensation on the glass travels much more slowly than the
+   // rain outside. Leave a small crescent of light on every bead.
+   for(let j=0;j<12;j++){
+     const x=142+(j*67)%235,y=267+(j*87+t*(4+j%4))%278;
+     const r=2.2+1.6*sin(j*7)**2;
+     ellipse(c,x,y,r,1.29*r,'rgba(87,101,93,'+.42*rain+')');
+     ellipse(c,x-.34*r,y-.5*r,r*.46,r*.38,'rgba(240,253,255,'+.83*rain+')')
+   }
+ }
+ if(night<.92){
+   c.save();c.globalAlpha*=(1-night)*.72;
+   // The tree outside sways behind the two bars, leaving the central
+   // panes open. The tiny copper leaf turns on its way to the ground.
+   const gust=sin(.91*t)+.21*sin(2.35*t);
+   for(let j=0;j<8;j++){
+     const a=3.19+j*.344,d=119+9*sin(2.3*j)+5*gust;
+     const x=255+cos(a)*d,y=406+sin(a)*d;
+     ellipse(c,x,y,17,7.2,j%2?'#79932e':'#bfbe37',a+.61*sin(j+t*.61))
+   }
+   if(!s.gentle){
+     const fall=(t%11.7)/5.2;
+     if(fall<1){
+       const x=172+143*fall+33*sin(10.21*fall);
+       ellipse(c,x,249+315*fall,10,2+4*cos(11*fall)**2,'#d58a26',2.4*sin(fall*8.74))
+     }
+   }
+   c.restore()
  }
  if(night>.2)for(let j=0;j<29;j++)ellipse(c,112+(67*j)%281,273+(44*j)%267,1.8,1.8,'#fff7b2');
  if(rain+night>.23){
    c.strokeStyle='#49250799';c.lineWidth=11;c.beginPath();c.moveTo(244,250);c.lineTo(258,536);c.moveTo(110,399);c.lineTo(396,411);c.stroke()
  }
  c.restore();
+ // Dust is restricted to the sun patch between window and rug, well
+ // away from the collection. All coordinates follow the bedside crop.
+ const daylight=(1-night)*(1-rain)*(1-mark.nap);
+ if(daylight>.03){
+   c.save();const opacity=c.globalAlpha*daylight;c.globalAlpha=opacity;
+   const light=c.createLinearGradient(235,427,483,1027);
+   light.addColorStop(0,'#ffecab38');light.addColorStop(.65,'#ffe79d1d');light.addColorStop(1,'#ffc45000');
+   c.fillStyle=light;
+   for(const [x,width] of [[191,38],[268,16],[296,34]]){
+     const far=x+238+14*sin(.91*t+.017*x);
+     c.beginPath();c.moveTo(x,433);c.lineTo(x+width,438);
+     c.lineTo(far+2.18*width,1031);c.lineTo(far-42,1031);c.closePath();c.fill()
+   }
+   for(let i=0;i<17;i++){
+     const a=(i*.618+t*.029)%1;
+     const x=224+204*a+79*sin(i*8.4+t*.47);
+     const y=476+427*a+8*sin(i+1.3*t);
+     c.globalAlpha=opacity*sin(PI*a)*(.48+.31*sin(i*2.7+t*1.6));
+     ellipse(c,x,y,i%3+1,1.83,'#fff2bd',i*.81)
+   }
+   c.restore()
+ }
+ const glow=.87+.086*sin(t*2.77)+.035*sin(t*7.13);
+ halo(c,642,346,146,'rgba(255,172,46,'+(.105+.17*night+.06*rain)*glow+')');
+ halo(c,640,369,46,'rgba(255,240,142,'+.29*glow+')');
  const dawn=s.nap>3.32?(1-night):s.wake>=0?max(0,1-s.wake/1.76):0;
  if(dawn>0){
    c.save();c.globalAlpha=dawn*(1-rain*.83);

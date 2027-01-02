@@ -1348,9 +1348,18 @@ function oldOak(m){
    const a=i/13*TAU,dir=[cos(a),0,sin(a)];
    if(distance(dir,front)>.826&&distance(dir,shop)>.57){
      const n=cross(U,dir);
-     m.tube([add(p,U,1.96+.48*sin(i)),add(add(p,U,.68),dir,1.27),
-       add(add(add(p,U,.21),dir,1.87),n,.43*sin(i)),add(p,dir,2.52)],
-     [.367,.34,.213,.043],0xdfc79a,M.oak,10)
+     const knee=add(add(add(p,U,.21),dir,1.87),n,.43*sin(i));
+     const toe=add(add(p,dir,2.52),n,.17*cos(3*i));
+     m.tube([add(p,U,1.96+.48*sin(i)),add(add(p,U,.68),dir,1.27),knee,toe],
+       [.367,.34,.213,.043],0xdfc79a,M.oak,10);
+     // Moss seams sit on the upper lip. Submerged root ends stay
+     // inside the grass shoulder, clear of the full circuit and stairs.
+     for(const side of [-1,1]){
+       const fork=add(add(knee,n,side*.294),dir,.187);
+       const tip=add(add(add(toe,n,.43*side),U,-.083),dir,.13);
+       m.tube([knee,fork,tip],[.123,.067,.017],0xddbc8c,M.root,6);
+       m.ell(add(add(knee,n,.075*side),U,.165),[.14,.056,.182],0x819743,M.velour,6,n,U,dir)
+     }
    }
    const from=add(p,U,3.98+.414*i);
    const elbow=add(add(from,dir,1.31),U,.34*sin(i*7.7));

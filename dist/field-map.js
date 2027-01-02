@@ -1,6 +1,7 @@
 // The folded chart and the signs share symbols and the trail survey.
 // All measurements are from the sign, not from the moving camera.
 import * as T from './trail.js';
+import {landscape,bridge,treeHouse,lettering,frame} from './relief.js';
 import {findArt} from './sling-art.js';
 const {sin,cos,PI,abs,min,max}=Math;
 const ink='#47351f',moss='#245735',rust='#a13821',gold='#fac56c',paper='#f7e7b9';
@@ -268,58 +269,32 @@ export function chart(c,s,page,view){
    c.translate(360,219);c.scale(view.k,view.k);c.translate(-view.x,-view.y)
  }
  c.lineJoin=c.lineCap='round';c.textAlign='center';c.textBaseline='middle';
- const wash=c.createRadialGradient(350,175,38,355,210,429);
- wash.addColorStop(0,'#fff1c8');wash.addColorStop(.79,'#ecd49d');wash.addColorStop(1,'#c38c54');
- c.fillStyle=wash;c.fillRect(0,0,720,438);
+ landscape(c);
  const label=(title,x,y,size=23,fill=ink)=>{
-   c.font='italic 700 '+size+'px Fraunces,serif';c.fillStyle=fill;c.fillText(title,x,y)
+   lettering(c,title,x,y,'italic 700 '+size+'px Fraunces,serif',fill,size>25?7:5)
  };
- for(const x of [180,360,540]){
-   const g=c.createLinearGradient(x-18,0,x+20,0);
-   for(const [stop,color] of [[0,'#714b2000'],[.47,'#70421b24'],[.52,'#fff8dc62'],[1,'#fff8dc00']])g.addColorStop(stop,color);
-   c.fillStyle=g;c.fillRect(x-18,0,38,438)
- }
- for(let i=0;i<1500;i++){
-   c.fillStyle=i%3?'#7b542217':'#ffffff41';c.fillRect((i*853.12)%720,(i*757.13)%438,1+2*cos(i)**2,1.1)
- }
- for(const edge of [10,15]){
-   c.strokeStyle='#7d552d95';c.lineWidth=edge===10?2.4:1;
-   c.beginPath();c.roundRect(edge,edge,720-2*edge,438-2*edge,14);c.stroke()
- }
- // Patches of pine, alternating light and dark hatching.
- for(const [x,y,n] of [[35,120,5],[184,277,5],[230,182,4],[322,98,5],[46,354,5],[359,330,7],[493,263,7],[643,214,2],[628,334,4]]){
-   for(let i=0;i<n;i++){
-     const a=x+i*15,b=y+12*sin(i*7.9),k=10+8*cos(4.5*i)**2;
-     line(c,[[a,b-2*k],[a,b+5]],'#745830a6',2);
-     for(const dy of [0,.49,.79])line(c,[[a-k*.62,b-k*dy],[a,b-k*(dy+1)],[a+k*.59,b-k*dy]],'#37542e8c',1.6,i%2?'#68804888':'#406b4282')
-   }
- }
  const ribbon=(pts,border,inside,width)=>{
    line(c,pts,border,width+4);line(c,pts,inside,width)
  };
  const path=(a,b,side)=>{
    const q=points(a,b,Math.ceil((b-a)*2.6),(z,i)=>point(z,side,.099*sin(1.7*i)+.052*cos(i*.75)));
-   ribbon(q,'#74502c','#f9d99b',14);
+   line(c,q,'#21392a54',25);ribbon(q,'#65421c','#fff0ad',15);line(c,q,'#edc576',10);
    c.setLineDash([6,9]);line(c,q,'#a26a38',2.1);c.setLineDash([])
  };
  path(0,T.LENGTH,-1);path(T.FORK,T.JOIN,1);
  const stream=points(T.SOURCE,T.SINK,84,z=>point(z,0,T.brookAt(z).x));
- ribbon(stream,'#588880','#9cced0',7);
- ribbon(points(T.WATER,T.MERGE,42,z=>point(z,0,.61*T.spanX(z))),'#427b80','#a4d5ce',9);
- for(const z of T.LINKS)ribbon([point(z,-1),point(z,1)],ink,'#cc8b4e',7);
+ ribbon(stream,'#236878','#68d5d7',7);line(c,stream,'#b4f4e3',2);
+ ribbon(points(T.WATER,T.MERGE,42,z=>point(z,0,.61*T.spanX(z))),'#126767','#70e7d8',10);
+ for(const z of T.LINKS)bridge(c,point(z,-1),point(z,1),10,10);
  for(const d of T.dens)ribbon(points(d.z,d.end,18,z=>point(z)),ink,'#649d84',10);
  for(const z of T.STEPS)line(c,[point(z,0,-1),point(z,0,1)],'#5a7856',4);
  // The long wooden bridge crosses the lower footpath. The trees mark
  // the ends of the deck, never an intermediate crossing of the eight.
- ribbon([point(start),point(end)],ink,'#be8143',22);
- for(let i=0;i<=20;i++){
-   const z=start+(end-start)*i/20;
-   line(c,[point(z,0,-1.34),point(z,0,1.34)],'#754324',2)
- }
+ bridge(c,point(start),point(end),22,20);
  for(const t of T.trees)if(!t.branch){
    const u=T.partner(t),a=point(t.z,t.side,t.x),b=point(u.z,u.side,u.x);
    c.setLineDash([5,6]);line(c,[a,b],moss,3.8);c.setLineDash([]);
-   for(const p of [a,b])spot(c,...p,8.5,'#507439','#193f28',3)
+   for(const p of [a,b]){spot(c,...p,8.5,'#4e8b3c','#193f28',2.8);spot(c,p[0]-1.5,p[1]-2,4.4,'#a8cd4d')}
  }
  const ring=z=>xy(T.homePoint(z));
  ribbon(points(0,T.HOME_LENGTH,76,ring),ink,gold,13);
@@ -328,7 +303,7 @@ export function chart(c,s,page,view){
    if(o.destination.open)spot(c,...xy(T.homePoint(o.z,-2.16)),7,o.destination.color,ink,2);
    else line(c,[-.72,.72].map(v=>xy(T.homePoint(o.z+v,-2.16))),rust,5)
  }
- motif(c,0,...xy(T.homeCentre),23);
+ treeHouse(c,...xy(T.homeCentre),1.14);
  const run=s.homeRun||s;
  const interactive=page&&page.group!==4;
  if(!interactive){
@@ -345,9 +320,9 @@ export function chart(c,s,page,view){
    const tracked=T.targetPoint(run,T.mapTarget(s));
    if(tracked)spot(c,...point(tracked.z,T.targetLane(tracked),tracked.x),14,'#0000','#117983',4);
  }
- label('Wilde Pfade',138,53,35,moss);
- label('Teich',295,356,23,'#285d61');
- label('Holzbrücke',407,120,20);
+ label('Wilde Pfade',137,49,35,'#193d2d');
+ label('Teich',295,354,24,'#124355');
+ label('Holzbrücke',411,120,22);
  label('16 m',410,145,21);
  label('Kobel',89,304);
  for(const [side,name,x,y] of [[-1,'Farnweg',532,43],[1,'Pilzpfad',544,206]]){
@@ -364,11 +339,12 @@ export function chart(c,s,page,view){
  spot(c,0,0,16,'#fff9de',ink,2.6);
  const arrow=[[23,0],[-9,-10],[-5,0],[-9,10],[23,0]];
  line(c,arrow,'#fff6d5',6);line(c,arrow,'#8e2513',2,'#ee5524');c.restore();
- line(c,[[44,379],[677,379]],'#76552f84',1.3);
+ c.fillStyle='#ffedbeed';c.fillRect(0,378,720,60);
+ line(c,[[8,379],[712,379]],'#76552f',2.2);
  const legend=interactive?[[44,'#cc4820','Sammy'],[191,'#124e4a','Offen'],[322,'#923018','Auswahl'],[503,'#43613c','Gefunden']]:
   [[45,'#cc4820','Sammy'],[195,'#507439','Kletterbaum'],[422,'#91e7e5','Schatz'],[563,gold,'Eichel']];
  for(const [x,color,title] of legend){
    spot(c,x,399,7,color,ink);c.font='700 22px DM,sans-serif';c.fillStyle=ink;c.textAlign='left';c.fillText(title,x+15,400)
  }
- c.restore();return pins
+ frame(c,720,438);c.restore();return pins
 }

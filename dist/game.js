@@ -259,7 +259,7 @@ import {createForestProgress,forestStorage} from './progress.js';
     <p><strong>Springen</strong> · Tippe für einen kurzen Satz oder halte die Taste für mehr Weite. Mit Anlauf geht es weiter.</p>
    </details>
    <details name="help"><summary>Wasserfalltal und Floß</summary>
-    <p><strong>Wasserfalltal</strong> · Wähle auf dem Startbild oder unter „Karte“ und „Wege“ das Wasserfalltal. Sammle fünf Bachkiesel auf 168 m. Die Aktionstaste oder E lässt dich tauchen, die Brücke senken und an der Ranke schwingen. Mit deiner Zwille kannst du im Tal auch Früchte und Holzschalter treffen.</p><p>Am Höhlensee öffnest du mit „Tor öffnen“ oder F den Weg zum fünften Kiesel. Alle fünf zusammen lassen im Kobel einen Kristall leuchten. Pfeile zeigen dir die Laufrichtung und die Entfernung zum nächsten Fund.</p>
+    <p><strong>Wasserfalltal</strong> · Wähle auf dem Startbild oder unter „Karte“ und „Wege“ das Wasserfalltal. Sammle fünf Bachkiesel auf 168 m. Die Aktionstaste oder E lässt dich tauchen, die Brücke senken und an der Ranke schwingen. Mit deiner Zwille kannst du im Tal auch Früchte und Holzschalter treffen.</p><p>Am Höhlensee öffnest du mit „Tor öffnen“ oder F den Weg zum fünften Kiesel. Alle fünf zusammen lassen im Kobel einen Kristall leuchten. Pfeile zeigen dir die Laufrichtung und die Entfernung zum nächsten Fund. Auf der Talkarte kannst du mit zwei Fingern oder mit + und − die Ansicht vergrößern und verschieben.</p>
     <p><strong>Floß</strong> · Laufe durch den großen Wasserfall. Öffne die Truhe, sammle zweimal Treibholz und eine Ranke und baue am Höhlensee dein Floß. An beiden Gewässern kannst du an Bord gehen. Schau für die Fundorte auf die Karte.</p>
    </details>
    <details name="help"><summary>Schätze, Karte und Wege</summary>
@@ -310,7 +310,8 @@ import {createForestProgress,forestStorage} from './progress.js';
    set(m);$('overline').textContent=line;$('heading').textContent=title;
    $('copy').innerHTML=content;$('resume').textContent=label;
    $('overview').hidden=m!=='map';
-   $('mapPanel').hidden=m!=='map';$('atlasTools').hidden=m!=='map'||!!state?.region;
+   $('mapPanel').hidden=m!=='map';$('atlasTools').hidden=m!=='map'||!!state?.region&&!state.valley;
+   $('flagGroup').hidden=!!state?.region;
    $('closeMap').hidden=m!=='map';$('mapTabs').hidden=m!=='map'||!!state?.region;
    $('copy').scrollTop=0;
    $('saveTools').hidden=m!=='backup';$('restore').hidden=m!=='restore';
@@ -431,7 +432,7 @@ import {createForestProgress,forestStorage} from './progress.js';
    if(pet.portrait){
      $('nestTitle').hidden=true;$('exhibitName').hidden=false;
      $('nest').dataset.inspect='false';$('sleep').hidden=$('sleep').disabled=false;
-     setText('daylight','Waldlauf · V36');setText('exhibitName','Sammy');
+     setText('daylight','Waldlauf · V37');setText('exhibitName','Sammy');
      setText('harvest','Zum Drehen wischen · Sammy antippen');
      setText('night','Überraschung');setText('leaveNest','Zurück');
      setText('nestStatus','');
@@ -791,7 +792,7 @@ import {createForestProgress,forestStorage} from './progress.js';
  };
  let page=null,pins=[],routes='',mapFromPause=false;
  const chartControls=Atlas.controls($,{
-   active:()=>mode==='map'&&!blocked()&&!state.region,
+   active:()=>mode==='map'&&!blocked()&&(!state.region||!!state.valley),
    readFlag:()=>state.album.pin,
    saveFlag:pin=>{
      if(pin)state.album.pin=pin;else delete state.album.pin;
@@ -814,6 +815,8 @@ import {createForestProgress,forestStorage} from './progress.js';
    routes=state.valley?Guide.journal(state):valleyLink+'<div class="toRing">'+route+'<span>'+line+'</span></div>'+yardNotes()+stop+'<div class="pathButtons">'+oak+'</div>'+workNotes()+daily()+(state.region?'<p>'+state.region.hint+' Der gepunktete Weg führt zur Höhle.</p>':profile(state.homeRun||state)+toolNote()+
      '<p>Gestrichelte grüne Linien verbinden die Kletterbäume. Die Zahlen zeigen die Werkbankteile. Tippe auf den Vorplatz, um nach Hause zu gehen.</p><p>Das Farnblatt führt über den Farnweg, der rote Pilz über den Pilzpfad. Die beiden Stege verbinden die Wege über den Bach.</p>');
    dialog('map',state.region?'Wintervorrat · '+stash(Trail.stock(state)):Atlas.progress(state),state.region?.name||'Waldkarte','','Weiter');
+   $('overview').setAttribute('aria-label',(state.valley?'Talkarte mit fünf Bachkieseln.':'Waldkarte. Fundorte antippen oder in der Liste auswählen.')+' Mit Plus und Minus zoomen, mit Pfeiltasten verschieben.'+(state.valley?'':' Enter setzt ein aktiviertes Fähnchen in der Kartenmitte.'));
+   $('atlasTools').setAttribute('aria-label',state.valley?'Talkarte vergrößern oder verkleinern':'Kartenansicht und eigener Wegpunkt');
    chartControls.open();showPage()
  }
  function showPage(group,number,missing=false){
@@ -829,7 +832,11 @@ import {createForestProgress,forestStorage} from './progress.js';
    const map=$('overview'),c=map.getContext('2d');
    c.clearRect(0,0,map.width,map.height);
    if(state.valley){
-     c.save();c.scale?.(map.width/720,map.height/342);Guide.paintValley(c,state);c.restore();return
+     c.save();c.scale?.(map.width/720,map.height/438);
+     // Keep touch, keyboard and wheel zoom in the same paper coordinates
+     // as the forest chart. The smaller compass uses a different height.
+     if(view?.k>1){c.translate(360,219);c.scale(view.k,view.k);c.translate(-view.x,-view.y)}
+     c.scale?.(1,438/342);Guide.paintValley(c,state);c.restore();return
    }
    if(page&&Scene.chart)pins=Scene.chart(c,state,page,view)||[];
    else{
@@ -844,6 +851,7 @@ import {createForestProgress,forestStorage} from './progress.js';
    $('mapTabs').querySelector('[aria-pressed="true"]')?.focus({preventScroll:true})
  };
  function tapChart(x,y,scale){
+   if(!page)return;
    let hit=null,best=Math.min(32,Math.max(page.group===0||page.group===3?29:21,14/scale));
    for(const p of pins){
      const d=Math.hypot(x-p.x,y-p.y);
@@ -855,7 +863,7 @@ import {createForestProgress,forestStorage} from './progress.js';
  function backupInfo(message=''){
    candidate=null;
    const note=message?'<p role="alert">'+message+'</p>':'';
-   dialog('backup','Sammy Waldlauf · V36','Spielstand',
+   dialog('backup','Sammy Waldlauf · V37','Spielstand',
      note+'<p>Tag '+book.day+' · '+Trail.collection(state).length+' von '+total+' Waldschätzen</p>'+
      '<p>Eine Sicherung enthält deinen Weg, den Kobel, den Wintervorrat und deine Funde. Sie bleibt auf deinem Gerät.</p>','Zur Pause')
  }
@@ -2095,7 +2103,7 @@ import {createForestProgress,forestStorage} from './progress.js';
    if(requested&&loaded&&!blocked())openRequest()
  });
  Scene.ready.then(()=>{loaded=true;$('model').hidden=false;if(requested&&!blocked())openRequest()}).catch(()=>{
-   requested=false;error=true;dialog('error','Sammy Waldlauf · V36','Wald nicht geladen','<p>Ein Bild fehlt. Prüfe deine Verbindung und lade das Spiel erneut.</p>','Neu laden')
+   requested=false;error=true;dialog('error','Sammy Waldlauf · V37','Wald nicht geladen','<p>Ein Bild fehlt. Prüfe deine Verbindung und lade das Spiel erneut.</p>','Neu laden')
  });
  home();
  $('valleyStart').onclick=()=>{

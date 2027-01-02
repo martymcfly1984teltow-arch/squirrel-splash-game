@@ -57,7 +57,11 @@ function leap(s,pose,i){
 function frame(index,family){
  const s={...base,time:1.75,drive:0},pose={origin:[0,0,0],tree:0,air:0,angle:0,load:0,scale:1,arcTime:-1,pivot:0};
  let yaw=index%40*TAU/40,pitch=0;
- if(family==='river'){
+ if(family==='watch'){
+   // Actual seated poses at the most common chase-camera heading.
+   // Bake the whole listening movement rather than stretching one frame.
+   s.poise=1;s.time=.79+index/12;s.still=2+s.time;yaw=0
+ }else if(family==='river'){
    // Slim the wet brush and pose the real rig for swimming and hanging.
    // Keep the 8-way swim in its own pages, loaded only at a pool.
    const swim=index<64,grasp=index>=64&&index<80;
@@ -152,12 +156,14 @@ function packingOrder(family,count){
  for(let i=0;i<count;i++)order.add(i);
  return order
 }
-function pack(family,count,unit=96){
- const near=family==='detail',portrait=family==='portrait'||family==='hearth'||family==='sill'||near;
+// A little extra sampling for phone close-ups. The 96-unit logical
+// pivot stays fixed so the gait and all paw contact points stay in sync.
+function pack(family,count,unit=104){
+ const near=family==='detail',portrait=family==='watch'||family==='portrait'||family==='hearth'||family==='sill'||near;
  const cx=near?Math.ceil(1.59*unit):2*unit,cy=near?Math.ceil(1.38*unit):2*unit;
  const w=2*cx,h=near?Math.ceil(unit*1.6):2*cy;
  const {draw,pixels}=raster({width:w,height:h,cx,cy,size:unit,portrait},2);
- const frames=[],sheets=[],prefix=family==='river'?'river':family==='sill'?'sill':family==='hearth'?'hearth':family==='fast'?'wild-run':near?'focus':portrait?'turn':family==='leap'?'leap':'motion';
+ const frames=[],sheets=[],prefix=family==='watch'?'watch':family==='river'?'river':family==='sill'?'sill':family==='hearth'?'hearth':family==='fast'?'wild-run':near?'focus':portrait?'turn':family==='leap'?'leap':'motion';
  // Three seated poses per row keep all twelve hearth frames together,
  // including the longer ear tufts, on a single page under 2048 px.
  const width=family==='hearth'?1624:portrait?1950:1370;
@@ -169,7 +175,7 @@ function pack(family,count,unit=96){
    const paper=createCanvas(width,height),ctx=paper.getContext('2d');
    const bitmap=ctx.createImageData(width,height);bitmap.data.set(data.subarray(0,width*height*4));
    ctx.putImageData(bitmap,0,0);
-   let quality=near?94:portrait?87:77,encoded;
+   let quality=near?94:portrait?88:79,encoded;
    do{encoded=paper.toBuffer('image/webp',quality);quality-=4}while(encoded.length>=798000&&quality>=69);
    if(encoded.length>=800000)throw Error('Oversized page '+prefix+' '+sheets.length);
    // A change in one pose can repack an entire page. Never let a browser
@@ -228,6 +234,11 @@ if(!process.argv[2]||['portrait','hearth'].includes(process.argv[2])){
  const hearth=home.frames.map(([page,...rest])=>[page+sheets.length,...rest]);
  const data={sheets:[...sheets,...home.sheets],frames,near,hearth};
  writeFileSync('dist/turn.js',Object.entries(data).map(([k,value])=>'export const '+k+'=[\n'+
+   value.map(r=>JSON.stringify(r)).join(',\n')+'\n];\n').join(''))
+}
+if(!process.argv[2]||process.argv[2]==='watch'){
+ const group=pack('watch',24,196);
+ writeFileSync('dist/idle-poses.js',Object.entries(group).map(([k,value])=>'export const '+k+'=[\n'+
    value.map(r=>JSON.stringify(r)).join(',\n')+'\n];\n').join(''))
 }
 if(!process.argv[2]||process.argv[2]==='sill'){

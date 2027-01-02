@@ -1,4 +1,7 @@
 'use strict';
+import {sheets as watchSheets,frames as watchFrames} from './idle-poses.js';
+import {flowers2D} from './verge.js';
+import {thresholdDetail,climbDetail,oakDeck} from './oak-canvas.js';
 import {goldenPaws,fernCache,mouseTrails,mousePose} from './seasons.js';
 import {jumpGuide,runGuide} from './jump-guide.js';
 import {digIcon} from './badges.js';
@@ -202,7 +205,7 @@ export const Scene=(()=>{
      a.onload=null;
      if(img[key]===a&&world?.photo)draw(world,world.time)
    };
-   if(gesture){a.decoding='async';a.src=key+'?v=36'}
+   if(gesture){a.decoding='async';a.src=key+'?v=37'}
    else{a.decoding='async';a.src=key}
    return a
  }
@@ -657,6 +660,7 @@ export const Scene=(()=>{
    ctx.save();ctx.translate(x,y);ctx.rotate(tilt);
    ctx.globalAlpha=a;ctx.drawImage(spr.fern,-.5*u,-.51*u,.99*u,.57*u);
    ctx.rotate(tilt*.46);ctx.drawImage(spr.flowers,-.31*u,-.381*u,.66*u,.44*u);ctx.restore();
+   if(depthTo(o.z)<5.6&&depthTo(o.z)>-1)flowers2D(ctx,o,x-Math.sign(o.x)*.18*u,y,u,t,profile!==1);
    if(depthTo(o.z)<6.45&&depthTo(o.z)>-1)offer(o,x,y-.21*u,.47*u,.38*u);
    if(depthTo(o.z)>12)return;
    for(let j=0;j<(o.id%3===0?3:2);j++){
@@ -812,7 +816,7 @@ export const Scene=(()=>{
      const fade=d<-.03?clamp(1+d*1.3,.12,1):1;
      const alpha=a*fade;
      shadow(x,y,w,.64*u,alpha);
-     if(home)stamp(img.wohneiche,x,y+.41*u,w*1.22,w*1.83,alpha);
+     if(home){stamp(img.wohneiche,x,y+.41*u,w*1.22,w*1.83,alpha);thresholdDetail(ctx,s,x,y+.41*u,w*1.22,alpha)}
      else stamp(spr['oak'+(o.id%3)],x,y+.21*u,w,w*2.9,alpha);
      if(d<10.3&&d>-.38){
        if(home)offer({kind:'nest'},x,y-1.08*u,.82*u,1.08*u,.38);
@@ -846,6 +850,9 @@ export const Scene=(()=>{
      else if(n>=1440)n=1440;
      else n=(n>=24*40&&n<34*40?28:8)*40+n%40
    }
+   // Walking, sprint and leap pages share the 104 px/m projection.
+   // Gestures retain the independent tightly trimmed 91 px/m camera.
+   if(n<EXTRA+clip.start||n>=LEAPS)u*=96/104;
    const [page,l,t,w,h,dx,dy]=frames[n];
    const [key,sw,sh]=sheets[page],a=img[key],k=a.width/sw,m=a.height/sh;
    ctx.globalAlpha=alpha;ctx.drawImage(a,l*k,t*m,w*k,h*m,x+dx*u,y+dy*u,w*u,h*u);
@@ -913,6 +920,19 @@ export const Scene=(()=>{
  // anchor as the moving rig, so leaving the pose needs no camera cut.
  function listen(s,x,y,k,yaw,v){
    const f=((yaw/TAU*40)%40+40)%40,idx=Math.round(f)%40;
+   // The default rear view is close to the camera. Use the actual ear
+   // and shoulder sequence once seated. Retain the always-loaded pose
+   // while the higher resolution page arrives or the camera turns.
+   if(!idx&&v>.96&&s.mode==='walk'&&!s.groom&&!s.charging&&!s.photo&&s.speed<.12&&k>.96){
+     const n=reduce||s.gentle?0:Math.round((watchFrames.length-1)*(.5-.5*cos(1.09*s.time)));
+     const [page,l,t,w,h,dx,dy]=watchFrames[n],a=sheet(watchSheets[page]);
+     if(a.complete&&a.naturalWidth){
+       const ratio=k*96/196;
+       ctx.globalAlpha=1;
+       ctx.drawImage(a,l,t,w,h,x+dx*ratio,y+dy*ratio,w*ratio,h*ratio);
+       return
+     }
+   }
    const beat=s.time%6.21;
    const base=1944+idx;
    const p=4*smooth(v);
@@ -2321,9 +2341,10 @@ export const Scene=(()=>{
        shadow(cx,cy+u*.44,6.45*u,2.77*u,1);
        // Foreshorten the visible entrance as the camera passes the jamb.
        // The far side stays opaque behind it, including on slow devices.
-       if(face<1)stamp(img.hinterseite,cx,base,5.08*u,7.62*u);
+       if(face<1){stamp(img.hinterseite,cx,base,5.08*u,7.62*u);thresholdDetail(ctx,s,cx,base,5.08*u,1-face,true)}
        if(face>0){
          stamp(img.wohneiche,doorX,base,5.08*u,7.62*u,face);
+         thresholdDetail(ctx,s,doorX,base,5.08*u,face);
          if(face>.24)offer({kind:'nest'},doorX,base-3.23*u,1.03*u,1.52*u,.41);
          stamp(flare,doorX-u*1.51,base-3.55*u,1.33*u,1.33*u,face*(.39+.08*sin(s.time*2)))
        }
@@ -2411,22 +2432,17 @@ export const Scene=(()=>{
      stamp(spr.fern,x+1.61*u*cos(a),p-.24*u,.85*u,.61*u,.92)
    }
    const edge=y+(h-12)*u;
-   if(edge>-.4*u)stamp(spr.limb,x+1.23*u,edge+.89*u,3.54*u,1.4*u);
-   const px=x+.32*u*cos(spin)+1.62*u*top;
    if(edge>-.4*u){
-     ctx.save();ctx.translate(x+1.42*u,edge);ctx.scale(u,u);ctx.transform(1,-.068,.3,.43,0,0);
-     for(let j=-3;j<=3;j++){
-       ctx.fillStyle='#5e351d';ctx.fillRect(j*.327,-.36,.33,1.05);
-       ctx.fillStyle=j%2?'#b66a34':'#dc934e';ctx.fillRect(j*.327,-.4,.31,.89);
-       ctx.fillStyle='#985327';ctx.fillRect(j*.327+.19,-.29,.013,.53);
-       ctx.fillStyle='#623518';ctx.fillRect(j*.327+.141,.28,.052,.086)
-     }
-     ctx.restore()
+     stamp(spr.limb,x+1.23*u,edge+1.19*u,3.54*u,1.52*u);
+     stamp(spr.moss,x+1.28*u,edge+.56*u,2.24*u,.53*u)
    }
+   const px=x+.32*u*cos(spin)+1.62*u*top;
+   if(edge>-.4*u&&edge<H+u)oakDeck(ctx,x,edge,u);
+   climbDetail(ctx,s,x,u,root,spin,edge,H);
    if(top<.5)cling(s,px,y,u,1,-1,.16+.34*sin(spin)**2);
    else{shadow(px,y,1.28*u,.262*u,.88);turntable(s,px,y,u,.65-spin)}
    if(!hasPlan(s)&&edge>-.4*u){
-     const tx=x+2.18*u,ty=edge-.34*u;
+     const tx=min(W-.33*u,x+2.63*u),ty=edge-.29*u;
      findArt(ctx,'plan',tx,ty,.65*u,-.24);twinkle(tx,ty,.4*u,1);
      if(canTakePlan(s))offer({kind:'plan'},tx,ty,.42*u,.39*u,2)
    }
@@ -2465,6 +2481,7 @@ export const Scene=(()=>{
      const rx=lerp(W*.5,u*.214,a),ry=lerp(H*.5,u*.269,a);
      const oak=ry/.269;
      stamp(img.wohneiche,centre,level+.739*oak,oak,oak*1.5);
+     thresholdDetail(ctx,s,centre,level+.739*oak,oak);
      stamp(flare,centre-.293*oak,level,.26*oak,.26*oak,.36);
      // Keep the entire screen inside the room at the first step. Round
      // the corners as the camera draws back, ending at the circular rim.
@@ -2509,6 +2526,7 @@ export const Scene=(()=>{
      cover(img.forest,.5+s.outlook*.31,.47,1.43);
      const u=min(H*.63,W*1.47),cx=W*(.5-s.outlook*.34),y=H*.841;
      stamp(img.wohneiche,cx,y,u,u*1.5);
+     thresholdDetail(ctx,s,cx,y,u);
      const ax=cx-.293*u,ay=y-.869*u;
      stamp(flare,ax,ay+.13*u,.26*u,.26*u,.32+.06*sin(s.time*2.35));
      if(s.entering){

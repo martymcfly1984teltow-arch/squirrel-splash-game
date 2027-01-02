@@ -60,3 +60,8 @@
  .mapDistance svg{display:none}
  .planHint,.kitPins,.kitPins button,.planHint button{font-size:.8rem}
 }
+
+#atlasTools #flagGroup[hidden]{display:none}
+#stage[data-valley=true] #atlasTools{justify-content:center}
+#stage[data-valley=true] #atlasTools .atlasZoom{gap:7px}
+#stage[data-state=map] #overview[data-zoom=true]{outline:1px solid #e8ca85a3}

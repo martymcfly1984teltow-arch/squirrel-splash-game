@@ -1,7 +1,7 @@
 import {movingGrove} from './groves.js';
 import * as T from './trail.js';
 import {Mesh,MAT as M,add,times,mix,U,unit,cross,random,TAU,distance} from './mesh.js';
-import {doorPanel} from './homestead.js';
+import {doorPanel,oakVisitor} from './homestead.js';
 import {track,along,across,cachePoint,toolPoint,capPoint,homeTree,nectar} from './forest.js';
 import {collectionView,dust,hearth} from './cabinet.js';
 import {sammy} from './animal.js';
@@ -240,7 +240,10 @@ export function moving(m,s,frame,detail=true,effects=[]){
    return pick
  }
  if(frame.region){animal();movingGrove(m,s);return pick}
- if(distance(p,homeTree.door)<18)doorPanel(m,homeTree,0);
+ if(distance(p,homeTree.door)<18){
+   doorPanel(m,homeTree,0);
+   if(s.ascent?s.alt>7:s.homeRun&&!s.region)oakVisitor(m,homeTree,s)
+ }
  const butterflies=s.homeRun?[]:meadow(s,p);
  const hands=animal(butterflies);
  workshopFinds(m,s,frame,detail,pick,hands);

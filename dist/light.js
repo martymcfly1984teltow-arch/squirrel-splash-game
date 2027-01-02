@@ -1,4 +1,5 @@
 import {interior} from './hearth.js';
+import {homeTree} from './forest.js';
 import {valleyVertex,valleyLight} from './valley-light.js';
 import {MAX_JOINTS,COPPER,rgb} from './mesh.js';
 import {regions} from './districts.js';
@@ -239,6 +240,10 @@ uniform vec3 joints[9],skylights[6];
 uniform vec3 portrait;
 uniform float damp,bodyScale,grotto;
 uniform float time;
+// World-space anchors are constants for the lifetime of the forest.
+// The lantern and the climbing bark therefore need no extra uniforms.
+const vec3 houseLamp=vec3(${homeTree.lamp.map(x=>x.toFixed(5)).join(',')});
+const vec3 oakFoot=vec3(${homeTree.root.map(x=>x.toFixed(5)).join(',')});
 ${crownWind}
 out vec4 outColor;
 float hash(vec2 p){
@@ -564,7 +569,8 @@ void main(){
    outColor=vec4(C*(.72+.21*fleck+.38*max(0.,dot(n,sun)))+pow(max(0.,dot(reflect(-v,n),sun)),22.)*.28,1.);return;
  }
  if(kind==29){
-   float glow=(.921+.046*sin(2.77*time)+.018*sin(7.13*time))*(home?.921+.079*max(0.,dot(n,v)):1.);
+   float flame=skyState.w>0.?time:0.;
+   float glow=(.921+.046*sin(2.77*flame)+.018*sin(7.13*flame))*(home?.921+.079*max(0.,dot(n,v)):1.);
    if(home)glow*=1.-.53*clamp(-skyState.w-1.,0.,1.);
    float pane=smoothstep(.03,.91,dot(n,v));
    float stain=.94+.085*noise(uv*vec2(23.,12.));
@@ -822,6 +828,22 @@ void main(){
      float moss=smoothstep(.38,.66,noise(P.xz*4.2+P.y)*.47+noise(P.xz*11.)*.29+.24*dampSide)
        *max(slope,(kind==23?.81:.614)*shadeSide);
      b=mix(b,vec3(.385,.45,.153)*(.46+b.g*1.1),moss*.87);
+     if(kind==26&&landscape.x<0.&&dist<9.){
+       vec3 oak=P-oakFoot;
+       float nearOak=1.-smoothstep(1.7,2.4,length(oak.xz));
+       if(nearOak>0.){
+         // Twisted plates of old bark. Anchor the grain to the surface
+         // rather than to the screen, and fade its finest lips at range.
+         float split=uv.x*9.+.27*sin(P.y*2.7+uv.x*6.2831853)+.19*noise(uv*vec2(13.,6.));
+         float cut=abs(fract(split)-.5);
+         float fissure=1.-smoothstep(.015,.116,cut);
+         float lip=smoothstep(.03,.13,cut)*(1.-smoothstep(.13,.21,cut));
+         float strength=nearOak*(1.-smoothstep(4.,9.,dist));
+         b*=1.+strength*(.21*lip-.49*fissure);
+         b+=vec3(.041,.067,.012)*strength*fissure*moss;
+         lambert=clamp(lambert+strength*(.094*lip-.16*fissure),0.,1.);
+       }
+     }
      b*=.79+.62*texture(bark,uv*vec2(3.2,2.)).r;
      float lichens=smoothstep(.57,.74,noise(P.xz*5.+P.y*.87)+.24*(noise(uv*39.)-.56));
      b=mix(b,b*vec3(.84,1.02,.58)+vec3(.07,.1,.036),lichens*.72);
@@ -1651,6 +1673,16 @@ void main(){
    if(animal&&wet>0.)result=mix(result,result*vec3(.56,.94,1.04)+vec3(.044,.145,.164),wet*(1.-smoothstep(-.19,-.021,P.y)));
    result=fallMist(result,v,dist);
    if(kind==1||kind==10)result=mix(result,mist,.51*smoothstep(12.,21.,dist));
+ }
+ if(landscape.x<0.&&!home&&abs(hero.x-oakFoot.x)<15.){
+   vec3 lightDir=houseLamp-P;
+   float d2=dot(lightDir,lightDir);
+   if(d2<5.4){
+     float diffuse=max(0.,dot(n,lightDir)*inversesqrt(.031+d2));
+     float flicker=skyState.w>0.?.95+.05*sin(2.77*time):.95;
+     float warmth=(.54+.7*dusk+.36*rain)*flicker*(1.-smoothstep(.23,5.4,d2));
+     result+=vec3(.96,.46,.095)*(.14+.86*diffuse)*warmth*(.28+albedo)/(.67+1.6*d2);
+   }
  }
  // A gentle toe in the shadows and a roll-off on hot highlights.
  result=1.054*result-.026;

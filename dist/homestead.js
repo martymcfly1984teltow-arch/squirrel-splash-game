@@ -1,4 +1,4 @@
-import {Mesh,MAT as M,add,times,U,cross,unit,random,TAU} from './mesh.js';
+import {Mesh,MAT as M,add,times,U,cross,unit,random,TAU,mix,sub} from './mesh.js';
 import {smooth} from './trail.js';
 const {sin,cos,max}=Math;
 
@@ -7,7 +7,7 @@ const {sin,cos,max}=Math;
 export function makeOakFrame(root,front){
  const right=cross(U,front);
  const at=(x,y,z)=>add(add(add(root,right,x),U,y),front,z);
- return {right,front,root,at,door:at(0,1.495,1.46)}
+ return {right,front,root,at,door:at(0,1.495,1.46),lamp:at(-1.26,1.758,1.68),nest:at(3.24,12.16,-.76)}
 }
 // One hinged panel in object space. Its brass latch and window travel with
 // the boards, while light from the inner chamber stays fixed in the tree.
@@ -40,7 +40,44 @@ function buildDoor(){
  }
  m.ell([.943,-.105,.084],[.048,.049,.05],0xd79235,M.gold,8);
  hoop(.943,-.171,.13,.065,.014,0xfab645,M.gold);
+ // A burnished acorn escutcheon and a pair of tapered strap hinges.
+ m.ell([.56,-.366,.089],[.097,.126,.026],0xd78b32,M.gold,9);
+ m.ell([.56,-.296,.116],[.119,.061,.025],0x773b1c,M.wood,9);
+ m.tube([[.563,-.255,.115],[.54,-.205,.122],[.502,-.196,.128]],[.015,.011,.006],0xdda64b,M.gold,5);
+ m.ell([.56,-.374,.118],[.024,.024,.006],0x291e18,M.solid,7);
+ m.tube([[.56,-.376,.119],[.56,-.425,.119]],[.009,.017],0x291e18,M.solid,5);
+ for(const side of [-1,1]){
+   const y=.244*side;
+   m.tube([[.037,y,.084],[.126,y,.089],[.249,y+.049*side,.091]],[.032,.021,.006],0x513428,M.solid,6);
+   for(const a of [.07,.155])m.ell([a,y,.111],[.012,.013,.008],0xdca744,M.gold,6)
+ }
  return m
+}
+// Bracket fungi have a pale, rolled margin, a darker heart and a lightly
+// scalloped cap. One shell replaces the two overlapping ellipsoids.
+function shelf(m,oak,p,r,seed,k){
+ const {right:x,front:f}=oak;
+ const orange=seed%3===0?0xbd5323:0xdc8038;
+ const colors=[0xdcb573,0xffdeb0,0xffc267,orange,0x793519];
+ m.grid(k,4,(u,v,i,j)=>{
+   const a=TAU*u,t=sin(3*a+seed)+.5*sin(5*a-seed);
+   const q=add(times(x,cos(a)),f,sin(a));
+   const rad=[.012,.91,1,.76,.012][j]*r*(1+.095*t);
+   const height=[-.21,-.088,.039,.216,.32][j]*r+rad*(.091*t+.09*sin(a));
+   const n=unit(add(q,U,[-4,-1.62,0,1.45,4][j]));
+   m.vertex(add(add(p,q,rad),U,height),n,colors[j],u,v,M.solid)
+ })
+}
+// Simple folded lobes catch light independently, even on a narrow phone.
+function ivy(m,p,end,n,width,seed){
+ const side=unit(cross(sub(end,p),n)),mid=add(mix(p,end,.47),n,.028);
+ const a=m.vertex(mid,n,0xc0c95a);
+ const points=[[0,0],[-.81,.04],[-.7,.35],[-1,.48],[-.43,.67],[0,1],[.5,.67],[1,.41],[.67,.33],[.77,.04]];
+ for(const [x,y] of points){
+   const pos=add(mix(p,end,y),side,x*width);
+   m.vertex(pos,unit(add(n,side,x*.58)),y===1?0x9aaa39:sin(seed+x)>0?0x709237:0x41672a)
+ }
+ for(let i=0;i<points.length;i++)m.tri(a,a+1+i,a+1+(i+1)%points.length)
 }
 export function doorPanel(m,oak,time){
  panel??=buildDoor();
@@ -73,29 +110,33 @@ export function house(m,oak){
    for(let i=0;i<3;i++){
      const t=a+i*.1,d=1.61-.064*i+.089*sin(j);
      const y=.44+.82*(.5+.5*cos(j*2.7))+.179*i;
-     egg([cos(t)*d,y,sin(t)*d],[.211,.056,.206],0xffd69a,M.wood,8);
-     egg([cos(t)*d,y+.044,sin(t)*d],[.22,.065,.222],i%2?0xb4551d:0xc16e26,M.wood,8)
+     shelf(m,oak,at(cos(t)*d,y,sin(t)*d),.238+.061*cos(j+i*2.7),3*j+i,8)
    }
  }
  const ring=(cx,cy,z,w,h,thick,c,mat,seed=0)=>{
    const q=[],v=[];
-   for(let j=0;j<=48;j++){
-     const a=TAU*j/48,b=1+.016*sin(3*a+seed)+.015*cos(5*a-seed);
+   const count=w<.55?32:44;
+   for(let j=0;j<=count;j++){
+     const a=TAU*j/count,b=1+.016*sin(3*a+seed)+.015*cos(5*a-seed);
      q.push([cx+w*b*cos(a),cy+h*b*sin(a),z+.025*sin(4*a+seed)]);
      v.push(thick*(1+.085*sin(7*a+seed)))
    }
-   twig(q,v,c,mat,8)
+   twig(q,v,c,mat,7)
  };
  // Furrowed cambium wraps continuously around the arch.
  m.grid(88,52,(u,v)=>{
    const y=-.82+v*5.42,a=(u-.5)*TAU;
-   const wave=.085*cos(7*a+.47*y)+.034*sin(17*a-.95*y);
+   const twist=7*a+.47*y,grain=17*a-.95*y+.57*sin(twist);
+   const lip=1-smooth((y-.14)/1.82);
+   const wave=(.085+.071*lip)*cos(twist)+.034*sin(grain)+.017*cos(29*a+.93*y);
    const rad=1.493-.083*y+.147*max(0,1-y)+wave;
    const xx=rad*sin(a),zz=rad*cos(a);
    const hollow=zz>0?1-smooth((Math.hypot(xx/.73,(y-1.49)/1.01)-.74)/.38):0;
    const c=add(times(x,sin(a)),f,cos(a));
-   const n=unit(add(add(c,U,.14),add(times(x,cos(a)),f,-sin(a)),.3*sin(7*a+.47*y)));
-   m.vertex(at(xx,y,zz-.99*hollow),n,times([1.13,1.01,.79],.76+.18*wave+.19*smooth(y)),u*4,v*2.7,M.oak)
+   const slope=(.33+.21*lip)*sin(twist)-.24*cos(grain)+.19*sin(29*a+.93*y);
+   const n=unit(add(add(c,U,.14+.088*lip),add(times(x,cos(a)),f,-sin(a)),slope));
+   const groove=.76+.62*wave+.19*smooth(y)-.15*max(0,-sin(grain))**3;
+   m.vertex(at(xx,y,zz-.99*hollow),n,times([1.17,1.02,.79],groove),u*4,v*2.7,M.oak)
  });
  twig([[0,4.35,0],[.17,5.86,0],[-.28,8.31,-.34],[.11,10.48,-.64]],[1.19,.87,.54,.22],0xe8c69b,M.oak,26);
  // Warm recessed chamber, plank threshold and fluted bark mouldings.
@@ -155,7 +196,7 @@ export function house(m,oak){
  }
  // An acorn lantern with a shell cap, slender ribs and a seed finial.
  twig([[-.62,2.53,1.28],[-1.28,2.27,1.68],[-1.26,1.873,1.68]],[.066,.041,.018],0xae7849,M.wood);
- egg([-1.26,1.758,1.68],[.14,.216,.145],0xffcf6e,M.amber,14);
+ m.ell(oak.lamp,[.14,.216,.145],0xffcf6e,M.amber,14,x,U,f);
  egg([-1.26,1.912,1.68],[.178,.12,.17],0x935028,M.wood,12);
  for(let i=0;i<6;i++){
    const a=TAU*i/6;
@@ -172,19 +213,90 @@ export function house(m,oak){
      line.push([a,b,c]);w.push(.018-.011*t);
      if(j%2){
        const left=j%4===1?-1:1;
-       const start=at(a,b,c),mid=at(a+.067*left,b-.081,c+.024);
-       const end=at(a+.118*left,b-.173,c+.036);
-       const h=m.vertex(start,f,0x466628);
-       m.vertex(add(mid,x,-.062),f,0x7b963e);m.vertex(add(mid,f,.024),f,0xb1c455);
-       m.vertex(add(mid,x,.062),f,0x4f7428);m.vertex(end,f,0x7a9d3e);
-       m.tri(h,h+1,h+2);m.tri(h,h+2,h+3);m.tri(h+1,h+2,h+4);m.tri(h+2,h+3,h+4)
+       const end=at(a+.105*left,b-.167-.04*sin(i+j),c+.057);
+       ivy(m,at(a,b,c),end,f,.089-.026*t,i+j)
      }
    }
    twig(line,w,0x788938,M.solid,5)
  }
  for(let j=0;j<8;j++){
    const t=j*.77,xx=1.132+.207*sin(t),y=.546+j*.132,z=1.22+.121*cos(t);
-   egg([xx,y,z],[.242,.046,.21],0xffe6b5,M.solid,10);
-   egg([xx,y+.04,z],[.253,.055,.22],j%3?0xbc5e24:0xa24822,M.wood,12)
+   shelf(m,oak,at(xx,y,z),.254+.068*sin(j*2.83),j,11)
  }
+ upperBoughs(m,oak)
+}
+
+// The climbing strip follows the right-hand face. Knots and offshoots
+// grow on the front and back faces and never enter the paw corridor.
+function upperBoughs(m,oak){
+ const {at,right:x,front:f,nest}=oak;
+ const fork=(points,w)=>m.tube(points.map(a=>at(...a)),w,0xe5bb86,M.oak,7);
+ for(const [j,[cx,cy,cz,side]] of [[.34,4.14,1.12,1],[-.04,5.63,-.89,-1],
+   [.11,6.69,.67,1],[-.017,8.52,.184,1],[.045,9.81,-.918,-1]].entries()){
+   const p=at(cx,cy,cz),n=times(f,side),size=.28-.023*j;
+   const ring=Array.from({length:15},(_,i)=>{
+     const a=TAU*i/14;
+     return add(add(p,x,size*.68*cos(a)),U,size*1.22*sin(a))
+   });
+   m.tube([add(p,n,-.29),p],[size*1.1,size*.64],0xbb8556,M.oak,8);
+   m.tube(ring,ring.map((_,k)=>size*(.32+.072*sin(k*2.7))),0xefcb99,M.bough,6);
+   m.ell(p,[size*.64,size*1.22,.045],0x835634,M.endGrain,8,x,U,f);
+   m.ell(add(p,n,.041),[size*.24,size*.65,.024],0x412817,M.solid,7,x,U,f);
+   const from=add(add(p,U,-size),n,.028);
+   const limb=[from,add(add(from,n,.21),x,.29),add(add(from,n,.38),x,.39)];
+   m.tube(limb,[.085,.047,.012],0xd49460,M.bark,6);
+   for(let i=0;i<4;i++){
+     const a=mix(limb[1],limb[2],i/4);
+     ivy(m,a,add(add(a,x,i%2?.13:-.13),U,-.17-.065*cos(j+i)),n,.078,i+j)
+   }
+ }
+ // The nest is carried on an outboard fork, away from the plan and the
+ // landing slats. A spiral of willow twigs wraps around the moss lining.
+ fork([[2.03,11.67,-.73],[2.65,11.73,-.84],[2.93,11.96,-.76],[3.3,12.07,-.76],[3.82,12.35,-.84]],
+   [.19,.14,.118,.091,.032]);
+ fork([[2.85,11.92,-.76],[3.14,12.08,-.51],[3.58,12.16,-.51]],[.109,.061,.021]);
+ m.ell(nest,[.284,.097,.241],0x756034,M.velour,10,x,U,f);
+ for(let j=0;j<3;j++){
+   const line=Array.from({length:19},(_,i)=>{
+     const a=TAU*i/18+1.6*j,r=.242+.024*j+.015*sin(5*a+j);
+     return add(add(add(nest,x,r*cos(a)),f,r*.87*sin(a)),U,.045*j-.026+.021*cos(a*3+j))
+   });
+   m.tube(line,line.map(()=>.027),j%2?0xdfaa5b:0xaf7439,M.wood,5)
+ }
+ for(const i of [-1,0,1]){
+   const p=add(add(add(nest,x,.116*i),f,i===0?.077:-.025),U,.102);
+   m.ell(p,[.069,.093,.069],i?0x87cecf:0xbce7dc,M.solid,8,x,U,f)
+ }
+ for(let i=0;i<3;i++){
+   const q=at(3.79+.15*i,12.31+i*.064,-.84+.13*i);
+   m.card(q,1.34,.86,.64+i*.76,[630,674,621,484],M.leaves,i===1?0xffdc6b:0xd9e78f,.24)
+ }
+}
+// A blue tit visits the feeder and tends the nest. Use the existing
+// sphere instances, with no simulation state and no extra tap target.
+export function oakVisitor(m,oak,s){
+ const upper=!!s.ascent;
+ const {right:x,front:f}=oak;
+ const t=s.gentle?0:s.time;
+ const base=upper?oak.at(3.57,12.245,-.812):oak.at(-1.69,2.214,-1.69);
+ const lean=max(0,sin(2.34*t))**7,turn=.6*sin(1.38*t);
+ const forward=unit(add(times(x,upper?-1:1),f,turn-.36));
+ const side=cross(U,forward);
+ const at=(a,b,c)=>add(add(add(base,side,a),U,b),forward,c);
+ const spot=(p,r,col,k=6)=>m.ell(p,r,col,M.solid,k,side,U,forward);
+ const y=.244-.116*lean,z=.103+.048*lean;
+ spot(at(0,.141,0),[.095,.109,.162],0xc1aa4b,8);
+ spot(at(0,.172,-.081),[.098,.091,.139],0x386772,8);
+ spot(at(0,.207+.03*sin(t*4),-.241),[.052,.019,.161],0x345975);
+ spot(at(0,y,z),[.096,.092,.098],0x264456,9);
+ spot(at(0,y+.056,z),[.083,.054,.084],0x528ab0,8);
+ for(const d of [-1,1]){
+   spot(at(d*.045,.051,.035),[.009,.047,.01],0x72412d,5);
+   spot(at(d*.083,.16,-.047),[.033,.061,.124],0x527f9a);
+   spot(at(d*.066,y-.018,z+.022),[.039,.044,.069],0xffedcd);
+   spot(at(d*.091,y+.004,z+.041),[.017,.017,.016],0x191510);
+   spot(at(d*.104,y+.009,z+.047),[.005,.005,.005],0xffffff,5)
+ }
+ const jaw=at(0,y-.012,z+.078);
+ m.tube([jaw,at(0,y-.032-.082*lean,z+.167)],[.034,.002],0x51331e,M.solid,6)
 }

@@ -1,3 +1,5 @@
+import * as FlowerArt from '../dist/verge.js';
+import * as OakDetail from '../dist/oak-canvas.js';
 import * as Photos from '../dist/photos.js';
 import {test} from 'node:test';
 import * as Atlas from '../dist/field-guide.js';
@@ -48,7 +50,7 @@ test('All 384 locomotion poses and 22 sequences of 32 frames fit in their textur
 
 test('Only Level 0 remains. Existing saves are isolated',async()=>{
  const html=await file('index.html');
- assert.match(html,/<title>Sammy Waldlauf V36<\/title>/);
+ assert.match(html,/<title>Sammy Waldlauf V37<\/title>/);
  assert.doesNotMatch(html,/level[123]|id="(?:pace|duck|skills|groom|toMap)"|\.\.\//);
  for(const id of ['drop','leap','branch','power','model'])assert.match(html,new RegExp('id="'+id+'"'));
  for(const name of ['assets/abendlicht.webp','props.webp','woodland.webp','dens.webp','sammy.js','water.wav','canopy.webp','brook.webp','bark.webp','cascade.webp']){
@@ -872,6 +874,10 @@ test('Controller responds to the new gestures and keys, cancels held jumps and c
  assert.ok(valley.s.secret);assert.equal(valley.el('dropText').textContent,'Hauptweg');
  assert.equal(valley.el('supplyName').textContent,'Bachkiesel');
  valley.el('compass').onclick();valley.frames(4);
+ assert.equal(valley.el('atlasTools').hidden,false);
+ assert.equal(valley.el('flagGroup').hidden,true);
+ const valleyMap=valley.el('overview');
+ valleyMap.onclick({clientX:51,clientY:45});
  assert.match(valley.el('copy').innerHTML,/Floß gebaut/);
  assert.match(valley.el('copy').innerHTML,/Geheimweg/);
  valley.el('copy').onclick(data('raft','open'));
@@ -941,10 +947,11 @@ test('Crown and lower branch touch targets track all portrait sizes, new poses u
  const {sheets:base,frames:ordinary}=await import('../dist/sammy.js');
  const {sheets:extra,frames:more,clip}=await import('../dist/atlas.js');
  const {sheets:closeSheets,frames:closeFrames,rear}=await import('../dist/jump-poses.js');
+ const {sheets:watchSheets,frames:watchFrames}=await import('../dist/idle-poses.js');
  const {sheets:sillSheets,frames:sillFrames}=await import('../dist/threshold.js');
  const {sheets:turnSheets,frames:turnFrames,near:nearFrames,hearth:hearthFrames}=await import('../dist/turn.js');
  const code=(await file('scene.js')).replace(/^import .*$/gm,'').replace('export const Scene','globalThis.Scene');
- const size=new Map([...base,...extra,...closeSheets,...turnSheets,...sillSheets].map(([name,w,h])=>[name,[w,h]]));
+ const size=new Map([...base,...extra,...closeSheets,...turnSheets,...sillSheets,...watchSheets].map(([name,w,h])=>[name,[w,h]]));
  let rendered=0,poses=0;
  const loaded=[],requested=new Set(),reactionPages=new Set(more.slice(clip.start).map(([id])=>extra[id][0]));
  class Picture{
@@ -979,7 +986,7 @@ test('Crown and lower branch touch targets track all portrait sizes, new poses u
  }
  const screen=canvas(),map=canvas();
  let resize;
- const env={...Trail,...Water,...Lens,...Glade,...Habitat,...Walks,mapView,jumpGuide,runGuide,digIcon,ordinary,more,base,extra,clip,closeSheets,closeFrames,rear,turnSheets,turnFrames,nearFrames,hearthFrames,sillSheets,sillFrames,Image:Picture,matchMedia:()=>({matches:false}),
+ const env={...FlowerArt,...OakDetail,...Trail,...Water,...Lens,...Glade,...Habitat,...Walks,mapView,jumpGuide,runGuide,digIcon,ordinary,more,base,extra,clip,closeSheets,closeFrames,rear,turnSheets,turnFrames,nearFrames,hearthFrames,sillSheets,sillFrames,watchSheets,watchFrames,Image:Picture,matchMedia:()=>({matches:false}),
    document:{getElementById:id=>id==='game'?screen:map,createElement:canvas},
    innerWidth:960,innerHeight:540,devicePixelRatio:1,addEventListener:(k,cb)=>{if(k==='resize')resize=cb}};
  runInNewContext(code,env);const scene=env.Scene;await scene.ready;

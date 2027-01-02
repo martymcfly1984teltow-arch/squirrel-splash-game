@@ -1,3 +1,4 @@
+import {landscape,treeHouse} from './relief.js';
 import {paintValley} from './valley-guide.js';
 import {bearing,branchMarker,chart,flagMark,waymarks} from './field-map.js';
 import {mapTarget,targetLane,targetPoint} from './trail.js';
@@ -20,7 +21,7 @@ export function mapView(map){
    return mapXY(q)
  };
  function area(s){
-   const r=s.region,bg=[r.id,s.album.gems,s.album.valley].join(':'),key=bg+'-'+[Math.round(s.z*4),s.secret,Math.round(s.x*5),s.reverse>.5].join('-');
+   const r=s.region,bg=[r.id,s.album.gems,s.album.valley].join(':'),key=bg+'-'+[Math.round(s.z*4),s.secret,Math.round(s.x*5),s.pathDir,s.reverse>.5].join('-');
    if(lastMap===key)return;
    lastMap=key;
    if(s.valley){
@@ -66,14 +67,20 @@ export function mapView(map){
     s.album?.marker,s.album?.cargo,s.album?.delivered,pin?.z,pin?.side].join('|');
    const key=[terrain,Math.round(marker.z*4),s.bridge,Math.round(lane*4),Math.round(angle*21),s.reverse>.5].join('|');
    if(lastMap===key)return;lastMap=key;
-   if(terrainKey!==terrain||mc===paint){drawTerrain(paint,run);terrainKey=terrain}
-   if(mc!==paint)mc.clearRect(px-34,py-34,68,68);
+   const changed=terrainKey!==terrain;
+   if(changed||mc===paint){drawTerrain(paint,run);terrainKey=terrain}
+   if(mc!==paint){
+     if(changed)mc.clearRect(0,0,720,342);
+     else mc.clearRect(px-48,py-48,96,96)
+   }
    const clearing=!s.homeRun&&min(marker.z,LENGTH-marker.z)<4;
    [px,py]=s.homeRun?mapXY(homePoint(marker.z,lane)):high(s)?branchMarker(s,point):clearing?mapXY(routePoint(marker.z,0,lane)):point(marker.z,s.side,lane);
    mc.save();mc.translate(px,py);
    mc.rotate(angle);
-   mc.strokeStyle='#122e20';mc.lineWidth=6;mc.fillStyle='#fffef0';mc.beginPath();
-   mc.moveTo(24,0);mc.lineTo(-14,-15);mc.lineTo(-8,0);mc.lineTo(-14,15);mc.closePath();mc.fill();mc.stroke();mc.restore()
+   mc.beginPath();mc.arc(0,0,33,0,TAU);mc.fillStyle='#fffcde';mc.fill();
+   mc.lineWidth=7;mc.strokeStyle='#351f13';mc.stroke();
+   mc.strokeStyle='#682b17';mc.lineWidth=5;mc.fillStyle='#ff581b';mc.beginPath();
+   mc.moveTo(36,0);mc.lineTo(-21,-20);mc.lineTo(-13,0);mc.lineTo(-21,20);mc.closePath();mc.fill();mc.stroke();mc.restore()
  }
  function drawTerrain(mc,s){
    // Same centre line as the view through the forest. Compress the side
@@ -94,19 +101,20 @@ export function mapView(map){
    function ribbon(start,end,arm){
      const track=arm===1?1:-1;
      path(start,end,track,'#081d18',37);
-     path(start,end,track,'#e7d8ac',28);
-     path(start,end,track,'#735837',21);
+     path(start,end,track,'#fff2ad',28);
+     path(start,end,track,'#d1964f',14);
      if(arm===1){
-       if(s.side>0||s.visited&2)path(start,min(end,s.z),1,'#b67b34',19)
+       if(s.side>0||s.visited&2)path(start,min(end,s.z),1,'#ffdd66',18)
      }else{
-       path(start,min(end,s.z,FORK),-1,'#b67b34',19);
-       if(s.side<0||s.visited&1)path(max(start,FORK),min(end,s.z,JOIN),-1,'#b67b34',19);
-       path(max(start,JOIN),min(end,s.z),-1,'#b67b34',19)
+       path(start,min(end,s.z,FORK),-1,'#ffdd66',18);
+       if(s.side<0||s.visited&1)path(max(start,FORK),min(end,s.z,JOIN),-1,'#ffdd66',18);
+       path(max(start,JOIN),min(end,s.z),-1,'#ffdd66',18)
      }
      for(let z=start+.6;z<end;z+=2.54)
        path(z,min(z+1.12,end),track,'#fff0bf',3.3)
    }
    mc.clearRect(0,0,720,342);
+   landscape(mc,false,true);
    ribbon(0,LENGTH,0);
    ribbon(FORK,JOIN,1);
    // Higher ground turns honey coloured. Cool moss-green marks the dips.
@@ -182,10 +190,7 @@ export function mapView(map){
      stroke(gate,'#ffde97',13);stroke(gate,'#b67b34',7)
    }
    const [hx,hy]=mapXY(homeCentre);
-   mc.fillStyle='#ffcb6e';mc.beginPath();mc.arc(hx,hy,20,0,TAU);mc.fill();
-   mc.fillStyle='#563213';mc.fillRect(hx-9,hy-2,18,13);
-   stroke([[hx-12,hy],[hx,hy-11],[hx+12,hy]],'#563213',5);
-   mc.fillStyle='#ffe9aa';mc.fillRect(hx-3,hy+3,6,8);
+   treeHouse(mc,hx,hy,1.08);mc.fillStyle='#ffecac';
    mc.beginPath();mc.arc(...ring(HOME_GATE,1.52),5,0,TAU);mc.fill()
    const bay=[-.9,0,.9].map(n=>ring(bench.z+n,-.74));
    stroke(bay,'#25160e',26);stroke(bay,'#ffc777',17);

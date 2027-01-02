@@ -1,3 +1,4 @@
+import {flowers2D,brookFlowers} from './verge.js';
 // The same trail stations, camera, bridge state and animal poses are used
 // in both renderers. Only the Canvas version needs projected river poses.
 import {ridgeCamera,lensView} from './expedition.js';
@@ -108,13 +109,18 @@ function prop(c,p,item,t,oval){
  case 'wood':case 'wood2':{
    c.scale(item.id==='wood'?-1:1,1);
    const branch=[[-.46,-.08],[-.22,-.146],[.04,-.1],[.28,-.132],[.47,-.201]];
-   ink(c,branch,'#704328',.174);ink(c,branch,'#cb965f',.137);
+   ink(c,branch,'#573923',.18);ink(c,branch,'#916438',.154);ink(c,branch,'#c89456',.116);
+   for(let j=0;j<7;j++){
+     const g=branch.map(([x,y],i)=>[x,y+(j-3)*.016+.009*sin(j*4.83-i)]);
+     ink(c,g,j%2?'#663a2190':'#ffce8b85',.006)
+   }
    ink(c,[[-.48,-.114],[-.22,-.19],[.04,-.143],[.28,-.176]],'#ffe0a1',.026);
    for(const side of [-1,1]){
      const fork=[[side*.126,-.118],[side*.21,-.217],[side*.31,-.282-side*.051]];
      ink(c,fork,'#835331',.066);ink(c,fork,'#e1ba86',.037)
    }
-   dot(-.456,-.08,.055,.084,'#ffdea2');dot(-.461,-.079,.024,.047,'#a16c40');
+   for(let j=0;j<5;j++)dot(-.456,-.08,.052-j*.01,.081-j*.015,j%2?'#a46737':'#eec18a');
+   ink(c,[[-.467,-.079],[-.493,-.049]],'#582e14',.007);
    break
  }
  case 'vine':{
@@ -167,11 +173,18 @@ function curtain(c,p,width,drop,time,alpha,oval,stamp,spr,photo){
  c.restore();
  stamp(spr.blue,p.x,p.y+.13*h,1.56*u,.46*h,alpha*.29)
 }
-function crystal(c,x,y,r,violet){
+function crystal(c,x,y,r,violet,t,seed){
  for(const side of [0,1,-1]){
-   c.save();c.translate(x,y);c.rotate(side*.52);c.scale(r,side?r*.59:r);
+   c.save();c.translate(x,y);c.rotate(side*.52+.096*cos(seed));c.scale(r,side?r*(.57+.18*sin(seed*4+side)):r);
+   // A narrow internal reflection slides below the crown of the prism.
+   const core=c.createLinearGradient(0,-1,.027,.02);
+   core.addColorStop(0,'#e1ffff');core.addColorStop(.21,violet?'#d8beff':'#8cf8fb');
+   core.addColorStop(.64,violet?'#8271d2':'#2897b5');core.addColorStop(1,'#243460');
    ink(c,[[-.096,0],[-.1,-.77],[0,-1],[.125,-.81],[.096,0]],violet?'#6455ba':'#247b9e');
-   ink(c,[[-.096,0],[-.1,-.77],[0,-1],[.02,-.746],[.014,-.017]],violet?'#bca9ff':'#62e8dd');
+   ink(c,[[-.096,0],[-.1,-.77],[0,-1],[.02,-.746],[.014,-.017]],core);
+   const v=-.45+.168*sin(.75*t+seed*3.1+side);
+   ink(c,[[-.096,v],[-.094,v-.093],[.015,v-.184],[.109,v-.15],[.014,v-.124]],'#e4ffff65');
+   ink(c,[[.019,-.732],[.015,-.026],[.047,-.409]],'#edffff91');
    ink(c,[[-.1,-.77],[0,-1],[.125,-.81],[.02,-.746]],'#e4ffff');c.restore()
  }
 }
@@ -180,7 +193,7 @@ function riverPose(c,img,index,hero,sheet){
  const [page,x,y,w,h,dx,dy]=frames[index];
  const a=sheet?sheet(sheets[page]):img[sheets[page][0]];
  if(!a?.complete||!a.naturalWidth)return false;
- const k=hero.u/96;
+ const k=hero.u/104;
  c.drawImage(a,x,y,w,h,hero.x+k*dx,hero.y+k*dy,w*k,h*k);return true
 }
 function raft(c,p,roll,oval){
@@ -320,10 +333,10 @@ export function valleyTrail(s,c,w,h,img,spr,art,tools){
          stamp(spr.rock,p.x,p.y,u,.617*u);
          const light=.76+.12*sin(z*1.41-.78*t);
          stamp(spr.blue,p.x,p.y+.21*u,1.48*u,1.47*u,light);
-         crystal(c,p.x,p.y-.15*u,.65*u,side>0)
+         crystal(c,p.x,p.y-.15*u,(.58+.18*sin(z*1.71+side))*u,side>0,t,z+side)
        }else stamp(k<.28?spr.fern:k>.76?spr.rock:spr.moss,p.x,p.y,u,.599*u)
      });
-     if(z%3===0&&!grotto)add(at(z,x*1.83,-.2,secret),p=>{
+     if(z%3===0&&!grotto&&(!cave||abs(s.z-z)<9))add(at(z,x*1.83,-.2,secret),p=>{
        if(p.depth>3.1)stamp(spr['oak'+(z/3)%3],p.x,p.y,p.u*4.56,p.u*8)
      })
    }
@@ -337,6 +350,12 @@ export function valleyTrail(s,c,w,h,img,spr,art,tools){
      if(z%1===0&&by(z,123,135))verge(z,true)
    }
  }
+ if(!s.secret)for(const o of brookFlowers){
+   if(abs(s.z-o.z)>5.35)continue;
+   add(at(o.z,o.x,.02),p=>{
+     if(p.depth>1.26)flowers2D(c,o,p.x,p.y,p.u,t,abs(s.z-o.z)<2.65)
+   },-.29)
+ }
  for(const p of V.stones)add(at(p.z,p.x,p.h),q=>{
    const r=q.u*p.r;
    shadow(q.x,q.y+.12*r,2.7*r,.87*r,.74);stamp(spr.rock,q.x,q.y+.29*r,2.2*r,.94*r);
@@ -347,9 +366,24 @@ export function valleyTrail(s,c,w,h,img,spr,art,tools){
    const {x,z,y}=tip,base=at(z,x,4.64),end=at(z,x,y);
    if(!base||!end||end.depth<1.6)continue;
    add(end,p=>{
-     const w=p.u*.31;
-     ink(c,[[base.x-1.6*w,base.y],[base.x+1.6*w,base.y],[p.x+w*.38,p.y-.43*w],[p.x,p.y],[p.x-.48*w,p.y-w]],'#244059');
-     ink(c,[[base.x-.67*w,base.y],[base.x-.24*w,base.y],[p.x,p.y]],'#568395');
+     // Use the stone grain of the actual cave for the ridges above each drop.
+     const r=p.u*(.31+.054*cos(z*7.7)),h=p.y-base.y;
+     if(h<1)return;
+     const a=base.x-p.x;
+     c.save();c.translate(p.x,p.y);
+     c.beginPath();c.moveTo(a-1.91*r,-h);c.lineTo(a+1.64*r,-h);
+     c.lineTo(a*.66+.82*r,-h*.61);c.lineTo(.64*r,-.32*h);
+     c.lineTo(.11*r,-.071*h);c.lineTo(0,0);c.lineTo(-.32*r,-.18*h);
+     c.lineTo(a*.41-.5*r,-.44*h);c.lineTo(a*.43-.86*r,-.55*h);c.closePath();c.clip();
+     const k=img.dens.width;
+     c.drawImage(img.dens,k*.58,k*.013,.233*k,.275*k,a-3*r,-h,5.51*r,h);
+     wash(c,a-3*r,-h,6.1*r,h,['#0d192164','#0c1a3080','#77dbe2ca']);
+     ink(c,[[a*.52-.55*r,-.86*h],[.09*r,-.34*h],[0,0]],'#abdded4d');
+     for(let j=1;j<6;j++){
+       const f=j*.146;
+       ink(c,[[a*f-r*f,-h*f],[a*f,-h*f+.09*r],[a*f+r*f,-h*f-.2*r]],'#9cc9d32f',.04*r)
+     }
+     c.restore();
      oval(c,p.x,p.y,.026*p.u,.038*p.u,'#c0faff')
    });
    if(s.gentle)continue;

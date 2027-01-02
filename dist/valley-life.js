@@ -1,3 +1,4 @@
+import {cluster,brookFlowers} from './verge.js';
 import {add,sub,cross,unit,U,X,Z,MAT as M,TAU} from './mesh.js';
 import {groundAt} from './districts.js';
 import {props,targets,visible,status,bodyOffset,docks,framed} from './valley.js';
@@ -155,6 +156,8 @@ export function movingValley(m,s){
  const v=s.valley,t=s.gentle?0:s.time,r=s.region;
  if(!v)return;
  wildlife(m,s);
+ if(!s.secret)for(const o of brookFlowers)if(abs(s.z-o.z)<5.35)
+   cluster(m,groundAt(r,o.z,o.x,false,.02),o,t,abs(s.z-o.z)<2.65);
  for(const thing of targets)if(abs(thing.z-s.z)<14&&visible(s,thing)&&framed(s,thing)){
    aimObject(m,groundAt(r,thing.z,thing.x,false,thing.h),thing,t)
  }

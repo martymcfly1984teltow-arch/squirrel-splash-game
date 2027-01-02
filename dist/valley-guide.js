@@ -1,3 +1,4 @@
+import {landscape,bridge,lettering,frame} from './relief.js';
 import {stage,sections,status,props,available,point,visible,entrances,pathChoice} from './valley.js';
 import {taken,tally} from './districts.js';
 
@@ -142,7 +143,8 @@ export function paintRaft(canvas){
 // Draw the same course on the small compass and in the full-size field journal.
 export function paintValley(c,s,layer='all'){
  if(!c.createLinearGradient)return;
- const chart=(z,alt=false)=>[36+648*z/s.region.length,181+49*Math.sin(z*.078-.65)+23*Math.sin(z*.16)+(alt?-59*Math.sin(Math.PI*(z-121)/16):0)];
+ const mini=layer!=='all',aspect=mini?1:438/342;
+ const chart=(z,alt=false)=>[36+648*z/s.region.length,aspect*(181+49*Math.sin(z*.078-.65)+23*Math.sin(z*.16)+(alt?-59*Math.sin(Math.PI*(z-121)/16):0))];
  function ribbon(from,to,w,col,alt=false){
    c.lineWidth=w;c.strokeStyle=col;c.beginPath();
    for(let z=from;z<=to;z+=.5)c.lineTo(...chart(z,alt));
@@ -152,30 +154,67 @@ export function paintValley(c,s,layer='all'){
    c.fillStyle=fill;c.strokeStyle=border;c.lineWidth=4;c.beginPath();c.arc(x,y,r,0,Math.PI*2);c.fill();c.stroke()
  }
  c.save();c.lineCap='round';c.lineJoin='round';
+ if(layer!=='marker')landscape(c,true,mini);
+ // The overview is taller than the compass. Stretch only the surveyed
+ // locations and their terrain. Keep numbers, labels and pins round.
+ if(!mini)c.scale(1,1/aspect);
  if(layer!=='marker'){
-   const g=c.createLinearGradient(0,0,0,342);g.addColorStop(0,'#1d4b37');g.addColorStop(1,'#112e29');
-   c.fillStyle=g;c.fillRect(0,0,720,342);
-   c.save();c.translate(0,-180);
-   for(let i=0;i<30;i++){ribbon(0,168,1.5,'#c7e99116');c.translate(0,12)}
-   c.restore();
-   ribbon(0,168,80,'#122c23');ribbon(0,168,66,'#457061');
-   for(const [a,b] of [[10,53],[66,76],[80,124]]){
-     ribbon(a,b,62,'#298795');ribbon(a,b,47,'#40b8b8');ribbon(a,b,26,'#23899d')
-   }
-   ribbon(0,168,18,'#452e20');ribbon(0,168,10,'#f3d09a');
-   c.setLineDash([5,12]);ribbon(121,137,8,'#d7c6ff',true);c.setLineDash([]);
+   ribbon(0,168,mini?39:23,'#193d2d7a');ribbon(0,168,mini?33:19,'#573717');
+   ribbon(0,168,mini?23:14,'#fff2bc');ribbon(0,168,mini?13:8,'#e3ac60');
+   c.setLineDash([5,8]);ribbon(0,168,mini?3:2,'#8e5729');c.setLineDash([]);
+   bridge(c,chart(38),chart(52),mini?20:14,10);
+   // The vine crosses open space. A dashed arc distinguishes the
+   // crossing from the wooden deck and the two walkable paths.
+   ribbon(67,75,mini?29:19,'#243830');
+   c.setLineDash([6,5]);ribbon(67,75,mini?9:6,'#acdd72');c.setLineDash([]);
+   ribbon(121,137,mini?19:13,'#392346',true);
+   c.setLineDash([7,6]);ribbon(121,137,mini?11:7,'#ebbbff',true);c.setLineDash([]);
+   for(const z of [121,137])dot(...chart(z),mini?10:6,'#efd2ff','#361f44');
+   const [u,v]=chart(s.region.length);
+   c.beginPath();c.moveTo(u,v);c.lineTo(u,v-41);c.lineWidth=5;c.strokeStyle='#48301e';c.stroke();
+   c.beginPath();c.moveTo(u,v-41);c.lineTo(u-31,v-34);c.lineTo(u,v-25);c.closePath();
+   c.fillStyle='#ff6235';c.fill();c.lineWidth=2;c.stroke();
    for(const p of s.region.finds){
-     const [x,y]=chart(p.z,p.hidden);dot(x,y,14,taken(s,p)?'#236656':'#dcffff','#0d403d');
-     if(taken(s,p)){c.lineWidth=4;c.strokeStyle='#fffadc';c.beginPath();c.moveTo(x-6,y);c.lineTo(x-1,y+5);c.lineTo(x+7,y-6);c.stroke()}
+     const [x,y]=chart(p.z,p.hidden),found=taken(s,p),r=mini?20:15;
+     dot(x+1,y+2,r,'#153e37','#2a291e66');
+     dot(x,y,r,found?'#1e6440':'#b8fcfe',found?'#f3edc1':'#0a3846');
+     if(found){
+       c.lineWidth=4;c.strokeStyle='#fffadc';c.beginPath();c.moveTo(x-7,y);c.lineTo(x-1,y+6);c.lineTo(x+8,y-6);c.stroke()
+     }else if(!mini){
+       c.textAlign='center';c.textBaseline='middle';c.font='700 21px DM,sans-serif';c.fillStyle='#0a3445';
+       c.fillText(String(p.i+1),x,y+1)
+     }
    }
-   c.textAlign='center';c.font='bold 25px DM, sans-serif';c.fillStyle='#f6edd1';
-   for(const [z,y,name] of [[22,61,'Gebirgsbach'],[61,297,'Schlucht'],[96,59,'Wasserfall'],[116,306,'Höhlensee'],[148,60,'Talblick']])c.fillText(name,chart(z)[0],y);
    for(const p of props)if(visible(s,p)){
-     const [x,y]=chart(p.z);dot(x,y+23,7,p.id==='chest'?'#ffcf55':'#f59051')
+     const [x,y]=chart(p.z);
+     if(mini||!['bench','chest'].includes(p.id)){
+       dot(x,y+25,mini?11:7,p.id==='lever'?'#ffda65':'#f59051');
+       continue
+     }
+     c.save();c.translate(x,y+35);c.fillStyle='#4b2d15';
+     if(p.id==='chest'){
+       c.beginPath();c.roundRect(-15,-12,30,24,5);c.fill();
+       c.fillStyle='#dc7231';c.fillRect(-12,-9,24,6);c.fillRect(-12,0,24,9);
+       c.fillStyle='#ffcf57';c.fillRect(-10,-10,3,19);c.fillRect(7,-10,3,19);
+       c.fillRect(-3,-4,6,6)
+     }else{
+       c.fillRect(-12,-5,7,17);c.fillRect(6,-5,7,17);c.fillRect(-16,-11,32,12);
+       c.fillStyle='#ffcc75';c.fillRect(-13,-8,26,6);
+       c.fillStyle='#bd762c';c.fillRect(-10,1,3,9);c.fillRect(8,1,3,9)
+     }
+     c.restore()
+   }
+   if(!mini){
+     c.textAlign='center';c.textBaseline='middle';
+     for(const [x,y,name] of [[115,273,'Gebirgsbach'],[288,58,'Schlucht'],[410,85,'Wasserfall'],[468,290,'Höhlensee'],[626,62,'Talblick']])
+       lettering(c,name,x,y*aspect,'italic 700 24px Fraunces,serif','#123a34',6);
+     frame(c,720,438)
    }
  }
  if(layer==='base'){c.restore();return}
  const [x,y]=chart(s.z,s.secret);c.translate(x,y);
  if(heading(s)<0)c.rotate(Math.PI);
- c.fillStyle='#ff943f';c.strokeStyle='#311f0d';c.lineWidth=5;c.beginPath();c.moveTo(24,0);c.lineTo(-14,-16);c.lineTo(-7,0);c.lineTo(-14,16);c.closePath();c.fill();c.stroke();c.restore()
+ if(mini)c.scale(1.64,1.64);
+ dot(0,0,18,'#fffce0','#57351c');
+ c.fillStyle='#ff5a19';c.strokeStyle='#62210b';c.lineWidth=3.5;c.beginPath();c.moveTo(23,0);c.lineTo(-12,-12);c.lineTo(-7,0);c.lineTo(-12,12);c.closePath();c.fill();c.stroke();c.restore()
 }

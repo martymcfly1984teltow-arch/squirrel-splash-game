@@ -1,10 +1,10 @@
-# Sammy Waldlauf V36
+# Sammy Waldlauf V37
 
 Eigenständiges Waldabenteuer im Hochformat, Stand 2. Januar 2027. Spielbar sind **Level 0 · Wilde Pfade**, das **Wasserfalltal**, der Kobel, die Eichenrunde und der Aufstieg zur Aussicht. Alle künftigen Waldlauf-Fassungen gehören in den Zweig `sammy-waldlauf`.
 
 ## Spielen
 
-Öffne [Sammy Waldlauf V36](https://sammy-waldlauf.enthusiastichelix.chatgpt.site/?v=36) und wähle **Wasserfalltal** oder **In den Wald**. Auf dem Startbildschirm erkennst du die Fassung an der roten **V36**. Auf dem Handy kannst du das Spiel über das Teilen- oder das Browsermenü zum Home-Bildschirm hinzufügen.
+Öffne [Sammy Waldlauf V37](https://sammy-waldlauf.enthusiastichelix.chatgpt.site/?v=37) und wähle **Wasserfalltal** oder **In den Wald**. Auf dem Startbildschirm erkennst du die Fassung an der roten **V37**. Auf dem Handy kannst du das Spiel über das Teilen- oder das Browsermenü zum Home-Bildschirm hinzufügen.
 
 Finde die zehn verschiedenen Waldschätze und kehre zur alten Eiche zurück. Unterwegs kannst du auch die fünf Teile für Sammys Werkbank suchen. Mit **Weitergehen** bleiben alle Funde und der Baufortschritt erhalten. Bei einem bestätigten Neustart liegen Schätze, Werkzeuge, Werkbankteile und die Eicheln aus der Tasche wieder im Wald. Der eingelagerte Vorrat bleibt erhalten.
 
@@ -55,6 +55,15 @@ Der Browser speichert den Weg, die Sammlung und den Abschluss auf diesem Gerät.
 - Öffne auf dem Zielgerät **Pause → Spielstand → Datei auswählen**. Vergleiche Tag und Anzahl der Schätze. Erst **Spielstand ersetzen** übernimmt die Daten. Eine laufende Sprung- oder Grabbewegung startet beim letzten sicheren Stand.
 - Sichere bei Bedarf zuerst den Stand des Zielgeräts. Die Daten bleiben lokal. Ton- und Anzeigeeinstellungen gehören zum jeweiligen Gerät.
 
+## Neu in V37
+
+- **Waldkarte und Talkarte** zeigen Hügel, Waldinseln, Ufer, Brücken und markante Orte. Das Baumhaus kennzeichnet Sammys Zuhause. Im Wasserfalltal liegen die fünf nummerierten Kiesel entlang des Bachs, am Wasserfall und beim Geheimweg. Die kleinen Karten zeigen eine vereinfachte Ansicht.
+- **Vergrößern** funktioniert auf beiden Karten mit zwei Fingern, dem Mausrad oder den Tasten + und −. Ziehe die Karte zum Verschieben. Tippe auf die Prozentzahl für die Gesamtansicht. Die Fähnchen und die Fundliste gehören zur Waldkarte.
+- **An der alten Eiche** findest du Efeu, Baumpilze und ein Eichelschild an der Tür. Schau dir das Licht im Kobel an und klettere zur Aussichtsplattform. Neben dem Bauplan sitzt eine Blaumeise am Nest.
+- **Sammy drehen** zeigt das neu gezeichnete Fell an Schläfen, Ohren und Schweif. Im Stand verlagert Sammy sein Gewicht und schaut sich um. Beim Rennen hebt er die Hinterpfoten an. Achte beim Klettern auf die abwechselnde Bewegung der Schultern.
+- **Auf beiden Strecken** bewegen sich kleine Blütengruppen am Weg. In der Kristallhöhle schimmert das Licht an den Kristallkanten. Die vereinfachte Ansicht hat neu berechnete Bilder für Bewegung, Gesten, Schwimmen und Nahaufnahmen.
+- Die Spielstände, die Kennung der installierten App, die Wege und die Fundorte bleiben erhalten. Pilzwald, Baumwipfelwald und Winterwald bleiben geschlossen.
+
 ## Neu in V36
 
 - **Weitergehen** zeigt deinen letzten Ort. Die Hilfe lässt sich nach Themen aufklappen. Im Wasserfalltal stehen die Bachkiesel und der nächste Weg mit Richtung und Entfernung im Blickfeld.
@@ -76,7 +85,7 @@ Unter **Sammy drehen** kannst du dir die kürzeren Vorderarme von der Seite anse
 
 ## Neu in V34
 
-[Direkt ins Wasserfalltal](https://sammy-waldlauf.enthusiastichelix.chatgpt.site/?v=36#wasserfalltal) kommst du vom Startbild aus, über **Karte → Wege** oder am türkis markierten Abzweig der Eichenrunde. Unter **Talkarte** siehst du die acht Abschnitte, deine Position und den Stand der fünf Bachkiesel. Wähle **Zur Eiche** oder **Zum Wald**, um das Tal zu verlassen. **Weitergehen** lädt den letzten gespeicherten Standort.
+[Direkt ins Wasserfalltal](https://sammy-waldlauf.enthusiastichelix.chatgpt.site/?v=37#wasserfalltal) kommst du vom Startbild aus, über **Karte → Wege** oder am türkis markierten Abzweig der Eichenrunde. Unter **Talkarte** siehst du die acht Abschnitte, deine Position und den Stand der fünf Bachkiesel. Wähle **Zur Eiche** oder **Zum Wald**, um das Tal zu verlassen. **Weitergehen** lädt den letzten gespeicherten Standort.
 
 | Strecke | Was Sammy hier tun kann |
 | --- | --- |
@@ -446,8 +455,8 @@ npm run bench
 | Darstellung ohne WebGL 2 | `dist/scene.js` und die gemeinsam genutzten Animationsseiten |
 | Auslieferungsprüfung, Spieltests und Leistungsmessung | `tests/`, `tests/performance.mjs` |
 
-Für eine neue Kachelnummer gibt es das Originalmotiv in `design/sammy.webp` und den Generator `design/kachel.cjs`. Der Generator verwendet `@napi-rs/canvas` und `sharp` für die PNG-Palette. Mit `node design/kachel.cjs 36` entstehen die V36-Dateien. Bei einer neuen Version Dateinamen, Anzeigen, Manifest, Sicherungsnamen und Prüfungen gemeinsam anpassen. Die Kennung der installierten App sowie die Spielstandschlüssel bleiben versionsübergreifend gleich.
+Für eine neue Kachelnummer gibt es das Originalmotiv in `design/sammy.webp` und den Generator `design/kachel.cjs`. Der Generator verwendet `@napi-rs/canvas` und `sharp` für die PNG-Palette. Mit `node design/kachel.cjs 37` entstehen die V37-Dateien. Bei einer neuen Version Dateinamen, Anzeigen, Manifest, Sicherungsnamen und Prüfungen gemeinsam anpassen. Die Kennung der installierten App sowie die Spielstandschlüssel bleiben versionsübergreifend gleich.
 
-Mit `node design/lauf.mjs` werden die Ansichten für Bewegung, Ruhe und Drehung erzeugt. Für eine einzelne Serie lässt sich `motion`, `fast`, `leap` oder `portrait` als Argument angeben. Mit `node design/reaktionen.mjs` entstehen die Gesten in acht Bildtafeln mit Dateinamen nach dem Muster `dist/wild-0-<Prüfsumme>.webp`. Die Reihenfolge folgt `reactions` in `dist/reactions.js`. Beide Generatoren verwenden `design/raster.mjs` und dasselbe Zeichenpaket wie die Kachel.
+Mit `node design/lauf.mjs` werden die Ansichten für Bewegung, Ruhe und Drehung erzeugt. Die Serie `watch` enthält die 24 Posen der sitzenden Rückansicht. Die Serien `motion`, `fast`, `leap` und `river` verwenden 104 Bildpunkte pro Meter und einen gemeinsamen Pfotenanker. Für eine einzelne Serie lässt sich `motion`, `fast`, `leap` oder `portrait` als Argument angeben. Mit `node design/reaktionen.mjs` entstehen die Gesten in acht Bildtafeln mit Dateinamen nach dem Muster `dist/wild-0-<Prüfsumme>.webp`. Die Reihenfolge folgt `reactions` in `dist/reactions.js`. Beide Generatoren verwenden `design/raster.mjs` und dasselbe Zeichenpaket wie die Kachel.
 
 Die Herkunft des Quellstands und Hinweise zur späteren Integration stehen in [TRENNUNG.md](TRENNUNG.md).

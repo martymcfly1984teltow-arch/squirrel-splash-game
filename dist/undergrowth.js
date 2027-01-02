@@ -1,3 +1,5 @@
+import {cluster} from './verge.js';
+import {meadows} from './glade.js';
 import * as T from './trail.js';
 import {droplet,floatingLeaves,lilyPads,frogPad,padPose,muzzleDrop} from './water.js';
 import {MAT as M,U,add,sub,unit,times,cross,distance,TAU,random,mix} from './mesh.js';
@@ -446,6 +448,11 @@ export function outdoors(m,s,frame,detail,pick){
  if(T.mapTarget(s))guideLights(m,s,frame);
  if(T.inDen(s)){passageLife(m,s,detail);return}
  if(!T.high(s)){
+   if(!s.bridge)for(const o of meadows){
+     if(Math.abs(o.z-s.z)>5.6||o.side&&o.side!==s.side)continue;
+     const p=track(o.z,o.x*.89,o.side,.024);
+     if(!outside(frame.vp,p,[.44,.45,.44]))cluster(m,p,o,s.gentle?0:s.time,detail)
+   }
    fernHunt(m,s);pawprints(m,s);drift(m,s);spray(m,s,frame);scatter(m,s,detail);wildlife(m,s,frame,pick);woodpeckers(m,s,frame,pick);
    const age=s.time-s.shakeAt;
    if(age>=0&&age<.83&&!s.gentle)for(let k=0;k<(detail?36:14);k++){
