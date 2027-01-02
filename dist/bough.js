@@ -10,22 +10,25 @@ export function lens(s,w,h,reduce=false,floorLine=.64){
  const u=fly?clamp(1+dt/LOAD,0,1):0;
  const rest=s.impact;
  const land=1-clamp(rest/SETTLE,0,1),recovery=clamp(land*SETTLE/.72,0,1);
- const side=crossingSide(s),next=partner(s.tree),reach=reachFor(s.tree,s.band);
+ // Let the incoming branch disappear edge-on behind the trunk before
+ // opening the view towards its neighbour on the other side.
+ const entering=s.relay&&!s.relay.crossed;
+ const side=entering?s.relay.side:crossingSide(s),next=partner(s.tree),reach=reachFor(s.tree,s.band);
  const dest=fly?s.toBand:s.band,tip=reachFor(next,dest);
  const from=branchHeight(s.tree,s.band),to=branchHeight(next,dest);
  // In a descending crossing the optical centre follows the falling
  // component. The animal still rises from the limb with a positive push.
  const drop=from-to,fall=drop>0;
- const alt=mix(s.hook?.alt??s.alt,mix(from+branchLift(s.tree,s.band,s.inset||0),to,t*t),v);
+ const alt=mix(s.hook?.alt??s.alt,mix(from+branchLift(s.tree,s.band,s.inset||0),to+branchLift(next,dest,0),t*t),v);
  const height=(4*s.arc-drop)*t*(1-t);
  const blend=smooth(t);
- const follow=reduce?0:1,view=farSide(s)?PI:0;
- const poseAngle=s.azimuth+delta(view,s.azimuth)*v-follow*.094*s.traverse*(1-v);
+ const follow=reduce?0:1,view=(entering?s.relay.far:farSide(s))?PI:0;
+ const poseAngle=s.relay?view*v:s.azimuth+delta(view,s.azimuth)*v-follow*.094*s.traverse*(1-v);
  // Turning around the trunk closes the gap edge-on, so the far tree
  // can pass behind the near trunk without snapping across the screen.
- const spread=mix(smooth((abs(cos(s.azimuth))-.018)/.88),1,v);
+ const spread=s.relay?v:mix(smooth((abs(cos(s.azimuth))-.018)/.88),1,v);
  // Compress the long crossing into the same portrait field of view.
- const span=s.tree.span,dx=abs(next.x-s.tree.x);
+ const span=s.tree.span,dx=max(3.9,abs(next.x-s.tree.x));
  const bearing=Math.atan2(dx,Math.sqrt(SPAN**2-dx**2));
  const look=bearing+.093,arrive=look+.145*follow;
  const sweep=look+(.41*follow)*smooth(t/.48)-(.265*follow)*smooth((t-.48)/.52);
@@ -101,11 +104,14 @@ export function lens(s,w,h,reduce=false,floorLine=.64){
 export function followDrop(rig,s,w,h,reduce=false,floorLine=.64){
  const b=s.transit,t=b.t,load=smooth(1+(b.elapsed-b.prep)/LOAD);
  const r=reduce?0:1,side=rig.side,land=b.land;
- const alt=t===0?rig.alt:s.h+(rig.alt-b.height)*(1-t);
+ const alt=t===0?rig.alt:s.h+(rig.alt-b.height)*(1-smooth(t));
  const fall=b.height/HEIGHT,shift=smooth(t);
  const open=smooth(t/.54)*(1-smooth((t-.55)/.45));
  const tilt=smooth(t/.56)*(1-smooth((t-.57)/.43));
- const lift=t===0?0:clamp((s.h-b.height)/b.lift,0,1);
+ // Let the lens follow the take-off arc without inheriting the velocity
+ // step at push-off or a second jolt when Sammy passes the branch again.
+ const rise=Math.sqrt(2*b.lift/(b.gravity??12.6));
+ const lift=sin(PI*clamp(t*b.duration/(2*rise),0,1))**2;
  const foot=mix(rig.cy,h*floorLine,shift)-r*h*(.045*lift+(.113+.074*fall)*tilt)
    +h*r*(.008*sin(PI*land)**2);
  const size=min(w*.219,h*.17)*(1+.52*(s.camera||0));
@@ -144,7 +150,7 @@ export function chaseLens(rig,s,w,h){
  let anchor=h*.661;
  if(outbound&&fall>0){
    const next=partner(s.tree),run=s.tree.span-reachFor(next,rig.dest)-rig.track;
-   const drop=altitude-branchHeight(next,rig.dest);
+   const drop=altitude-branchHeight(next,rig.dest)-branchLift(next,rig.dest,0);
    const gap=max(0,drop*cos(down)-run*sin(down))*unit*4.8/(4.8+run*cos(down)+drop*sin(down));
    anchor-=.64*gap*gap/(gap+.018*h)
  }

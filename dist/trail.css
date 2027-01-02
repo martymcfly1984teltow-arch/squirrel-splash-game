@@ -106,12 +106,12 @@ main:has(#sheet:not([hidden])) #tools{display:none}
 #branch svg{color:var(--gold);width:19px;height:19px}
 #branch{padding:0 15px}
 #branch svg{transform:rotate(-90deg)}
-#grasp{height:var(--action);border-radius:36px;border:1px solid #fff3c6;background:linear-gradient(165deg,#fff1bc,#ffc466);color:#39200b;box-shadow:0 3px #ab662a,0 5px 12px #0005}
+#grasp,#onward{height:var(--action);border-radius:36px;border:1px solid #fff3c6;background:linear-gradient(165deg,#fff1bc,#ffc466);color:#39200b;box-shadow:0 3px #ab662a,0 5px 12px #0005}
 #grasp[data-up="true"] svg{display:none}
 #grasp[data-up="true"]::before{content:"";width:.47em;height:.47em;transform:translateY(.11em) rotate(45deg);border:solid currentColor;border-width:2px 0 0 2px}
 #options[data-grip="true"] button{min-width:0;height:var(--action);padding:0 8px;gap:4px;white-space:nowrap;font-size:clamp(.875rem,3.8vw,1rem)}
 #options[data-grip="true"] svg{width:17px}
-#options[data-grip="true"] #grasp{flex:1;max-width:49%}
+#options[data-grip="true"] :is(#grasp,#onward){flex:1;max-width:49%}
 @media(max-width:365px){
  #options[data-grip="true"] :is(#branch,#drop) svg{display:none}
  #options[data-grip="true"] button{padding:0 6px}

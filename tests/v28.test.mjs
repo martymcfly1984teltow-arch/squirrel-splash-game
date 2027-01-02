@@ -8,14 +8,14 @@ import {distance} from '../dist/mesh.js';
 
 const quiet=()=>{};
 const perch=(tree,band,fraction=0)=>T.create({v:1,length:T.LENGTH,realm:'wild',mode:'top',
- tree:tree.id,x:tree.x,z:tree.z,side:tree.side,alt:4*(band+1),band,
+ tree:tree.id,link:tree.link!=null,x:tree.x,z:tree.z,side:tree.side,alt:4*(band+1),band,
  inset:fraction*T.limbLength(tree,band),found:[]});
 function advance(s,n=1,emit=quiet){
  for(let i=0;i<n;i++)T.step(s,1/120,{x:0,z:0},emit)
 }
 
 test('Both ends of the arc remain in portrait from the trunk to the tip, clear of the gold controls',()=>{
- for(const t of T.trees)for(const k of [0,1,2])for(let j=0;j<=k;j++){
+ for(const t of T.boughs)for(const k of [0,1,2])for(let j=0;j<=k;j++){
    const next=T.partner(t),end=limb(next,j),start=limb(t,k);
    for(const ratio of [0,.25,.5,.75,1])for(const zoom of [-.16,0,.177]){
      const s=perch(t,k,ratio);
@@ -23,8 +23,8 @@ test('Both ends of the arc remain in portrait from the trunk to the tip, clear o
      Object.assign(s,{sight:1,depression:k-j,camera:zoom});
      for(const [w,h] of [[320,568],[320,740],[390,844],[768,1024]]){
        const frame=camera(s,w/h),p=project(frame,end,w,h),rig=lens(s,w,h);
-       const tip=rig.project(t.span-T.reachFor(next,j),4*(j+1));
-       for(const q of [p,project(frame,start,w,h),rig.project(rig.reach,4*(k+1)),tip]){
+       const tip=rig.project(t.span-T.reachFor(next,j),4*(j+1)+T.branchLift(next,j,0));
+       for(const q of [p,project(frame,start,w,h),rig.project(rig.reach,4*(k+1)+T.branchLift(t,k,0)),tip]){
          assert.ok(q&&q.x>.1*w&&q.x<.88*w&&q.y>.18*h&&q.y<.81*h)
        }
        assert.ok(tip.x+Math.max(.48*tip.u,15)<w-76);

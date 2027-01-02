@@ -2,7 +2,7 @@ import {landscape,treeHouse,ribbon} from './relief.js';
 import {paintValley} from './valley-guide.js';
 import {bearing,branchMarker,windfallMap,chart,flagMark,waymarks} from './field-map.js';
 import {mapTarget,targetLane,targetPoint,paperLane,APPROACH,RETURN} from './trail.js';
-import {curios,owns,high,crownPosition,spanX,station,HALF_DECK,routePoint,TAU,FORK,JOIN,LENGTH,WATER,MERGE,OVER,STEPS,LINKS,trees,partner,dens,finds} from './trail.js';
+import {curios,owns,high,crownPosition,spanX,station,HALF_DECK,routePoint,TAU,FORK,JOIN,LENGTH,WATER,MERGE,OVER,LINKS,boughs,trees,partner,dens,finds} from './trail.js';
 import {bend,gaps,taken} from './districts.js';
 import {homePoint,homeCentre,HOME_LENGTH,HOME_GATE,exits,parts,inForest,bench,basket,SOURCE,SINK,brookAt} from './trail.js';
 const {min,max,PI}=Math,lerp=(a,b,t)=>a+(b-a)*t;
@@ -175,8 +175,8 @@ export function mapView(map){
    const {main,fork,deck,channel,brook}=survey??=routes();
    road(main);road(fork);
    // Higher ground turns honey coloured. Cool moss-green marks the dips.
-   for(const [a,b,color] of [[48,59,'#e5bf74'],[62,68,'#77c6a5'],[92,96.5,'#e5bf74'],
-      [101,105,'#77c6a5'],[109,125,'#e5bf74'],[125,140.5,'#ffd680']]){
+   for(const [a,b,color] of [[48,59,'#e5bf74'],[62,68,'#77c6a5'],[91,102,'#e5bf74'],
+      [102,124,'#ffd680'],[124,132,'#e5bf74']]){
      path(station(a),station(b),-1,color,7);if(station(b)<JOIN)path(station(a),station(b),1,color,7)
    }
    ribbon(mc,channel,[[18,'#062622'],[10,'#7ae8f0'],[4,'#279bb4']]);
@@ -189,16 +189,14 @@ export function mapView(map){
    }
    // Paint the upper span last so the two traversals can be distinguished.
    road(deck);windfallMap(mc,point);
-   for(const z of STEPS){
-     mc.strokeStyle='#acffda';mc.lineWidth=6;mc.beginPath();
-     mc.moveTo(...point(z,0,-1.81));mc.lineTo(...point(z,0,1.81));mc.stroke()
-   }
-   for(const t of trees){
+   for(const t of boughs){
      if(!t.branch){
        const target=partner(t);
        mc.strokeStyle='#bbea8bb8';mc.lineWidth=3.5;mc.beginPath();
        mc.moveTo(...point(t.z,t.side,t.x));mc.lineTo(...point(target.z,target.side,target.x));mc.stroke()
      }
+   }
+   for(const t of trees){
      dot(t.z,t.side,11.8,'#103723',t.x);dot(t.z,t.side,8.5,'#8dc073',t.x)
    }
    for(const d of dens)path(d.z,d.end,0,'#83ecce',12);

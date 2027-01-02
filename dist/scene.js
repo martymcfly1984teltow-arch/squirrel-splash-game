@@ -20,16 +20,16 @@ import {roomLife,roomWindow,atmosphere,thresholdLife} from './habitat.js';
 import {mapView} from './map.js';
 import {meadows,createGlade,flutter,butterfly} from './glade.js';
 import {limbArt,bakeLimb,bakeCollar} from './limb-art.js';
-import {branchLift,branchProfile,limbLength} from './trail.js';
+import {branchLift,branchProfile,limbLength,HEIGHT} from './trail.js';
 import {lens,followDrop,chaseLens} from './bough.js';
 import {sheets as closeSheets,frames as closeFrames,rear} from './jump-poses.js';
 import {sheets as sillSheets,frames as sillFrames} from './threshold.js';
 import {sheets as turnSheets,frames as turnFrames,near as nearFrames,hearth as hearthFrames} from './turn.js';
-import {UNDER,OVER,HALF_DECK,deck,STEPS,LINKS,routePoint,elevation,passageAt,woodRadius} from './trail.js';
+import {UNDER,OVER,HALF_DECK,deck,LINKS,routePoint,elevation,passageAt,woodRadius} from './trail.js';
 import {PORCH,DOOR_PATH,curios,owns,bedside,shelf,HOME_RADIUS,HOME_LENGTH,HOME_GATE,homeGap,ringScale,exits,LOAD,SETTLE,denTools,digging,reachableTool} from './trail.js';
 import {sheets as base,frames as ordinary} from './sammy.js';
 import {sheets as extra,frames as more,clip} from './atlas.js';
-import {GROOM,reactions,attention,dens,hurdles,inDen,branchHeight,reachFor,rung,flightPlan,bandRow,branchSpring,branchFlex,branchRelease,launchCompression,discoveryZoom} from './trail.js';
+import {GROOM,reactions,attention,dens,inDen,branchHeight,reachFor,rung,flightPlan,bandRow,branchSpring,branchFlex,branchRelease,launchCompression,discoveryZoom} from './trail.js';
 const sheets=[...base,...extra,...closeSheets],EXTRA=ordinary.length,LEAPS=EXTRA+more.length;
 const frames=[...ordinary,...more.map(([sheet,...row])=>[sheet+base.length,...row]),...closeFrames.concat(rear).map(([sheet,...row])=>[sheet+base.length+extra.length,...row])];
 import {choice,wantsLog,spanX,spanSlope,offset,WATER,BANK,MERGE,LOG_START,LOG_END,stops,station,bridgeY} from './trail.js';
@@ -244,7 +244,7 @@ export const Scene=(()=>{
      a.onload=null;
      if(img[key]===a&&world?.photo)draw(world,world.time)
    };
-   if(gesture){a.decoding='async';a.src=key+'?v=46'}
+   if(gesture){a.decoding='async';a.src=key+'?v=47'}
    else{a.decoding='async';a.src=key}
    return a
  }
@@ -563,7 +563,6 @@ export const Scene=(()=>{
    for(const d of dens)for(const z of [d.z,d.end]){
      deco.push({kind:'door',den:d.id,x:d.x,z,side:0})
    }
-   for(const h of hurdles)deco.push({...h,hurdle:h.id,kind:'vault'});
    for(let k=0;k<34;k++){
      const z=UNDER-1+random()*11,x=6.9+random()*6;
      deco.push({kind:k%4?'bush':'oak1',x,z,w:k%4?2.45:4.7,ratio:k%4?.81:2.63})
@@ -959,7 +958,7 @@ export const Scene=(()=>{
        offer(o,x,y-u*2.35,.49*u,.72*u,.08)
      }
    }
-   if(k==='door'||k==='vault'){wildProps(o,x,y,u,a);return}
+   if(k==='door'){wildProps(o,x,y,u,a);return}
    if(k==='part'){
      const item=parts[o.id];
      if(s.mode!=='walk'||s.bridge||o.side!==s.side||!inForest(s,item))return;
@@ -1487,12 +1486,6 @@ export const Scene=(()=>{
        if(visible)twinkle(x-.56*doorU,y-.379*doorU,doorU*.18,fade);
        if(front<2.6)landingRing(x,y-.06*u,u*.45,fade*.9)
      }
-   }else if(o.kind==='vault'){
-     const h=hurdles[o.hurdle],side=viewDir*Math.sign(h.x);
-     shadow(x,y,2.3*u,.6*u,a);
-     branch(o.z,x+side*1.11*u,y-h.h*u,2.22*u,-side,0,a,.006);
-     stamp(spr.stump,x+.85*side*u,y+.2*u,1.56*u,u*(h.h+.62),a);
-     if(!world.found.some(id=>finds[id].hurdle===h.id))nut(x,y-(h.h+.21)*u,.347*u,true,a,o.id)
    }
  }
  // A single world coordinate per prop keeps the two approaches consistent.
@@ -1770,9 +1763,9 @@ export const Scene=(()=>{
        const water=brookAt(z),p=at(water.x+.8*water.width*sin(i*7.7),z,.016,0);
        if(p.x>W||p.x+.23*p.u<0||p.y>H)continue;
        ctx.globalAlpha=(.43+.32*sin(i*5+z*2))*smooth((18-depthTo(z))/6);
-       const len=(z>72?.23:.12)*p.u;
+       const len=(.12+.11*water.rapid)*p.u;
        ctx.fillRect(p.x,p.y,len,max(1,p.u*.018));
-       if(z>72&&i%2===0)ctx.fillRect(p.x-.31*len,p.y+.04*p.u,len*.61,max(1,p.u*.012))
+       if(water.rapid>.3&&i%2===0)ctx.fillRect(p.x-.31*len,p.y+.04*p.u,len*.61,max(1,p.u*.012))
      }
      ctx.restore();
      drift(true);
@@ -1787,16 +1780,6 @@ export const Scene=(()=>{
    upperDeck();
    if(world.mode!=='log')lowerSpan();
    for(const z of LINKS)crosswalk(z);
-   for(const z of STEPS)if(depthTo(z)>-3&&depthTo(z)<15){
-     for(const side of [-1,1]){
-       for(let j=0;j<4;j++){
-         const q=at(side*(2.25+.11*cos(j+z)),z+1.8-j*.68,0,0),u=q.u;
-         stamp(spr.rock,q.x,q.y+.72*u,u*(1.55+.24*cos(j)),u*.93);
-         stamp(spr.moss,q.x,q.y+.29*u,u*1.37,u*.53);
-         if(j===3)stamp(spr.flowers,q.x-side*.32*u,q.y+.05*u,.91*u,.67*u)
-       }
-     }
-   }
  }
  function pathTarget(s){
    const p=passageAt(s);
@@ -2217,12 +2200,18 @@ export const Scene=(()=>{
    showPose(x,y,size/96);
    ctx.globalAlpha=1
  }
- // Articulated descent. The airborne and recovery tracks start and end
- // on precisely the same pose. The last frame looks along the path.
+ // The profile flight is mirrored. Recovery already has both bearings
+ // in the atlas, so mirroring again would reverse the first wrist plant.
  function dropPose(s,x,y,u,dir){
    const b=s.transit,t=b.t,load=clamp(1+(b.elapsed-b.prep)/min(b.prep,LOAD),0,1);
-   const phase=t===0?load*17:t<1?114+63*t:(dir<0?250:178)+23*b.land;
-   trackedPose(phase,x,y,u,dir);
+   const branch=b.kind==='bough';
+   // Gather a little earlier on a deep fall. Leave both joins and the
+   // apex untouched, and start unfolding the wrist just before contact.
+   const wrist=branch?smooth((t-.52)/.38):0;
+   const flight=t+.17*(1-t)*wrist*b.height/HEIGHT;
+   const hand=branch?smooth(1-(1-t)*b.duration/.058):0;
+   const phase=t===0?load*17:t<1?lerp(114+63*flight,178,hand):(dir<0?250:178)+23*b.land;
+   trackedPose(phase,x,y,u,branch&&t===1?1:dir);
    if(b.land>0&&!reduce){
      const f=b.land;
      for(let i=0;i<13;i++){
@@ -2346,7 +2335,7 @@ export const Scene=(()=>{
  function branchGuide(s,goals,rig){
    const fly=s.mode==='swing',j=fly?s.toBand:s.aimBand,other=partner(s.tree),tip=goals[j];
    const a=reachFor(s.tree,s.band),b=s.tree.span-reachFor(other,j);
-   const from=branchHeight(s.tree,s.band),to=branchHeight(other,j);
+   const from=branchHeight(s.tree,s.band)+branchLift(s.tree,s.band,0),to=branchHeight(other,j)+branchLift(other,j,0);
    const {arc}=flightPlan(s.tree,s.band,j);
    const x=W-42*scale,gold='#ffde88',ink='#362712';
    ctx.save();
@@ -2403,9 +2392,10 @@ export const Scene=(()=>{
  // fills the frame, release the temporary layer and draw it directly.
  function approachGround(s,rig){
    const b=s.transit,amount=smooth((b.t-.56)/.34);
+   const reverse=+(b.kind==='bough'&&b.direction<0);
    const old=ctx;
    world={...s,mode:'walk',x:b.x,z:b.z,tree:null,transit:null,h:0,alt:0,
-     lead:0,shift:0,sway:0,reverse:0,poise:0,crouch:0,yaw:0,dx:0,dz:1};
+     lead:0,shift:0,sway:0,reverse,poise:0,crouch:0,yaw:PI*reverse,dx:0,dz:1-2*reverse};
    let point;
    try{
      if(amount<1){
@@ -2508,8 +2498,8 @@ export const Scene=(()=>{
        branchTarget={x:goal.x,y:goal.y,rx:max(.66*goal.u,26*scale),ry:max(.4*goal.u,23*scale)}
      }
    }
-   const targetOpacity=s.transit?0:v*(fly?1-smooth((t-.35)/.48):1)*smooth((land-.41)/.46);
-   if(s.band===2&&!s.found.some(id=>finds[id].tree===s.tree.pair)){
+   const targetOpacity=s.transit||s.relay?0:v*(fly?1-smooth((t-.35)/.48):1)*smooth((land-.41)/.46);
+   if(s.band===2&&s.tree.link==null&&!s.found.some(id=>finds[id].tree===s.tree.pair)){
      const gold=goals[2];
      nut(gold.x,gold.y,.449*gold.u,true,targetOpacity*(rig.fall?1-smooth(rig.u):1),1)
    }
@@ -2539,7 +2529,7 @@ export const Scene=(()=>{
      }
      branchTarget={x:to.x,y:to.y-to.u*.22,rx:min(max(.93*to.u,31*scale),max(14*scale,abs(to.x-W*.5)*1.5)),ry:max(.82*to.u,28*scale)}
    }
-   const lag=delta(s.azimuth,a)*(1-v);
+   const lag=s.relay?0:delta(s.azimuth,a)*(1-v);
    const f=diving?b.t:t;
    const profile=smooth((Math.abs(cos(s.grip))-.84)/.145)*rig.spread*(1-smooth(v/.34));
    // Bind all four paws to the branch until push-off. Continue the
@@ -2642,7 +2632,7 @@ export const Scene=(()=>{
      if(wakes.length>=7)wakes.shift();
      wakes.push({kind:'leaves',time:world.time,x:world.x+offset(world),z:world.z})
    }
-   if(!['gold','dig','nut','secret','high','axe','hammer'].includes(kind))return;
+   if(!['gold','dig','nut','secret','axe','hammer'].includes(kind))return;
    for(let i=0;i<18;i++)bursts.push({time:world.time,theta:random()*PI*2,rate:random()+.25})
  }
  function trinket(o,x,y,r){

@@ -1,7 +1,7 @@
 import {Mesh,X,U,Z,COPPER as coat,MAT as M,add,sub,times,mix,unit,cross,dot,axes,random,TAU,rgb,distance} from './mesh.js';
 import {along,base,trunkAt,trunkWidth,branchSection,homeTree,limb} from './forest.js';
 import {lookout} from './expedition.js';
-import {woodLeft,partner,landingDistance} from './trail.js';
+import {woodLeft,partner,landingDistance,LOAD,HEIGHT} from './trail.js';
 import {expression,GROOM,carePose} from './reactions.js';
 import {atBench,onBack} from './carpentry.js';
 import {builderPose} from './assembly.js';
@@ -180,10 +180,14 @@ function brushBands(detail){
 // Move a bend down the brush, one vertebra at a time. Rotating each
 // segment about its predecessor preserves its length even on a dive.
 function leapBrush(curve,s,pose){
- const push=s.mode==='swing'?s.elapsed-s.launch:-1;
- const age=s.impact?SETTLE-s.impact:push-s.duration;
+ const down=s.transit?.kind==='bough'?s.transit:null;
+ const push=s.mode==='swing'?s.elapsed-s.launch:down?down.elapsed-down.prep:-1;
+ const age=s.impact?SETTLE-s.impact:push-(down?down.duration:s.duration);
  if((push<-.34||push>.35)&&age<-.25)return;
- const force=(s.impact?s.catchForce:s.landingForce)||0;
+ const force=(s.impact?s.catchForce:down?down.height/HEIGHT:s.landingForce)||0;
+ const weight=down?1-smooth((down.land-.56)/.44):1;
+ const lateral=down?unit(cross(pose.z,U)):pose.x;
+ const forward=down?cross(U,lateral):pose.z;
  const turn=s.impact&&!s.gentle?Math.sign(partner(s.tree).x-s.tree.x)*.34:0;
  let previous=curve[0];
  for(let i=1;i<curve.length;i++){
@@ -192,19 +196,24 @@ function leapBrush(curve,s,pose){
    const lift=smooth((kick+.34)/.24)*(1-smooth((kick+.1)/.32));
    const catchUp=smooth((brake+.25)/.21)*(1-smooth((brake+.04)/.28));
    const settle=s.gentle?0:rebound(brake-.07);
-   const bend=(1-.49*a)*(.32*lift+(.126+.102*force)*catchUp-.115*settle);
+   const bend=weight*(1-.49*a)*(.32*lift+(.126+.102*force)*catchUp-.115*settle);
    // The tip keeps its previous heading while the feet step around.
    const yaw=turn*a*sin(PI*smooth((brake-.144)/.76));
    const d=sub(curve[i],previous);
-   const x=dot(d,pose.x),y=d[1],z=dot(d,pose.z);
+   const x=dot(d,lateral),y=d[1],z=dot(d,forward);
    const back=z*cos(bend)+y*sin(bend);
    previous=curve[i];
-   curve[i]=add(curve[i-1],axes(pose.x,U,pose.z,x*cos(yaw)+back*sin(yaw),
+   curve[i]=add(curve[i-1],axes(lateral,U,forward,x*cos(yaw)+back*sin(yaw),
      y*cos(bend)-z*sin(bend),back*cos(yaw)-x*sin(yaw)))
  }
 }
 function brush(m,p,x,s,pose,seat,drive,phase,low,detail,gesture,drink,pelvis){
  const {air,scale,tree,pivot}=pose;
+ const down=s.transit?.kind==='bough'?s.transit:null;
+ const push=down?down.elapsed-down.prep:-1;
+ // Fade the trunk constraint out once. Otherwise the crest snaps
+ // back to the branch as soon as the airborne weight reaches zero.
+ const release=down?smooth((push+.139)/.367):0;
  // A queued return is still settling the incoming jump.
  const arcTime=s.impact&&s.tree?-1:pose.arcTime;
  const bands=brushBands(detail),t=s.time,rows=bands.length,width=detail?22:14;
@@ -227,7 +236,7 @@ function brush(m,p,x,s,pose,seat,drive,phase,low,detail,gesture,drink,pelvis){
  const upright=seat*(1-sleep)*(1-air)*(1-tree);
  // A squirrel draws its tail into an S at rest. The last third flexes a
  // little later than the base, especially just after all four feet land.
- const settle=1-smooth((s.touchTime??1)/.49);
+ const settle=(1-smooth((s.touchTime??1)/.49))*(down?smooth(down.land/.23):1);
  const flick=upright*(.52+.48*sin(t*1.63))*smooth((sin(t*3.04)-.41)*1.8);
  const wet=wetCoat(s);
  const free=(1-tree)*(1-low)*(1-gesture.weight)*(1-seat)*(1-.68*wet);
@@ -238,8 +247,8 @@ function brush(m,p,x,s,pose,seat,drive,phase,low,detail,gesture,drink,pelvis){
  // during take-off and tuck out of the landing line on the receiving limb.
  // The brush streams straight back while airborne and balances an
  // upright silhouette on the perch. Keep the whole sweep for gestures.
- const glide=s.mode==='swing'?.85*air:0;
- const perchBalance=s.mode==='top'?upright*(1-gesture.weight):0;
+ const glide=s.mode==='swing'?.85*air:down?.68*air:0;
+ const perchBalance=(s.mode==='top'?1:down?1-release:0)*upright*(1-gesture.weight);
  const energy=s.gentle?0:(1-gesture.weight)*(1-tree)*(1-low)*(1-.72*wet)*(1-sleep);
  const pace=energy*drive*(1-.59*air)*(1-s.creep);
  // Let the light tip continue the last bound while the thicker root
@@ -276,7 +285,7 @@ function brush(m,p,x,s,pose,seat,drive,phase,low,detail,gesture,drink,pelvis){
    const slopeBack=arcTime>0?smooth((arcTime-.38)/.44):0;
    const sweep=sin(1.91*a)*(.264+.154*flourish*seat+.142*air+.053*flourish+.106*delayed);
    const brake=sin(PI*smooth((arcTime-.58-.09*a)/.43))*air;
-   const follow=arcTime>=0?smooth((arcTime-.035-.22*a)/.27)*smooth((1.05-arcTime)/.24):
+   const follow=arcTime>=0?smooth((arcTime-.035-.22*a)/.27)*smooth((1.05-arcTime)/.24)*(down?1-smooth(down.land):1):
      s.tree?recovery*smooth(.05/.24):0;
    const waveBack=pose.load*.089+.139*brake-.133*pulse+.066*carry-.062*wet;
    const dip=age>.62?0:sin(PI*clamp((age-.121*a)/.496,0,1))**2*(s.impact>0?1:s.touchForce||0);
@@ -387,15 +396,15 @@ function brush(m,p,x,s,pose,seat,drive,phase,low,detail,gesture,drink,pelvis){
      for(let k=0;k<3;k++)v[k]+=t*recoil[k]
    }
  }
- if(s.tree&&s.perch===1&&!s.transit&&!s.wrap&&(s.impact||s.mode==='swing'))
+ if(s.tree&&s.perch===1&&!s.wrap&&(down||!s.transit&&(s.impact||s.mode==='swing')))
    leapBrush(curve,s,pose);
  // At the fork the tail hangs below the rump, then curls up behind it
  // on the crown. Keep the trunk constraint after the last claw arrives.
- if(s.tree&&s.perch>0&&s.inset>0){
+ if(s.tree&&s.perch>0&&s.inset>0&&release<1){
    const section=branchSection(s.tree,s.band,s.inset);
    const axis=cross(U,section.right),root=curve[0];
    const stem=base(s.tree),room=dot(sub(section.center,stem),axis);
-   const weight=s.hook?smooth((1-tree)/.44):smooth(s.perch)*(1-air)*(1-smooth(s.backing||0))*smooth(woodLeft(s)/.38);
+   const weight=s.hook?smooth((1-tree)/.44):smooth(s.perch)*(1-release)*(1-air)*(1-smooth(s.backing||0))*smooth(woodLeft(s)/.38);
    const turn=s.wrap||0,lag=s.gentle?0:.18*(s.sideStep||0)-.36*s.plume;
    const space=smooth((room-1.28)/1.25);
    const drape=weight*(1-gesture.weight)*(1-seat*space);
@@ -635,27 +644,31 @@ function tipSupport(s,pose){
  const down=s.transit?.kind==='bough';
  if(!s.tree||s.perch!==1||s.hook||s.wrap||
     (s.mode!=='swing'&&s.mode!=='top'&&!down))return null;
- const elapsed=s.mode==='swing'?s.elapsed-s.launch:-1;
- const incoming=!s.impact&&elapsed>0&&elapsed>s.duration-.22;
+ const elapsed=s.mode==='swing'?s.elapsed-s.launch:down?s.transit.elapsed-s.transit.prep:-1;
+ const incoming=!down&&!s.impact&&elapsed>0&&elapsed>s.duration-.22;
  const t=incoming?-1:elapsed;
  const age=s.impact?SETTLE-s.impact:incoming?elapsed-s.duration:SETTLE;
  const tree=incoming?partner(s.tree):s.tree,k=incoming?s.toBand:s.band;
  const left=woodLeft(s);
- const weight=incoming?smooth(1+age/.22):smooth(1-left/.34)*(1-smooth(t/.095))*
-   (1-smooth(s.backing||0))*(down?1-smooth(s.transit.elapsed/.21):1);
+ // On a descent the take-off can be anywhere along the limb. Transfer
+ // from the running grip to fixed points centred on this station.
+ const lip=smooth(1-left/.34);
+ const press=down?smooth((t+LOAD)/.16):0;
+ const weight=incoming?smooth(1+age/.22):max(lip,press)*(1-smooth(t/.095))*(1-smooth(s.backing||0));
  if(!weight)return null;
  const tip=limb(tree,k),bend=incoming?0:pose.twig[3];
  const drift=incoming?sub(pose.origin,tip):[0,0,0];
  const catchUp=smooth((age+.085)/.298);
  const push=smooth((t+.132)/.132);
- const centre=(.035+.147*catchUp+.028*pose.load)*(1-.9*push);
+ const inner=down?1-lip:0;
+ const centre=(.035+.147*catchUp+.028*pose.load)*(1-.9*push)*(1-inner);
  const station=(left+centre)*tree.span/tree.chord;
  const {up}=branchSection(tree,k,station);
  const offset=sub(limb(tree,k,station),limb(tree,k,s.inset));
- // Keep the rib cage parallel to a sloping perch while the wrists
- // yield. Release this tilt before the spine follows the trajectory.
- const grade=-Math.atan2(dot(pose.z,up),up[1])*.69*(1-push);
- return {tree,k,left,age,t,bend,drift,weight,offset,grade}
+ // On a drop from the middle of a rising branch, maintain the tilt
+ // until toe-off so the reaching fingers clear the next section.
+ const grade=-Math.atan2(dot(pose.z,up),up[1])*.69*(1-(down?.16:1)*push);
+ return {tree,k,left,age,t,bend,drift,weight,offset,grade,inner}
 }
 // Alternate diagonals in three short steps. Each supporting pad has a
 // fixed station and azimuth until its partner has found another hold.
@@ -671,7 +684,10 @@ function tipPad(tip,j,front,size,heel){
  const along=front?.135:-.128,side=j*(front?.081:.097);
  const inset=.19+along*cos(rotation)+dir*side*sin(rotation);
  const across=dir*along*sin(rotation)-side*cos(rotation);
- const ring=branchSection(tree,k,(left+inset)*tree.span/tree.chord);
+ // Leave the heels outside the trunk when springing from the fork.
+ const inner=clamp(left+(front?-.213:.212)*size,.046,tree.reach[k]*tree.chord/tree.span-.48);
+ const station=lerp(left+inset,inner,tip.inner);
+ const ring=branchSection(tree,k,station*tree.span/tree.chord);
  const theta=clamp(across/(ring.radius+.034*size),-.85,.85);
  const normal=add(times(ring.up,cos(theta)),ring.right,sin(theta));
  // One open palm takes the lip. The other wrist and then each folded
@@ -693,6 +709,27 @@ function tipPad(tip,j,front,size,heel){
  const heading=add(times(ring.axis,-cos(rotation)),ring.right,dir*sin(rotation));
  point=add(point,heading,size*(.085*(1-cos(heel))-(front?.045:.228)*free));
  return {point,normal,heading,grip,loaded:grip*(1-free)*(1-lift)}
+}
+// Approach each pad's actual patch of earth on the last beat. The
+// shoulders and hips can still move over a planted paw. Use the same
+// standing offsets, grade and root clearance as the first walking pose.
+function floorPad(s,pose,age,j,front){
+ const tr=s.transit,force=tr.height/HEIGHT;
+ const delay=(front?(j>0?0:.051):(j>0?.15:.111))*(.87+.13*force);
+ const free=delay?1-smooth((age+.018)/(delay+.018)):0;
+ const across=j*(front?.108:.134);
+ const reach=front?.228+.049*free:-.213-.127*free;
+ const lift=(front?.069:.135)*free,h=.036+lift;
+ const z=reach*cos(pose.angle)-h*sin(pose.angle);
+ const offset=axes(pose.x,U,pose.z,across,0,z);
+ const tangent=along(s.z);
+ const at=s.z+dot(offset,tangent),x=s.x+dot(offset,cross(tangent,U));
+ const root=lowRoots.find(r=>r.side===s.side&&abs(r.z-s.z)<1.22);
+ const floor=elevation(at)+(root?padClearance(root,x,at,0):0);
+ const point=add(pose.origin,offset);
+ point[1]=floor+.035+s.h+lift;
+ const pressure=(1-free)*smooth((age-delay+.015)/.052)*(1-smooth((age-.175)/.207));
+ return {point,pressure,free}
 }
 // Sample each paw at its own height. A loaded pad keeps its lateral
 // coordinate in the cross-section of the wood as the body crosses a
@@ -1365,6 +1402,9 @@ export function sammy(m,s,pose,detail=true,shade=null,visitors=null,wetHead=null
  const flinch=sin((.68-s.listen)*16)*dit;
  // On an eight-metre descent Sammy catches the lip first and tucks in
  // the hips. Interpolate through contact, including the last airborne frames.
+ const down=s.transit?.kind==='bough'?s.transit:null;
+ const floorAge=down?down.elapsed-down.prep-down.duration:-1;
+ const approach=smooth((floorAge+.204)/.168);
  const perchTip=tipSupport(s,pose);
  const angle=pose.angle+(perchTip?perchTip.grade*perchTip.weight:0);
  const crossing=s.tree&&s.mode==='swing'&&!s.impact;
@@ -1376,13 +1416,14 @@ export function sammy(m,s,pose,detail=true,shade=null,visitors=null,wetHead=null
  const coil=load*(1-air),launch=air*(1-smooth((arcTime-.15)/.23));
  // Lead take-off with the wrists while the rear toes still push against
  // the bark. The extension crosses t=0 without a break in the motion.
- const pushTime=s.mode==='swing'?s.elapsed-s.launch:s.transit?.kind==='shortcut'?s.transit.elapsed-s.transit.prep:-1;
+ const pushTime=s.mode==='swing'?s.elapsed-s.launch:down||s.transit?.kind==='shortcut'?s.transit.elapsed-s.transit.prep:-1;
  const springOff=smooth((pushTime+.13)/.13)*(1-smooth(pushTime/.111));
+ const wristLift=(.091+.034*(perchTip?.inner||0))*springOff;
  const rearPush=smooth((pushTime+.102)/.122)*(1-smooth((pushTime-.02)/.118));
  // On a live branch, changing modes happens in one simulation tick.
  // Ease the side-to-side balance out during the approach, and only
  // bring it back once the weight has passed to the receiving branch.
- const stance=s.hook?1-tree:s.mode==='top'?1:s.tree&&s.mode==='swing'?1-smooth(s.elapsed/min(.21,s.launch||.21)):0;
+ const stance=s.hook?1-tree:s.mode==='top'?1:down?1-smooth(down.elapsed/.21):s.tree&&s.mode==='swing'?1-smooth(s.elapsed/min(.21,s.launch||.21)):0;
  const supported=s.tree&&s.impact?smooth((SETTLE-s.impact)/.34):1;
  const perch=(1-tree)*(1-air)*(1-engaged)*(1-sleep)*stance*supported;
  const balance=perch*(.019+.013*s.band)*sin(t*2.65+.54*s.band);
@@ -1424,7 +1465,8 @@ export function sammy(m,s,pose,detail=true,shade=null,visitors=null,wetHead=null
  const yieldAt=(t,press,release)=>smooth(t/press)*(1-smooth((t-press)/release));
  const chestCatch=s.impact>0?(.74+.43*force)*yieldAt(settleT,.081+.032*force,.244+.058*force):0;
  const hipCatch=s.impact>0?(.71+.49*force)*yieldAt(settleT-.077-.036*force,.117,.283+.032*force):0;
- const catchLag=s.impact>0?1-smooth(settleT/(.166+.082*force)):s.mode==='swing'?smooth((arcTime-.907)/.093):0;
+ const catchLag=s.impact>0?1-smooth(settleT/(.166+.082*force)):
+   down?approach*(1-smooth(floorAge/.167)):s.mode==='swing'?smooth((arcTime-.907)/.093):0;
  // The wrists yield before the haunches. Do not snap all four legs
  // straight into a crouch on the very first grounded frame.
  const touch=s.touchTime??1,weight=s.touchForce||0;
@@ -1506,8 +1548,9 @@ export function sammy(m,s,pose,detail=true,shade=null,visitors=null,wetHead=null
  const lean=(s.heave||0)*(1-air)*(1-seat);
  const bank=(s.bank||0)*(1-air)*(1-tree)*(1-seat);
  const hangingGrip=1-cos(s.wrap||0),crossStep=s.sideStep||0;
- const hold=s.hook?1:s.transit?hanging:s.tree&&s.perch===1&&s.inset>0&&!s.impact&&
-   (s.mode==='top'||s.mode==='swing'&&pushTime<0)?max(hanging,smooth(woodLeft(s)/.47)):0;
+ const hold=s.hook?1:s.tree&&s.perch===1&&s.inset>0&&!s.impact&&
+   (s.mode==='top'||(s.mode==='swing'||down)&&pushTime<0)?
+   max(hanging,smooth(woodLeft(s)/.47)*(down?1-smooth((pushTime+.194)/.057):1)):s.transit?hanging:0;
  const wood=hold?branchSection(s.tree,s.band,s.inset):null;
  const lateralStep=crossStep*cos(PI*smooth(s.backing||0));
  const sidling=smooth(abs(crossStep)*2);
@@ -1535,6 +1578,13 @@ export function sammy(m,s,pose,detail=true,shade=null,visitors=null,wetHead=null
    +.061*reachHigh+.032*driveUp));
  shoulder=add(shoulder,up,-(.026*chestCatch+yieldChest+.023*explore*stop.dip)*size);
  shoulder=add(shoulder,x,size*(weightLine+.023*ringLoad));
+ if(down){
+   // Carry momentum past the wrists, then fold the hips on the rear
+   // beat. A higher leap has more give without a second bounce.
+   const force=down.height/HEIGHT;
+   shoulder=add(add(shoulder,forward,.034*wrist),up,-.016*force*wrist+.012*haunch);
+   pelvis=add(add(pelvis,forward,.031*haunch),up,-.014*force*haunch+.015*wrist)
+ }
  // Pull with the leading shoulder, then tuck the hips as the rear claws
  // step over the lip. The camera follows the support, not this effort.
  if(hanging){
@@ -1837,7 +1887,7 @@ export function sammy(m,s,pose,detail=true,shade=null,visitors=null,wetHead=null
      const zz=lead+stride+(front?-.051:.076)*low+(front?.026:-.027)*coil+.046*j*turnStep+
        (front?-.036:-.055)*release+
        recover*(front?-.064:.131)*(.73+.27*s.rapid)-(front?.039:.17)*bound*pace.kick;
-     const floor=.036+(.085+.031*s.rapid+.024*j*bank)*cycle+toes+.066*turnStep+recover*(front?.045:.018)+glide*(front?.093:.024)+(front?.091*springOff:0)
+     const floor=.036+(.085+.031*s.rapid+.024*j*bank)*cycle+toes+.066*turnStep+recover*(front?.045:.018)+glide*(front?.093:.024)+(front?wristLift:0)
        -.015*release-(front?0:.036*tuck);
      // Counter-steer only during the free swing. The narrow, rounded
      // log calls for a shorter lateral stance and lower contact points.
@@ -2009,6 +2059,9 @@ export function sammy(m,s,pose,detail=true,shade=null,visitors=null,wetHead=null
        foot=mix(foot,saddle.point,gripWeight);
        padNormal=unit(mix(padNormal,saddle.normal,gripWeight))
      }
+     const earth=approach?floorPad(s,pose,floorAge,j,front):null;
+     if(earth)foot=mix(foot,earth.point,approach);
+     const press=earth?approach*earth.pressure:0;
      const bend=front?-.092+.049*rest+.074*air-.042*digging-.018*climb-.055*pressure-.052*relief-.042*cycle-.046*chestCatch+.066*contact-.072*fold+.017*fingers:
        .132-.116*toeOff+.038*pressure+.061*relief+.031*cycle+.045*hipCatch+.057*tuck+.038*catchHind-.104*bound*pace.kick;
      let knee=hand?hand.elbow:add(add(add(mix(joint,foot,.47),x,j*size*((front?.068:.089)+.044*pressure+.026*relief)),forward,lerp(bend,front?-.034:.039,reachOut)*size),
@@ -2092,7 +2145,7 @@ export function sammy(m,s,pose,detail=true,shade=null,visitors=null,wetHead=null
      if(shade)shade.set(foot,15+(j<0?0:6)+(front?3:0));
      // Four short fingers in front, five longer toes behind. The heel
      // spreads as it takes weight, with shorter digits along the edges.
-     const loadPad=clamp(planted+pressure+bearing+(front?chestCatch:hipCatch),0,1);
+     const loadPad=clamp(planted+pressure+bearing+press+(front?chestCatch:hipCatch),0,1);
      // Soft chestnut pads show on the underside as the toes peel up.
      // Both parts share existing instanced sphere batches. The new
      // hock and pad together fit the previous geometry budget.
@@ -2108,9 +2161,10 @@ export function sammy(m,s,pose,detail=true,shade=null,visitors=null,wetHead=null
        const pressDigit=tree*(1-grip.lift)*smooth((grip.draw+.27*grip.hook-.052*(1.5-off))/.51);
        const gripLog=log*(1-pace.lift)*(.54+.24*j*off);
        const clasp=plant*(.42+.073*off*j+.12*hangingGrip);
-       const hookIn=(grasp&&front?.76:0)+clasp+gripLog+.59*pressDigit+pressure*(.69+.38*abs(off))+.32*grip.hook*climb+(front?.8*chestCatch:.56*hipCatch);
+       const hookIn=(grasp&&front?.76:0)+clasp+gripLog+.41*press+.59*pressDigit+pressure*(.69+.38*abs(off))+.32*grip.hook*climb+(front?.8*chestCatch:.56*hipCatch);
        const spread=.018+.002*loadPad+.006*tree*(1-grip.lift)+.006*splay+
-         .008*fingers-.003*fold+.004*gripLog+.007*reachOut+.003*stretchPaw+palm*(.002+.005*cycle);
+         .008*fingers-.003*fold+.004*gripLog+.007*reachOut+.003*stretchPaw+palm*(.002+.005*cycle)+
+         (earth?.005*approach*earth.free:0);
        const edge=abs(off)/(front?1.5:2);
        const toe=add(add(add(foot,sideAxis,off*spread*size),pawForward,
          size*((front?.047:.073)-.014*edge*edge+.009*fingers-.005*hookIn+.006*pressDigit)),

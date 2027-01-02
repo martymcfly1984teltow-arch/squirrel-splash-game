@@ -22,11 +22,11 @@ function advance(s,n=1,x=0,z=0){
 
 test('Stride length follows the slope and the inside paw takes the shorter path on a bend',()=>{
  const run=z=>Object.assign(T.create(),{z,openingPose:0});
- const flat=run(23),slope=run(T.STEPS[1]+.55);
+ const flat=run(23),slope=run(T.station(140.5)+.55);
  for(const s of [flat,slope])advance(s,60,0,1);
  near(flat.speed,slope.speed);
  near(flat.strideFactor,1);
- assert.ok(slope.strideFactor<.9);
+ assert.ok(slope.strideFactor>.98&&slope.strideFactor<.99);
  for(const side of [-1,1]){
    const s=run(23);
    advance(s,60,0,1);advance(s,17,side,1);

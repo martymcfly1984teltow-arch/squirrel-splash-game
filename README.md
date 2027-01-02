@@ -1,10 +1,10 @@
-# Sammy Waldlauf V46
+# Sammy Waldlauf V47
 
 Eigenständiges Waldabenteuer im Hochformat, Stand 2. Januar 2027. Spielbar sind **Level 0 · Wilde Pfade**, das **Wasserfalltal**, der Kobel, die Eichenrunde und der Aufstieg zur Aussicht. Alle künftigen Waldlauf-Fassungen gehören in den Zweig `sammy-waldlauf`.
 
 ## Spielen
 
-Öffne [Sammy Waldlauf V46](https://sammy-waldlauf.enthusiastichelix.chatgpt.site/?v=46) und wähle **Wasserfalltal** oder **In den Wald**. Auf dem Startbildschirm erkennst du die Fassung an der roten **V46**. Auf dem Handy kannst du das Spiel über das Teilen- oder das Browsermenü zum Home-Bildschirm hinzufügen.
+Öffne [Sammy Waldlauf V47](https://sammy-waldlauf.enthusiastichelix.chatgpt.site/?v=47) und wähle **Wasserfalltal** oder **In den Wald**. Auf dem Startbildschirm erkennst du die Fassung an der roten **V47**. Auf dem Handy kannst du das Spiel über das Teilen- oder das Browsermenü zum Home-Bildschirm hinzufügen.
 
 Finde die zehn verschiedenen Waldschätze und kehre zur alten Eiche zurück. Unterwegs kannst du auch die fünf Teile für Sammys Werkbank suchen. Mit **Weitergehen** bleiben alle Funde und der Baufortschritt erhalten. Bei einem bestätigten Neustart liegen Schätze, Werkzeuge, Werkbankteile und die Eicheln aus der Tasche wieder im Wald. Der eingelagerte Vorrat bleibt erhalten.
 
@@ -25,6 +25,7 @@ Finde die zehn verschiedenen Waldschätze und kehre zur alten Eiche zurück. Unt
 | Unter einen Ast greifen und hochziehen | Am Stamm hoch zum Ast ziehen oder **Festhalten** antippen, dann **Auf den Ast** | ↑ oder W zum Ast, G zum Festhalten oder Hochziehen |
 | Seitlich und kopfüber laufen | Auf dem dicken Teil nach links oder rechts ziehen, dann hoch oder runter | A oder D zum Klettern um den Ast, W oder S zum Weiterlaufen |
 | Zum Nachbarbaum springen | Von **Springen** zur goldenen Höhe ziehen und loslassen oder die Höhe antippen | Leertaste halten und ↓ oder ↑ drücken, alternativ 1, 2 oder 3 |
+| In den Kronen durch die Waldacht | Auf dem Ast **Weiter** für den nächsten Baum, **Springen** für den Rückweg | V, am Controller B |
 | Nächste Asthöhe, hinunter | Angezeigte Aktion wählen | J oder F |
 | Zufällige Reaktion, ducken | Sammy antippen, Stickmitte doppelt antippen | K oder C |
 | Auf einem Moosstein trinken | Anhalten und Sammy antippen | K |
@@ -55,6 +56,12 @@ Der Browser speichert den Weg, die Sammlung und den Abschluss auf diesem Gerät.
 - Wähle **Pause → Spielstand → Sicherung speichern**, um den aktuellen Waldlauf als kleine JSON-Datei zu sichern. Die Sicherung enthält nur Spielwerte.
 - Öffne auf dem Zielgerät **Pause → Spielstand → Datei auswählen**. Vergleiche Tag und Anzahl der Schätze. Erst **Spielstand ersetzen** übernimmt die Daten. Eine laufende Sprung- oder Grabbewegung startet beim letzten sicheren Stand.
 - Sichere bei Bedarf zuerst den Stand des Zielgeräts. Die Daten bleiben lokal. Ton- und Anzeigeeinstellungen gehören zum jeweiligen Gerät.
+
+## Neu in V47
+
+- **Waldacht** · Die 187,5 Meter lange Strecke hat sanfte Hänge. Die vier Moosstufen und die Querstämme auf beiden Laufwegen sind verschwunden. Ihre Eicheln liegen jetzt auf dem Weg.
+- **Über den Waldweg** · 16 versetzt stehende Eichen bilden eine durchgehende Runde über beide Schleifen. Steige an einer beliebigen Eiche auf einen Ast. Mit **Weiter** läuft Sammy bei Bedarf am Stamm auf die andere Seite und springt schräg zum nächsten Baum. Nach 16 Sprüngen bist du wieder am Ausgangsbaum. Die Karte zeigt die Verbindungen auf allen drei Höhen.
+- **Zum Waldboden** · Wähle **Hinunter**. Sammy löst zuerst die Vorderpfoten, drückt sich hinten ab und fliegt in einem Bogen an den tieferen Ästen vorbei. Die Vorderpfoten setzen leicht versetzt auf, dann federn die Hinterbeine den Schwung ab. Der Schwanz balanciert nach und die Kamera folgt Sammy bis in den nächsten Schritt.
 
 ## Neu in V46
 
@@ -516,15 +523,15 @@ Für Änderungen an der Modulliste genügt `node design/release.mjs`. Bei der Pr
 
 `node tests/performance.mjs ../v39` führt denselben Messlauf für eine benachbarte Kopie von V39 aus. Jede Messung umfasst 40 Bilder zum Aufwärmen und 140 Messbilder. In hoher Detailstufe ergeben sich im Mittel folgende dynamische Datenmengen pro Bild.
 
-| Szene | V39 | V40 | V41 | V42 | V43 | V44 | V45 | V46 |
-| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
-| Waldlauf | 331.551 Byte | 262.851 Byte | 267.465 Byte | 261.406 Byte | 261.406 Byte | 261.406 Byte | 261.406 Byte | 261.406 Byte |
-| Astsprung | 267.236 Byte | 214.658 Byte | 219.498 Byte | 219.498 Byte | 219.498 Byte | 219.498 Byte | 219.498 Byte | 222.361 Byte |
-| Korb und Werkbank | 321.692 Byte | 243.704 Byte | 248.024 Byte | 248.024 Byte | 248.024 Byte | 248.024 Byte | 248.024 Byte | 248.024 Byte |
-| Porträt | 254.928 Byte | 193.200 Byte | 197.520 Byte | 197.520 Byte | 197.520 Byte | 197.520 Byte | 197.520 Byte | 197.520 Byte |
-| Wasserfalltal | 319.800 Byte | 242.196 Byte | 246.516 Byte | 246.516 Byte | 246.516 Byte | 246.516 Byte | 246.516 Byte | 246.516 Byte |
-| Sprungbaum mit Axt | – | – | – | 258.745 Byte | 257.748 Byte | 257.748 Byte | 257.748 Byte | 257.748 Byte |
-| Kopfüber am Ast | – | – | – | – | – | 214.132 Byte | 211.948 Byte | 211.948 Byte |
+| Szene | V39 | V40 | V41 | V42 | V43 | V44 | V45 | V46 | V47 |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| Waldlauf | 331.551 Byte | 262.851 Byte | 267.465 Byte | 261.406 Byte | 261.406 Byte | 261.406 Byte | 261.406 Byte | 261.406 Byte | 261.866 Byte |
+| Astsprung | 267.236 Byte | 214.658 Byte | 219.498 Byte | 219.498 Byte | 219.498 Byte | 219.498 Byte | 219.498 Byte | 222.361 Byte | 222.358 Byte |
+| Korb und Werkbank | 321.692 Byte | 243.704 Byte | 248.024 Byte | 248.024 Byte | 248.024 Byte | 248.024 Byte | 248.024 Byte | 248.024 Byte | 248.024 Byte |
+| Porträt | 254.928 Byte | 193.200 Byte | 197.520 Byte | 197.520 Byte | 197.520 Byte | 197.520 Byte | 197.520 Byte | 197.520 Byte | 197.520 Byte |
+| Wasserfalltal | 319.800 Byte | 242.196 Byte | 246.516 Byte | 246.516 Byte | 246.516 Byte | 246.516 Byte | 246.516 Byte | 246.516 Byte | 246.516 Byte |
+| Sprungbaum mit Axt | – | – | – | 258.745 Byte | 257.748 Byte | 257.748 Byte | 257.748 Byte | 257.748 Byte | 257.748 Byte |
+| Kopfüber am Ast | – | – | – | – | – | 214.132 Byte | 211.948 Byte | 211.948 Byte | 210.328 Byte |
 
 `npm run bench:check` prüft die mittlere Größe der dynamischen Puffer und Gelenkdaten gegen die Vergleichswerte in `tests/performance.mjs` mit rund zehn Prozent Reserve. Größere Änderungen lassen sich damit gezielt untersuchen. Die gemessenen JavaScript-Zeiten schwanken mit der Rechnerlast und dienen zur Orientierung. Für die Bildrate und den Energieverbrauch auf einem Handy ist ein Test auf dem Gerät erforderlich.
 

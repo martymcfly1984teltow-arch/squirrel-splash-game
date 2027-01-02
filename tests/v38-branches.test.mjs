@@ -44,7 +44,7 @@ test('V38 · curved boughs rise and descend on each level and retain all 48 orig
 test('V38 · actual bark and middle contact samples coincide across the whole playable forest',()=>{
  const exact=p=>Array.from(p,x=>Math.fround(x)).join(',');
  const samples=new Set();
- for(const t of T.trees)for(let k=0;k<3;k++){
+ for(const t of T.boughs)for(let k=0;k<3;k++){
    for(const u of [.86,.71,.46,0])if(u!==.86||T.branchProfile(t,k).length<=5)
      samples.add(exact(limb(t,k,T.reachFor(t,k)*u)))
  }

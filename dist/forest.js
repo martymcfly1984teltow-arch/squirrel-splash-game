@@ -23,28 +23,38 @@ export function trunkAt(t,y,root=base(t)){
  return add(root,[drift*cos(a)-twist*sin(a),y,drift*sin(a)+twist*cos(a)])
 }
 export const trunkWidth=T.stemWidth;
-// The eight pairs never move. Reuse their terrain samples when the four
+// The two routes from each trunk share a root. Reuse terrain samples when the four
 // paws independently probe a curved bough each frame.
-const spans=T.trees.map(t=>{
+const spans=T.boughs.map(t=>{
  const from=base(t),to=base(T.partner(t));
  const right=unit(cross(sub(to,from),U));
  return {from,to,right}
 });
 export function limb(t,k,inset=0){
- const {from,to}=spans[t.id],p=mix(from,to,T.limbFraction(t,k,inset));
+ const {from,to}=spans[T.limbIndex(t)],p=mix(from,to,T.limbFraction(t,k,inset));
  p[1]+=T.branchHeight(t,k)+T.branchLift(t,k,inset);
  return p
 }
 export function branchSection(t,k,inset=0){
- const {right}=spans[t.id],slope=T.branchProfile(t,k).grade+T.branchSlope(t,k,inset);
+ const {right}=spans[T.limbIndex(t)],slope=T.branchProfile(t,k).grade+T.branchSlope(t,k,inset);
  const axis=unit([right[2],slope,-right[0]]);
  const up=cross(right,axis),radius=T.woodRadius(t,k,inset);
  return {right,up,axis,radius,center:add(limb(t,k,inset),up,-radius)}
 }
-export const airPoint=(from,to,arc,t)=>add(mix(from,to,t),U,4*arc*t*(1-t));
+// A lower landing passes the end of the tier above it. Slip beside the
+// wood, then return to the saddle with zero lateral speed at paw contact.
+// The aiming trace and the rig share this path, including the vertical arc.
+export function airPoint(from,to,arc,t){
+ const point=add(mix(from,to,t),U,4*arc*t*(1-t));
+ const drop=from[1]-to[1];
+ if(drop<2.3)return point;
+ const right=unit(cross(sub(to,from),U)),forward=cross(U,right);
+ const turn=T.smooth(t/.39)*T.smooth((1-t)/(drop>6?.22:.30));
+ return add(add(point,right,.58*turn),forward,.08*turn)
+}
 export function cachePoint(o){
  if(o.kind==='gold')return add(limb(T.trees.find(t=>t.pair===o.tree&&t.branch===1),2),U,.37);
- const h=o.kind==='high'?T.hurdles[o.hurdle].h+.25:o.kind==='dig'?.07:.204;
+ const h=o.kind==='dig'?.07:.204;
  return track(o.z,o.x,o.side,h)
 }
 export const toolPoint=o=>track(o.z,o.x,0,.235);
@@ -99,7 +109,7 @@ function rock(m,p,h,r){
    m.tri(top,b,a);m.quad(a,b,b+1,a+1);m.tri(bottom,a+1,b+1)
  }
 }
-const lanes=T.trees.filter(t=>!t.branch).map(t=>{
+const lanes=T.boughs.filter(t=>!t.branch).map(t=>{
  const root=base(t),line=sub(base(T.partner(t)),root);return {root,line}
 });
 function leaves(m,p,h,r,birch=false){
@@ -114,7 +124,7 @@ function leaves(m,p,h,r,birch=false){
      const nearest=T.clamp((d[0]*line[0]+d[2]*line[2])/(line[0]*line[0]+line[2]*line[2]),0,1);
      gap=min(gap,distance(d,times(line,nearest)))
    }
-   h=min(h,(gap-1.11)*1.09)
+   h=max(0,min(h,(gap-1.11)*1.09))
  }
  const a=r()*TAU;
  // The upper parts of a crown catch more light than the inner boughs.
@@ -448,8 +458,8 @@ function roads(m,z0,z1,r){
    if(i===0||i===36)lift=-.39-3.91*shoulder;
    const p=track(z,x,0,lift),f=along(z);
    if(x>1.3&&byHome(p,1.35)){
-     // Sink the old verge into the clearing. Preserve both the last
-     // moss ledge and the playable shoulder of the approach.
+     // Sink the old verge into the clearing. Preserve the playable
+     // shoulder of the approach to the clearing.
      const blend=T.smooth((x-2.39)/.78)*T.smooth((T.HOME_RADIUS+T.HOME_WIDTH/2+1.32-homeDistance(p))/1.32);
      p[1]=min(p[1],p[1]*(1-blend)-.046*blend)
    }
@@ -537,6 +547,28 @@ function flowers(m,z0){
 }
 const inBridgeStand=p=>abs(p[0]*deckForward[0]+p[2]*deckForward[2])<T.HALF_DECK+3.1&&
  abs(p[0]*deckAcross[0]+p[2]*deckAcross[2])<5.4;
+// Across the bends a shortcut through the crowns can pass several metres
+// outside the trail. Clear the real chords, including the seam at station
+// zero, from the underside of the first branch up through all three jumps.
+const canopyLanes=spans.filter((_,i)=>T.boughs[i].id<T.partner(T.boughs[i]).id)
+ .map(({from,to})=>{
+   const [dx,dy,dz]=sub(to,from);
+   return {from,dx,dy,dz,inv:1/(dx*dx+dz*dz)}
+ });
+function blocksCanopy(points,radius){
+ const clearance=(.97+radius)**2;
+ for(let i=1;i<points.length;i++){
+   const a=points[i-1],b=points[i],n=Math.ceil(distance(a,b)/.45);
+   for(let j=0;j<=n;j++){
+     const [x,y,z]=mix(a,b,j/n);
+     for(const {from,dx,dy,dz,inv} of canopyLanes){
+       const u=x-from[0],v=z-from[2],t=T.clamp((u*dx+v*dz)*inv,0,1);
+       if(y-from[1]-dy*t>1.7&&(u-t*dx)**2+(v-t*dz)**2<clearance)return true
+     }
+   }
+ }
+ return false
+}
 // Keep the low sprays out of the line of sight from the uphill chase
 // camera to the take-off lip. Preserve the limbs and their random seeds.
 const logClearing=track((LOG.heel+LOG.tip)/2,LOG.x,0,logHeight(LOG.tip)+1.6);
@@ -544,7 +576,6 @@ function wildTree(m,p,w,h,r){
  // Both halves of the figure eight share the same world coordinates.
  // Leave a clear volume for the deck AND for the side view across the pond.
  if(inBridgeStand(p))m=spare.clear();
- const first=m.n;
  // Keep the living oak's ledge and skylight clear, including the last
  // curve of the path. Relocate a tree without reseeding its neighbours.
  if(distance(p,threshold)<3.05||distance(p,oldOakRoot)<2.57)
@@ -564,8 +595,12 @@ function wildTree(m,p,w,h,r){
  const wood=[0xb7b895,0xb5ab94,0x959c89,0xcfbf9d][Math.floor(crown()*4)];
  const trunkMat=birch?M.birch:M.bark;
  const sprayLeaves=(o,size,rng)=>leaves(m,o,min(size,max(1.48,distance(o,logClearing)-.6)),rng,birch);
- m.tube([add(p,U,-5),p,add(p,U,1),trunk(.18),trunk(.32),trunk(.46),trunk(.6),trunk(.79),q,head],
-   [w*1.3,w*1.51,w*1.07,w*.93,w*.84,w*.78,w*.73,w*.54,w*.32,.019],wood,trunkMat,birch?7:9);
+ // Check the leaning stem and each fork separately. Drawing a blocked
+ // piece into the spare buffer preserves the seeds of all its neighbours.
+ const stem=[add(p,U,-5),p,add(p,U,1),trunk(.18),trunk(.32),trunk(.46),trunk(.6),trunk(.79),q,head];
+ if(m!==spare&&blocksCanopy(stem,w))m=spare.clear();
+ const first=m.n,stand=m;
+ m.tube(stem,[w*1.3,w*1.51,w*1.07,w*.93,w*.84,w*.78,w*.73,w*.54,w*.32,.019],wood,trunkMat,birch?7:9);
  // Buttresses on older trees sink into the slope on the downhill side.
  if(broad>.29)for(let k=0;k<4;k++){
    const a=1.571*k+exposure,d=[cos(a),0,sin(a)];
@@ -575,22 +610,27 @@ function wildTree(m,p,w,h,r){
  }
  sprayLeaves(head,3.14+.92*broad+crown()*1.27,crown);
  const leader=add(q,[crown()-.5,.29-.16*broad,crown()-.5],2.9+1.53*broad);
+ if(m!==spare&&blocksCanopy([trunk(.79),leader],w*.43))m=spare.clear();
  m.tube([trunk(.79),add(mix(q,leader,.37),U,-.21),leader],
    [w*.43,w*.189,.013],0xb0a588,trunkMat,6);
  sprayLeaves(leader,2.52,crown);
+ m=stand;
  for(let j=0;j<3;j++){
    const a=j*2.31+r()+exposure,dir=[cos(a),.93-.54*broad+.78*r(),sin(a)];
    const o=trunk(.312+.146*j+.047*sin(3.2*p[0]+j*4.1)),b=add(o,dir,(1.31+r()*2.27)*(birch?.63:.79+.4*broad));
    const fork=add(add(mix(o,b,.54),U,-.18-.48*crown()),cross(dir,U),crown()*.74-.37);
-   m.tube([o,add(mix(o,fork,.47),U,-.13),fork,b],[w*.54,w*.42,w*.32,.034],0xa7ab98,trunkMat,5);
    const second=add(add(mix(fork,b,.72),cross(dir,U),.81+.47*broad),U,.21+.38*exposure);
+   if(m!==spare&&blocksCanopy([o,fork,b,fork,second],w*.54))m=spare.clear();
+   m.tube([o,add(mix(o,fork,.47),U,-.13),fork,b],[w*.54,w*.42,w*.32,.034],0xa7ab98,trunkMat,5);
    m.tube([fork,add(mix(fork,second,.61),U,-.3),second],[w*.27,w*.15,.009],0xc0b29c,M.bark,5);
    sprayLeaves(second,1.88,crown);
    sprayLeaves(b,2.52+r()*2.86,r);
    const elbow=add(add(fork,cross(dir,U),-.68-crown()),U,.49+crown());
+   if(m!==spare&&blocksCanopy([fork,elbow],w*.215))m=spare.clear();
    m.tube([fork,add(mix(fork,elbow,.65),dir,.23),elbow],[w*.215,w*.098,.011],wood,M.bark,4);
    sprayLeaves(elbow,1.26+crown(),crown);
    if(j===0&&broad>.36)spray(m,elbow,unit(add(dir,U,-.39)),.73,random(631+Math.floor(h*107)))
+   m=stand
  }
  if(m!==spare)(m.crowns??=[]).push({first,end:m.n,root:p[1]+1,height:h+1})
 }
@@ -673,7 +713,13 @@ function brokenEnd(m,point,normal,ring,n,r){
 function bough(m,t,k,p,f,l,r){
  const tip=T.tipRadius(t,k),end=branchSection(t,k).center;
  const sign=(t.id+k)%2?-1:1;
- const at=(d,h=0,x=0)=>add(add(add(end,f,d),U,h),l,sign*x);
+ // On the upper tiers let the fine tip curl down and away from an
+ // incoming dive. The side fork starts farther back on the same limb.
+ const at=(d,h=0,x=0)=>{
+   if(!k)return add(add(add(end,f,d),U,h),l,sign*x);
+   if(x<0)return add(add(add(end,f,d-1.13),U,h),l,sign*x);
+   return add(add(add(end,f,.107*Math.tanh(d/.107)),U,h-.384*d),l,.14*d+.68*x)
+ };
  const {rise,length:extension,sweep,dip,age,forkAngle,reach,snapped,end:style}=branchGrowth(t,k);
  const forked=style==='fork',split=forked||style==='spur',broken=style==='break';
  const collarLift=.015+.012*r();
@@ -705,7 +751,7 @@ function bough(m,t,k,p,f,l,r){
  // The folded collar narrows before the playable bark emerges.
  m.tube([add(root,U,-.204),root,add(mix(root,crotch,.43),U,-collarLift),crotch],
    [.184,.344,.301+.026*age,.213],0xe1ccac,M.bough,11,1.31);
- const n=14,first=m.n;
+ const n=t.link==null?14:10,first=m.n;
  m.tube(branch,radius,(j,u)=>times(rgb(0xf8e3c2),.85+.11*sin(5*u*TAU+j*.22)+.04*sin(j)),M.bough,n,1.31);
  for(let j=0;j<=lip;j++){
    const ring=first+j*(n+1),contact=limb(t,k,stations[j]);
@@ -719,6 +765,9 @@ function bough(m,t,k,p,f,l,r){
    if(top===ring)m.v.set(contact,(ring+n)*12)
  }
  if(broken)brokenEnd(m,branch.at(-1),unit(sub(branch.at(-1),branch.at(-2))),m.n-n-1,n,r);
+ // On the second side of each fork keep the flight lane open. The
+ // adjacent main bough already supplies the fine twigs and leaf fans.
+ if(t.link!=null)return;
  // A split in the wood sweeps out of the landing line. A second, older
  // limb points down the path. Both share the seam at the trunk.
  const width=.43+.53*r()+.227*age+.19*reach;
@@ -730,7 +779,11 @@ function bough(m,t,k,p,f,l,r){
  const crown=at(.32+.13*forkAngle,.19*rise+.29*dip,-1.19*width);
  if(split)m.tube([joint,seat,fork,crook,outer,at(.382,-.094+.11*dip,-1.04*width),crown],
    [.145,.116,.087,.061,.041,.021,.004],0xe9d5a5,M.bough,9);
- const spine=unit(add(times(f,-1),l,(.26+r()*.81+.33*forkAngle)*sign));
+ // A decorative rear fork must not grow along the second playable limb.
+ const sideBranch=(.26+r()*.81+.33*forkAngle)*sign;
+ const onward=unit(sub(base(T.partner(T.oppositeLimb(t))),p));
+ const axis=x=>unit(add(times(f,-1),l,x));
+ const spine=distance(axis(sideBranch),onward)<.59?axis(-sideBranch):axis(sideBranch);
  const back=add(add(root,spine,.89+reach*.78+r()*1.24),U,-.86+1.58*r());
  m.tube([root,add(mix(root,back,.3),U,.24),add(mix(root,back,.66),U,.27),back,add(add(back,spine,.77),U,.52)],
    [.255,.206,.158,.092,.008],0xc7c9a5,M.bough,10);
@@ -841,6 +894,8 @@ function oak(m,t,r,accept){
    }
  }
  for(let k=0;k<3;k++)bough(m,t,k,p,f,l,random(41+t.id*137+k*61));
+ const onward=T.oppositeLimb(t),dir=unit(sub(base(T.partner(onward)),p));
+ for(let k=0;k<3;k++)bough(m,onward,k,p,dir,cross(dir,U),random(853+t.id*137+k*61));
  // Cull the crown as a whole when the camera is inside its lower
  // forks. Clipping individual twigs would leave them hanging in the air.
  m=new Mesh(3072);
@@ -1277,7 +1332,7 @@ function rivulet(m){
    }
    if(i%3===0){
      const rift=r()-.5;
-     if(z>T.station(59)){
+     if(rows[Math.round((z-T.SOURCE)*BROOK_STEPS/length)].speed>1.3){
        // A wet outcrop on a fall is rooted in the bank. Only pool
        // stones should stand alone in the middle of the water.
        const sign=i%2?1:-1;
@@ -1334,10 +1389,6 @@ function deck(m,r){
    const z=OVER-HALF_DECK+.2+j*.4;
    deckBoard(m,z,j)
  }
-}
-function logBarrier(m,h){
-   const p=add(base(h),U,h.h*.47);
-   m.tube([add(p,across(h.z),-.94),p,add(p,across(h.z),.94)],[h.h*.51,h.h*.53,h.h*.46],0xffcc98,M.bark,10)
 }
 // Sweep a fluted trunk underneath the surveyed paw line. The seam runs
 // along the underside. Neither taper nor bark ridges move the crest.
@@ -1624,7 +1675,6 @@ export function forest(upload){
  section((T.SOURCE+T.SINK)/2,11,rivulet);
  for(const z of T.LINKS)section(z,7,m=>link(m,z));
  section(T.OVER,12,m=>deck(m,r));
- for(const h of T.hurdles)section(h.z,3,m=>logBarrier(m,h));
  section(oldOakZ,21,courtyard);
  section(oldOakZ,14,oldOak)
 }

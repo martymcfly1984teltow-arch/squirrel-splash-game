@@ -115,9 +115,10 @@ test('Moist forks gain small moss patches without exceeding the forest budget',(
      if(m.v[i]===MAT.lichen&&m.v[i-1]===.5&&m.v[i-2]===.5)pads++
  });
  assert.ok(pads>=1850&&n<500000);
- for(const z of T.STEPS){
+ // The four former breaks now follow one grade through the moss.
+ for(const z of [135.5,140.5,145.5,149.5].map(T.station)){
    const height=T.elevation(z);
-   assert.ok(height-T.elevation(z+.01)<.00001);
-   near(T.elevation(z+3.45),height-2)
+   assert.ok(height>T.elevation(z+.01));
+   assert.ok(height-T.elevation(z+3.45)<.5)
  }
 });

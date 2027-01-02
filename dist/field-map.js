@@ -309,15 +309,17 @@ export function chart(c,s,page,view){
  }
  for(const z of T.LINKS)bridge(c,point(z,-1),point(z,1),10,10);
  for(const d of T.dens)ribbon(c,points(d.z,d.end,18,z=>point(z)),[[14,ink],[10,'#649d84']]);
- for(const z of T.STEPS)line(c,[point(z,0,-1),point(z,0,1)],'#5a7856',4);
  // The long wooden bridge crosses the lower footpath. The trees mark
  // the ends of the deck, never an intermediate crossing of the eight.
  bridge(c,point(start),point(end),22,20);
  windfallMap(c,point);
- for(const t of T.trees)if(!t.branch){
+ for(const t of T.boughs)if(!t.branch){
    const u=T.partner(t),a=point(t.z,t.side,t.x),b=point(u.z,u.side,u.x);
    c.setLineDash([5,6]);line(c,[a,b],moss,3.8);c.setLineDash([]);
-   for(const p of [a,b]){spot(c,...p,8.5,'#4e8b3c','#193f28',2.8);spot(c,p[0]-1.5,p[1]-2,4.4,'#a8cd4d')}
+ }
+ for(const t of T.trees){
+   const p=point(t.z,t.side,t.x);
+   spot(c,...p,8.5,'#4e8b3c','#193f28',2.8);spot(c,p[0]-1.5,p[1]-2,4.4,'#a8cd4d')
  }
  const ring=z=>xy(T.homePoint(z));
  ribbon(c,points(0,T.HOME_LENGTH,76,ring),[[17,ink],[13,gold],[2,'#ac6b32',[4,7]]]);

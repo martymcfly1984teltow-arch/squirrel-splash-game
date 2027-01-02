@@ -110,7 +110,7 @@ assert.equal(ids.length,new Set(ids).size);
 assert.match(html,new RegExp('apple-touch-icon".*sammy-v'+major+'-180[.]png'));
 assert.ok(html.includes('apple-mobile-web-app-title" content="Sammy V'+major+'"'));
 assert.ok(html.includes('id="version" aria-label="Version '+major+'">V'+major+'<'));
-assert.match(html,/id="game" aria-label="[^"]*vier Moosstufen/);
+assert.match(html,/id="game" aria-label="[^"]*einem sanft abfallenden Moosweg/);
 for(const [,id] of content('game.js').matchAll(/\$\('([^']+)'\)/g))assert.ok(ids.includes(id),id);
 for(const [,id] of html.matchAll(/<use href="#(.*?)"/g))assert.ok(ids.includes(id),id);
 for(const size of [32,180,192,512,'maskable']){

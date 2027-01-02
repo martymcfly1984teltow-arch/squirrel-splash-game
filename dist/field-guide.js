@@ -11,11 +11,11 @@ const symbols=['<path d="M3 9 8 3h8l5 6-9 12zM3 9h18M8 3l4 18 4-18"/>',
 const places={
  hazel:'Vor der hohlen Eiche',walnut:'Am Teichanfang',amber:'Hinter dem Teich',
  morel:'Farnweg am ersten Steg',wood:'Pilzpfad zwischen den Stegen',feather:'Ende des Farnwegs',
- crystal:'Sonnenhang',cap:'Farnsenke',cone:'Hochwald',drift:'Vor der ersten Moosstufe'
+ crystal:'Sonnenhang',cap:'Farnsenke',cone:'Hochwald',drift:'Am Moosweg'
 };
-const acorns={nut:'Eichel am Weg',dig:'Vergrabene Eichel',high:'Eichel über dem Stamm',
+const acorns={nut:'Eichel am Weg',dig:'Vergrabene Eichel',
  secret:'Eichel im Stamm',gold:'Goldene Eichel'};
-const how={nut:'Laufe über die Eichel.',dig:'Grabe am Erdhügel.',high:'Springe über den Stamm.',
+const how={nut:'Laufe über die Eichel.',dig:'Grabe am Erdhügel.',
  secret:'Laufe durch den hohlen Stamm.',gold:'Springe auf 12 m Höhe zum Nachbarbaum.',
  part:'Nimm das Teil mit zum Bauplatz an der alten Eiche.',
  axe:'Grabe in der hohlen Eiche.',hammer:'Grabe in der Moosgrotte.'};

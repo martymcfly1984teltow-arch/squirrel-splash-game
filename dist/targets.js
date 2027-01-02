@@ -74,6 +74,7 @@ export function targets(s,frame,w,h,nearby){
    return list
  }
  if(T.high(s)){
+   if(s.relay)return list;
    const k=T.readyBranch(s),other=T.partner(s.tree);
    const onBranch=k>=0&&s.perch>.75;
    // During the turn the previous tree is still behind the camera. Keep

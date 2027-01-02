@@ -103,16 +103,19 @@ test('Upper walkway only drops to the lower trail and cannot bypass the finish',
    wait(s,440,0,1);assert.ok(s.side&&s.z>T.FORK&&s.speed>1)
  }
 });
-test('The four moss ledges can be chained and are also walkable in reverse',()=>{
- const s=T.create(at(T.STEPS[0]));
- for(const [j,z] of T.STEPS.entries()){
-   near(T.elevation(z),8-j*2);
-   const p=follow(s);assert.equal(p.kind,'shelf');assert.equal(p.height,2);
-   const nut=T.finds.find(o=>o.kind==='nut'&&o.z===p.z);
-   assert.equal(s.found.includes(nut.id),Math.abs(nut.x-s.x)<.72)
+test('The moss path can be walked continuously in both directions',()=>{
+ for(const dir of [-1,1]){
+   const start=T.station(134),end=T.station(154);
+   const s=T.create({...at(dir>0?start:end),yaw:dir<0?Math.PI:0});
+   for(let j=0;j<1250&&dir*(s.z-(dir>0?end:start))<0;j++){
+     assert.equal(T.passageAt(s),null);
+     wait(s,1,0,dir);
+     assert.equal(s.mode,'walk');
+     assert.ok(!s.transit&&!s.h&&!s.bound)
+   }
+   assert.ok(dir>0?s.z>=end:s.z<=start);
+   for(const id of [28,30])assert.ok(s.found.includes(id))
  }
- wait(s,1150,0,-1);assert.ok(s.z<T.STEPS[0]-1);
- assert.equal(s.mode,'walk');assert.ok(!s.transit)
 });
 test('Two side paths connect in both directions. No crossing can be triggered from outside the walkway.',()=>{
  for(const z of T.LINKS)for(const side of [-1,1])for(const dx of [-2.32,0,2.32]){

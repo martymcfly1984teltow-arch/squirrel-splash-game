@@ -15,17 +15,16 @@ function run(s,frames,x=0,z=0,hz=120){
 }
 const near=(a,b,tol=1e-6)=>assert.ok(Math.abs(a-b)<tol,a+' / '+b);
 
-test('Four moss shelves follow one even rise. The old summit no longer offers a drop',()=>{
- assert.equal(T.STEPS.length,4);
- const s=T.create({v:1,realm:'wild',length:T.LENGTH,x:0,z:T.station(130.5),found:[]});
- assert.equal(T.passageAt(s),null);
+test('The bridge slopes down to the clearing in a single walkable grade',()=>{
+ const s=T.create({v:1,realm:'wild',length:T.LENGTH,x:0,z:T.OVER+T.HALF_DECK,found:[]});
  let height=4;
- for(let z=T.station(117.35);z<T.STEPS[0];z+=.05){
-   const next=T.elevation(z);
-   assert.ok(next>=height-1e-7&&next-height<.021);
+ for(;s.z<T.LENGTH;s.z+=.05){
+   const next=T.elevation(s.z);
+   assert.ok(next<=height+1e-7&&height-next<.008);
+   assert.equal(T.passageAt(s),null);
    height=next
  }
- near(height,8);near(T.elevation(T.STEPS.at(-1)+3.46),0)
+ near(height,0)
 });
 
 test('Opposing bridge tips leave daylight above the deck at all three heights',()=>{

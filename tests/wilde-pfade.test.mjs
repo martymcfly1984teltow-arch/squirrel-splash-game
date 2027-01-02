@@ -137,19 +137,14 @@ test('Walk into either end in stride, return to the entrance, duck or reload ins
  }
 });
 
-test('The low limb is automatic, taller logs need a jump and yield one airborne acorn',()=>{
- for(const h of Trail.hurdles)for(const dir of [1,-1])for(const duration of [0,.9]){
-   const {s,run,events}=trial({...at(h.z-1.54*dir,h.x,h.side),yaw:dir>0?0:Math.PI});
+test('The former cross-trail logs have walkable lanes and ground acorns in both directions',()=>{
+ for(const o of Trail.finds.slice(24,27))for(const dir of [1,-1]){
+   const {s,run,events}=trial({...at(o.z-1.54*dir,o.x,o.side),yaw:dir>0?0:Math.PI});
+   assert.equal(o.kind,'nut');
    run(1,0,dir);
-   if(h.h<.5){
-     assert.ok((s.z-h.z)*dir>.59);assert.equal(events.filter(e=>e==='high').length,1);assert.ok(events.includes('hop'));
-     assert.equal(s.bound,null);assert.equal(s.h,0);continue
-   }
-   assert.ok(Math.abs(s.z-h.z)>.57);assert.equal(s.found.length,0);
-   assert.ok(Trail.prepare(s));run(duration,0,dir);
-   const b=Trail.plan(s);assert.ok((b.toZ-h.z)*dir>.59,'reach across '+h.id+' '+JSON.stringify(b));
-   Trail.release(s,k=>events.push(k));run(1.2);
-   assert.ok((s.z-h.z)*dir>.59);assert.equal(events.filter(e=>e==='high').length,1);
+   assert.ok((s.z-o.z)*dir>.59&&s.found.includes(o.id));
+   assert.equal(events.filter(e=>e==='nut').length,1);
+   assert.ok(!events.includes('hop')&&!events.includes('jump'));
    assert.equal(s.bound,null);assert.equal(s.h,0)
  }
 });
@@ -211,6 +206,29 @@ test('Controller responds to the new gestures and keys, cancels held jumps and c
    return {get s(){return s},Scene,el,frames,press,touch,lift,handlers,pads,stirs,portraitView}
  }
 
+ // The same one-tree action is available on touch and keyboard.
+ {
+   const t=Trail.circuit[0];
+   mem.setItem(Trail.SAVE,JSON.stringify({...at(t.z,t.x,t.side),tree:t.id,mode:'top',band:0,alt:4}));
+   const a=await boot();
+   assert.equal(a.el('onward').hidden,false);
+   a.touch('onward');a.lift('onward');a.frames(196);
+   assert.equal(a.s.tree.id,Trail.circuit[1].id);
+   a.press('KeyV');a.press('KeyV',false);a.frames(18);
+   assert.ok(a.s.relay);
+   assert.equal(a.el('what').textContent,'Stopp');
+   a.frames(420);
+   assert.equal(a.s.tree.id,Trail.circuit[2].id);
+   assert.ok(a.s.landed&&!a.el('onward').hidden);
+   assert.match(a.el('hint').textContent,/Waldacht 2 \/ 16/);
+   const pad={connected:true,mapping:'standard',index:0,buttons:[null,{pressed:true}],axes:[0,0]};
+   a.pads.push(pad);a.frames(7);pad.buttons[1].pressed=false;a.frames(435);
+   assert.equal(a.s.tree.id,Trail.circuit[3].id);
+   a.touch('drop');a.lift('drop');a.frames(220);
+   assert.equal(a.s.mode,'walk');
+   assert.ok(a.el('onward').hidden);
+   mem.removeItem(Trail.SAVE);mem.removeItem(Trail.NEST)
+ }
  // At the last fork coming home, the upward stick and the grab button
  // both reach the same underside. The button then changes in place.
  {
@@ -1128,7 +1146,7 @@ test('Crown and lower branch touch targets track all portrait sizes, new poses u
    }
    for(const source of [
       ...Trail.levels.map(([alt],band)=>({...at(Trail.trees[0].z,-1.96),tree:0,band,alt,mode:'top'})),
-      at(Trail.OVER),at(Trail.STEPS[0]),at(Trail.LINKS[0],0,-1),at(Trail.LINKS[1],0,1)
+      at(Trail.OVER),at(Trail.OVER+1.5),at(Trail.LINKS[0],0,-1),at(Trail.LINKS[1],0,1)
    ]){
      const f=trial(source);scene.reset();scene.draw(f.s,0);
      let marked=false;
@@ -1207,15 +1225,19 @@ test('Crown and lower branch touch targets track all portrait sizes, new poses u
  }
 });
 
-test('Angled landings stay outside the whole footprint of the obstacle',()=>{
- for(const h of Trail.hurdles)for(const dir of [-1,1])for(const lead of [.59,.93,1.26,1.76,2.4])
- for(const pressure of [0,.28,.48,.7])for(let n=-18;n<=18;n++){
-   const yaw=n/12;
-   const s=Trail.create({...at(h.z-lead*dir,h.x,h.side),yaw:dir===1?yaw:Math.PI-yaw});
-   Trail.prepare(s);s.charge=pressure;
-   const b=Trail.plan(s);
-   assert.ok(Math.abs(b.toZ-h.z)>=.59-1e-8||Math.abs(b.toX-h.x)>=1.02-1e-8);
-   assert.ok(Math.abs(b.toX)<=2.35);
+test('Angled jumps can land on former log footprints while staying inside the open lane',()=>{
+ for(const h of Trail.finds.slice(24,27))for(const dir of [-1,1]){
+   let inside=0;
+   for(const lead of [.59,.93,1.26,1.76,2.4])
+   for(const pressure of [0,.28,.48,.7])for(let n=-18;n<=18;n++){
+     const yaw=n/12;
+     const s=Trail.create({...at(h.z-lead*dir,h.x,h.side),yaw:dir===1?yaw:Math.PI-yaw});
+     Trail.prepare(s);s.charge=pressure;
+     const b=Trail.plan(s);
+     if(!b.oak&&Math.abs(b.toZ-h.z)<.59&&Math.abs(b.toX-h.x)<1.02)inside++;
+     assert.ok(Math.abs(b.toX)<=2.35)
+   }
+   assert.ok(inside>30)
  }
 });
 
