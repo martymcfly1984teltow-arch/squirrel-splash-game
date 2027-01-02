@@ -4,23 +4,23 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,user-scalable=no">
 <meta name="theme-color" content="#13261b">
-<title>Sammy Waldlauf V49</title>
+<title>Sammy Waldlauf V50</title>
 <meta name="description" content="Erkunde mit Sammy die Wilden Pfade und das Wasserfalltal. Schwimme durch den Gebirgsbach und entdecke den Floßbauplan hinter dem großen Wasserfall.">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
-<meta name="apple-mobile-web-app-title" content="Sammy V49">
-<meta property="og:title" content="Sammy Waldlauf V49">
-<meta property="og:image" content="https://sammy-waldlauf.enthusiastichelix.chatgpt.site/icons/sammy-v49-512.png">
-<link rel="manifest" href="./manifest.webmanifest?v=49">
-<link rel="apple-touch-icon" sizes="180x180" href="./icons/sammy-v49-180.png">
-<link rel="icon" type="image/png" sizes="32x32" href="./icons/sammy-v49-32.png">
+<meta name="apple-mobile-web-app-title" content="Sammy V50">
+<meta property="og:title" content="Sammy Waldlauf V50">
+<meta property="og:image" content="https://sammy-waldlauf.enthusiastichelix.chatgpt.site/icons/sammy-v50-512.png">
+<link rel="manifest" href="./manifest.webmanifest?v=50">
+<link rel="apple-touch-icon" sizes="180x180" href="./icons/sammy-v50-180.png">
+<link rel="icon" type="image/png" sizes="32x32" href="./icons/sammy-v50-32.png">
 <link rel="preload" href="./assets/abendlicht.webp" as="image">
-<link rel="stylesheet" href="trail.css?v=49">
-<link rel="stylesheet" href="atlas.css?v=49">
-<link rel="stylesheet" href="zwille.css?v=49">
-<link rel="stylesheet" href="./portrait-mode.css?v=49">
-<script src="./portrait-mode.js?v=49"></script>
+<link rel="stylesheet" href="trail.css?v=50">
+<link rel="stylesheet" href="atlas.css?v=50">
+<link rel="stylesheet" href="zwille.css?v=50">
+<link rel="stylesheet" href="./portrait-mode.css?v=50">
+<script src="./portrait-mode.js?v=50"></script>
 </head>
 <body>
 <svg style="position:absolute;width:0;height:0;overflow:hidden" aria-hidden="true" xmlns="http://www.w3.org/2000/svg"><defs>
@@ -67,7 +67,7 @@
       </div>
     </div>
   </div>
-  <span id="version" aria-label="Version 49">V49</span>
+  <span id="version" aria-label="Version 50">V50</span>
   <button id="menuNest" type="button" title="Sammys Zuhause öffnen (H)"><svg aria-hidden="true"><use href="#oakHome"/></svg>Zuhause</button>
   <div id="tools">
     <button id="sound" class="circle" aria-label="Ton einschalten" title="Ton einschalten"><svg><use href="#mute"/></svg></button>
@@ -84,9 +84,10 @@
   <div id="hint" role="status" aria-live="polite"></div>
   <div id="trailProgress" role="progressbar" aria-label="Rundweg" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0"><i></i></div>
   <div id="touch">
-    <div id="stick" role="group" aria-label="Ziehen zum Schleichen und Klettern. Weiter ziehen zum Laufen, bis zum Rand zum Rennen. Am Stamm nach oben zum Festhalten unter einem Ast. Hoch und runter zum Hangeln. Seitlich um den Ast klettern. Zweimal in die Mitte tippen zum Schleichen oder Aufstehen.">
+    <div id="stick" role="group" aria-label="Kurz ziehen zum Gehen, mittig halten zum entspannten Laufen, bis zum Rand ziehen zum Sprinten. Am Stamm nach oben zum Festhalten unter einem Ast. Hoch und runter zum Hangeln. Seitlich um den Ast klettern. Zweimal in die Mitte tippen zum Schleichen oder Aufstehen.">
       <svg viewBox="0 0 100 100"><path d="M43 14 50 7 57 14 M43 86 50 93 57 86 M14 43 7 50 14 57 M86 43 93 50 86 57"/></svg>
       <span id="knob"></span>
+      <span id="paceReadout"></span>
     </div>
     <div id="options">
      <button id="detour" hidden aria-keyshortcuts="N" title="Zwischen Waldacht und Nebenweg wechseln (N)"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 20V4m-4 4 4-4 4 4M6 17c0-6 12-4 12-12m-5 3 6-4 2 6"/></svg><span id="detourText">Nebenweg</span><kbd>N</kbd></button>
@@ -187,81 +188,81 @@
 </main>
 <script type="importmap">{
  "imports": {
-  "./animal.js": "./animal.js?v=49",
-  "./assembly.js": "./assembly.js?v=49",
-  "./atlas-controls.js": "./atlas-controls.js?v=49",
-  "./atlas.js": "./atlas.js?v=49",
-  "./backup.js": "./backup.js?v=49",
-  "./badges.js": "./badges.js?v=49",
-  "./basket.js": "./basket.js?v=49",
-  "./bough.js": "./bough.js?v=49",
-  "./branch-step.js": "./branch-step.js?v=49",
-  "./cabinet.js": "./cabinet.js?v=49",
-  "./camera-math.js": "./camera-math.js?v=49",
-  "./carpentry.js": "./carpentry.js?v=49",
-  "./controls.js": "./controls.js?v=49",
-  "./course.js": "./course.js?v=49",
-  "./districts.js": "./districts.js?v=49",
-  "./expedition.js": "./expedition.js?v=49",
-  "./field-guide.js": "./field-guide.js?v=49",
-  "./field-map.js": "./field-map.js?v=49",
-  "./follow.js": "./follow.js?v=49",
-  "./forest.js": "./forest.js?v=49",
-  "./forest3d.js": "./forest3d.js?v=49",
-  "./game.js": "./game.js?v=49",
-  "./glade.js": "./glade.js?v=49",
-  "./groves.js": "./groves.js?v=49",
-  "./habitat.js": "./habitat.js?v=49",
-  "./hearth.js": "./hearth.js?v=49",
-  "./homestead.js": "./homestead.js?v=49",
-  "./idle-poses.js": "./idle-poses.js?v=49",
-  "./jump-guide.js": "./jump-guide.js?v=49",
-  "./jump-poses.js": "./jump-poses.js?v=49",
-  "./kingfisher.js": "./kingfisher.js?v=49",
-  "./light.js": "./light.js?v=49",
-  "./limb-art.js": "./limb-art.js?v=49",
-  "./map.js": "./map.js?v=49",
-  "./mesh.js": "./mesh.js?v=49",
-  "./moving.js": "./moving.js?v=49",
-  "./oak-canvas.js": "./oak-canvas.js?v=49",
-  "./optics.js": "./optics.js?v=49",
-  "./paths-canvas.js": "./paths-canvas.js?v=49",
-  "./photos.js": "./photos.js?v=49",
-  "./practice-motion.js": "./practice-motion.js?v=49",
-  "./practice.js": "./practice.js?v=49",
-  "./progress.js": "./progress.js?v=49",
-  "./quality.js": "./quality.js?v=49",
-  "./reactions.js": "./reactions.js?v=49",
-  "./relief.js": "./relief.js?v=49",
-  "./renderer.js": "./renderer.js?v=49",
-  "./river-poses.js": "./river-poses.js?v=49",
-  "./sammy.js": "./sammy.js?v=49",
-  "./scene.js": "./scene.js?v=49",
-  "./seasons.js": "./seasons.js?v=49",
-  "./sling-art.js": "./sling-art.js?v=49",
-  "./sling-wood.js": "./sling-wood.js?v=49",
-  "./static-mesh.js": "./static-mesh.js?v=49",
-  "./targets.js": "./targets.js?v=49",
-  "./textures.js": "./textures.js?v=49",
-  "./threshold.js": "./threshold.js?v=49",
-  "./trail.js": "./trail.js?v=49",
-  "./turn.js": "./turn.js?v=49",
-  "./undergrowth.js": "./undergrowth.js?v=49",
-  "./valley-canvas.js": "./valley-canvas.js?v=49",
-  "./valley-flow.js": "./valley-flow.js?v=49",
-  "./valley-forest.js": "./valley-forest.js?v=49",
-  "./valley-guide.js": "./valley-guide.js?v=49",
-  "./valley-life.js": "./valley-life.js?v=49",
-  "./valley-light.js": "./valley-light.js?v=49",
-  "./valley-wildlife.js": "./valley-wildlife.js?v=49",
-  "./valley.js": "./valley.js?v=49",
-  "./verge.js": "./verge.js?v=49",
-  "./water-art.js": "./water-art.js?v=49",
-  "./water.js": "./water.js?v=49",
-  "./windfall-canvas.js": "./windfall-canvas.js?v=49",
-  "./windfall.js": "./windfall.js?v=49",
-  "./zwille.js": "./zwille.js?v=49"
+  "./animal.js": "./animal.js?v=50",
+  "./assembly.js": "./assembly.js?v=50",
+  "./atlas-controls.js": "./atlas-controls.js?v=50",
+  "./atlas.js": "./atlas.js?v=50",
+  "./backup.js": "./backup.js?v=50",
+  "./badges.js": "./badges.js?v=50",
+  "./basket.js": "./basket.js?v=50",
+  "./bough.js": "./bough.js?v=50",
+  "./branch-step.js": "./branch-step.js?v=50",
+  "./cabinet.js": "./cabinet.js?v=50",
+  "./camera-math.js": "./camera-math.js?v=50",
+  "./carpentry.js": "./carpentry.js?v=50",
+  "./controls.js": "./controls.js?v=50",
+  "./course.js": "./course.js?v=50",
+  "./districts.js": "./districts.js?v=50",
+  "./expedition.js": "./expedition.js?v=50",
+  "./field-guide.js": "./field-guide.js?v=50",
+  "./field-map.js": "./field-map.js?v=50",
+  "./follow.js": "./follow.js?v=50",
+  "./forest.js": "./forest.js?v=50",
+  "./forest3d.js": "./forest3d.js?v=50",
+  "./game.js": "./game.js?v=50",
+  "./glade.js": "./glade.js?v=50",
+  "./groves.js": "./groves.js?v=50",
+  "./habitat.js": "./habitat.js?v=50",
+  "./hearth.js": "./hearth.js?v=50",
+  "./homestead.js": "./homestead.js?v=50",
+  "./idle-poses.js": "./idle-poses.js?v=50",
+  "./jump-guide.js": "./jump-guide.js?v=50",
+  "./jump-poses.js": "./jump-poses.js?v=50",
+  "./kingfisher.js": "./kingfisher.js?v=50",
+  "./light.js": "./light.js?v=50",
+  "./limb-art.js": "./limb-art.js?v=50",
+  "./map.js": "./map.js?v=50",
+  "./mesh.js": "./mesh.js?v=50",
+  "./moving.js": "./moving.js?v=50",
+  "./oak-canvas.js": "./oak-canvas.js?v=50",
+  "./optics.js": "./optics.js?v=50",
+  "./paths-canvas.js": "./paths-canvas.js?v=50",
+  "./photos.js": "./photos.js?v=50",
+  "./practice-motion.js": "./practice-motion.js?v=50",
+  "./practice.js": "./practice.js?v=50",
+  "./progress.js": "./progress.js?v=50",
+  "./quality.js": "./quality.js?v=50",
+  "./reactions.js": "./reactions.js?v=50",
+  "./relief.js": "./relief.js?v=50",
+  "./renderer.js": "./renderer.js?v=50",
+  "./river-poses.js": "./river-poses.js?v=50",
+  "./sammy.js": "./sammy.js?v=50",
+  "./scene.js": "./scene.js?v=50",
+  "./seasons.js": "./seasons.js?v=50",
+  "./sling-art.js": "./sling-art.js?v=50",
+  "./sling-wood.js": "./sling-wood.js?v=50",
+  "./static-mesh.js": "./static-mesh.js?v=50",
+  "./targets.js": "./targets.js?v=50",
+  "./textures.js": "./textures.js?v=50",
+  "./threshold.js": "./threshold.js?v=50",
+  "./trail.js": "./trail.js?v=50",
+  "./turn.js": "./turn.js?v=50",
+  "./undergrowth.js": "./undergrowth.js?v=50",
+  "./valley-canvas.js": "./valley-canvas.js?v=50",
+  "./valley-flow.js": "./valley-flow.js?v=50",
+  "./valley-forest.js": "./valley-forest.js?v=50",
+  "./valley-guide.js": "./valley-guide.js?v=50",
+  "./valley-life.js": "./valley-life.js?v=50",
+  "./valley-light.js": "./valley-light.js?v=50",
+  "./valley-wildlife.js": "./valley-wildlife.js?v=50",
+  "./valley.js": "./valley.js?v=50",
+  "./verge.js": "./verge.js?v=50",
+  "./water-art.js": "./water-art.js?v=50",
+  "./water.js": "./water.js?v=50",
+  "./windfall-canvas.js": "./windfall-canvas.js?v=50",
+  "./windfall.js": "./windfall.js?v=50",
+  "./zwille.js": "./zwille.js?v=50"
  }
 }</script>
-<script type="module" src="game.js?v=49"></script>
+<script type="module" src="game.js?v=50"></script>
 </body></html>

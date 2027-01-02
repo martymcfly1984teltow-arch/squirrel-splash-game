@@ -244,7 +244,7 @@ export const Scene=(()=>{
      a.onload=null;
      if(img[key]===a&&world?.photo)draw(world,world.time)
    };
-   if(gesture){a.decoding='async';a.src=key+'?v=49'}
+   if(gesture){a.decoding='async';a.src=key+'?v=50'}
    else{a.decoding='async';a.src=key}
    return a
  }

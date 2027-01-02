@@ -254,7 +254,8 @@ import {createForestProgress,forestStorage} from './progress.js';
    <p>Links lenken, rechts umschauen. Tippe auf einen Fund oder die goldene Aktionstaste.</p>
    <details name="help"><summary>Die ersten Schritte</summary>
     <p>Finde <strong>alle zehn Waldschätze</strong> und kehre zur alten Eiche zurück. Du kannst mehrere Runden gehen.</p><p><strong>Goldene Spur</strong> · Hinter der Hohlen Eiche verlaufen goldene Pfotenabdrücke zum Wegrand. Folge ihnen bis zum Farn und wähle „Freilegen“.</p>
-    <p><strong>Ziehen oder tippen</strong> · Ziehe auf der linken Bildhälfte oder am Stick. Mit kurzen Bewegungen schleicht Sammy. Ziehe weiter zum Laufen und bis zum Rand zum Rennen. Tippe auf markierte Bäume, Eicheln, Erdhügel oder einen Eingang. Lenke selbst, um den Weg abzubrechen.</p>
+    <p><strong>Dein Tempo</strong> · Ziehe am Stick oder links im Bild. Ein kurzer Zug lässt Sammy gehen. Halte den Finger zwischen der Mitte und dem äußeren Rand, bis am Stick „Laufen“ steht. Dort läuft Sammy entspannt weiter. Ziehe zum Sprint bis an den Rand und zum Abbremsen wieder etwas zurück.</p>
+    <p><strong>Ziele antippen</strong> · Tippe auf markierte Bäume, Eicheln, Erdhügel oder einen Eingang. Lenke selbst, um den Weg abzubrechen.</p>
     <p><strong>Umdrehen</strong> · Ziehe den Stick einmal nach unten oder drücke ↓ oder S. Die Kamera schwenkt hinter Sammy. Halte die Richtung oder laufe mit ↑ oder W weiter. Zum erneuten Wenden kurz loslassen und wieder nach unten ziehen. Am Fels und am Baum steigst du mit ↓ ab.</p>
     <p><strong>Umschauen</strong> · Wische im 3D-Wald auf der rechten Bildhälfte, auch während du links läufst. Beim Loslassen kehrt die Kamera von selbst zurück. Auf der obersten Plattform der alten Eiche bleibt dein Blick bis zum Abstieg in der gewählten Richtung.</p>
     <p><strong>Springen</strong> · Tippe für einen kurzen Satz oder halte die Taste für mehr Weite. Mit Anlauf geht es weiter.</p>
@@ -306,8 +307,8 @@ import {createForestProgress,forestStorage} from './progress.js';
     <p><strong>Spielstand</strong> · Dein Fortschritt bleibt in diesem Browser. Öffne in der Pause „Spielstand“, um eine Sicherung auf deinem Gerät zu speichern oder auf einem anderen Gerät zu laden.</p>
    </details>
    <details name="help"><summary>Tastatur und Controller</summary>
-    <p><strong>Tastatur</strong> · WASD oder Pfeiltasten zum Lenken, Umschalt zum Rennen, R fürs Tempo. Leertaste zum Springen, E für die angezeigte Aktion, Q für das Dach, J zum nächsten Ast hinauf. Mit 1, 2 und 3 wählst du den Zielast auf 4, 8 und 12 Metern. Mit F springst du hinunter oder wechselst den Weg. C duckt Sammy, K löst eine zufällige Reaktion aus. M öffnet die Karte. Mit H kommst du in den Kobel und zurück. P pausiert. In der Pause kannst du den Kameraabstand und die Anzeige wählen.</p>
-    <p><strong>Controller</strong> · Linker Stick oder Steuerkreuz zum Bewegen. A springt, X interagiert, B duckt, Y lässt Sammy reagieren. Die rechte Schultertaste beschleunigt, die linke klettert zum nächsten Ast. LT bringt dich hinunter oder über den Steg.</p>
+    <p><strong>Tastatur</strong> · WASD oder Pfeiltasten zum Lenken. Mit R wechselst du zwischen Gehen, Laufen und Sprint. Halte Umschalt für einen kurzen Sprint. Leertaste zum Springen, E für die angezeigte Aktion, Q für das Dach, J zum nächsten Ast hinauf. Mit 1, 2 und 3 wählst du den Zielast auf 4, 8 und 12 Metern. Mit F springst du hinunter oder wechselst den Weg. C duckt Sammy, K löst eine zufällige Reaktion aus. M öffnet die Karte. Mit H kommst du in den Kobel und zurück. P pausiert. In der Pause kannst du den Kameraabstand und die Anzeige wählen.</p>
+    <p><strong>Controller</strong> · Neige den linken Stick leicht zum Gehen, etwa drei Viertel zum Laufen und ganz zum Sprinten. Mit dem Steuerkreuz hältst du das gewählte Tempo. A springt, X interagiert, B duckt, Y lässt Sammy reagieren. Die rechte Schultertaste beschleunigt, die linke klettert zum nächsten Ast. LT bringt dich hinunter oder über den Steg.</p>
    </details>
    <details name="help"><summary>Grafik</summary><p>Unter „Pause“ wechselt „Grafik“ zwischen automatischer Anpassung, Energiesparen mit bis zu 30 Bildern pro Sekunde und hoher Qualität mit mehr Details.</p></details>
  </div>`;
@@ -437,7 +438,7 @@ import {createForestProgress,forestStorage} from './progress.js';
    if(pet.portrait){
      $('nestTitle').hidden=true;$('exhibitName').hidden=false;
      $('nest').dataset.inspect='false';$('sleep').hidden=$('sleep').disabled=false;
-     setText('daylight','Waldlauf · V49');setText('exhibitName','Sammy');
+     setText('daylight','Waldlauf · V50');setText('exhibitName','Sammy');
      setText('harvest','Zum Drehen wischen · Sammy antippen');
      setText('night','Überraschung');setText('leaveNest','Zurück');
      setText('nestStatus','');
@@ -868,7 +869,7 @@ import {createForestProgress,forestStorage} from './progress.js';
  function backupInfo(message=''){
    candidate=null;
    const note=message?'<p role="alert">'+message+'</p>':'';
-   dialog('backup','Sammy Waldlauf · V49','Spielstand',
+   dialog('backup','Sammy Waldlauf · V50','Spielstand',
      note+'<p>Tag '+book.day+' · '+Trail.collection(state).length+' von '+total+' Waldschätzen</p>'+
      '<p>Eine Sicherung enthält deinen Weg, den Kobel, den Wintervorrat und deine Funde. Sie bleibt auf deinem Gerät.</p>','Zur Pause')
  }
@@ -1180,6 +1181,20 @@ import {createForestProgress,forestStorage} from './progress.js';
    const crest=String(Trail.readyBranch(s)>=0);
    if(stage.dataset.crest!==crest)stage.dataset.crest=crest;
    if(stick.dataset.low!==String(s.duck))stick.dataset.low=String(s.duck);
+   // Follow the actual gait, including the short easing time after a change.
+   const onFoot=ground||up||s.mode==='log'||s.mode==='roof'||Trail.inDen(s)||s.mode==='water';
+   const moving=onFoot&&s.speed>.16&&!s.duck&&!s.crawl&&!s.charging&&!s.bound&&!s.transit&&
+     !s.vault&&!s.flight&&!s.hook&&!s.wrap&&!runUp&&!s.ascent&&!s.assembly&&
+     !(s.valley&&(s.valley.climbing||s.valley.swim||s.valley.raft||s.valley.swing!=null));
+   // A narrow overlap keeps the label stable at the two transitions.
+   const lastPace=stick.dataset.pace;
+   const sprint=s.rapid>(lastPace==='sprint'?.31:.64);
+   const walk=s.speed<1.38||s.creep>(lastPace==='walk'?.32:.66);
+   const pace=moving?(sprint?'sprint':walk?'walk':'run'):'';
+   if(lastPace!==pace){
+     stick.dataset.pace=pace;
+     setText('paceReadout',moving?Trail.paces[sprint?2:walk?0:1]:'')
+   }
    hide('leap',!!s.ascent||!!(s.valley&&(s.valley.raft||s.valley.swing!=null||s.valley.dive||s.valley.climbing)));
    if(stage.dataset.valley!==String(!!s.valley))stage.dataset.valley=String(!!s.valley);
    const tool=Trail.reachableTool(s);
@@ -1489,8 +1504,13 @@ import {createForestProgress,forestStorage} from './progress.js';
      return {x:0,z:0}
    }
    const key=(a,b)=>Number(keys.has(a)||keys.has(b));
-   return {analog:!!finger||!padAimLock&&Math.hypot(pad.x,pad.z)>.1,x:ax+(padAimLock?0:pad.x)+key('KeyD','ArrowRight')-key('KeyA','ArrowLeft'),
-    z:az+(padAimLock?0:pad.z)+key('KeyW','ArrowUp')-key('KeyS','ArrowDown'),hold:held!==null||keys.has('KeyE')||pad.hold,sprint:pad.sprint||!!finger?.fast||keys.has('ShiftLeft')||keys.has('ShiftRight')}
+   const x=key('KeyD','ArrowRight')-key('KeyA','ArrowLeft'),z=key('KeyW','ArrowUp')-key('KeyS','ArrowDown');
+   const controller=!padAimLock&&Math.hypot(pad.x,pad.z)>.1;
+   const touch=!controller&&!x&&!z&&finger;
+   return {analog:!!touch||controller&&!pad.digital&&!x&&!z,pull:touch?finger.pull:undefined,
+     x:ax+(padAimLock?0:pad.x)+x,z:az+(padAimLock?0:pad.z)+z,
+     hold:held!==null||keys.has('KeyE')||pad.hold,
+     sprint:pad.sprint||keys.has('ShiftLeft')||keys.has('ShiftRight')||!!(state?.ascent&&finger?.fast)}
  }
  function trigger(k){
    if(mode!=='play'||state.transit||state.assembly)return;
@@ -1752,11 +1772,16 @@ import {createForestProgress,forestStorage} from './progress.js';
      drag.x=e.clientX;drag.y=e.clientY;return
    }
    if(!finger||finger.id!==e.pointerId)return;
-   const stickInput=thumb(e.clientX-finger.x,e.clientY-finger.y,finger.r,finger.free,finger.fast,Trail.high(state));
+   const climbing=Trail.high(state);
+   const stickInput=thumb(e.clientX-finger.x,e.clientY-finger.y,finger.r,finger.free,finger.fast,climbing);
    if(stickInput.dragged){finger.tap=null;finger.dragged=true;lastStickTap=-1}
-   ax=stickInput.x;az=stickInput.z;finger.fast=stickInput.fast;
+   ax=stickInput.x;az=stickInput.z;finger.fast=stickInput.fast;finger.pull=stickInput.pull;
    if(stick.dataset.fast!==String(finger.fast))stick.dataset.fast=String(finger.fast);
-   knob.style.transform='translate('+ax*finger.r+'px,'+(-az*finger.r)+'px)';
+   // Leave visible travel between cruising and the sprint ring even after
+   // the steering vector has reached unit length.
+   const radius=climbing&&!state.perched||state.ascent?finger.r:
+     finger.r*Math.min(1,Math.max(1,finger.pull)/Trail.SPRINT_PULL);
+   knob.style.transform='translate('+ax*radius+'px,'+(-az*radius)+'px)';
  }
  function target(e){
    const x=e.clientX-(viewport?.left||0),y=e.clientY;
@@ -2214,7 +2239,7 @@ import {createForestProgress,forestStorage} from './progress.js';
    if(requested&&loaded&&!blocked())openRequest()
  });
  Scene.ready.then(()=>{loaded=true;$('model').hidden=false;if(requested&&!blocked())openRequest()}).catch(()=>{
-   requested=false;error=true;dialog('error','Sammy Waldlauf · V49','Wald nicht geladen','<p>Ein Bild fehlt. Prüfe deine Verbindung und lade das Spiel erneut.</p>','Neu laden')
+   requested=false;error=true;dialog('error','Sammy Waldlauf · V50','Wald nicht geladen','<p>Ein Bild fehlt. Prüfe deine Verbindung und lade das Spiel erneut.</p>','Neu laden')
  });
  home();
  $('valleyStart').onclick=()=>{

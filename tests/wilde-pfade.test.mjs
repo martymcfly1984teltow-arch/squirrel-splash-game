@@ -206,6 +206,36 @@ test('Controller responds to the new gestures and keys, cancels held jumps and c
    return {get s(){return s},Scene,el,frames,press,touch,lift,handlers,pads,stirs,portraitView}
  }
 
+ // One continuous thumb movement covers all three speeds in both directions.
+ // Check the real input handler, especially the area beyond the knob travel.
+ for(const device of ['stick','game','pad','keys']){
+   mem.setItem(Trail.SAVE,JSON.stringify(at(150)));
+   const a=await boot(),pad={mapping:'standard',connected:true,index:0,buttons:[],axes:[0,0]};
+   if(device==='pad')a.pads.push(pad);
+   if(device==='stick')a.touch('stick',50,50);
+   if(device==='game')a.touch('game',22,112);
+   if(device==='keys')a.press('ArrowUp');
+   for(const k of [0,1,2,1,0]){
+     if(device==='keys'){
+       for(let n=0;n<3&&a.s.paceId!==k;n++){a.press('KeyR');a.press('KeyR',false)}
+     }else if(device==='pad')pad.axes[1]=-[.56,.76,1][k];
+     else{
+       const free=device==='game',dead=free?8:29*.086;
+       const length=dead+[.5,1.08,1.7][k]*(29-dead);
+       a.el(device).onpointermove({pointerId:1,clientX:free?22:50,clientY:(free?112:50)-length})
+     }
+     a.frames(40);
+     assert.ok(Math.abs(a.s.speed-Trail.speeds[k])<.01,`${device} ${k} · ${a.s.speed}`);
+     assert.equal(a.el('paceReadout').textContent,Trail.paces[k]);
+     assert.equal(a.el('stick').dataset.pace,['walk','run','sprint'][k])
+   }
+   if(device==='keys')a.press('ArrowUp',false);
+   else if(device==='pad')pad.axes[1]=0;
+   else a.lift(device);
+   a.frames(18);
+   assert.equal(a.s.speed,0);assert.equal(a.el('stick').dataset.pace,'');
+   mem.removeItem(Trail.SAVE);mem.removeItem(Trail.NEST)
+ }
  // The side fork stays on this trunk until an actual landing is chosen.
  for(const device of ['touch','keyboard','pad']){
    const t=Trail.trees[0];

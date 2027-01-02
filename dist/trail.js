@@ -28,7 +28,27 @@ export const denTools=[axe,treasure];
 export const SCOOP=.245, STROKES=5, RAKE=.51, REVEAL=RAKE+SCOOP*STROKES, DIG_TIME=REVEAL+.86;
 export const SAVE='sammy-waldlauf.trail.1';
 export const CHARGE=.7,LOAD=.34,SETTLE=1.08;
-export const speeds=[1.24,2.78,5.25],paces=['Gehen','Laufen','Rennen'];
+export const speeds=[1.24,2.78,5.25],paces=['Gehen','Laufen','Sprint'];
+export const SPRINT_PULL=1.61;
+const crossingSpeeds=[1.16,2.36,3.54],limbSpeeds=[1.21,2.72,3.8],gripSpeeds=[.59,1.32,1.87];
+
+// Return the multiplier for the steering vector. At a constant pull the
+// speed is the same in every direction. A finger can travel past the knob,
+// while a physical stick ends at one. Both have a steady jogging interval.
+function paceRate(s,i,rates=speeds){
+ if(i.sprint)return rates[2];
+ if(!i.analog||s.intent)return rates[s.paceId];
+ const touch=i.pull!=null;
+ const amount=touch?i.pull:Math.min(1,Math.hypot(i.x,i.z));
+ const [walk,run,fast]=rates;
+ // Match the gentle initial response, then flatten the slope at walking pace.
+ if(amount<=.4)return walk/.45;
+ if(amount<.5)return walk*(1-(.5-amount)**2/.09)/amount;
+ const start=touch?.83:.69,end=touch?1.26:.81,edge=touch?SPRINT_PULL:1;
+ const speed=amount<start?mix(walk,run,smooth((amount-.5)/(start-.5))):
+   mix(run,fast,smooth((amount-end)/(edge-end)));
+ return speed/Math.min(1,amount)
+}
 // The two hollow trunks span the full width of the trail. The render mesh
 // and the collision surfaces share these radii and the same centre line.
 export const PORTAL=1.74, OUTER=2.68, INSIDE=1.08, DECK=1.32;
@@ -372,7 +392,7 @@ export function travel(s,dt,input,emit){
  if(!steer&&s.mode==='walk'&&!s.bound&&!s.h&&Math.abs(i.z)<.43&&Math.abs(i.x)>.32){
    if(clearing(s)&&i.x<0&&s.x<-.8){
      const gap=homeGap(s.z,0);
-     if(Math.abs(gap)>2.35)i={x:i.x,z:-Math.sign(gap)*Math.abs(i.x)*.89}
+     if(Math.abs(gap)>2.35)i={...i,z:-Math.sign(gap)*Math.abs(i.x)*.89}
    }
  }
  // A sustained reach into the mouth of a crosswalk commits the crossing.
@@ -1573,7 +1593,8 @@ function stream(s,dt,i,emit){
  if(s.waterDir!==dir){s.waterDir=dir;s.wait=.135;return}
  if((dir>0&&s.z>=BANK-.001)||(dir<0&&s.z<=WATER+.001)){stepOff(s,dir,emit);return}
  if(startHop(s,dir,emit))return;
- s.speed=Math.min(1,Math.abs(n))*[1.16,2.36,3.54][i.sprint?2:s.paceId];
+ const rate=s.pace?crossingSpeeds[i.sprint?2:s.paceId]:paceRate(s,i,crossingSpeeds);
+ s.speed=Math.min(1,Math.abs(n))*rate;
  const prev=s.z;
  s.z=clamp(s.z+dir*s.speed*dt,WATER+LOG_START,WATER+LOG_END);
  const a=routePoint(prev,0,spanX(prev)),b=routePoint(s.z,0,spanX(s.z));
@@ -1773,7 +1794,7 @@ function onRoof(s,dt,i,emit){
    }
    return
  }
- const len=Math.max(1,Math.hypot(i.x,i.z)),v=speeds[i.sprint?2:s.paceId]*dt;
+ const len=Math.max(1,Math.hypot(i.x,i.z)),v=paceRate(s,i)*dt;
  const x=i.x/len,z=i.z/len;
  // Both ways preserve the lateral offset on the gently curving limb.
  // The centre and far shoulder still have the original automatic leap.
@@ -1824,7 +1845,7 @@ function passage(s,dt,i,emit){
    s.h=4*b.lift*b.t*(1-b.t);s.vy=4*b.lift*(1-2*b.t)/b.duration;
    if(b.t===1){s.h=s.vy=0;s.plant=.16;s.gait=.32;s.crouch=Math.max(s.crouch,.78);s.vault=null;emit('land')}
  }else{
-   const pace=s.crawl?1.22:speeds[i.sprint?2:s.paceId]*.92;
+   const pace=s.crawl?1.22:paceRate(s,i)*.92;
    s.x=clamp(s.x+x*dt*1.72,-INSIDE,INSIDE);
    s.z+=forward*dt*pace;
    if(x||forward){s.dx=x*.58;s.dz=forward||s.denDir*.23}
@@ -2246,7 +2267,7 @@ function catchBranch(s,dt,emit){
 // Left and right move across the bark, up and down along it. Holding
 // the stick stops underneath. Reversing reaches the top without needing
 // to release at exactly the right frame.
-function walkAround(s,x,z,dt,sprint){
+function walkAround(s,x,z,dt,i){
  const room=gripRoom(s),margin=gripMargin(s),held=Math.sign(x);
  // At either end a reverse step is still safe. Only roll upright when
  // continuing *towards* the trunk or the narrow tip.
@@ -2272,13 +2293,14 @@ function walkAround(s,x,z,dt,sprint){
      // Diagonal grips advance along the grain as well as around it.
      // Count only the length of the resulting step in the gait clock.
      const sideways=s.speed,walk=s.walk-sideways*dt;
-     strideOnLimb(s,dt,z*(sprint?1.87:1.32)*(.35+.65*smooth((room-margin)/.34)));
+     strideOnLimb(s,dt,z*paceRate(s,i,gripSpeeds)*(.35+.65*smooth((room-margin)/.34)));
      s.speed=Math.hypot(sideways,s.speed);s.walk=walk+dt*s.speed
    }
  }else{
    // Shorter, careful strides when the weight hangs from the claws.
    const hold=Math.abs(s.wrap)/Math.PI;
-   strideOnLimb(s,dt,z*(sprint?3.8:2.72)/(1+1.66*hold))
+   const pace=s.homeward!=null?limbSpeeds[1]:paceRate(s,i,limbSpeeds);
+   strideOnLimb(s,dt,z*pace/(1+1.66*hold))
  }
 }
 // Integral of smoothstep. Use the same analytic distances at 30 and 120 Hz.
@@ -2418,7 +2440,7 @@ function canopy(s,dt,i,emit){
    else s.topStop=0;
    if(Math.sign(x)!==s.crossInput)s.crossInput=0;
    if(s.wrap||x&&!s.crossInput&&canWrap(s)){
-     walkAround(s,x,s.homeward!=null?-1:z,dt,i.sprint);
+     walkAround(s,x,s.homeward!=null?-1:z,dt,i);
      return
    }
    if(x)s.crossInput=Math.sign(x);
@@ -2426,8 +2448,8 @@ function canopy(s,dt,i,emit){
    const nearTrunk=s.inset>=limbLength(s.tree,s.band)-1e-6;
    if(s.perched&&(!returning||!nearTrunk)){
      s.perch=Math.min(1,s.perch+dt*1.85);
-     const speed=x||s.homeward!=null?-1:z;
-     strideOnLimb(s,dt,s.perch===1&&!s.impact?speed*(i.sprint?3.8:2.72):0);
+     const speed=x||s.homeward!=null?-limbSpeeds[1]:z*paceRate(s,i,limbSpeeds);
+     strideOnLimb(s,dt,s.perch===1&&!s.impact?speed:0);
      return
    }
    if(s.homeward!=null){
@@ -2699,8 +2721,7 @@ function move(s,dt,i,emit){
  s.impact=Math.max(0,s.impact-dt);s.plant=Math.max(0,s.plant-dt);s.wait=Math.max(0,s.wait-dt);s.blend=Math.max(0,s.blend-dt);
  if(s.transit){transit(s,dt,emit,i);return}
  if(s.mode==='log'){
-   const pace=i.sprint?speeds[2]:i.analog?mix(speeds[1],speeds[2],smooth((Math.abs(i.z)-.81)/.19)):speeds[s.paceId];
-   stepLog(s,dt,i,emit,collectTimber,launchLog,pace);return
+   stepLog(s,dt,i,emit,collectTimber,launchLog,paceRate(s,i));return
  }
  if(s.assembly){assemble(s,dt,emit);return}
  if(s.valley&&Valley.tick(s,dt,emit))return;
@@ -2826,8 +2847,7 @@ function move(s,dt,i,emit){
  // Plant the hind paws for a U-turn before accelerating in the new direction.
  const forward=Math.sin(s.yaw)*ax+Math.cos(s.yaw)*az;
  const swivel=.14+.86*smooth((forward+.71)/1.04);
- const pace=(s.duck?1.19:i.analog&&!s.intent?mix(speeds[1],speeds[2],i.sprint?1:smooth((len-.81)/.19)):speeds[i.sprint?2:s.paceId])*
-   (s.valley?Valley.pace(s):1);
+ const pace=(s.duck?1.19:paceRate(s,i))*(s.valley?Valley.pace(s):1);
  const v=Math.min(1,len)*swivel*pace/Math.max(1,Math.hypot(ax+az*bend,az));
  // Ease into full speed. Keep a short stopping distance for a precise
  // approach to a cache or the lip of a log.
@@ -3088,13 +3108,13 @@ export function step(s,dt,i,emit){
  if(s.bound||s.flight||s.mode==='swing'||s.vault)s.touchTime=1;
  followCoat(s,dt,kick);
  s.rest=clamp(s.rest+(active?-dt*7.9:dt*3.35),0,1);
- // At half stick use a short alternating gait. Hysteresis avoids frequent
- // changes when the thumb hovers on the boundary between walk and bound.
+ // Keep the footfall clock running while the short alternating steps open
+ // into a run. Blend by actual speed and limit how fast the pose can change.
  const striding=s.mode==='top'||s.mode==='swing'||s.mode==='walk'||s.mode==='den'||s.mode==='roof'||s.mode==='water'||s.mode==='log';
- const slow=striding&&!s.duck&&!s.h&&s.speed>.04&&s.speed<(s.creep>.5?1.73:1.39)&&Math.abs(s.spin)<2;
- s.creep=clamp(s.creep+(slow?1:-1)*dt*9.5,0,1);
- const sprint=striding&&s.speed>3.32&&!s.bound&&!s.duck;
- s.rapid=clamp(s.rapid+(sprint?1:-1)*dt*8,0,1);
+ const slow=striding&&!s.duck&&!s.h&&s.speed>.04&&Math.abs(s.spin)<2?1-smooth((s.speed-1.28)/.64):0;
+ s.creep+=clamp(slow-s.creep,-dt*9.5,dt*9.5);
+ const sprint=striding&&!s.bound&&!s.duck?smooth((s.speed-3)/.72):0;
+ s.rapid+=clamp(sprint-s.rapid,-dt*8,dt*8);
  // Match the length of the planted stroke to the distance measured on
  // the terrain. Short steps at a tip and on a descent keep the paws close.
  const ground=(s.mode==='walk'||s.mode==='log')&&!s.bound&&!s.ascent&&!s.transit;

@@ -6,8 +6,10 @@ export function readPad(pad){
  const pressed=n=>!!pad.buttons[n]?.pressed;
  const x=pad.axes[0]||0,z=-(pad.axes[1]||0),length=Math.hypot(x,z);
  const amount=Math.max(0,Math.min(1,(length-.15)/.82))/Math.max(.0001,length);
- result.x=(+pressed(15)-pressed(14))||x*amount;
- result.z=(+pressed(12)-pressed(13))||z*amount;
+ const horizontal=+pressed(15)-pressed(14),vertical=+pressed(12)-pressed(13);
+ result.digital=!!(horizontal||vertical);
+ result.x=horizontal||x*amount;
+ result.z=vertical||z*amount;
  result.hold=pressed(2);result.sprint=pressed(5)||pressed(7);
  if(pressed(10))result.buttons.push('detour');
  for(const [n,k] of [[0,'jump'],[1,'duck'],[2,'act'],[3,'groom'],[4,'branch'],[6,'drop'],[8,'map'],[9,'pause'],[11,'home']])
@@ -30,7 +32,9 @@ export function thumb(dx,dy,r,free,fast,climbing=false){
    [dx,dy]=[trim(dx,dy),trim(dy,dx)]
  }
  const k=Math.min(1,amount)/Math.max(Math.hypot(dx,dy),.001);
- return {x:dx*k,z:-dy*k,fast:amount>(fast?1.38:1.61),dragged:len>8}
+ // The knob stops inside the ring. Keep measuring the remaining finger
+ // travel for pace, without extending the axes used by grips and gestures.
+ return {x:dx*k,z:-dy*k,pull:amount,fast:amount>(fast?1.38:1.61),dragged:len>8}
 }
 
 // Keep the last choice until the thumb passes the halfway point by a
