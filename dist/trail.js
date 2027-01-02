@@ -1105,6 +1105,10 @@ function contacts(s,advance){
  // On the waterfall wall Sammy backs down facing the rock. A pad
  // makes contact at the other end of its stance on the reverse stroke.
  const plant=front=>{
+   if(s.boughGait){
+     const phase=boughPhase(front,-1);
+     return s.boughGait.reverse?(1+boughSpan(front)-phase-s.gait)%1<advance:lands(phase)
+   }
    if(!bark)return lands(padPhase(front,slow));
    const phase=gripPhase(front,-1);
    return s.valley?.climbing&&s.rise<0?
@@ -1252,7 +1256,10 @@ export function create(save=null){
    s.perch=s.perched?1:0;
    if(s.mode==='top')s.inset=!s.perched?limbLength(t,s.band):
      Number.isFinite(save.inset)?clamp(save.inset,0,limbLength(t,s.band)):0;
-   if(s.perched&&Number.isFinite(save.wrap)&&gripRoom(s)>0)s.wrap=clamp(save.wrap,-Math.PI,Math.PI);
+   if(s.perched&&Number.isFinite(save.wrap)&&gripRoom(s)>0){
+     s.wrap=clamp(save.wrap,-Math.PI,Math.PI);
+     s.boughView=Math.sin(.5*s.wrap)
+   }
    s.landed=save.landed===true;
  }
  return s
@@ -1997,6 +2004,7 @@ function changeSupport(s,tree,duration){
 }
 function mount(s,t){
  s.coil=null;s.transfer=null;s.hook=s.pullUp=null;
+ s.boughGait=null;s.boughView=0;
  s.groom=0;s.crouch=0;s.duck=false;s.align=null;s.rapid=0;s.ladder=-1;s.intent=null;
  s.inset=s.backing=s.wrap=s.wrapStride=s.sideStep=0;s.homeward=null;s.crossInput=0;s.topStop=0;
  s.tree=t;s.branch=t.branch;s.x=t.x;s.z=t.z;s.speed=0;s.vx=s.vz=0;s.turn=0;
@@ -2029,7 +2037,9 @@ function strideOnLimb(s,dt,speed){
  // Turn into the final metre before transferring to the bark. The
  // subsequent orbit can then begin without reversing the body in place.
  const toRoot=(limbLength(t,s.band)-s.inset)*t.chord/t.span;
- s.backing=clamp(s.backing+(speed<0?1:-1)*dt*3.1,0,Math.min(1,toRoot/1.12));
+ // Under a bough Sammy backs up claw by claw. Turning the whole body
+ // here would sweep the brush through the stem a second time on release.
+ s.backing=clamp(s.backing+(speed<0&&!s.wrap?1:-1)*dt*3.1,0,Math.min(1,toRoot/1.12));
  s.rise*=Math.exp(-dt*12);s.traverse*=Math.exp(-dt*12)
 }
 function toTrunk(s,k){
@@ -2037,6 +2047,41 @@ function toTrunk(s,k){
  s.homeward=k;s.turn=0;s.ladder=-1;s.holdStill=false;s.groom=0;s.wait=0
 }
 const wrapTime=angle=>angle?.19+Math.abs(angle)/4.3:0;
+// Along the grain use metres, around it use radians. Storing both offsets
+// keeps a loaded pad fixed even when the player reverses or moves diagonally.
+// The opposite ankle leaves just after the wrist. The two support windows
+// overlap, so at least one hand and one hind foot always carry the weight.
+const boughPhase=(front,j)=>(front?0:.421)+(j<0?.5:0);
+const boughSpan=front=>front?.605:.58;
+function stepOnBough(s,along,turn,dt){
+ // Start a stationary hang in double support, never halfway through a
+ // reaching stroke. Preserve a running phase when rounding the crown.
+ if(!s.boughGait&&Math.abs(s.wrap)>3)s.gait=.093;
+ const gait=s.boughGait??={pads:Array.from({length:4},()=>({z:0,angle:0,lift:0}))};
+ const advance=Math.hypot(along/.54,turn/1.24);
+ // Retrace the swing on reversal, including the instant before touchdown.
+ // Switching only the target there would snap the paw to the opposite end.
+ gait.reverse=turn?turn*s.wrap>0:along<0;
+ for(let i=0;i<4;i++){
+   const front=i%2===1,pad=gait.pads[i],stance=boughSpan(front);
+   if(advance<1e-8){
+     pad.lift*=Math.exp(-dt*23);
+     continue
+   }
+   const phase=(s.gait+boughPhase(front,i<2?-1:1))%1;
+   const u=gait.reverse?(1+stance-phase)%1:phase;
+   const start=smooth((u-stance)/(1-stance));
+   const swing=clamp((u+advance-stance)/(1-stance),0,1);
+   // Consume just this step's share of the swing. A change of direction
+   // retargets the free paw without moving the one on the bark.
+   const reach=(smooth(swing)-start)/Math.max(.32,1-start);
+   const lead=(1+stance*.5-u-advance)/advance;
+   pad.z=mix(pad.z-along,lead*along,reach);
+   pad.angle=mix(pad.angle-turn,lead*turn,reach);
+   pad.lift=Math.min(pad.lift+dt*11,Math.sin(Math.PI*swing)**2)
+ }
+ return advance
+}
 function rollOnWood(s,next,dt){
  const distance=(next-s.wrap)*woodRadius(s.tree,s.band,s.inset);
  s.wrap=next;
@@ -2114,7 +2159,8 @@ function canopy(s,dt,i,emit){
  if(s.hook){catchBranch(s,dt,emit);return}
  if(s.pullUp){
    const p=s.pullUp;
-   p.elapsed+=dt;rightSammy(s,p.start,p.elapsed,dt);
+   // Give a deliberate pull an extra beat for the hind paws to settle.
+   p.elapsed+=dt;rightSammy(s,p.start,p.elapsed/1.17,dt);
    if(!s.wrap){
      s.pullUp=null;s.topStop=Math.sign(i.x);s.speed=0;emit('perch')
    }
@@ -2722,10 +2768,16 @@ export function step(s,dt,i,emit){
  s.vista+=(view-s.vista)*(1-Math.exp(-dt*(view?2.45:5.7)));
  s.handoff=Math.max(0,(s.handoff||0)-dt);
  s.buffer=Math.max(0,s.buffer-dt);
+ const inset=s.inset,wrap=s.wrap,wasHooked=s.hook;
  move(s,dt,i,emit);
  if(s.tree){
    s.sideStep=mix(s.sideStep||0,s.wrapStride||0,1-Math.exp(-dt*17));
-   s.wrapStride=0
+   s.wrapStride=0;
+   // Follow the turn more slowly on the way up. Keep the open side in
+   // view while the tail unwinds, even after the last pad has landed.
+   const side=Math.sin(.5*(s.wrap||0));
+   const rate=Math.abs(side)<Math.abs(s.boughView)?3.6:12;
+   s.boughView=mix(s.boughView??side,side,1-Math.exp(-dt*rate))
  }
  if(s.buffer>0&&!s.bound&&s.mode==='walk'&&prepare(s)){s.buffer=0;release(s,emit)}
  if(s.mode!=='walk')s.vx=s.vz=0;
@@ -2831,10 +2883,14 @@ export function step(s,dt,i,emit){
  const stride=climbing?GRIP_STRIDE:strideLength(Math.max(s.crouch,s.creep),s.rapid)*s.strideFactor;
  // Smaller steps across the grain keep two diagonal pads planted.
  const transverse=high(s)?smooth(Math.abs(s.sideStep||0)*2):0;
- const advance=dist*Math.hypot(1,slope)/mix(stride,.397,transverse);
+ let advance=dist*Math.hypot(1,slope)/mix(stride,.397,transverse);
+ if(s.tree&&s.wrap&&!s.hook&&!wasHooked&&s.perch===1){
+   advance=stepOnBough(s,(inset-s.inset)*s.tree.chord/s.tree.span,s.wrap-wrap,dt)
+ }else if(s.boughGait)s.boughGait=null;
  // On the valley wall the head stays uphill even on a descent.
  // Reverse only the phase increment to avoid jumping on direction changes.
- s.gait=s.valley?.climbing&&s.rise<0?(s.gait+1-advance%1)%1:(s.gait+advance)%1;
+ const reverseStep=s.boughGait?.reverse||s.valley?.climbing&&s.rise<0;
+ s.gait=reverseStep?(s.gait+1-advance%1)%1:(s.gait+advance)%1;
  s.climbFloat=climbing?-GRIP_STRIDE*gripOffset(s.gait,s.rise>0?.16:-.097)*s.rise*(1-smooth(Math.abs(s.traverse||0))):
    s.climbFloat*Math.exp(-dt*17);
  contacts(s,advance);

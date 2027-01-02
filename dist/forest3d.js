@@ -21,7 +21,7 @@ function prepareTerrain(report){
  const ready=new Promise(resolve=>{
    if(typeof Worker!=='function')return resolve(null);
    let worker;
-   try{worker=new Worker(new URL('./forest-worker.js?v=44',import.meta.url),{type:'module'})}
+   try{worker=new Worker(new URL('./forest-worker.js?v=45',import.meta.url),{type:'module'})}
    catch{return resolve(null)}
    const sections=[];
    const timer=setTimeout(()=>finish(null),15000);
@@ -51,7 +51,7 @@ function createScene(){
  const compact=(navigator.deviceMemory||8)<=4;
  const reduce=matchMedia('(prefers-reduced-motion: reduce)').matches;
  const actors=new RenderMesh(compact?8192:12288);
- const valley=valleyQueue(()=>new Worker(new URL('./forest-worker.js?v=44',import.meta.url),{type:'module',name:'waterfall'}));
+ const valley=valleyQueue(()=>new Worker(new URL('./forest-worker.js?v=45',import.meta.url),{type:'module',name:'waterfall'}));
  // A dense canopy and Sammy's turntable have very different costs.
  // Neither view should inherit the other's drops or recovery history.
  let forest=renderingBudget(compact),portrait=renderingBudget(compact,true);

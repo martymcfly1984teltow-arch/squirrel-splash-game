@@ -359,21 +359,36 @@ function brush(m,p,x,s,pose,seat,drive,phase,low,detail,gesture,drink,pelvis){
      for(let k=0;k<3;k++)v[k]+=t*recoil[k]
    }
  }
- // At the fork a trailing brush would run straight through the trunk.
- // Let the crest fall below the rump and keep the live sideways sway,
- // gradually allowing the tail to stream back as the stem recedes.
- if(s.tree&&s.wrap){
+ // At the fork the tail hangs below the rump, then curls up behind it
+ // on the crown. Keep the trunk constraint after the last claw arrives.
+ if(s.tree&&s.perch>0&&s.inset>0){
    const section=branchSection(s.tree,s.band,s.inset);
    const axis=cross(U,section.right),root=curve[0];
-   const room=dot(sub(section.center,base(s.tree)),axis);
-   const drape=smooth((2.42-room)/1.01)*(s.hook?smooth((1-tree)/.44):smooth(abs(s.wrap)/1.93));
+   const stem=base(s.tree),room=dot(sub(section.center,stem),axis);
+   const weight=s.hook?smooth((1-tree)/.44):smooth(s.perch)*(1-air)*(1-smooth(s.backing||0))*smooth(woodLeft(s)/.38);
+   const turn=s.wrap||0,lag=s.gentle?0:.18*(s.sideStep||0)-.36*s.plume;
+   const space=smooth((room-1.28)/1.25);
+   const drape=weight*(1-gesture.weight)*(1-seat*space);
+   const top=smooth(1-abs(turn)/1.56);
    if(drape)for(let j=1;j<=rows;j++){
-     const {a,crest}=plumeSections[j],v=curve[j];
-     const sway=dot(sub(v,root),section.right);
-     const bend=scale*(.27*crest-.04*a);
-     const sag=scale*a*(1.17+.052*sin(t*3-3*a));
-     const point=add(add(add(root,U,-sag),axis,bend),section.right,sway);
-     curve[j]=mix(v,point,drape)
+     const {a,crest,end,radius}=plumeSections[j],v=curve[j];
+     // Carry the base with the hip. The last bands lag the turn and
+     // the fine tip keeps moving after the rump has come to rest.
+     const angle=turn-lag*a*a+.14*sin(turn)*a;
+     const normal=add(times(U,cos(angle)),section.right,sin(angle));
+     const across=add(times(section.right,cos(angle)),U,-sin(angle));
+     const sweep=top*(1-space)*scale*(.35*smooth(a/.68)-.16*end);
+     const sway=.34*dot(sub(v,root),pose.x)+.075*end*sin(t*2.7-3*a)-sweep;
+     const bow=scale*(.21*end-.174*crest-.061*a-space*(.94*a+.068*crest));
+     const length=scale*((1.16-.37*space)*a+.073*crest+.04*a*sin(t*3-3*a)
+       +top*(.145*crest-.17*end)+.051*drive*a*sin(phase-3.6*a));
+     const point=add(add(add(root,normal,length),axis,bow),across,sway);
+     let next=mix(v,point,drape);
+     // Each band clears its own part of the sloping, tapered trunk.
+     const h=next[1]-stem[1],bark=trunkAt(s.tree,h,stem);
+     const gap=dot(sub(next,bark),axis)-trunkWidth(h)-scale*radius-.039;
+     if(gap<.08)next=add(next,axis,weight*(gap<-.08?-gap:(.08-gap)**2/.32));
+     curve[j]=next
    }
  }
  let previous,transport=x;
@@ -571,6 +586,17 @@ export function gripOnLimb(s,section,foot,clearance){
  const radius=Math.sqrt(max(0,r*r-drift*drift));
  const normal=unit(add(radial,ring.axis,-dot(radial,ring.axis)));
  return {point:add(add(ring.center,axis,drift),radial,radius),normal}
+}
+// Sample each travelling handhold in the bark's own coordinates. Lifting a
+// wrist changes its radius only, so the fingers do not skate around a taper.
+function boughContact(s,pad,side,front,size){
+ const travel=(front?.215:-.202)*size+pad.z;
+ const station=max(0,s.inset-travel*s.tree.span/s.tree.chord);
+ const ring=branchSection(s.tree,s.band,station);
+ const angle=s.wrap+pad.angle+side*((front?.315:.385)+.075*pad.lift);
+ const normal=add(times(ring.up,cos(angle)),ring.right,sin(angle));
+ const clearance=size*(.033+(front?.069:.061)*pad.lift);
+ return {point:add(ring.center,normal,ring.radius+clearance),normal}
 }
 // Sample each paw at its own height. A loaded pad keeps its lateral
 // coordinate in the cross-section of the wood as the body crosses a
@@ -1261,7 +1287,8 @@ export function sammy(m,s,pose,detail=true,shade=null,visitors=null,wetHead=null
  const perch=(1-tree)*(1-air)*(1-engaged)*(1-sleep)*stance*supported;
  const balance=perch*(.019+.013*s.band)*sin(t*2.65+.54*s.band);
  const phase=TAU*gait,step=sin(phase),double=cos(phase);
- const work=digStage(s),digging=work?.scoop||0,slow=max(s.creep,tree,s.crouch);
+ const hanging=smooth(abs(s.wrap||0)/.56)*(s.hook?1-tree:1);
+ const work=digStage(s),digging=work?.scoop||0,slow=max(s.creep,tree,s.crouch,hanging);
  const sniff=work?.sniff||0,show=work?.present||0;
  const rake=sin((work?.cycle||0)*TAU)*digging;
  const support=supportCycle(gait,max(slow,smooth(abs(s.sideStep||0)*2)),s.rapid,size);
@@ -1379,12 +1406,13 @@ export function sammy(m,s,pose,detail=true,shade=null,visitors=null,wetHead=null
  const lean=(s.heave||0)*(1-air)*(1-seat);
  const bank=(s.bank||0)*(1-air)*(1-tree)*(1-seat);
  const hangingGrip=1-cos(s.wrap||0),crossStep=s.sideStep||0;
- const hold=s.hook?1:s.tree&&!s.transit&&s.perch===1&&s.inset>0&&!s.impact&&
-   (s.mode==='top'||s.mode==='swing'&&pushTime<0)?smooth(woodLeft(s)/.47):0;
+ const hold=s.hook?1:s.transit?hanging:s.tree&&s.perch===1&&s.inset>0&&!s.impact&&
+   (s.mode==='top'||s.mode==='swing'&&pushTime<0)?max(hanging,smooth(woodLeft(s)/.47)):0;
  const wood=hold?branchSection(s.tree,s.band,s.inset):null;
  const lateralStep=crossStep*cos(PI*smooth(s.backing||0));
  const sidling=smooth(abs(crossStep)*2);
- const lift=bob+.53*breath-.099*low-.039*seat-.016*rest+.015*pivot-.018*brace-.113*sleep-.018*watch-.022*hangingGrip+
+ // Let the torso hang from the extended forearms below the limb.
+ const lift=bob+.53*breath-.099*low-.039*seat-.016*rest+.015*pivot-.018*brace-.113*sleep-.018*watch+.012*hangingGrip+
    (craft?build*(craft.lift-.112*craft.bend):0);
  const bracePull=.5-.5*cos(PI*snag);
  const forward=unit(add(times(z,cos(angle)),y,sin(angle))),up=unit(add(times(y,cos(angle)),z,-sin(angle)));
@@ -1405,6 +1433,14 @@ export function sammy(m,s,pose,detail=true,shade=null,visitors=null,wetHead=null
    +.061*reachHigh+.032*driveUp));
  shoulder=add(shoulder,up,-(.026*chestCatch+yieldChest+.023*explore*stop.dip)*size);
  shoulder=add(shoulder,x,size*(weightLine+.023*ringLoad));
+ // Pull with the leading shoulder, then tuck the hips as the rear claws
+ // step over the lip. The camera follows the support, not this effort.
+ if(hanging){
+   const effort=hanging*crossStep,tension=abs(effort);
+   const push=hanging*running*sin(phase-.73)*(s.gentle?.35:1);
+   shoulder=add(add(shoulder,x,size*(.046*effort+.021*push)),up,-size*(.032*tension+.012*push));
+   pelvis=add(add(pelvis,x,-size*(.059*effort+.015*push)),up,size*(.021*tension+.012*push))
+ }
  if(chop){
    shoulder=add(shoulder,up,size*chop.weight*(.071*chop.raise-.187*chop.bend));
    shoulder=add(shoulder,forward,size*chop.weight*(.114*chop.bend-.027*chop.raise))
@@ -1658,12 +1694,14 @@ export function sammy(m,s,pose,detail=true,shade=null,visitors=null,wetHead=null
    for(const front of [false,true]){
      const joint=front?shoulder:pelvis;
      const {ground:pace,bark:grip}=(j<0?support.left:support.right)[+front];
-     const cycle=running*pace.lift;
+     const stepPad=s.boughGait?.pads[(j<0?0:2)+Number(front)];
+     const onRing=stepPad?hanging*(1-smooth(s.backing||0)):0;
+     const cycle=onRing?lerp(running*pace.lift,stepPad.lift,onRing):running*pace.lift;
      // The leading paws leave first. The rear pair kick, fold beneath
      // the belly and plant a moment after the front pair on the next limb.
      const {kick:toeOff,tuck,fold,reach,fingers,hock,catchPad}=flightCycle(arcTime,j,air);
      const relief=grip.lift*climb,pressure=grip.draw*climb;
-     const planted=pace.pressure*running;
+     const planted=lerp(pace.pressure*running,1-smooth(cycle/.43),onRing);
      const splay=grip.open*climb;
      const cushion=s.impact>0?1-smooth(settleT/(.07+.032*force-.018*j)):
        (s.mode==='swing'?smooth((arcTime-.93)/.07):0);
@@ -1850,9 +1888,16 @@ export function sammy(m,s,pose,detail=true,shade=null,visitors=null,wetHead=null
      const palm=hold*catchWeight*(1-sleep)*(front?1-max(seat,cleaning,engaged):1)*(1-smooth(g.hop*5));
      const plant=palm*(1-smooth(cycle/.7));
      if(palm){
-       const grip=gripOnLimb(s,wood,s.hook?freeGrip:foot,size*(.033-.003*pace.pressure*running+.071*cycle));
-       foot=mix(foot,grip.point,palm*(1-.63*cycle));
-       padNormal=unit(mix(padNormal,grip.normal,palm*(1-.55*cycle)))
+       if(onRing<1){
+         const grip=gripOnLimb(s,wood,s.hook?freeGrip:foot,size*(.033-.003*pace.pressure*running+.071*cycle));
+         foot=mix(foot,grip.point,palm*(1-.63*cycle));
+         padNormal=unit(mix(padNormal,grip.normal,palm*(1-.55*cycle)))
+       }
+       if(onRing){
+         const pad=boughContact(s,stepPad,j,front,size);
+         foot=mix(foot,pad.point,palm*onRing);
+         padNormal=unit(mix(padNormal,pad.normal,palm*onRing))
+       }
      }
      const bend=front?-.092+.049*rest+.074*air-.042*digging-.018*climb-.055*pressure-.052*relief-.042*cycle-.046*chestCatch+.066*contact-.072*fold+.017*fingers:
        .132-.116*toeOff+.038*pressure+.061*relief+.031*cycle+.045*hipCatch+.057*tuck+.038*catchHind-.104*bound*pace.kick;
@@ -1922,7 +1967,8 @@ export function sammy(m,s,pose,detail=true,shade=null,visitors=null,wetHead=null
      // recovery stroke only after clearing the ground. On the trunk,
      // release the wrist first and extend the palm before hooking in.
      const rollSole=front?-.207*stretchPaw:2.18*stretchPaw;
-     const barkFlex=climb*((front?.44:.26)*grip.sweep-.16*grip.open);
+     const barkFlex=climb*((front?.44:.26)*grip.sweep-.16*grip.open)
+       -onRing*((front?.19:.14)*cycle+.109*plant);
      const curl=swim?.73-.64*cos(stroke):hand?hand.curl:lerp(curlBase+flexToes+.091*(1-cycle)*hangingGrip+.089*plant+heel+rollSole+barkFlex,
        front?.287+.049*j-.109*sin(arcTime*TAU):PI-.336+.052*j+.123*sin(arcTime*TAU-.36*j),unfold);
      const hindTurn=front?.188*bank*cycle+contact*(swivel-.18*j)-j*(.24*seat*(1-engaged)*(1-build)+.31*rest):tree*smooth(-s.rise)*(1-.55*grip.lift)*j*1.94+j*.217*seat;

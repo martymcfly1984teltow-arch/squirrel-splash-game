@@ -1,10 +1,10 @@
-# Sammy Waldlauf V44
+# Sammy Waldlauf V45
 
 Eigenständiges Waldabenteuer im Hochformat, Stand 2. Januar 2027. Spielbar sind **Level 0 · Wilde Pfade**, das **Wasserfalltal**, der Kobel, die Eichenrunde und der Aufstieg zur Aussicht. Alle künftigen Waldlauf-Fassungen gehören in den Zweig `sammy-waldlauf`.
 
 ## Spielen
 
-Öffne [Sammy Waldlauf V44](https://sammy-waldlauf.enthusiastichelix.chatgpt.site/?v=44) und wähle **Wasserfalltal** oder **In den Wald**. Auf dem Startbildschirm erkennst du die Fassung an der roten **V44**. Auf dem Handy kannst du das Spiel über das Teilen- oder das Browsermenü zum Home-Bildschirm hinzufügen.
+Öffne [Sammy Waldlauf V45](https://sammy-waldlauf.enthusiastichelix.chatgpt.site/?v=45) und wähle **Wasserfalltal** oder **In den Wald**. Auf dem Startbildschirm erkennst du die Fassung an der roten **V45**. Auf dem Handy kannst du das Spiel über das Teilen- oder das Browsermenü zum Home-Bildschirm hinzufügen.
 
 Finde die zehn verschiedenen Waldschätze und kehre zur alten Eiche zurück. Unterwegs kannst du auch die fünf Teile für Sammys Werkbank suchen. Mit **Weitergehen** bleiben alle Funde und der Baufortschritt erhalten. Bei einem bestätigten Neustart liegen Schätze, Werkzeuge, Werkbankteile und die Eicheln aus der Tasche wieder im Wald. Der eingelagerte Vorrat bleibt erhalten.
 
@@ -55,6 +55,12 @@ Der Browser speichert den Weg, die Sammlung und den Abschluss auf diesem Gerät.
 - Wähle **Pause → Spielstand → Sicherung speichern**, um den aktuellen Waldlauf als kleine JSON-Datei zu sichern. Die Sicherung enthält nur Spielwerte.
 - Öffne auf dem Zielgerät **Pause → Spielstand → Datei auswählen**. Vergleiche Tag und Anzahl der Schätze. Erst **Spielstand ersetzen** übernimmt die Daten. Eine laufende Sprung- oder Grabbewegung startet beim letzten sicheren Stand.
 - Sichere bei Bedarf zuerst den Stand des Zielgeräts. Die Daten bleiben lokal. Ton- und Anzeigeeinstellungen gehören zum jeweiligen Gerät.
+
+## Neu in V45
+
+- **Kopfüber laufen** · Sammy setzt die Pfoten versetzt auf. Während eine Vorderpfote vorgreift, hält sich die andere an derselben Stelle der Rinde fest. Ziehst du den Stick zurück, läuft Sammy rückwärts zum Stamm und schaut weiter zur Astspitze.
+- **Auf den Ast** · Sammy zieht zuerst die Schultern hoch und setzt dann die Hinterpfoten nach. Die Schwanzspitze folgt der Drehung etwas später. Am Stamm trägt er den Schwanz enger am Körper.
+- **Kamera** · Unter dem Ast siehst du Sammy stärker von der Seite. Beim Hochziehen schwenkt die Kamera gleichmäßig mit und lässt beim Ankommen Platz für den Schwanz. Die Steuerung und deine Spielstände bleiben erhalten.
 
 ## Neu in V44
 
@@ -144,7 +150,7 @@ Unter **Sammy drehen** kannst du dir die kürzeren Vorderarme von der Seite anse
 
 ## Neu in V34
 
-[Direkt ins Wasserfalltal](https://sammy-waldlauf.enthusiastichelix.chatgpt.site/?v=44#wasserfalltal) kommst du vom Startbild aus, über **Karte → Wege** oder am türkis markierten Abzweig der Eichenrunde. Unter **Talkarte** siehst du die acht Abschnitte, deine Position und den Stand der fünf Bachkiesel. Wähle **Zur Eiche** oder **Zum Wald**, um das Tal zu verlassen. **Weitergehen** lädt den letzten gespeicherten Standort.
+[Direkt ins Wasserfalltal](https://sammy-waldlauf.enthusiastichelix.chatgpt.site/?v=45#wasserfalltal) kommst du vom Startbild aus, über **Karte → Wege** oder am türkis markierten Abzweig der Eichenrunde. Unter **Talkarte** siehst du die acht Abschnitte, deine Position und den Stand der fünf Bachkiesel. Wähle **Zur Eiche** oder **Zum Wald**, um das Tal zu verlassen. **Weitergehen** lädt den letzten gespeicherten Standort.
 
 | Strecke | Was Sammy hier tun kann |
 | --- | --- |
@@ -504,15 +510,15 @@ Für Änderungen an der Modulliste genügt `node design/release.mjs`. Bei der Pr
 
 `node tests/performance.mjs ../v39` führt denselben Messlauf für eine benachbarte Kopie von V39 aus. Jede Messung umfasst 40 Bilder zum Aufwärmen und 140 Messbilder. In hoher Detailstufe ergeben sich im Mittel folgende dynamische Datenmengen pro Bild.
 
-| Szene | V39 | V40 | V41 | V42 | V43 | V44 |
-| --- | ---: | ---: | ---: | ---: | ---: | ---: |
-| Waldlauf | 331.551 Byte | 262.851 Byte | 267.465 Byte | 261.406 Byte | 261.406 Byte | 261.406 Byte |
-| Astsprung | 267.236 Byte | 214.658 Byte | 219.498 Byte | 219.498 Byte | 219.498 Byte | 219.498 Byte |
-| Korb und Werkbank | 321.692 Byte | 243.704 Byte | 248.024 Byte | 248.024 Byte | 248.024 Byte | 248.024 Byte |
-| Porträt | 254.928 Byte | 193.200 Byte | 197.520 Byte | 197.520 Byte | 197.520 Byte | 197.520 Byte |
-| Wasserfalltal | 319.800 Byte | 242.196 Byte | 246.516 Byte | 246.516 Byte | 246.516 Byte | 246.516 Byte |
-| Sprungbaum mit Axt | – | – | – | 258.745 Byte | 257.748 Byte | 257.748 Byte |
-| Kopfüber am Ast | – | – | – | – | – | 214.132 Byte |
+| Szene | V39 | V40 | V41 | V42 | V43 | V44 | V45 |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| Waldlauf | 331.551 Byte | 262.851 Byte | 267.465 Byte | 261.406 Byte | 261.406 Byte | 261.406 Byte | 261.406 Byte |
+| Astsprung | 267.236 Byte | 214.658 Byte | 219.498 Byte | 219.498 Byte | 219.498 Byte | 219.498 Byte | 219.498 Byte |
+| Korb und Werkbank | 321.692 Byte | 243.704 Byte | 248.024 Byte | 248.024 Byte | 248.024 Byte | 248.024 Byte | 248.024 Byte |
+| Porträt | 254.928 Byte | 193.200 Byte | 197.520 Byte | 197.520 Byte | 197.520 Byte | 197.520 Byte | 197.520 Byte |
+| Wasserfalltal | 319.800 Byte | 242.196 Byte | 246.516 Byte | 246.516 Byte | 246.516 Byte | 246.516 Byte | 246.516 Byte |
+| Sprungbaum mit Axt | – | – | – | 258.745 Byte | 257.748 Byte | 257.748 Byte | 257.748 Byte |
+| Kopfüber am Ast | – | – | – | – | – | 214.132 Byte | 211.948 Byte |
 
 `npm run bench:check` prüft die mittlere Größe der dynamischen Puffer und Gelenkdaten gegen die Vergleichswerte in `tests/performance.mjs` mit rund zehn Prozent Reserve. Größere Änderungen lassen sich damit gezielt untersuchen. Die gemessenen JavaScript-Zeiten schwanken mit der Rechnerlast und dienen zur Orientierung. Für die Bildrate und den Energieverbrauch auf einem Handy ist ein Test auf dem Gerät erforderlich.
 

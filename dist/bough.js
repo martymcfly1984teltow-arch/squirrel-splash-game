@@ -46,7 +46,8 @@ export function lens(s,w,h,reduce=false,floorLine=.64){
  const detail=1+.035*follow*discoveryZoom(s);
  // Under a low limb the brush and head occupy the space below the
  // paws. Leave room for both and lift the whole grove above the pad.
- const hanging=s.hook?v:abs(sin(.5*(s.wrap||0)));
+ const sideHold=abs(sin(.5*(s.wrap||0)));
+ const hanging=s.hook?v:mix(sideHold,abs(s.boughView??sideHold),.71);
  const normal=mix(wide,jump*(1+follow*(.034*load*(1-smooth(t/.37))+.051*glide)),v)*detail;
  const unit=mix(normal,min(normal,h*(floorLine-.3)/1.94,.205*w),hanging);
  const rise=follow*.027*(s.rise||0);

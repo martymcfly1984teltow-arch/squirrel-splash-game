@@ -1,7 +1,7 @@
 {
   "id": "./",
-  "name": "Sammy Waldlauf V44",
-  "short_name": "Sammy V44",
+  "name": "Sammy Waldlauf V45",
+  "short_name": "Sammy V45",
   "description": "Erkunde Sammys Wald und das Wasserfalltal. Entdecke die Kristallhöhle und baue dein Floß.",
   "lang": "de",
   "start_url": "./",
@@ -18,29 +18,29 @@
       "name": "Sammys Zuhause",
       "short_name": "Zuhause",
       "url": "./#zuhause",
-      "icons": [{ "src": "./icons/sammy-v44-192.png", "sizes": "192x192", "type": "image/png" }]
+      "icons": [{ "src": "./icons/sammy-v45-192.png", "sizes": "192x192", "type": "image/png" }]
     },
     {
       "name": "Wasserfalltal",
       "url": "./#wasserfalltal",
-      "icons": [{ "src": "./icons/sammy-v44-192.png", "sizes": "192x192", "type": "image/png" }]
+      "icons": [{ "src": "./icons/sammy-v45-192.png", "sizes": "192x192", "type": "image/png" }]
     }
   ],
   "icons": [
     {
-      "src": "./icons/sammy-v44-192.png",
+      "src": "./icons/sammy-v45-192.png",
       "sizes": "192x192",
       "type": "image/png",
       "purpose": "any"
     },
     {
-      "src": "./icons/sammy-v44-512.png",
+      "src": "./icons/sammy-v45-512.png",
       "sizes": "512x512",
       "type": "image/png",
       "purpose": "any"
     },
     {
-      "src": "./icons/sammy-v44-maskable.png",
+      "src": "./icons/sammy-v45-maskable.png",
       "sizes": "512x512",
       "type": "image/png",
       "purpose": "maskable"

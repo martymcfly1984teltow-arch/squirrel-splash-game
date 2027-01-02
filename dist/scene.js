@@ -244,7 +244,7 @@ export const Scene=(()=>{
      a.onload=null;
      if(img[key]===a&&world?.photo)draw(world,world.time)
    };
-   if(gesture){a.decoding='async';a.src=key+'?v=44'}
+   if(gesture){a.decoding='async';a.src=key+'?v=45'}
    else{a.decoding='async';a.src=key}
    return a
  }
@@ -1306,6 +1306,12 @@ export const Scene=(()=>{
        const r=1.5+1.49*sin(s.time*2.39+.32*sin(s.time*3.1));
        frame=16+floor(r);next=frame+1;blend=r%1
      }
+   }else if(mode==='top'&&s.boughGait){
+     // Play the short step backwards on the return trip. Blend down to
+     // the standing grip when the last free paw comes to rest.
+     const step=smooth(s.drive)*remaining;
+     paceCycle(1704,20,s.gait,step,a);
+     remaining-=step
    }else if(moving||s.drive>.1){
      const creep=smooth(s.creep);
      paceCycle(1704,20,s.gait,creep*remaining,a);

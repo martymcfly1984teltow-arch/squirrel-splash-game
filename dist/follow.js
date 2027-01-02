@@ -747,14 +747,19 @@ export function camera(s,aspect,previous=null,dt=0){
    // Swing out to see past the tail, then lower the lens under the
    // branch. Keep a level horizon and ease back in line when aiming.
    const wrap=s.wrap||0,freeView=1-smooth(s.sight);
-   const underside=(.5-.5*cos(wrap))*freeView;
-   const flank=smooth(abs(wrap)/1.61)*freeView;
-   const sideView=sin(.59*wrap)*freeView*(s.gentle?.69:1.016);
+   // The grip angle already starts and stops with zero velocity. Spread
+   // pitch and distance over that whole arc instead of accelerating both
+   // just as the shoulders come over the side.
+   const underside=abs(wrap)/PI*freeView;
+   const turn=sin(.5*wrap),carry=s.hook?turn:s.boughView??turn;
+   const flank=lerp(abs(turn),abs(carry),.71)*freeView;
+   const sideAngle=s.gentle?1.03:1.26;
+   const sideView=lerp(wrap/PI,carry,.65)*sideAngle*freeView;
    let orbitAngle=yaw*orbit-sideView;
    if(s.hook){
      // Frame the handhold from the side that Sammy approaches. A
      // shortest arc also works when he starts behind the trunk.
-     const end=sin(.59*PI)*s.hook.sign*(s.gentle?.69:1.016);
+     const end=sideAngle*s.hook.sign;
      orbitAngle=T.delta(lookAngle,end)*perched
    }
    const radial=rotate(out,crosswise,orbitAngle);
@@ -791,7 +796,7 @@ export function camera(s,aspect,previous=null,dt=0){
      const home=smooth((flight-.55)/.45);
      pitch=lerp(pitch,lerp(.96+.12*s.band,.385,home),move)
    }
-   pitch=lerp(pitch,-.281,smooth(underside));
+   pitch=lerp(pitch,-.253,underside);
    // The shoulder offset is independent of the direction across the path.
    // Preserve the horizon, not the pitch of the squirrel's neck or spine.
    // Keep the arm length continuous when a lower branch becomes home.
@@ -806,7 +811,11 @@ export function camera(s,aspect,previous=null,dt=0){
    const reach=T.crossingRoom(s);
    const room=swing?smooth((elapsed+.23)/(.23+.15*s.duration))*smooth((1-flight)/.39):0;
    const widen=approach*(.51+.65*s.sight);
-   const range=(4.02+.094*tier-.126*move*(1-landing)+.24*arc+.21*sweep+.78*room+.32*reach+widen+(.39+.38*manual)*vista*(1-move)+1.88*flank)*clamp(.46/aspect,.96,1.22)*lerp(1,d,.56);
+   // Leave room for the tip to settle beside the backpack. Give up the
+   // margin before sighting a landing or reaching the launch point.
+   const crown=perched*smooth(run/.92)*(1-flank)*(1-move)*(1-s.sight)*(1-reaction);
+   const brushRoom=flank*(2.27+.79*smooth((.51-aspect)/.16))+.86*crown*smooth((.68-aspect)/.24);
+   const range=(4.02+.094*tier-.126*move*(1-landing)+.24*arc+.21*sweep+.78*room+.32*reach+widen+(.39+.38*manual)*vista*(1-move)+brushRoom)*clamp(.46/aspect,.96,1.22)*lerp(1,d,.56);
    const lensUp=rotate(U,radial,-pitch);
    // Shift just enough to separate the lowest perch from Sammy's
    // silhouette. Centre the lens again before his paws leave the wood.
@@ -820,8 +829,10 @@ export function camera(s,aspect,previous=null,dt=0){
    // Reserve room beside the landing ring for the fixed height buttons.
    const bridgeRoom=T.bridgeOak(t)?.117*(1-approach)*(1-move)*s.sight:0;
    const clearance=((.065+.19*approach)*peek+bridgeRoom)*(1-smooth((aspect-.45)/.22));
-   const tailRoom=.36*flank*cos(PI*smooth(s.backing||0));
-   const stare=add(add(add(hero,lensUp,.49-.32*underside+.055*aim-.139*room),lateral,.04+clearance-.021*peek-.057*sweep-.048*vista-.07*room+.16*approach),follow,.22*aim+.092*sweep-tailRoom);
+   const tailRoom=.52*flank*cos(PI*smooth(s.backing||0));
+   const lift=.49-.47*flank-.14*crown+.055*aim-.139*room;
+   const centre=(.04+.16*approach)*(1-flank)-.17*crown+clearance-.021*peek-.057*sweep-.048*vista-.07*room;
+   const stare=add(add(add(hero,lensUp,lift),lateral,centre),follow,.22*aim+.092*sweep-tailRoom);
    stare[1]-=.082*(swing?lerp(s.depression,s.band-s.toBand,move)*(1-landing):s.depression);
    // Lead by a handhold, then hold the horizon still as the feet catch
    // up. The shoulder stays on the same side of the tree throughout.
