@@ -46,7 +46,7 @@ export function commit(storage,record){
 }
 export function restart(store,book,completed,paceId){
  const fresh=T.create();
- fresh.album=T.archive({...book,tracked:null,marker:null,pin:null,plan:false,kit:0,sling:false,items:0,gold:0,cargo:0,delivered:0,built:false,valley:0,gems:(book.gems||0)&~(31<<5)});
+ fresh.album=T.archive({...book,fernStar:false,tracked:null,marker:null,pin:null,plan:false,kit:0,sling:false,items:0,gold:0,cargo:0,delivered:0,built:false,valley:0,gems:(book.gems||0)&~(31<<5)});
  if([0,1,2].includes(paceId))fresh.paceId=paceId;
  const record={album:fresh.album,checkpoint:T.snapshot(fresh),hammer:false,completed};
  // Replace the trail, shelf and both tool flags together.
@@ -56,7 +56,7 @@ export function restart(store,book,completed,paceId){
 export function download(data){
  const link=document.createElement('a');
  const url=URL.createObjectURL(new Blob([data],{type:'application/json'}));
- link.href=url;link.download='Sammy-Waldlauf-V35-Spielstand.json';
+ link.href=url;link.download='Sammy-Waldlauf-V36-Spielstand.json';
  document.body.append(link);link.click();link.remove();
  setTimeout(()=>URL.revokeObjectURL(url),30000)
 }

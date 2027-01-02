@@ -1,5 +1,6 @@
 import {Mesh,MAT as M,U,X,Z,add,sub,cross,unit,mix,random,TAU} from './mesh.js';
 import {ridge,centre,width,stones,swimWater,waterLevel,vine} from './valley.js';
+import {caveTips,drip} from './valley-wildlife.js';
 
 // Geometry and movement both use longitudinal metres. Side falls carry
 // [station,bank,width,height]. Their landing sites seed the foam field.
@@ -197,13 +198,28 @@ function cave(m,a,b,rng){
    const p=at(z,s*radius*(1+(s<0?.84*outlet:0)),radius*c+outlet*(2.1*c-1.6));
    m.vertex(p,[-s,-c,0],0x6a7269,u,v,BASALT)
  });
+ // Root each limestone curtain inside the roof. The longest point
+ // terminates exactly where its first water bead appears.
+ for(const {z,x,y} of caveTips)if(z>=from&&z<end){
+   for(const side of [0,-1,1]){
+     const q=at(z+side*.17,x+side*.24);
+     const tip=y+(side?.57+.26*sin(z+side):0);
+     const radius=side?.19:.33;
+     m.grid(7,4,(u,v,i,j)=>{
+       const a=TAU*u,t=[0,.18,.54,.85,1][j],r=radius*[1.8,1,.61,.27,.028][j];
+       const x=cos(a),d=sin(a),groove=1+.13*sin(3*a+z);
+       m.vertex(add(q,[r*x*groove+.115*(1-t)*sin(z),4.64+(tip-4.64)*t,r*d*groove]),
+         unit([x,-.18,d]),j>2?0xa9cdc8:0x899387,u,t,BASALT)
+     })
+   }
+ }
  for(let z=from+.49;z<end;z+=1.13)for(const side of sides){
    if(side<0&&z>119.83)continue;
    const x=side*(2.94+rng()*.49),h=.41+rng()*1.03;
    const p=at(z,x,-.27);
    boulder(m,p,[.73,.54,.67],rng);
    for(let i=-1;i<=1;i++)shard(m,add(p,[i*.188,.18,.17*i]),.183,h*(i===0?1.54:.93),.49*i,
-      rng()>.47?0x84baff:0x5bf4fc);
+      rng()>.47?(side>0?0xba9dff:0x66ceff):(side>0?0x809cff:0x47f8e6));
    if(z>104&&rng()>.57)shard(m,at(z,side*2.17,3.93),.17,-.87,-side*.29,0x98b1ff)
  }
  if(a===100){
@@ -398,6 +414,28 @@ function swingLine(m,s){
 export function riverMotion(m,s){
  if(abs(s.z-71)<17)swingLine(m,s);
  const t=s.gentle?0:s.time;
+ if(s.z>95&&s.z<132)for(const tip of caveTips){
+   if(abs(tip.z-s.z)>12)continue;
+   const {height,radius,fade}=drip(tip,t);
+   const p=at(tip.z,tip.x);
+   const bead=add(p,U,tip.y-.018);
+   m.ell(bead,[.022,.031,.022],0x96edff,M.gloss,5);
+   if(s.gentle)continue;
+   if(!radius)m.ell(add(p,U,height),[.019,.043,.019],0xe8ffff,DROP,5);
+   else if(fade>.015){
+     // Keep the crest barely above the highest excursion of the pool.
+     const tint=[.15+.62*fade,.5+.47*fade,.61+.39*fade];
+     const y=waterLevel(tip.z)+.031;
+     m.grid(20,1,(u,v)=>{
+       const a=TAU*u,r=radius+v*.019*fade;
+       m.vertex(add(p,[r*cos(a),y,r*sin(a)]),U,tint,u,v,DROP)
+     });
+     if(fade>.81){
+       const h=(1-fade)*5;
+       m.ell(add(p,U,y+.32*h*(1-h)),[.022,.026,.022],0xb1faff,DROP,5)
+     }
+   }
+ }
  // Fine flying spray, accelerated downward after each impact.
  for(const [z,bankSide,w,h] of [...cascades,[99.31,0,6.4,8]]){
    if(abs(s.z-z)>14)continue;

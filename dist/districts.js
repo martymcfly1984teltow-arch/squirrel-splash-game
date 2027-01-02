@@ -100,7 +100,7 @@ export function stepRegion(s,prev,oldX,dt,emit){
 }
 export const dayTask=album=>{
  const day=album.day;
- const [goal,kind,title]=[[3,'land','Lande drei Sprünge'],[1,'homeLap','Umrunde die alte Eiche'],[1,'enter','Laufe in eine Baumhöhle'],[1,'lookout','Klettere zum Aussichtspunkt'],[1,'crown','Klettere in eine Baumkrone']][(day-1)%5];
+ const [goal,kind,title]=[[3,'land','Lande drei Sprünge'],[1,'homeLap','Umrunde die alte Eiche'],[1,'enter','Laufe in eine Baumhöhle'],[1,'lookout','Klettere an der alten Eiche auf 12 m'],[1,'crown','Klettere in eine Baumkrone']][(day-1)%5];
  return {goal,kind,title,count:album.taskDay===day?min(goal,album.task||0):0}
 };
 export function recordTask(album,kind){

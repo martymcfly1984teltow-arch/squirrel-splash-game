@@ -1,6 +1,6 @@
 // The wildlife clock is game time. Pauses, hidden tabs and saved games never
 // advance the weather or take resources away from the animal.
-import {station,LENGTH,UNDER,OVER,HALF_DECK,BANK,MERGE,WATER,LOG_START,LOG_END} from './course.js';
+import {lowRoots,padClearance,station,LENGTH,UNDER,OVER,HALF_DECK,BANK,MERGE,WATER,LOG_START,LOG_END} from './course.js';
 import {validate as validValley} from './valley.js';
 export const DAY=240, NEST='sammy-waldlauf.nest.1', NAP=5.6;
 export const DIVE_LENGTH=3.24, DIVE_CONTACT=.363;
@@ -79,7 +79,7 @@ export function archive(input={}){
    ...(load&&!(parts[load-1].bit&delivered)?{cargo:load}:{}),
    ...(built?{built:true}:{}),
    ...(safe.gems?{gems:integer(safe.gems,1048575)}:{}),
-   ...(valley?{valley}:{}),
+   ...(valley?{valley}:{}),...(safe.fernStar===true?{fernStar:true}:{}),
    ...(safe.taskDay?{taskDay:integer(safe.taskDay),task:integer(safe.task,3)}:{}),items,tracked,gold:integer(safe.gold,255),
    day:integer(safe.day)||1,pantry:integer(safe.pantry),weather:integer(safe.weather,3),
    clock:Number.isFinite(safe.clock)&&safe.clock>=0&&safe.clock<DAY?safe.clock:0}
@@ -176,7 +176,40 @@ function noticeFind(s,onPath,kit){
  look.head=gate*ease((t-.05)/.21);
  look.lens=gate*ease((t-.14)/.37)*ease((1.56-t)/.65)
 }
+// Two mice watch the straight stretches from opposite verges. Keep the
+// destination occupied until the mouse is out of sight, even on a U-turn.
+export const mouseTrails=[{z:station(12.88),x:1.53},{z:station(142.6),x:-1.57}];
+// Ease into a run, cross in five short bounds and settle into cover.
+// The tap target follows the same arc as the paws, even on the way back.
+export function mousePose(s,o){
+ const dash=s.crossingMouse;
+ const active=!s.gentle&&dash?.z===o.z;
+ const u=active?ease((s.time-dash.at)/dash.duration):0;
+ const stride=4*u*(1-u),phase=5*Math.PI*u;
+ const x=o.x*(1-2.23*u),bow=active?dash.dir*.24*stride:0;
+ const z=o.z+bow;
+ const root=lowRoots.find(r=>!r.side&&Math.abs(r.z-z)<.6);
+ const step=root?padClearance(root,x,z,0):0;
+ return {x,z,run:stride*Math.sin(phase),turn:active?.28*dash.dir*stride*(1-2*u):0,
+   lift:.027+step+.053*stride*Math.sin(phase)**2}
+}
+function startCrossing(s){
+ if(s.gentle||s.region||s.homeRun||s.ascent){delete s.crossingMouse;return}
+ if(s.crossingMouse){
+   if(Math.abs(s.z-s.crossingMouse.z)<=11)return;
+   delete s.crossingMouse
+ }
+ if(s.mode!=='walk'||s.bound||s.transit||s.bridge||s.speed<.28)return;
+ for(const path of mouseTrails){
+   const ahead=(path.z-s.z)*Math.sign(s.vz);
+   if(ahead<2.6||ahead>4.65)continue;
+   s.crossingMouse={z:path.z,at:s.time,dir:Math.sign(s.vz),
+     duration:limit((ahead-.62)/Math.max(3.3,s.speed),.45,.95)};
+   break
+ }
+}
 export function trailLife(s,dt,emit,finds,tool,onPath,kit){
+ startCrossing(s);
  noticeFind(s,onPath,kit);
  const o=s.orbit;
  if(s.aimBand!=null||s.groom||s.intent||s.flight||s.vault||s.bound||s.charging||s.transit||s.mode==='swing'||s.mode==='digging'||s.mode==='fork')turnBack(s);
@@ -249,7 +282,7 @@ export function trailLife(s,dt,emit,finds,tool,onPath,kit){
  const idle=s.still%15;
  s.idleGroom=resting?ease((idle-5.3)*2.5)*ease((7.7-idle)*2.4):Math.max(0,s.idleGroom-dt*6);
  while(s.leaves.length&&s.time-s.leaves[0].at>.59)s.leaves.shift();
- if(ground&&!s.gentle&&s.strike?.at===s.time&&!s.strike.front&&s.speed>1.62&&
+ if(ground&&!s.gentle&&s.strike?.at===s.time&&(!s.strike.front||s.speed>3.55)&&s.speed>1.62&&
     (s.strike.surface==='earth'||s.strike.surface==='leaves')){
    if(s.leaves.length>=4)s.leaves.shift();
    s.leaves.push({at:s.time,z:s.z,x:s.x,side:s.side,yaw:s.yaw,power:limit(s.speed/4.2,.42,1),wet:s.sky.litterWet||0})
@@ -259,11 +292,12 @@ export function trailLife(s,dt,emit,finds,tool,onPath,kit){
  while(s.rings.length&&s.time-s.rings[0].at>WAVE_LIFE)s.rings.shift();
  if(s.strike?.at===s.time){
    s.trailStep=s.walk;
-   if((ground||shore||log)&&(s.wetPaws>.07||s.strike.surface==='mud'||s.sky.fog>.13)){
+   const sand=!s.homeRun&&!s.bridge&&ground&&s.z>=WATER-1.6&&s.z<=BANK+1.6;
+   if((ground||shore||log)&&(sand||s.wetPaws>.07||s.strike.surface==='mud'||s.sky.fog>.13)){
      s.paw=-(s.paw||1);
      if(s.traces.length>=18)s.traces.shift();
      const forward=s.strike.front?.22:-.17;
-     s.traces.push({x:s.x+forward*Math.sin(s.yaw),z:s.z+forward*Math.cos(s.yaw),yaw:s.yaw,paw:s.paw,side:s.side,secret:s.secret,at:s.time,ring:!!s.homeRun,bank:shore||log,log,deck,wet:s.wetPaws})
+     s.traces.push({x:s.x+forward*Math.sin(s.yaw),z:s.z+forward*Math.cos(s.yaw),yaw:s.yaw,paw:s.paw,side:s.side,secret:s.secret,at:s.time,ring:!!s.homeRun,bank:shore||log,log,deck,sand,wet:s.wetPaws})
    }
  }
 }
@@ -340,4 +374,21 @@ export function visit(s,pet,dt){
  if(a<NAP)return false;
  newDay(s);pet.nap=pet.sleep=pet.veil=pet.damp=pet.pillow=pet.tailBits=0;pet.sky=s.sky;pet.wake=0;
  return true
+}
+
+// Both renderers and the interaction button use the same path coordinates.
+// The two keepsakes are independent of the ten treasures of the main quest.
+export const hasCrystal=book=>(book.gems&(31<<5))===(31<<5);
+export const fernCache={x:1.04,z:18.27};
+export const goldenPaws=Array.from({length:11},(_,i)=>{
+ const t=i/10;
+ return {z:12.98+t*4.97,x:.09+.85*t+.24*Math.sin(t*6.28)+(i%2?.115:-.115)}
+});
+export const byGoldenTrail=s=>!s.homeRun&&!s.region&&!s.ascent&&!s.album.fernStar&&s.mode==='walk'&&
+ !s.bound&&!s.charging&&!s.intent&&!s.transit&&!s.bridge&&!s.assembly&&s.z>=12.33&&s.z<19.32;
+export const canUnearth=s=>byGoldenTrail(s)&&Math.hypot(s.x-fernCache.x,s.z-fernCache.z)<.87;
+export function unearth(s,emit){
+ if(!canUnearth(s))return false;
+ s.album.fernStar=true;
+ emit('fernStar');return true
 }

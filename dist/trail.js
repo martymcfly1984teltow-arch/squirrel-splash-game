@@ -278,7 +278,16 @@ export function navigate(s,dt,input,emit){
  const water=s.mode==='water';
  const axis=water&&Math.abs(input.z)<.16&&Math.abs(input.x)>.26?input.x:input.z;
  if(axis>-.1)s.pullAction=null;
- if(s.ascent||s.region||high(s)||s.mode==='drop'||s.assembly||s.mode==='digging'){
+ if(s.valley?.climbing){
+   // Keep a continuous walk from the summit moving down the wall. Once
+   // released, the vertical stick is literal again: up climbs, down descends.
+   if(axis<.1)s.valley.descending=false;
+   if(axis<-.1){s.pathDir=-1;s.pullAction='turn'}
+   else if(axis>.1&&!s.valley.descending)s.pathDir=1;
+   return travel(s,dt,s.valley.descending?{...input,z:-axis}:input,emit)
+ }
+ if(s.valley?.swing!=null)return travel(s,dt,input,emit);
+ if(s.ascent||s.region&&!s.valley||high(s)||s.mode==='drop'||s.assembly||s.mode==='digging'){
    // Down on a trunk means descend. Do not spend the same press on
    // another turn when the feet reach the path.
    if(axis<-.2)s.pullAction='busy';
@@ -1030,7 +1039,7 @@ export function create(save=null){
    s.secret=p.secret===true&&s.z>=8.9&&s.z<=35.1;
    if(p.id===1)Valley.enter(s,p);
    s.yaw=Number.isFinite(p.yaw)?p.yaw:0;s.dx=Math.sin(s.yaw);s.dz=Math.cos(s.yaw);s.reverse=+(s.dz<-.2);
-   return s
+   return s.valley?restoreHeading(s,p):s
  }
  if(save?.homeWalk){
    const {homeWalk:p,...main}=save,run=create(main);
@@ -2020,6 +2029,7 @@ export function action(s,key,emit,automatic=false){
  if(s.status!=='play'||s.transit||s.mode==='digging'||s.assembly)return;
  if(s.valley){
    if(key==='act'){if(!automatic)Valley.act(s,emit);return}
+   if(key==='drop'){if(!automatic)Valley.usePath(s,emit);return}
    if(key!=='pace'&&key!=='jump')return
  }
  if(key==='act'&&!automatic&&runningUp(s)){
@@ -2477,7 +2487,10 @@ export function step(s,dt,i,emit){
  s.sway=mix(s.sway,clamp(s.vx*.12+s.spin*.018,-.43,.43),1-Math.exp(-dt*5.7));
  s.lead=mix(s.lead,clamp((Math.abs(s.vz)-1.6)/3.65,0,1),1-Math.exp(-dt*4.8));
  if(moving||s.wrap||s.groom||s.duck||s.bound||s.charging||abs>.15||s.mode!=='walk'&&s.mode!=='water'&&!(s.mode==='top'&&s.perch===1&&!s.impact))s.still=0;
- else s.still+=dt;
+ else{
+   if(s.mode==='walk'&&s.walk>0&&s.still===0&&!s.assembly)s.stopAt=s.time;
+   s.still+=dt
+ }
  s.poise=clamp(s.poise+(s.still>.84?dt*2.7:-dt*7.7),0,1);
  const active=!s.groom&&(moving||abs>.15||s.h>.01||s.mode==='swing'||s.mode==='digging'||s.charging);
  s.drive=mix(s.drive,moving?1:0,1-Math.exp(-dt*19));

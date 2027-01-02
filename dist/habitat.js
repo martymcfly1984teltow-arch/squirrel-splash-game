@@ -1,6 +1,6 @@
 import {roomMark} from './districts.js';
 import {bedside} from './hearth.js';
-import {visibleNuts} from './seasons.js';
+import {visibleNuts,hasCrystal} from './seasons.js';
 const {sin,cos,min,max,abs,PI}=Math;
 const tau=2*PI;
 function halo(c,x,y,r,color){
@@ -107,6 +107,9 @@ export function roomLife(c,s,w,h,picture,flat=false){
  }
  if(mark.nap>.1)halo(c,282,691,278,'rgba(255,176,77,'+(.085+.057*night)*mark.nap+')');
  if(!s.nap)halo(c,260,438,340,'rgba(255,222,141,'+.137*(1-rain)*(1-night)+')');
+ // Both keepsakes hang from existing branches, outside the ten shelf slots.
+ if(hasCrystal(s.album))pendant(c,778,242,t,true);
+ if(s.album.fernStar)pendant(c,469,337,t,false);
  // Leave the woven rims exposed. The counter keeps the full harvest.
  const nuts=visibleNuts(s);
  for(let j=nuts-1;j>=0;j--){
@@ -125,6 +128,26 @@ export function roomLife(c,s,w,h,picture,flat=false){
    ellipse(c,-1,-21,2.5,6,'#855630',.44);c.restore()
  }
  c.restore()
+}
+function pendant(c,x,y,t,ice){
+ c.save();c.translate(x,y);
+ c.rotate(.032*sin(1.7*t+(ice?1:0)));
+ c.strokeStyle='#6b3b13';c.lineWidth=7;c.beginPath();c.moveTo(0,0);c.lineTo(0,62);c.stroke();
+ c.lineWidth=2;c.strokeStyle='#f8c56d';c.stroke();c.translate(0,94);
+ const ring=(x,y,r,pigment)=>ellipse(c,x,y,r,r,pigment);
+ const r=ice?94:69;
+ const glow=c.createRadialGradient(0,0,4,0,0,r);
+ glow.addColorStop(0,ice?'#4ef3ffab':'#ffe273c9');glow.addColorStop(1,ice?'#37c4ff00':'#ffb62100');
+ ring(0,0,r,glow);
+ ring(0,-36,8,'#975222');ring(0,-36,4,'#ffe898');
+ const pts=ice?[[0,-42],[27,-19],[21,21],[0,55],[-23,21],[-28,-19]]:
+   Array.from({length:10},(_,i)=>{const a=i*PI/5,d=i%2?16:37;return [sin(a)*d,-cos(a)*d]});
+ const colors=ice?['#d5ffff','#42dbe8','#1687b1','#80fbff','#39afcb','#b4fff7']:['#fff2a1','#ea9b29','#df7718','#ffcb59'];
+ for(let i=0;i<pts.length;i++){
+   c.fillStyle=colors[i%colors.length];c.beginPath();c.moveTo(-5,-6);
+   c.lineTo(...pts[i]);c.lineTo(...pts[(i+1)%pts.length]);c.closePath();c.fill()
+ }
+ c.globalAlpha*=.73+.25*sin(2*t);ellipse(c,-7,-9,3,14,'#fff');ellipse(c,-7,-9,11,3,'#fff');c.restore()
 }
 export function atmosphere(c,s,w,h){
  const t=s.gentle?0:s.time;
@@ -161,13 +184,17 @@ export function atmosphere(c,s,w,h){
    }
    c.restore()
  }
- if(exposure<1&&!tunnel&&!snow&&s.sky.rain<.8){
+ if(exposure<1&&!tunnel&&!snow&&!(s.valley&&s.z>=102&&s.z<=126)&&s.sky.rain<.8){
    c.save();c.translate(w*(.62+.12*cos(t*.27)),0);c.transform(1,0,-.46,1,0,0);
-   c.globalAlpha=(1-exposure)*(1-night)*(1-s.sky.rain)*.105;
+   const beam=(1-exposure)*(1-night)*(1-s.sky.rain);
+   const canopy=s.z*.53+t*.72;
+   c.globalAlpha=beam*.105;
    for(let k=0;k<4;k++){
      const x=(k*k*14-43+11*sin(.57*t+.79*k))*u,g=c.createLinearGradient(x-19*u,0,x+28*u,0);
      g.addColorStop(0,'#fff4c100');g.addColorStop(.47,'#ffeebc');g.addColorStop(1,'#fff5b900');
-     c.fillStyle=g;c.fillRect(x-19*u,0,47*u,h)
+     c.globalAlpha=beam*(.078+.057*(.5+.5*sin(canopy+k*3.38+sin(1.3*t))));
+     c.fillStyle=g;c.beginPath();c.moveTo(x-7*u,0);c.lineTo(x+11*u,0);
+     c.lineTo(x+30*u,h);c.lineTo(x-21*u,h);c.closePath();c.fill()
    }
    c.restore()
  }

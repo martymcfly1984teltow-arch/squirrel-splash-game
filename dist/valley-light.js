@@ -27,6 +27,22 @@ export const valleyLight=`
 float grottoDepth(){
  return smoothstep(100.2,104.,-P.z)*(1.-smoothstep(122.,129.,-P.z))*(1.-smoothstep(4.7,6.8,P.y));
 }
+// Two banks of crystals follow the same bend as the lake. Light fades
+// with distance and the facing normal. No dynamic shadow maps or extra
+// texture samples are needed for nearby stone, water or moving fur.
+float caveAxis(){
+ return -1.6*sin(.105*P.z)-.61*sin(.29*P.z);
+}
+vec3 mineralLight(vec3 normal){
+ float x=P.x-caveAxis(),h=P.y-.77;
+ vec2 dx=vec2(-2.87,2.87)-x;
+ vec2 incidence=max(vec2(0.),(dx*normal.x-h*normal.y)*inversesqrt(.54+dx*dx+h*h));
+ vec2 lamps=(.38+.78*incidence)/(.59+.19*(dx*dx+h*h));
+ float clock=skyState.w>0.?time:0.;
+ float wave=sin(P.z*1.41+clock*.78);
+ lamps*=vec2(.86+.14*wave,.89-.11*wave);
+ return vec3(.018,.403,.418)*lamps.x+vec3(.183,.113,.491)*lamps.y;
+}
 // A shallow volume of sunlit droplets in front of the bottom tier.
 // Integrate the length of the eye ray in the ellipsoid, stopping at
 // the actual surface. The rainbow fades towards the shadowed bank.
@@ -108,8 +124,14 @@ vec3 valleyPool(float t,vec3 v,float dist){
  float projectedX=.51+atan(ray.x,-ray.z)*.37;
  vec2 pano=vec2(clamp(projectedX,.025,.975),clamp(.593-ray.y*.54,.043,.707));
  vec3 reflected=textureLod(panorama,vec2(.5,.0)+pano*.5,1.35).rgb;
- float caveGlow=.65+.35*sin(2.31*p.y+9.*slope.x);
- reflected=mix(reflected,vec3(.20,.67,.91)*caveGlow,cave);
+ if(cave>0.){
+   // Mirror each bank in broken vertical streaks on the disturbed water.
+   float crossLake=p.x-caveAxis()+ray.x*2.7+.66*slope.x;
+   vec3 tint=mix(vec3(.066,.88,.79),vec3(.47,.35,.97),smoothstep(-.8,.8,crossLake));
+   float glint=.5+.5*cos(p.y*5.56+ray.z*9.+slope.x*14.);
+   float light=(.23+.61*glint*glint)*smoothstep(.21,2.5,abs(crossLake));
+   reflected=mix(reflected,vec3(.021,.116,.209)+tint*light+.28*mineralLight(n),cave);
+ }
  float dep=mix(.77,.28,C.y);
  vec3 bed=riverbed(v,slope,dep,t)*vec3(.77,1.15,1.14);
  vec3 teal=mix(vec3(.031,.431,.41),vec3(.016,.233,.314),cave);
@@ -157,8 +179,9 @@ vec3 crystal(vec3 v){
  float bevel=abs(dot(v,side));
  float line=abs(fract(uv.x*6.)-.5);
  float light=.49+.52*abs(dot(side,normalize(vec3(.4,.8,.6))));
- float pulse=.932+.068*sin(time*1.73+.92*P.z);
+ float pulse=.932+.068*sin((skyState.w>0.?time:0.)*.78+1.41*P.z);
  vec3 glass=C*(.52+.65*uv.y+.31*(1.-bevel))*light;
  float gleam=smoothstep(.429,.51,line)*.52+smoothstep(.68,.9,uv.y)*.37;
- return glass*pulse+gleam*vec3(.54,.91,.97);
+ float core=(1.-smoothstep(.08,.47,line))*smoothstep(.06,.68,uv.y);
+ return glass*pulse+(gleam+.21*core*pulse)*mix(C,vec3(1.),.61);
 }`;

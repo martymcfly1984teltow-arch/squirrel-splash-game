@@ -1,10 +1,10 @@
-# Sammy Waldlauf V35
+# Sammy Waldlauf V36
 
-Eigenständiges Waldabenteuer im Hochformat, Stand 1. Januar 2027. Spielbar sind **Level 0 · Wilde Pfade**, das **Wasserfalltal**, der Kobel, die Eichenrunde und der Aufstieg zur Aussicht. Alle künftigen Waldlauf-Fassungen gehören in den Zweig `sammy-waldlauf`.
+Eigenständiges Waldabenteuer im Hochformat, Stand 2. Januar 2027. Spielbar sind **Level 0 · Wilde Pfade**, das **Wasserfalltal**, der Kobel, die Eichenrunde und der Aufstieg zur Aussicht. Alle künftigen Waldlauf-Fassungen gehören in den Zweig `sammy-waldlauf`.
 
 ## Spielen
 
-Öffne [Sammy Waldlauf V35](https://sammy-waldlauf.enthusiastichelix.chatgpt.site/?v=35) und wähle **Wasserfalltal** oder **In den Wald**. Auf dem Startbildschirm erkennst du die Fassung an der roten **V35**. Auf dem Handy kannst du das Spiel über das Teilen- oder das Browsermenü zum Home-Bildschirm hinzufügen.
+Öffne [Sammy Waldlauf V36](https://sammy-waldlauf.enthusiastichelix.chatgpt.site/?v=36) und wähle **Wasserfalltal** oder **In den Wald**. Auf dem Startbildschirm erkennst du die Fassung an der roten **V36**. Auf dem Handy kannst du das Spiel über das Teilen- oder das Browsermenü zum Home-Bildschirm hinzufügen.
 
 Finde die zehn verschiedenen Waldschätze und kehre zur alten Eiche zurück. Unterwegs kannst du auch die fünf Teile für Sammys Werkbank suchen. Mit **Weitergehen** bleiben alle Funde und der Baufortschritt erhalten. Bei einem bestätigten Neustart liegen Schätze, Werkzeuge, Werkbankteile und die Eicheln aus der Tasche wieder im Wald. Der eingelagerte Vorrat bleibt erhalten.
 
@@ -55,6 +55,16 @@ Der Browser speichert den Weg, die Sammlung und den Abschluss auf diesem Gerät.
 - Öffne auf dem Zielgerät **Pause → Spielstand → Datei auswählen**. Vergleiche Tag und Anzahl der Schätze. Erst **Spielstand ersetzen** übernimmt die Daten. Eine laufende Sprung- oder Grabbewegung startet beim letzten sicheren Stand.
 - Sichere bei Bedarf zuerst den Stand des Zielgeräts. Die Daten bleiben lokal. Ton- und Anzeigeeinstellungen gehören zum jeweiligen Gerät.
 
+## Neu in V36
+
+- **Weitergehen** zeigt deinen letzten Ort. Die Hilfe lässt sich nach Themen aufklappen. Im Wasserfalltal stehen die Bachkiesel und der nächste Weg mit Richtung und Entfernung im Blickfeld.
+- Einmal ↓ oder S dreht Sammy auch im Tal um. Danach geht es mit ↑ oder W in Blickrichtung weiter. An der Felswand kletterst du mit ↓ hinunter. Am Höhlensee öffnest du das Tor mit der grünen Aktion oder F. Bauen und Floßfahren bleiben auf E.
+- **Fünf Bachkiesel** lassen im Kobel einen Kristall leuchten. Das gilt auch für vorhandene Spielstände. Hinter der hohlen Eiche führen goldene Pfoten im Hauptwald zu einem Farn. Wähle **Freilegen**, um den goldenen Farnstern zu finden. Beide Andenken zählen separat von den zehn Waldschätzen.
+- **Pause → Fotomodus** speichert ein Bild mit **Ins Fotoalbum** im Browser oder lädt es mit **PNG** direkt herunter. Das Fotoalbum erreichst du über die Pause und über **Kobel → Schätze**. Wähle dort ein Bild zum Vergrößern, Herunterladen oder Löschen. Fotos gehören nicht zur Spielstandsicherung. Sichere Lieblingsbilder vor dem Löschen von Browserdaten als PNG.
+- **Pause → Grafik** wechselt zwischen automatischer Anpassung, Energiesparen mit bis zu 30 Bildern pro Sekunde und hoher Qualität. Bei einer Unterbrechung der 3D-Grafik pausiert das Spiel, während die Darstellung neu aufgebaut wird. Ohne WebGL steht die vereinfachte Ansicht zur Verfügung.
+- Im 3D-Wald reagiert Sammy mit Ohren, Nase, Pfoten und Schwanz auf seine Umgebung. Pflanzen, Laub, kleine Tiere und Sonnenstrahlen bewegen sich am Weg. Abdrücke unterscheiden sich auf Sand und feuchter Erde. In der Kristallhöhle tropft Wasser in den See, und das Floß zieht eine Spur hinter sich her.
+- Das Wasserfalltal bleibt 168 m lang. Pilzwald, Baumwipfelwald und Winterwald bleiben geschlossen.
+
 ## Neu in V35
 
 Unter **Sammy drehen** kannst du dir die kürzeren Vorderarme von der Seite ansehen. Im Stand liegen die Ellbogen näher am Körper. Die Pfoten treffen sich vor der Brust. Auch für die Lauf-, Sprung- und Kletterposen sowie die Zwille ist der Bewegungsablauf neu abgestimmt.
@@ -66,7 +76,7 @@ Unter **Sammy drehen** kannst du dir die kürzeren Vorderarme von der Seite anse
 
 ## Neu in V34
 
-[Direkt ins Wasserfalltal](https://sammy-waldlauf.enthusiastichelix.chatgpt.site/?v=35#wasserfalltal) kommst du vom Startbild aus, über **Karte → Wege** oder am türkis markierten Abzweig der Eichenrunde. Unter **Talkarte** siehst du die acht Abschnitte, deine Position und den Stand der fünf Bachkiesel. Wähle **Zur Eiche** oder **Zum Wald**, um das Tal zu verlassen. **Weitergehen** lädt den letzten gespeicherten Standort.
+[Direkt ins Wasserfalltal](https://sammy-waldlauf.enthusiastichelix.chatgpt.site/?v=36#wasserfalltal) kommst du vom Startbild aus, über **Karte → Wege** oder am türkis markierten Abzweig der Eichenrunde. Unter **Talkarte** siehst du die acht Abschnitte, deine Position und den Stand der fünf Bachkiesel. Wähle **Zur Eiche** oder **Zum Wald**, um das Tal zu verlassen. **Weitergehen** lädt den letzten gespeicherten Standort.
 
 | Strecke | Was Sammy hier tun kann |
 | --- | --- |
@@ -436,7 +446,7 @@ npm run bench
 | Darstellung ohne WebGL 2 | `dist/scene.js` und die gemeinsam genutzten Animationsseiten |
 | Auslieferungsprüfung, Spieltests und Leistungsmessung | `tests/`, `tests/performance.mjs` |
 
-Für eine neue Kachelnummer gibt es das Originalmotiv in `design/sammy.webp` und den Generator `design/kachel.cjs`. Der Generator verwendet `@napi-rs/canvas` und `sharp` für die PNG-Palette. Mit `node design/kachel.cjs 35` entstehen die V35-Dateien. Bei einer neuen Version Dateinamen, Anzeigen, Manifest, Sicherungsnamen und Prüfungen gemeinsam anpassen. Die Kennung der installierten App sowie die Spielstandschlüssel bleiben versionsübergreifend gleich.
+Für eine neue Kachelnummer gibt es das Originalmotiv in `design/sammy.webp` und den Generator `design/kachel.cjs`. Der Generator verwendet `@napi-rs/canvas` und `sharp` für die PNG-Palette. Mit `node design/kachel.cjs 36` entstehen die V36-Dateien. Bei einer neuen Version Dateinamen, Anzeigen, Manifest, Sicherungsnamen und Prüfungen gemeinsam anpassen. Die Kennung der installierten App sowie die Spielstandschlüssel bleiben versionsübergreifend gleich.
 
 Mit `node design/lauf.mjs` werden die Ansichten für Bewegung, Ruhe und Drehung erzeugt. Für eine einzelne Serie lässt sich `motion`, `fast`, `leap` oder `portrait` als Argument angeben. Mit `node design/reaktionen.mjs` entstehen die Gesten in acht Bildtafeln mit Dateinamen nach dem Muster `dist/wild-0-<Prüfsumme>.webp`. Die Reihenfolge folgt `reactions` in `dist/reactions.js`. Beide Generatoren verwenden `design/raster.mjs` und dasselbe Zeichenpaket wie die Kachel.
 

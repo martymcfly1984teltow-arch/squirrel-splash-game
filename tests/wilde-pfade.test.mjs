@@ -1,3 +1,4 @@
+import * as Photos from '../dist/photos.js';
 import {test} from 'node:test';
 import * as Atlas from '../dist/field-guide.js';
 import * as Valley from '../dist/valley.js';
@@ -47,7 +48,7 @@ test('All 384 locomotion poses and 22 sequences of 32 frames fit in their textur
 
 test('Only Level 0 remains. Existing saves are isolated',async()=>{
  const html=await file('index.html');
- assert.match(html,/<title>Sammy Waldlauf V35<\/title>/);
+ assert.match(html,/<title>Sammy Waldlauf V36<\/title>/);
  assert.doesNotMatch(html,/level[123]|id="(?:pace|duck|skills|groom|toMap)"|\.\.\//);
  for(const id of ['drop','leap','branch','power','model'])assert.match(html,new RegExp('id="'+id+'"'));
  for(const name of ['assets/abendlicht.webp','props.webp','woodland.webp','dens.webp','sammy.js','water.wav','canopy.webp','brook.webp','bark.webp','cascade.webp']){
@@ -192,7 +193,7 @@ test('Controller responds to the new gestures and keys, cancels held jumps and c
       stir:o=>{if(o.kind!=='meadow')return false;stirs.push(o);return true}
    };
    el('stage').dataset.spatial='true';
-   runInNewContext(controller,{Trail,Zwille,Backup,Atlas,Valley,Guide,...Controls,Scene,navigator:{getGamepads:()=>pads},innerWidth:100,innerHeight:216,createForestProgress,forestStorage:()=>mem,matchMedia:q=>({matches:!q.includes('reduced-motion')||reduced}),
+   runInNewContext(controller,{Trail,Zwille,Backup,Atlas,Valley,Guide,Photos,...Controls,Scene,navigator:{getGamepads:()=>pads},innerWidth:100,innerHeight:216,createForestProgress,forestStorage:()=>mem,matchMedia:q=>({matches:!q.includes('reduced-motion')||reduced}),
      document:{getElementById:el,addEventListener},window:{addEventListener,portraitView},requestAnimationFrame:cb=>raf=cb,history:{replaceState(){}},location:{hash:link,pathname:'/',search:'',replace:p=>routes.push(p)}});
    await Promise.resolve();
    const frames=n=>{for(let i=0;i<n;i++)raf(clock+=1000/60)};
@@ -201,7 +202,7 @@ test('Controller responds to the new gestures and keys, cancels held jumps and c
    const lift=(id,pid=1)=>el(id).onpointerup({pointerId:pid});
    if(!menu&&!link){el('stage').dataset.spatial='false';el('help').onclick();el('resume').onclick()}
    frames(3);
-   return {get s(){return s},el,frames,press,touch,lift,handlers,pads,stirs,portraitView}
+   return {get s(){return s},Scene,el,frames,press,touch,lift,handlers,pads,stirs,portraitView}
  }
 
  // The new right-hand orbit must not steal a left thumb. A cancelled
@@ -286,7 +287,7 @@ test('Controller responds to the new gestures and keys, cancels held jumps and c
  demo.el('pause').onclick();demo.el('weather').onclick();demo.el('weather').onclick();
  demo.el('resume').onclick();demo.frames(4);assert.equal(demo.s.sky.rain,1);
  assert.equal(Trail.readNest(mem).day,2);
- const find=id=>demo.el('copy').onclick({target:{closest:()=>({dataset:{find:String(id)}})}});
+ const find=id=>demo.el('copy').onclick({target:{closest:q=>q==='[data-find]'?{dataset:{find:String(id)}}:null}});
  demo.el('supply').onclick();demo.frames(3);demo.el('album').onclick();
  assert.match(demo.el('copy').innerHTML,/Spur folgen/);
  find(0);demo.frames(3);assert.equal(demo.s,old);
@@ -859,6 +860,12 @@ test('Controller responds to the new gestures and keys, cancels held jumps and c
    valley.s.z=z;valley.frames(6);pressE()
  }
  assert.equal(Valley.status(valley.s).built,true);
+ assert.equal(valley.el('what').textContent,'Floß fahren');
+ assert.equal(valley.el('drop').hidden,false);
+ assert.equal(valley.el('dropText').textContent,'Tor öffnen');
+ valley.press('KeyF');valley.press('KeyF',false);valley.frames(5);
+ assert.ok(valley.s.secret);assert.equal(valley.el('dropText').textContent,'Hauptweg');
+ assert.equal(valley.el('supplyName').textContent,'Bachkiesel');
  valley.el('compass').onclick();valley.frames(4);
  assert.match(valley.el('copy').innerHTML,/Floß gebaut/);
  assert.match(valley.el('copy').innerHTML,/Geheimweg/);
@@ -866,7 +873,22 @@ test('Controller responds to the new gestures and keys, cancels held jumps and c
  assert.equal(valley.el('heading').textContent,'Floß');
  const againValley=await boot({menu:true});againValley.el('valleyStart').onclick();againValley.frames(5);
  assert.ok(againValley.s.valley);assert.ok(Valley.status(againValley.s).built);
- assert.equal(againValley.s.z,122);assert.equal(againValley.s.homeRun.z,63)
+ assert.equal(againValley.s.z,122);assert.equal(againValley.s.homeRun.z,63);
+ assert.ok(againValley.s.secret);
+ againValley.el('pause').onclick();
+ againValley.Scene.recovering=true;
+ againValley.el('resume').onclick();againValley.press('Escape');againValley.frames(5);
+ assert.equal(againValley.el('stage').dataset.state,'pause');
+ againValley.Scene.recovering=false;
+ assert.equal(againValley.el('graphics').textContent,'Grafik · Automatisch');
+ againValley.el('graphics').onclick();
+ assert.equal(againValley.el('graphics').textContent,'Grafik · Energiesparen');
+ const repeat=await boot({menu:true});
+ assert.equal(repeat.el('graphics').textContent,'Grafik · Energiesparen');
+ repeat.el('graphics').onclick();assert.equal(repeat.el('graphics').textContent,'Grafik · Hohe Qualität');
+ repeat.el('graphics').onclick();assert.equal(repeat.el('graphics').textContent,'Grafik · Automatisch');
+ repeat.el('help').onclick();
+ assert.equal(repeat.el('copy').innerHTML.match(/<summary>/g).length,10)
 });
 
 test('The shoreline and log are both continuous walking routes, including the opposite bank',()=>{

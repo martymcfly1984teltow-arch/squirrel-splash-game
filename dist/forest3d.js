@@ -20,7 +20,7 @@ function prepareTerrain(report){
  const ready=new Promise(resolve=>{
    if(typeof Worker!=='function')return resolve(null);
    let worker;
-   try{worker=new Worker(new URL('./forest-worker.js?v=35',import.meta.url),{type:'module'})}
+   try{worker=new Worker(new URL('./forest-worker.js?v=36',import.meta.url),{type:'module'})}
    catch{return resolve(null)}
    const sections=[];
    const timer=setTimeout(()=>finish(null),15000);
@@ -40,23 +40,44 @@ function prepareTerrain(report){
 function createScene(){
  const canvas=document.getElementById('game'),surface=document.createElement('canvas');
  const gl=surface.getContext('webgl2',{alpha:false,antialias:true,depth:true,powerPreference:'high-performance'});
- let fallback,progress=0;
+ let fallback,progress=0,profile=0;
  const legacy=async()=>{
    fallback=(await import('./scene.js')).Scene;
-   await fallback.ready;return fallback
+   await fallback.ready;fallback.setQuality?.(profile);return fallback
  };
- if(!gl)return new Proxy({ready:legacy(),reset(){fallback?.reset()}},{get:(obj,key)=>obj[key]??fallback?.[key]});
+ if(!gl)return new Proxy({ready:legacy(),setQuality(id){profile=id;fallback?.setQuality?.(id)},reset(){fallback?.reset()}},{get:(obj,key)=>obj[key]??fallback?.[key]});
  const ctx=canvas.getContext('2d',{alpha:true}),map=mapView(document.getElementById('radar'));
  const compact=(navigator.deviceMemory||8)<=4;
  const reduce=matchMedia('(prefers-reduced-motion: reduce)').matches;
  const actors=new RenderMesh(compact?16384:24576);
  // A dense canopy and Sammy's turntable have very different costs.
  // Neither view should inherit the other's drops or recovery history.
- const forest=renderingBudget(compact),portrait=renderingBudget(compact,true);
+ let forest=renderingBudget(compact),portrait=renderingBudget(compact,true);
+ function setQuality(id){
+   if(profile===id)return;
+   profile=id;
+   forest=renderingBudget(compact,false,id);portrait=renderingBudget(compact,true,id);
+   fallback?.setQuality?.(id)
+ }
  let render,frame=null,presented=null,points=[],effects=[],lastPick,previous=0,hearth,current;
  surface.id='glForest';surface.setAttribute('aria-hidden','true');
  canvas.before(surface);
- let active,restored,retired=false;
+ let active,restored,retired=false,recovering=false,notify,recoveryTimer;
+ function recovered(){
+   clearTimeout(recoveryTimer);
+   if(recovering){recovering=false;notify?.('ready')}
+ }
+ async function useCanvas(){
+   if(retired)return;
+   retired=true;active?.cancel();active=null;hearth=null;render=null;
+   clearTimeout(recoveryTimer);
+   surface.remove();
+   delete document.getElementById('stage').dataset.spatial;
+   gl.getExtension?.('WEBGL_lose_context')?.loseContext?.();
+   if(recovering)notify?.('canvas');
+   await legacy();
+   if(current)fallback.draw(current,current.time)
+ }
  async function build(){
    let loaded=0,sections=0;
    const update=()=>{progress=Math.floor(72*loaded/levelTextures.length+Math.min(24,sections*.46))};
@@ -75,30 +96,36 @@ function createScene(){
    }catch(error){
      if(job!==active)return;
      console.warn('3D-Wald nicht verfügbar',error);
-     retired=true;job.cancel();hearth=null;render=null;surface.remove();
-     delete document.getElementById('stage').dataset.spatial;
-     gl.getExtension?.('WEBGL_lose_context')?.loseContext?.();
-     await legacy();
-     if(current)fallback.draw(current,current.time)
+     await useCanvas()
    }finally{if(active===job)active=null}
  }
  // Losing a context invalidates the entire job, including callbacks already
  // queued by an image decoder. Restore from the HTTP cache, not a second
  // permanent copy of each decoded image.
  const ready=new Promise((resolve,reject)=>{
-   function rebuild(){
-     const task=build();
-     task.then(()=>{if(task===restored)resolve()},reject);
+   function run(task){
      restored=task;
-     return task
+     return task.then(()=>{
+       if(task===restored){recovered();resolve()}
+     },error=>{
+       if(task!==restored)return;
+       if(recovering)notify?.('failed');
+       reject(error)
+     })
    }
+   function rebuild(){return run(build())}
    surface.addEventListener('webglcontextlost',event=>{
      if(retired)return;
      event.preventDefault();
      restored=null;active?.cancel();active=null;render=hearth=null;
-     if(document.getElementById('stage').dataset.state==='play')document.getElementById('pause').click()
+     if(document.getElementById('stage').dataset.state==='play')document.getElementById('pause').click();
+     recovering=true;notify?.('lost');
+     // A browser may never send the restoration event. Keep the game
+     // frozen until the alternative renderer has drawn the current pose.
+     clearTimeout(recoveryTimer);
+     recoveryTimer=setTimeout(()=>{if(recovering&&!retired)run(useCanvas())},8000)
    });
-   surface.addEventListener('webglcontextrestored',()=>{if(!retired)return rebuild()});
+   surface.addEventListener('webglcontextrestored',()=>{if(!retired&&recovering)return rebuild()});
    rebuild()
  });
  function frameTime(dt){
@@ -168,7 +195,9 @@ function createScene(){
    if(effects.length>=7)effects.shift();
    effects.push({p,time:frame.time,color})
  }
- return {ready,chart:map.chart,get progress(){return fallback?.progress??progress},frameTime,draw,
+ return {ready,setQuality,get recovering(){return recovering},
+   onRecovery(fn){notify=fn;if(recovering)notify('lost')},
+   chart:map.chart,get progress(){return fallback?.progress??progress},frameTime,draw,
    get fisherVisible(){
      const o=points.find(t=>t.item.species==='kingfisher');
      if(!o)return false;

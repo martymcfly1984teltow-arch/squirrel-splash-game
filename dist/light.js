@@ -36,6 +36,11 @@ vec3 surfacePulse(vec2 pos,float stream){
  }
  return result;
 }`;
+// The crowns and the dappled floor share the same moving wind field.
+const crownWind=`
+float crownGust(vec2 p){
+ return sin(.89*time+dot(p,vec2(.31,.22)))+.24*sin(2.38*time+.73*p.y-.28*p.x);
+}`;
 export const vertex=`#version 300 es
 precision highp float;
 layout(location=0) in vec3 position;
@@ -52,12 +57,38 @@ uniform vec4 bones[${4*MAX_JOINTS}];
 uniform vec4 roomCrop;
 uniform float time;
 uniform vec3 eye, hero, portrait;
+uniform vec3 joints[9];
 uniform vec4 twig,skyState,pressureBoard,furWind;
 uniform vec4 valley;
 out vec3 P,N,C;
 out vec2 uv;
 flat out int kind;
 ${waves}
+${crownWind}
+// The nearest paw presses low blades while the torso parts taller fern
+// fronds. Offset the counter-bend along the direction of travel so the
+// tips spring back behind the tail without another simulation buffer.
+void brushPast(inout vec3 point,inout vec3 axis,float freeTip){
+ vec3 d=point-hero+vec3(0.,.21,0.);
+ if(freeTip<=0.||dot(d,d)>2.25||skyState.w<=0.)return;
+ float nearest=1.;
+ vec2 paw=vec2(0.);
+ for(int i=5;i<9;i++){
+   vec3 off=point-joints[i];
+   float r=dot(off,off);
+   if(r<nearest){nearest=r;paw=off.xz;}
+ }
+ float press=1.-smoothstep(.004,.124,nearest);
+ float flank=1.-smoothstep(.023,.53,dot(d,d));
+ vec2 heading=furWind.xz;
+ vec3 behind=d+vec3(heading.x,0.,heading.y)*.71;
+ float rebound=(1.-smoothstep(.0,.32,dot(behind,behind)))*(1.-flank);
+ vec2 push=(.57*d.xz+.102*heading)*flank+.46*paw*press-.072*heading*rebound;
+ float flex=freeTip*(.28+.72*freeTip);
+ point.xz+=flex*push;
+ point.y-=flex*(.085*flank+.054*press-.026*rebound);
+ axis.xz-=.72*flex*push;
+}
 void main(){
  P=position;N=normal.xyz;C=color;uv=uvType.xy;kind=int(uvType.z+.5);
  if(uvType.z<-.5){
@@ -102,7 +133,7 @@ void main(){
  if(normal.w<0.&&skyState.w>0.){
    // A broad gust carries wood and leaves together. Shorter oscillations
    // below affect the leaf blades, not the branch they are attached to.
-   float push=sin(.89*time+dot(P.xz,vec2(.31,.22))-.094*P.y);
+   float push=crownGust(P.xz);
    float bend=-normal.w*skyState.w*(.77*push+.34*current);
    P+=bend*vec3(.243,-.049*push,.162);
  }
@@ -160,12 +191,9 @@ void main(){
    P+=guard*buoyancy*furWind.w*(drift-(.012+.004*ripple)*drag+.0018*ripple*N);
  }
  if(kind==30){
-   vec3 delta=P-hero+vec3(0.,.27,0.);
-   float pressure=(1.-smoothstep(.14,.79,length(delta)))*uv.y;
+   brushPast(P,N,clamp(uv.y,0.,1.));
    float air=current+.17*sin(2.12*time+P.z*1.14+P.x*.66);
-   vec2 wake=furWind.xz*furWind.w;
-   P.xz+=(delta.xz*.66+.073*wake)*pressure+max(0.,skyState.w)*uv.y*vec2(.048,.026)*air;
-   P.y-=.124*pressure;
+   P.xz+=max(0.,skyState.w)*uv.y*vec2(.048,.026)*air;
  }
  if(kind==4||kind==21||kind==5){
    float breeze=current;
@@ -174,8 +202,13 @@ void main(){
    if(kind==4){
      float exposure=smoothstep(4.,16.,P.y);
      breeze+=.31*sin(P.y*.91+P.x*.81-time*2.53);
-     breeze+=exposure*.68*sin(.89*time+dot(P.xz,vec2(.31,.22)));
+     breeze+=exposure*.68*crownGust(P.xz);
      P.y+=.029*weight*exposure*skyState.w*breeze;
+   }else if(kind==21){
+     // Invert the fern atlas coordinates, allowing half-float rounding.
+     weight=smoothstep(.002,.995,(1229.-uv.y*1254.)/362.);
+     brushPast(P,N,weight);
+     touch=0.;
    }
    P.xz+=weight*(vec2(.089,.054)*breeze*skyState.w+touch*(P.xz-hero.xz)*.27);
  }
@@ -206,6 +239,7 @@ uniform vec3 joints[9],skylights[6];
 uniform vec3 portrait;
 uniform float damp,bodyScale,grotto;
 uniform float time;
+${crownWind}
 out vec4 outColor;
 float hash(vec2 p){
  vec3 p3=fract(p.xyx*.1031);p3+=dot(p3,p3.yzx+33.33);
@@ -503,7 +537,7 @@ void main(){
    }else if(kind==60){
      tint=crag(n,v,sun,dist);
      float cave=grottoDepth();
-     tint=mix(tint,tint*vec3(.142,.41,.62)+vec3(.01,.137,.194)*pow(.5+.5*cos(P.z*1.7+P.x+.44*P.y),4.),cave);
+     if(cave>0.)tint=mix(tint,tint*vec3(.22,.37,.57)+mineralLight(n)*(.29+.61*tint),cave);
    }else if(kind==61)tint=crystal(v);
    else tint=C;
    tint=mix(tint,vec3(.46,.632,.58),.72*smoothstep(10.,26.,dist)*(1.-grottoDepth()));
@@ -611,6 +645,12 @@ void main(){
      if((kind==21||kind==30||kind==25)&&P.y>shadow.y+.062)
        veil=max(veil,(1.-smoothstep(.0,.32,along))*(1.-smoothstep(.61,1.43,radius)));
      if(kind==4)veil=max(veil,(1.-smoothstep(.62,1.58,along))*(1.-smoothstep(1.31,2.63,radius)));
+     // Keep the bent tips beside the feet readable. Tall foliage in
+     // front of the face still fades on the original camera corridor.
+     if(kind==21||kind==30){
+       float low=1.-smoothstep(.13,.41,P.y-shadow.y);
+       veil*=1.-low*(1.-smoothstep(.44,1.03,distance(hero,P)));
+     }
      if(veil>.39&&fract(52.982*fract(dot(gl_FragCoord.xy,vec2(.06711,.005837))))<smoothstep(.39,.61,veil))discard;
    }
    if(twig.y>-40.&&along<-.61&&kind==22)discard;
@@ -1193,7 +1233,7 @@ void main(){
  }
  vec2 projected=P.xz-P.y*sun.xz/sun.y;
  float breeze=max(.0,skyState.w);
- float swaying=breeze*(.168*sin(.89*time+dot(projected,vec2(.31,.22)))+.039*sin(2.38*time+projected.y));
+ float swaying=breeze*.168*crownGust(projected);
  float canopy=noise(projected*.52+vec2(swaying,.27*swaying));
  // Shared sun projection keeps patches aligned across bark, moss and
  // passing fur. Fade fine shadows in the distance to avoid shimmer.
@@ -1544,7 +1584,14 @@ void main(){
    vec2 source=eye.xz-eye.y*sun.xz/sun.y;
    vec2 ray=(projected-source)/dist;
    vec2 nearLight=source+ray*5.7,farLight=source+ray*10.6;
+   // Moving leaves cast two depths of shafts. Sample the wind at each
+   // canopy gap so an intervening trunk cuts off the ray at its surface.
    vec2 gaps=vec2(swaying,.27*swaying);
+   if(landscape.x<0.){
+     nearLight-=vec2(.24,.16)*breeze*crownGust(nearLight);
+     farLight-=vec2(.24,.16)*breeze*crownGust(farLight);
+     gaps=vec2(0.);
+   }
    float bands=smoothstep(.35,.77,noise(nearLight*.52+gaps));
    float glade=smoothstep(.32,.78,noise(farLight*.52+gaps));
    float a=dot(nearLight+gaps,vec2(-3.17,2.38));
@@ -1554,6 +1601,13 @@ void main(){
    float nearRay=bands*(.18+.82*streak)*smoothstep(4.5,7.8,dist);
    float farRay=glade*(.26+.74*veil)*smoothstep(8.7,13.4,dist);
    float glow=(nearRay+.81*farRay)*(.91+.76*fog+.6*beam);
+   if(landscape.x<0.){
+     // Split the broad band into a warm edge and two narrower streaks.
+     // Crossing the leafy crown dims the shafts in the open sky above.
+     float slit=smoothstep(.57,.98,cos(1.84*a+.91*b));
+     float fan=slit*bands*(.41+.59*glade)*smoothstep(3.,8.7,dist);
+     glow=(glow+.41*fan*(.68+beam+.55*fog))*(1.-smoothstep(8.,16.,P.y));
+   }
    glow*=(1.-inside)*(1.-.94*rain)*(1.-.62*dusk)*(1.-smoothstep(11.,18.,hero.y));
    float lowMist=(1.-smoothstep(.35,2.7,P.y-shadow.y))*smoothstep(5.,17.,dist);
    result=mix(result,vec3(.812,.812,.598),lowMist*(.057+.143*fog)*(.31+.69*glade)*(1.-rain));
@@ -1588,7 +1642,11 @@ void main(){
    float wet=clamp(valley.w,0.,1.);
    if(cave>0.){
      vec3 cool=result*(animal?vec3(.87,.968,1.012):vec3(.34,.638,.74));
-     result=mix(result,cool+vec3(.007,.112,.166)*(.61+.39*cos(P.x+2.7*P.z+time*.42)),cave);
+     vec3 reflected=mineralLight(n);
+     // Grazing light picks up wet strands. Keep a warm copper centre
+     // and leave dark eyes and the nose out of the rim treatment.
+     float strength=pelage?.14+(.46+.49*damp)*rim+.16*max(0.,-n.y):(animal?.098:.38);
+     result=mix(result,cool+reflected*strength,cave);
    }
    if(animal&&wet>0.)result=mix(result,result*vec3(.56,.94,1.04)+vec3(.044,.145,.164),wet*(1.-smoothstep(-.19,-.021,P.y)));
    result=fallMist(result,v,dist);

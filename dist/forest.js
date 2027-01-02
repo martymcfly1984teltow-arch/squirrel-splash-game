@@ -54,12 +54,25 @@ function tuft(m,p,size,r){
    m.vertex(add(add(o,d,length*.55),U,length),n,c,.5,1,M.sedge);m.tri(b,b+1,b+2)
  }
 }
-function fern(m,p,h,r){
+function fern(m,p,h,r,close=false){
  const a=r()*PI;
  if(distance(p,threshold)<2.06){
    r();r();r();return
  }
- for(let j=0;j<3;j++)m.card(p,h*1.52,h,a+j*PI/3,[8,867,395,362],M.fern,0xe1e6cb,h*(r()-.5)*.8)
+ for(let j=0;j<3;j++){
+   const angle=a+j*PI/3,lean=h*(r()-.5)*.8;
+   if(!close){
+     m.card(p,h*1.52,h,angle,[8,867,395,362],M.fern,0xe1e6cb,lean);
+     continue
+   }
+   // Only the fronds within reach need a flexible midrib. Keep the
+   // original texture rectangle, seeded azimuth and planted baseline.
+   const across=[cos(angle),0,sin(angle)],out=cross(U,across),n=unit(add(U,out,.32));
+   m.grid(1,2,(u,v)=>{
+     const axis=add(add(p,U,h*v),out,lean*v*v);
+     m.vertex(add(axis,across,(u-.5)*h*1.52),n,0xe1e6cb,(8+395*u)/1254,(1229-362*v)/1254,M.fern)
+   })
+ }
 }
 // Small gravel only needs a pair of irregular rings. Share the poles
 // and the seam so there are no collapsed triangles on top of each stone.
@@ -427,7 +440,7 @@ function roads(m,z0,z1,r){
      if(clearings.some(o=>distance(p,o)<1.14))p=track(z,x+side*1.21,0,.085);
      const mesh=byHome(p)?spare.clear():m;
      tuft(mesh,p,.12+r()*.34,r);
-     if(j%8===0)fern(mesh,p,.19+r()*.78,r);
+     if(j%8===0)fern(mesh,p,.19+r()*.78,r,lane<1.73);
      if(j%11===2)rock(mesh,p,r()*.31+.09,r);
      if(j%29===3)mushroom(mesh,p,.14+r()*.27,0xd86024)
    }

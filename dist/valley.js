@@ -131,7 +131,11 @@ export function vine(s){
  const end=v?.swing!=null?ropeEnd(s.z,s.h,v.dir):s.z<=anchor?ropeEnd(67,0,1):ropeEnd(75,0,-1);
  return {top:[1.6,pivot,-anchor],end}
 }
-export const gate=s=>free(s)&&has(s,'secret')&&(between(s.z,119.9,122.4)||between(s.z,135.6,138.1));
+// Both entrances are on the shared portion of the trail. Keep the lower
+// gate available while the main action is building or boarding the raft.
+export const entrances=[121,137];
+const lowerGate=z=>between(z,119.9,122.4);
+export const gate=s=>free(s)&&!s.valley.raft&&has(s,'secret')&&(lowerGate(s.z)||between(s.z,135.6,138.1));
 export function switchPath(s){
  if(!gate(s))return;
  s.secret=!s.secret;
@@ -141,6 +145,22 @@ const landingSide=s=>between(s.z,65.6,67)?1:between(s.z,75,76.4)?-1:0;
 const atDock=z=>pools.some(([a,b])=>between(z,a-2.5,a+.5)||between(z,b-.5,b+2.5))||between(z,122.5,123.5);
 const ready=s=>(s.album.valley&15)===15&&!has(s,'built');
 const prompt=(id,name,hint)=>({id,name,hint});
+export function pathChoice(s){
+ if(!free(s)||s.valley.raft)return null;
+ if(!has(s,'secret')&&lowerGate(s.z))return prompt('secret','Tor öffnen','Geheimweg zum fünften Kiesel');
+ if(!gate(s))return null;
+ return s.secret?prompt('path','Hauptweg','Zurück zum Hauptweg'):
+   prompt('path','Geheimweg','Geheimgang über dem Wasserfall')
+}
+export function usePath(s,emit){
+ const route=pathChoice(s);
+ if(!route)return false;
+ s.groom=0;
+ if(route.id==='secret')grant(s,'secret');
+ switchPath(s);
+ message(emit,route.id==='secret'?'Tor offen · Auf dem Geheimweg':s.secret?'Zum Geheimweg':'Zum Hauptweg');
+ return true
+}
 export function point(s){
  if(!free(s))return null;
  const v=s.valley,z=s.z;
@@ -150,8 +170,8 @@ export function point(s){
    return prompt('bridge','Hebel ziehen',sling(s)?'Oder triff den Schalter mit der Zwille':'Hängebrücke absenken');
  if(!has(s,'fruit')&&abs(z-11)<1.17)return prompt('fruit','Schütteln','Den Wildapfel vom Ast lösen');
  if(!has(s,'gem')&&abs(z-92)<1.27)return prompt('gem','Moos lösen','Ein Kiesel glänzt im Moos');
- // Build at the lake before choosing the optional side route. Materials
- // never spawn until the only blueprint has actually been found.
+ // The primary button handles the workbench first. The route button
+ // remains available independently, even at the same position.
  for(const p of props){
    if(abs(z-p.z)>1.48||!visible(s,p))continue;
    if(p.id==='chest')return prompt('plan','Truhe öffnen','Bauplan für das Floß');
@@ -160,9 +180,8 @@ export function point(s){
  }
  if(has(s,'built')&&atDock(z)&&(z<119.9||z>=121.55))
    return prompt('board','Floß fahren','Mit dem Stick auf dem Wasser steuern');
- if(!has(s,'secret')&&between(z,119.9,122.4))return prompt('secret','Tor öffnen','Geheimgang über dem Wasserfall');
- if(gate(s))
-   return prompt('path',s.secret?'Hauptweg':'Geheimweg',s.secret?'Zurück zum Hauptweg':'Geheimgang über dem Wasserfall');
+ const route=pathChoice(s);
+ if(route)return route;
  if(v.swim)return prompt('dive','Tauchen','Sammy taucht von selbst wieder auf');
  return null
 }
@@ -181,6 +200,7 @@ function hop(s,toZ,toX,endHeight,emit){
 function grab(s){
  const v=s.valley;
  v.swing=0;v.reach=false;
+ s.pathDir=v.dir;
  s.z=anchor-4*v.dir;s.x=0;s.dz=v.dir;s.dx=0;s.vx=s.vz=s.h=s.speed=0
 }
 export function act(s,emit){
@@ -202,14 +222,13 @@ export function act(s,emit){
  }
  case 'built':
    grant(s,'built');message(emit,'Floß fertig! Setz es hier oder am Gebirgsbach ins Wasser.');break;
- case 'path':
-   switchPath(s);message(emit,s.secret?'Zum Geheimweg':'Zum Hauptweg');break;
- case 'secret':
-   grant(s,id);s.secret=true;message(emit,'Geheimgang geöffnet · Folge dem linken Pfad.');break;
+ case 'path':case 'secret':return usePath(s,emit);
  case 'dive':
    v.diveTime=2.1;emit('splash');break;
  case 'board':{
    const z=docks.reduce((a,b)=>abs(a-s.z)<abs(b-s.z)?a:b);
+   // Facing the water lets one forward input cross from either shore.
+   s.pathDir=docks.indexOf(z)%2?-1:1;
    v.boarding=true;
    hop(s,z,mooring,.1,emit);
    s.secret=false;
@@ -242,7 +261,7 @@ function supportHeight(x,z,dive,time){
 export function bodyOffset(s){
  const v=s.valley;
  if(!v)return 0;
- if(v.raft)return waterLevel(s.z)+.18+.024*sin(s.time*3.1);
+ if(v.raft)return waterLevel(s.z)+.18+(s.gentle?0:.024*sin(s.time*3.1));
  // Interpolate between launch and support during flight; crossing a stone
  // under the arc must not cause vertical discontinuities.
  if(s.bound)return (s.bound.startHeight||0)*(1-s.bound.t)+(s.bound.endHeight||0)*s.bound.t;
@@ -277,7 +296,9 @@ export function jump(s,ux,uz,distance,lift,pressure){
 function supports(s){
  const v=s.valley;
  v.swim=!s.bound&&!v.raft&&swimWater(s.z)&&!onStone(s.x,s.z);
- v.climbing=!s.bound&&between(s.z,132,143);
+ const climbing=!s.bound&&between(s.z,132,143);
+ if(climbing&&!v.climbing)v.descending=s.pathDir===-1&&s.vz<0&&s.pullAction!=='turn';
+ v.climbing=climbing;
  if(!v.swim)v.dive=v.diveTime=0;
  if(v.swim){v.wet=1;v.soaked=true;s.wetPaws=1}
 }
@@ -296,7 +317,8 @@ export function enter(s,p={}){
 }
 export function checkpoint(s){
  const v=s.valley;
- return {wet:v.wet,raft:v.raft||!!v.boarding,...(v.swing!=null?{z:anchor-4*v.dir,x:0}:{})}
+ return {wet:v.wet,raft:v.raft||!!v.boarding,...(s.pathDir?{pathDir:s.pathDir}:{}),
+   ...(v.swing!=null?{z:anchor-4*v.dir,x:0}:{})}
 }
 export function pace(s){
  const v=s.valley;

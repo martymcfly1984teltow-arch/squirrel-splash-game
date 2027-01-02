@@ -1,4 +1,5 @@
 'use strict';
+import {goldenPaws,fernCache,mouseTrails,mousePose} from './seasons.js';
 import {jumpGuide,runGuide} from './jump-guide.js';
 import {digIcon} from './badges.js';
 import {findArt,fork as carrySling} from './sling-art.js';
@@ -33,14 +34,14 @@ export const Scene=(()=>{
  let seed=35297;
  function random(){seed=(Math.imul(seed,1664525)+1013904223)>>>0;return seed/4294967296}
  let W,H,scale,horizon,unit,D,earth,shade,sun,flare,glow,world,camX,camZ,span,slope,top,focus,shafts;
- let floorLine=.64;
+ let floorLine=.64,profile=0;
  const screenView=globalThis.portraitView;
  const reduce=matchMedia('(prefers-reduced-motion: reduce)').matches;
  function surface(w,h){let c=document.createElement('canvas');c.width=w;c.height=h;return c}
  function resize(){
    if(screenView?.blocked&&W)return;
    const w=screenView?.width??innerWidth,h=screenView?.height??innerHeight;
-   const density=min(devicePixelRatio||1,Math.sqrt((light?1030000:1460000)/(w*h)),2);
+   const density=min(devicePixelRatio||1,Math.sqrt((profile===1?600000:profile===2?1800000:light?1030000:1460000)/(w*h)),2);
    const nextW=Math.round(w*density),nextH=Math.round(h*density);
    if(W===nextW&&H===nextH)return;
    scale=density;
@@ -201,7 +202,7 @@ export const Scene=(()=>{
      a.onload=null;
      if(img[key]===a&&world?.photo)draw(world,world.time)
    };
-   if(gesture){a.decoding='async';a.src=key+'?v=35'}
+   if(gesture){a.decoding='async';a.src=key+'?v=36'}
    else{a.decoding='async';a.src=key}
    return a
  }
@@ -326,7 +327,14 @@ export const Scene=(()=>{
    turf=earth=river=null
  }
  let bands=light?384:480,slow=0,quick=0;
+ function setQuality(id){
+   if(profile===id)return;
+   profile=id;slow=quick=0;
+   bands=id===1?360:id===2?600:light?384:480;
+   resize()
+ }
  function frameTime(dt){
+   if(profile===2||profile===1&&dt<.037||Math.abs(dt-1/30)<.00155)return;
    if(dt>.027){slow++;quick=0}else if(dt<.019){quick++;slow=max(0,slow-1)}
    if(slow>=15){bands=max(320,bands-80);slow=0}
    if(quick>160){bands=min(560,bands+40);quick=0}
@@ -1441,6 +1449,52 @@ export const Scene=(()=>{
    waymark(clamp(clear,r+5*scale,W-r-5*scale),clamp(q.y,.31*H,floorLine*H+r),r,link?-viewDir*s.side:0)
  }
 
+ function fieldMouse(s){
+   for(const path of mouseTrails){
+     if(depthTo(path.z)<-.86||depthTo(path.z)>7)continue;
+     const m=mousePose(s,path),q=at(m.x,m.z);
+     shadow(q.x,q.y,.32*q.u,.093*q.u,.63);
+     ctx.save();ctx.translate(q.x,q.y-q.u*m.lift);ctx.scale(-Math.sign(path.x)*viewDir*q.u,q.u);
+     const spot=(x,y,w,h,color)=>{
+       ctx.fillStyle=color;ctx.beginPath();ctx.ellipse(x,y,w,h,0,0,TAU);ctx.fill()
+     };
+     ctx.strokeStyle='#8c5538';ctx.lineWidth=.016;ctx.lineCap='round';
+     ctx.beginPath();ctx.moveTo(-.1,-.059);ctx.bezierCurveTo(-.21,-.055,-.225,.059*m.run,-.316,-.035);ctx.stroke();
+     for(const side of [-1,1])spot(side*(.073+.039*m.run),.002,.048,.019,'#cd8d69');
+     spot(-.019,-.064,.131,.079,'#805337');spot(.004,-.043,.089,.044,'#d7ad77');
+     spot(.1,-.084,.083,.061,'#aa7241');spot(.067,-.14,.043,.049,'#653d29');
+     spot(.074,-.14,.028,.033,'#dc9c79');spot(.135,-.096,.015,.017,'#1c130e');
+     spot(.139,-.103,.005,.006,'#fff5ce');spot(.181,-.071,.017,.013,'#442514');
+     ctx.restore()
+   }
+ }
+ function fernHunt(s){
+   if(s.album.fernStar||s.z<8||s.z>24||s.homeRun||s.bridge)return;
+   for(const {z,x} of goldenPaws){
+     if(depthTo(z)<-1.2||depthTo(z)>7)continue;
+     const q=at(x,z);
+     ctx.save();ctx.translate(q.x,q.y);ctx.scale(q.u,.57*q.u*viewDir);
+     ctx.fillStyle='#ffcb53';ctx.beginPath();ctx.ellipse(0,0,.071,.061,0,0,TAU);ctx.fill();
+     for(const i of [-1,0,1]){
+       ctx.beginPath();ctx.ellipse(.056*i,-.102+.014*i*i,.022,.031,0,0,TAU);ctx.fill()
+     }
+     ctx.restore()
+   }
+   const {x,z}=fernCache;
+   if(depthTo(z)<-1.2||depthTo(z)>8)return;
+   const q=at(x,z);
+   ctx.save();ctx.translate(q.x,q.y);ctx.scale(q.u,q.u);
+   ctx.fillStyle='#66401a';ctx.beginPath();ctx.ellipse(0,0,.32,.115,0,0,TAU);ctx.fill();
+   for(let j=-3;j<=3;j++){
+     ctx.save();ctx.rotate(j*.45+.06*sin(j+(reduce?0:s.time*2)));
+     ctx.fillStyle=j%2?'#71ab35':'#96c449';
+     for(let k=1;k<7;k++)for(const b of [-1,1]){
+       ctx.beginPath();ctx.ellipse(b*.039,-k*.063,.06-.003*k,.023,-b*.48,0,TAU);ctx.fill()
+     }
+     ctx.restore()
+   }
+   ctx.restore();stamp(glow,q.x,q.y-.45*q.u,.29*q.u,.31*q.u,.84)
+ }
  function tracks(s){
    for(const print of s.traces){
      if(print.side!==s.side||Math.abs(s.z-print.z)>3.6)continue;
@@ -1448,7 +1502,11 @@ export const Scene=(()=>{
      if(atFoot.y>H+30)continue;
      ctx.save();ctx.translate(atFoot.x,atFoot.y);
      ctx.scale(atFoot.u,.47*atFoot.u);ctx.rotate(print.yaw+(viewDir<0?PI:0));
-     ctx.fillStyle='#291409';ctx.globalAlpha=.52*(1-smooth((s.time-print.at-4.2)/2.8));
+     if(print.sand){
+       ctx.fillStyle='#f1d491';ctx.globalAlpha=.7*(1-smooth((s.time-print.at-4.2)/2.8));
+       ctx.beginPath();ctx.ellipse(0,.014,.078,.059,0,0,TAU);ctx.fill()
+     }
+     ctx.fillStyle=print.sand?'#905e30':print.wet>.18?'#291409':'#513323';ctx.globalAlpha=.66*(1-smooth((s.time-print.at-4.2)/2.8));
      ctx.beginPath();ctx.ellipse(0,0,.052,.045,0,0,TAU);
      for(const i of [-1.5,-.5,.5,1.5]){
        const x=i*.03,y=-.077+.006*i*i;
@@ -1515,7 +1573,7 @@ export const Scene=(()=>{
      span=feet-horizon+arrival.h*unit;
      top=horizon+span*D/(D+32)
    }
-   ground();pondLife();paths();tracks(s);
+   ground();pondLife();paths();tracks(s);fernHunt(s);
    // Depth-sorted decorations. Skip the distant side of the loop and stop
    // just behind Sammy instead of testing every object on the whole route.
    let lo=0,hi=deco.length;
@@ -1525,7 +1583,7 @@ export const Scene=(()=>{
    }
    for(let j=viewDir>0?lo:lo-1;j>=0&&j<deco.length&&depthTo(deco[j].z)>=-D*.57;j+=viewDir)paint(deco[j]);
    if(arrival)return at(s.x,s.z);
-   crossing(s);guide(s);pathTarget(s);questPath(s);
+   fieldMouse(s);crossing(s);guide(s);pathTarget(s);questPath(s);
    if(mapTarget(s))trailLights(s,(z,x,h,r)=>{
      if(depthTo(z)<-.68||Math.hypot(s.z-z,s.x-x)<.4)return;
      const q=at(x,z,h),size=clamp(r*q.u,.86*scale,3.8*scale);
@@ -2532,6 +2590,10 @@ export const Scene=(()=>{
    }
    if(s.mode==='roof')s={...s,mode:'walk',den:null,h:Math.max(0,s.vault?.roof?s.h:2.44+s.h)};
    if(!s.photo&&s.lensZoom&&!s.homeRun)s={...s,camera:clamp((s.camera||0)+s.lensZoom*.68,-.31,.68)};
+   const cheer=(s.time-s.cheerAt)/1.2;
+   if(!reduce&&!s.gentle&&cheer>=0&&cheer<1&&!s.groom&&!s.bound&&!s.charging&&s.mode==='walk'&&s.speed<.32){
+     s={...s,groom:GROOM-.161-cheer*(GROOM-.282),gesture:{id:'joy'},look:1}
+   }
    world=s;hit.length=0;
    if(s.groom&&GROOM-s.groom<=.16)gesturePage(s);
    if(s.mode==='nest'){nest(s);return}
@@ -2551,7 +2613,8 @@ export const Scene=(()=>{
    else if(s.region)hike(s,ctx,W,H,img,spr,{animal,stamp,twinkle,shadow,offer,cling,sheet});
    else if(s.ascent)climbOak(s);
    else if(s.homeRun)courtyard(s);else if(high(s)||s.transit?.kind==='bough')canopy(s);else if(s.mode==='drop')descent(s);else if(inDen(s))tunnel(s);else walk(s);
-   if(!inDen(s)){
+   const cave=s.valley&&s.z>=102&&s.z<=126;
+   if(!inDen(s)&&!cave){
      ctx.globalAlpha=1-.86*(s.sky?.rain||0);ctx.fillStyle=sun;ctx.fillRect(0,0,W,H);
      ctx.globalAlpha=1;
      // Keep the rays behind the resident tree.
@@ -2563,12 +2626,12 @@ export const Scene=(()=>{
      const r=dt*min(W,H)*.29*b.rate,sz=.033*min(W,H);
      stamp(glow,W*.5+r*cos(b.theta),H*.63+r*sin(b.theta)-dt*H*.09,sz,sz,1-dt/.76)
    }
-   if(!inDen(s))pollen(s.time);ctx.fillStyle=shade;ctx.fillRect(0,0,W,H);
+   if(!inDen(s)&&!cave)pollen(s.time);ctx.fillStyle=shade;ctx.fillRect(0,0,W,H);
    const fade=max(s.blend/.43,1-(s.time-turnedAt)/.16);
    if(fade>0&&previous){
      ctx.globalAlpha=smooth(fade);ctx.drawImage(previous,0,0,W,H);ctx.globalAlpha=1
    }else if(previous)previous=retire(previous);
-   if(!inDen(s)&&s.sky){
+   if(!inDen(s)&&!cave&&s.sky){
      const {rain,fog,dusk}=s.region?.id===3?{...s.sky,rain:0}:s.sky;
      if(rain||fog||dusk){
        ctx.fillStyle=rain?'rgba(26,64,78,'+rain*.28+')':fog?'rgba(229,234,225,'+fog*.15+')':'rgba(126,55,42,'+dusk*.25+')';
@@ -2589,7 +2652,7 @@ export const Scene=(()=>{
  }
  let previous=null,lastZone='',turnedAt=-1;
  resize();addEventListener('resize',resize);
- return {ready,chart:map.chart,get progress(){return complete?100:Math.floor(arrived*74/sources.length+22*baked)},draw,emit,atLog,atBranch,pick,stir,frameTime,reset:()=>{
+ return {ready,setQuality,chart:map.chart,get progress(){return complete?100:Math.floor(arrived*74/sources.length+22*baked)},draw,emit,atLog,atBranch,pick,stir,frameTime,reset:()=>{
    glade.reset();hit.length=wakes.length=0;map.clear();bursts.length=0;
    world=branchTarget=null;lastZone='';turnedAt=-1;primed=0;
    previous=retire(previous);landingLayer=retire(landingLayer);

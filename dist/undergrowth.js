@@ -34,7 +34,7 @@ function guideLights(m,s,frame){
  })
 }
 export function pawprints(m,s){
- for(const {at,x,z,side,paw,yaw,ring,log,bank,deck,wet} of s.traces){
+ for(const {at,x,z,side,paw,yaw,ring,log,bank,deck,sand,wet} of s.traces){
    const fade=1-T.smooth((s.time-at-4.2)/2.8);
    const arc=ring&&T.homePoint(z);
    const fwd=ring?[arc.tx,0,arc.ty]:along(z),acrossPath=cross(fwd,U);
@@ -46,7 +46,11 @@ export function pawprints(m,s){
    const lift=log?T.bridgeY(z-T.WATER)+.004:deck?.023:bank?.001:.017;
    const atFoot=ring?homeTrack(z,x,.024):track(z,x+(bank?T.spanX(z):0),side,lift-slope*sin(yaw)*paw*.119);
    const q=add(atFoot,sideway,paw*(log?.083:.119));
-   const dot=(p,w,d)=>m.ell(p,[w*fade,.008,d*fade],wet>.18?0x412b20:0x674832,wet>.18?M.gloss:M.stone,6,sideway,up,f);
+   // The pushed-up sand rim catches light. A damp earth print has a dark glossy centre.
+   const ink=sand?0x946035:wet>.18?0x412b20:0x674832;
+   if(sand)m.ell(add(q,f,-.012),[.081*fade,.006,.064*fade],0xecd397,M.stone,6,sideway,up,f);
+   const dot=(p,w,d)=>m.ell(sand?add(p,U,.005):p,[w*fade*(sand?1.19:1),.008,d*fade],
+     ink,!sand&&wet>.18?M.gloss:M.stone,6,sideway,up,f);
    dot(q,.049,.043);
    for(let i=0;i<4;i++){
      const v=i-1.5;dot(add(add(q,sideway,v*.027),f,.072-.007*v*v),.012,.021)
@@ -131,9 +135,14 @@ const colonies=[
  ['bird',61,-.58,1],['frog',66.35,.96,1],['bird',83.7,-.54],['beetle',97.8,.94],
  ['bird',106.2,-1.5],['frog',113.2,1.08],['beetle',122.6,-.64],['bird',139.4,.48],
  ['beetle',153.47,.65],...lilyPads.map(pad=>['dragonfly',pad.z,pad.x,0,pad]),
- ['mouse',12.88,1.05],['hedgehog',28.63,-1.19],['mouse',57.4,-.78,1],
- ['hedgehog',90,1.12],['mouse',142.6,-.87],['hedgehog',149.5,-1.05]
-].map(([species,z,x,side=0,pad],id)=>({kind:'wildlife',species,z:pad?z:T.station(z),x,side,id,pad}));
+ T.mouseTrails[0],['hedgehog',28.63,-1.19],['mouse',57.4,-.78,1],
+ ['hedgehog',90,1.12],T.mouseTrails[1],['hedgehog',149.5,-1.05]
+].map((row,id)=>{
+ if(!Array.isArray(row))return {...row,id,kind:'wildlife',species:'mouse',side:0,crossing:true};
+ const [species,z,x,side=0,pad]=row;
+ return {kind:'wildlife',species,z:pad?z:T.station(z),x,side,id,pad}
+});
+export {mousePose} from './seasons.js';
 const roamingBounds={
  hedgehog:[.83,.64,.83],mouse:[1.65,.5,1.65],bird:[2.41,2.52,2.41],frog:[1.18,.92,1.18],
  dragonfly:[1.19,1.79,1.19],beetle:[.75,.25,.75]
@@ -141,17 +150,18 @@ const roamingBounds={
 function wildlife(m,s,frame,pick){
  for(const o of colonies){
    if(abs(o.z-s.z)>10||o.side&&o.side!==s.side)continue;
-   const {x,z,side,species}=o,t=s.time+o.id;
+   const crossing=o.crossing?T.mousePose(s,o):null;
+   const {side,species}=o,{x,z}=crossing||o,t=s.time+o.id;
    const lane=across(z),fwd=along(z);
-   const dest=track(z,x,side,.034);
+   const dest=track(z,x,side,crossing?.lift??.034);
    if(outside(frame.vp,dest,roamingBounds[species]))continue;
-   const dir=x>0?1:-1;
+   const dir=crossing?-Math.sign(o.x):x>0?1:-1;
    const dist=distance(dest,frame.body.origin);
    const disturbed=s.startled?.id===o.id?T.smooth((s.time-s.startled.at)/.36)*T.smooth((2.3-s.time+s.startled.at)/.65):0;
    const flush=(species==='bird'?.73:.45)*T.smooth((s.speed-1.2)/2.8);
    const shy=Math.max(disturbed,T.smooth((2.21+flush-dist)/1.77));
    let pos=dest;
-   const f=unit(add(times(lane,dir),fwd,.26)),a=cross(f,U);
+   const f=unit(add(times(lane,dir),fwd,crossing?.turn??.26)),a=cross(f,U);
    const q=(u,v,w)=>add(add(add(pos,a,u),U,v),f,w);
    const dot=(u,v,w,h,l,d,c,k=7,mat=0)=>m.ell(q(u,v,w),[h,l,d],c,mat,k,a,U,f);
    if(species==='hedgehog'){
@@ -176,8 +186,9 @@ function wildlife(m,s,frame,pick){
        m.tube([p,tip],[.036,.001],i%3===0?0xc19462:i%3===1?0x6f4a32:0x462e23,0,4)
      }
    }else if(species==='mouse'){
-     const rush=T.smooth((sin(t*1.54)-.39)*2.1),run=sin(21*t);
-     pos=add(add(dest,f,.61*rush+shy*1.13),U,.028*run*run*shy);
+     const rush=T.smooth((sin(t*1.54)-.39)*2.1),run=crossing?.run??sin(21*t);
+     if(crossing)pos=add(dest,U,s.gentle?0:.036*disturbed);
+     else pos=add(add(dest,f,.61*rush+shy*1.13),U,.028*run*run*shy);
      dot(0,.075,0,.084,.085,.149,0x97633e,9);
      dot(0,.103,.119,.067,.071,.089,0xb98555,9);
      dot(0,.078,.199,.025,.02,.023,0xd18c80);
@@ -259,7 +270,7 @@ function wildlife(m,s,frame,pick){
        }
      }
    }
-   if(dist<8.18)pick.push([add(pos,U,.083),o])
+   if(dist<8.18)pick.push([add(pos,U,.083),crossing?{...o,x,z}:o])
  }
 }
 function woodpeckers(m,s,frame,pick){
@@ -347,15 +358,15 @@ function fallingLeaves(m,s,frame,detail){
 function scatter(m,s,detail){
  for(const e of s.leaves){
    const t=s.time-e.at;
-   for(let j=0;j<(detail?3:2);j++){
-     const v=t/(.37+.083*j),side=j%2?1:-1;
+   for(let j=0;j<(detail?5:3);j++){
+     const v=t/(.37+.052*j),side=j%2?1:-1;
      if(v>=1)continue;
-     const drag=1-.56*(e.wet||0),spin=(s.sky.wind||0)*v*v;
+     const drag=1-.56*(e.wet||0),spin=(s.sky.wind||0)*v*v+.35*e.power*sin(5*v+j);
      const a=e.yaw+side*(.37+.56*cos(e.z)+.37*spin),z=e.z-(.13+v*.39*drag)*cos(a);
      const q=track(z,e.x+side*(.105+v*.37*drag)-sin(a)*.24+.19*spin,e.side,.014+4*v*(1-v)*(.086+.19*e.power)*drag);
      const f=unit([sin(a),sin(v*9+j)*.76,cos(a)]),x=unit(cross(f,U));
      const n=cross(x,f),r=(.061+.021*sin(j+e.z))*(1-T.smooth((v-.82)/.18));
-     const c=[0xc58930,0x96602b,0xcb5831][j];
+     const c=[0xc58930,0x96602b,0xcb5831,0xd3a443,0x939f34][j];
      const k=m.vertex(add(q,f,-r),n,c,0,0,M.wing);
      m.vertex(add(q,x,-.58*r),n,c,0,0,M.wing);
      m.vertex(add(q,f,r),n,c,0,0,M.wing);
@@ -435,7 +446,7 @@ export function outdoors(m,s,frame,detail,pick){
  if(T.mapTarget(s))guideLights(m,s,frame);
  if(T.inDen(s)){passageLife(m,s,detail);return}
  if(!T.high(s)){
-   pawprints(m,s);drift(m,s);spray(m,s,frame);scatter(m,s,detail);wildlife(m,s,frame,pick);woodpeckers(m,s,frame,pick);
+   fernHunt(m,s);pawprints(m,s);drift(m,s);spray(m,s,frame);scatter(m,s,detail);wildlife(m,s,frame,pick);woodpeckers(m,s,frame,pick);
    const age=s.time-s.shakeAt;
    if(age>=0&&age<.83&&!s.gentle)for(let k=0;k<(detail?36:14);k++){
      const t=age-k*.011;
@@ -449,4 +460,36 @@ export function outdoors(m,s,frame,detail,pick){
  }
  shakenLeaves(m,s,detail);
  fallingLeaves(m,s,frame,detail)
+}
+
+// A faint warm trail leads out of the first hollow to a curled fern.
+function fernHunt(m,s){
+ if(s.album.fernStar||s.homeRun||s.region||s.z<9||s.z>24)return;
+ const time=s.gentle?0:s.time;
+ for(const {z,x} of T.goldenPaws){
+   if(abs(z-s.z)>5.5)continue;
+   const q=track(z,x,0,.032),f=along(z),a=across(z);
+   const radius=.065+.009*sin(3.1*time-z*3.4);
+   m.ell(q,[radius,.013,radius*.92],0xffb335,M.light,6,a,U,f);
+   for(let j=-1;j<=1;j++){
+     const tip=add(add(q,a,j*.051),f,.095-j*j*.012);
+     m.ell(tip,[.021,.013,.028],0xffdf7c,M.light,5,a,U,f)
+   }
+ }
+ const {x,z}=T.fernCache,base=track(z,x,0,.012),a=across(z),f=along(z);
+ m.ell(base,[.33,.115,.26],0x68411d,M.stone,9);
+ for(let j=0;j<6;j++){
+   const k=j*1.047,dir=add(times(a,cos(k)),f,sin(k)),u=cross(dir,U);
+   const bow=.29+.04*sin(k+time*1.8);
+   const q=t=>add(add(base,dir,.38*t),U,.078+bow*sin(2.84*t));
+   m.tube([q(0),q(.35),q(.7),q(1)],[.016,.013,.01,.004],0xadbd49,0,4);
+   for(let i=1;i<5;i++)for(const sign of [-1,1]){
+     const p=add(q(i/5),u,sign*.044);
+     m.ell(p,[.072,.013,.036],i%2?0x86b436:0x528934,M.fern,5,u,U,dir)
+   }
+ }
+ for(let i=0;i<5;i++){
+   const k=TAU*i/5+time;
+   m.ell(add(base,[.13*cos(k),.47+.053*sin(3*k),.13*sin(k)]),[.018,.034,.018],0xffed96,M.light,4)
+ }
 }

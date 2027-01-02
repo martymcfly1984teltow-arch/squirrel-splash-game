@@ -1,7 +1,7 @@
 import {add,sub,cross,unit,U,X,Z,MAT as M,TAU} from './mesh.js';
 import {groundAt} from './districts.js';
 import {props,targets,visible,status,bodyOffset,docks,framed} from './valley.js';
-import {wildlife} from './valley-wildlife.js';
+import {wildlife,raftMotion} from './valley-wildlife.js';
 const {abs,sin,cos}=Math;
 const gold=0xfeb74b,cedar=0xbf7438,brown=0x5d321d;
 const sides=[-1,1];
@@ -40,16 +40,35 @@ function log(m,p,L,r,c){
  for(const side of sides)m.ell(add(p,Z,L*.5*side),[r,r,.01],0xfbc989,M.endGrain,10);
  m.tube([add(p,Z,-L*.5),p,add(p,Z,L*.5)],[r,r*1.018,r],c,M.bark,9)
 }
-function raft(m,p){
+function raft(m,p,roll){
+ const across=[cos(roll),sin(roll),0],up=cross(Z,across);
+ const point=(x,y,z)=>add(add(add(p,across,x),up,y),Z,z);
  for(let j=0;j<6;j++){
    const x=(j-2.5)*.212;
-   log(m,add(p,[x,0,.033*sin(j*6.51)]),1.85+.116*sin(j*3),.115,j%2?0xcd8441:0xefad62);
-   for(const d of sides)m.tube([add(p,[x,0,d*.63-.03]),add(p,[x,0,d*.63+.03])],[.134,.134],0x99923a,M.rope,8)
+   log(m,point(x,0,.033*sin(j*6.51)),1.85+.116*sin(j*3),.115,j%2?0xcd8441:0xefad62);
+   for(const d of sides)m.tube([point(x,0,d*.63-.03),point(x,0,d*.63+.03)],[.134,.134],0x99923a,M.rope,8)
  }
  for(const side of sides){
    const z=.625*side;
-   m.tube([add(p,[-.65,-.071,z]),add(p,[.65,-.071,z])],[.063,.06],0x929439,M.rope,7);
-   m.tube([add(p,[-.68,.112,z]),add(p,[.68,.112,z])],[.021,.021],0x6d882c,M.rope,7)
+   m.tube([point(-.65,-.071,z),point(.65,-.071,z)],[.063,.06],0x929439,M.rope,7);
+   m.tube([point(-.68,.112,z),point(.68,.112,z)],[.021,.021],0x6d882c,M.rope,7)
+ }
+}
+function wake(m,p,motion){
+ const {dir,speed,phase}=motion;
+ if(speed<.025)return;
+ // Successive curling crests leave the two outer logs. Fade the
+ // narrow ends by tapering their geometry, without a transparent pass.
+ for(const side of sides)for(let k=0;k<3;k++){
+   const age=(phase+k/3)%1;
+   const power=speed*sin(age*Math.PI);
+   m.grid(9,1,(u,v)=>{
+     const r=sin(Math.PI*u),foam=power*r;
+     const x=.37+.41*u+age*(.47+.28*u)+.056*v*foam;
+     const fall=.77+age*(.57+1.32*speed)+.24*r-.33*u;
+     const pigment=[.26+.54*foam,.58+.39*foam,.68+.31*foam];
+     m.vertex(add(p,[side*x,.012*foam,dir*fall]),U,pigment,u,v,62)
+   })
  }
 }
 function gear(m,p,item,t){
@@ -71,16 +90,34 @@ function gear(m,p,item,t){
    timber(m,at(-.403,.842,-.17),.264,.11,.13,0x697781,M.gloss);
    sparkle(m,at(.21,.932,0),t);return;
  case 'vine':{
-   for(let j=0;j<3;j++){
-     const loop=Array.from({length:20},(_,i)=>at(.25*sin(i*TAU/19),.04*j,.234*cos(i*TAU/19)+.034*j));
-     m.tube(loop,loop.map(()=>.036),j===1?0x648033:0xa8b83f,M.rope,6)
+   // A leafy tendril, still trailing away from the loose coil.
+   const stem=Array.from({length:33},(_,i)=>{
+     const a=i*.45,r=.145+i*.006;
+     return at(r*sin(a),.017*sin(3*a)+.074*(1-i/32),r*.73*cos(a))
+   });
+   stem.push(at(.32,.021,-.2),at(.37,-.012,-.31),at(.32,-.036,-.38));
+   m.tube(stem,stem.map((_,i)=>.038-.0007*i),0x9daa41,M.rope,6);
+   for(const j of [6,14,21,28,33]){
+     const stemDir=unit([sin(j),.47,cos(j)]);
+     const mid=add(stem[j],stemDir,.097),width=unit(cross(stemDir,U));
+     m.ell(mid,[.119,.022,.063],j%2?0xb5c849:0x68a443,M.solid,6,stemDir,unit(cross(width,stemDir)),width);
+     m.tube([stem[j],add(mid,U,.022),add(mid,stemDir,.104)],[.008,.005,.001],0xd4e171,M.solid,4)
    }
    break
  }
- default:
-   for(const d of sides)log(m,at(.107*d,0,.052*d),.78,.11,cedar);
-   log(m,at(0,.143,.062),.73,.11,0xf5c685);
-   timber(m,at(0,.065,0),.445,.383,.063,0x749242,M.rope)
+ default:{
+   // The two finds are weathered forks, not pre-cut bundles.
+   const d=item.id==='wood'?-1:1;
+   const stem=[at(-.47*d,-.026,-.18),at(-.23*d,.026,-.053),at(.049*d,.013,.024),
+     at(.27*d,.024,.084),at(.48*d,.056,.17)];
+   m.tube(stem,[.082,.124,.119,.081,.038],0xffda9b,M.bough,9);
+   m.tube([stem[2],at(.16*d,.13,-.09),at(.26*d,.184,-.198)],[.086,.053,.025],0xe9c9a6,M.bark,7);
+   m.tube([stem[1],at(-.28*d,.111,.044),at(-.36*d,.144,.146)],[.066,.042,.013],0xd8b387,M.bark,6);
+   m.ell(stem[0],[.015,.082,.08],0xffdf99,M.endGrain,8,unit(sub(stem[1],stem[0])),U,unit(cross(sub(stem[1],stem[0]),U)));
+   m.tube([at(-.33*d,.086,-.097),at(-.2*d,.149,-.046),at(.028*d,.132,.033),at(.21*d,.104,.066)],
+     [.008,.022,.017,.002],0xffda93,M.solid,5);
+   break
+ }
  }
  for(let j=0;j<3;j++)sparkle(m,at(.26*sin(t+j*3),.36+.07*sin(t*4+j),.24*cos(t+j)),t+j)
 }
@@ -115,7 +152,7 @@ function aimObject(m,p,item,t){
  sparkle(m,at(.14,.37+.07*sin(2*t),.06),t)
 }
 export function movingValley(m,s){
- const v=s.valley,t=s.time,r=s.region;
+ const v=s.valley,t=s.gentle?0:s.time,r=s.region;
  if(!v)return;
  wildlife(m,s);
  for(const thing of targets)if(abs(thing.z-s.z)<14&&visible(s,thing)&&framed(s,thing)){
@@ -131,11 +168,15 @@ export function movingValley(m,s){
    for(let j=-4;j<=4;j++)timber(m,add(p,axis,j*.251),.209,1.47+.13*cos(j*1.4),.15,j%2?brown:cedar,M.wood,axis);
    for(const d of sides)timber(m,add(p,[.041,d*.37,.081]),2.43,.107,.118,gold,M.wood,axis)
  }
- if(v.raft)raft(m,groundAt(r,s.z,s.x,false,bodyOffset(s)-.12));
- else if(a.built)for(const z of docks){
-   if(abs(z-s.z)<8)raft(m,groundAt(r,z,-1.62,false,-.023+.026*sin(t*1.7)))
+ if(v.raft){
+   const motion=raftMotion(s);
+   raft(m,groundAt(r,s.z,s.x,false,bodyOffset(s)-.12),motion.roll);
+   wake(m,groundAt(r,s.z,s.x,false,-.046),motion)
  }
- if((v.raft||v.swim)&&v.dive<.6){
+ else if(a.built)for(const z of docks){
+   if(abs(z-s.z)<8)raft(m,groundAt(r,z,-1.62,false,-.023+.026*sin(t*1.7)),.018*sin(t*2.08))
+ }
+ if(v.swim&&v.dive<.6){
    const head=groundAt(r,s.z,s.x,false,-.037);
    for(let i=0;i<26;i++){
      const u=(i*.349+t*.74)%1,d=(i%2?1:-1),x=d*((v.raft?.59:.16)+u*.32+.05*sin(3*t+i));

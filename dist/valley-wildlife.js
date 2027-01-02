@@ -3,6 +3,26 @@ import {groundAt} from './districts.js';
 import {waterLevel} from './valley.js';
 const {sin,cos,abs,min,max}=Math;
 const clip=t=>min(1,max(0,t));
+// Each tip has its own period. The fall starts at rest, and the ring
+// starts at impact. Both renderers use the same metre and second units.
+export const caveTips=[
+ [108.35,1.32,2.24,2.46,.22],[110.2,-1.28,1.94,3.3,1.65],
+ [112.15,1.46,2.49,2.83,1.14],[114.37,-1.19,2.16,2.57,.79],
+ [116.18,1.41,2.05,3.01,2.47],[118.24,-1.37,2.37,2.74,.44]
+].map(([z,x,y,period,phase])=>({z,x,y,period,phase,flight:Math.sqrt((y-waterLevel(z))/4.905)}));
+export function drip(tip,t){
+ const age=(t+tip.phase)%tip.period,after=age-tip.flight;
+ return {height:max(waterLevel(tip.z),tip.y-4.905*age*age),
+   radius:after<0?0:.043+.42*after,fade:after<0?0:clip(1-after/1.12)}
+}
+// A loose binding rolls slightly about the centre of the deck. A wake
+// needs actual motion and always trails the stern, also in reverse.
+export function raftMotion(s){
+ const speed=clip((s.speed-.06)*.58),t=s.gentle?0:s.time;
+ const roll=s.gentle?0:(.024+.016*speed)*sin(t*2.08)+.009*sin(t*3.71);
+ const dir=s.dz<0?-1:1;
+ return {roll,dir,speed,phase:t*.58}
+}
 // Local x runs between the eyes, local z points towards the nose. Pitch
 // follows the tangent to the animal's path, including the trout's jump.
 function pose(m,p,axis){

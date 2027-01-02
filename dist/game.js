@@ -1,3 +1,4 @@
+import * as Photos from './photos.js';
 import * as Valley from './valley.js';
 import * as Guide from './valley-guide.js';
 import * as Backup from './backup.js';
@@ -10,7 +11,9 @@ import {createForestProgress,forestStorage} from './progress.js';
 (()=>{
  const nodes=Object.create(null),$=id=>nodes[id]??=document.getElementById(id);
  const viewport=window.portraitView;
- const blocked=()=>viewport?.blocked||document.hidden;
+ const blocked=()=>viewport?.blocked||document.hidden||Scene.recovering;
+ let closeGallery=null,fromCollection=false;
+ $('retryGraphics').onclick=()=>location.reload();
  let previousSave,previousBook,progress=-1,nextHud=0,loadLabel=-1;
  const stage=$('stage'),sheet=$('sheet'),tools=$('tools');
  const storage=forestStorage();
@@ -28,7 +31,7 @@ import {createForestProgress,forestStorage} from './progress.js';
  if(save?.album){
    book.items|=save.album.items;book.gold|=save.album.gold;
    // A previous write may have stopped between the nest and trail keys.
-   book=Trail.archive({...book,valley:(book.valley||0)|(save.album.valley||0),gems:(book.gems||0)|(save.album.gems||0),pantry:Math.max(book.pantry,save.album.pantry),delivered:(book.delivered||0)|(save.album.delivered||0),
+   book=Trail.archive({...book,fernStar:book.fernStar||save.album.fernStar,valley:(book.valley||0)|(save.album.valley||0),gems:(book.gems||0)|(save.album.gems||0),pantry:Math.max(book.pantry,save.album.pantry),delivered:(book.delivered||0)|(save.album.delivered||0),
      plan:book.plan||save.album.plan,kit:(book.kit||0)|(save.album.kit||0),sling:book.sling||save.album.sling,
      built:book.built||save.album.built,cargo:book.cargo||save.album.cargo})
  }
@@ -100,7 +103,7 @@ import {createForestProgress,forestStorage} from './progress.js';
  function ambience(){
    if(!audio)return;
    bus.gain.setTargetAtTime(enabled?1:0,audio.currentTime,.025);
-   wind.gain.setTargetAtTime(mode==='play'?(grove?.004:.029)+(state?.sky.rain||0)*(state?.den?.013:.076):0,audio.currentTime,.22);
+   wind.gain.setTargetAtTime(mode==='play'?(grove?.004:.029)+(state?.sky.rain||0)*(state?.valley&&state.z>=102&&state.z<=126?0:state?.den?.013:.076):0,audio.currentTime,.22);
    if(grove){
      const den=state&&Trail.inDen(state)&&state.den;
      grove.gain.setTargetAtTime(mode==='nest'?.24:mode!=='play'?0:den?.32:Trail.high(state)?.65:.52,audio.currentTime,.29);
@@ -195,10 +198,12 @@ import {createForestProgress,forestStorage} from './progress.js';
  }
  const distances=[0,.177,-.16],cameraNames=['Folgen','Nah','Weit'];
  const viewKey='sammy-waldlauf.camera';
- let cameraId=0,quiet=false;
+ const profiles=['Automatisch','Energiesparen','Hohe Qualität'];
+ let cameraId=0,quiet=false,profileId=0,nextEco=0;
  try{
    const prefs=JSON.parse(storage?.getItem(viewKey));
    if([0,1,2].includes(prefs?.cameraId))cameraId=prefs.cameraId;
+   if([0,1,2].includes(prefs?.graphics))profileId=prefs.graphics;
    quiet=prefs?.quiet===true
  }catch{}
  function viewUI(change=false){
@@ -206,8 +211,12 @@ import {createForestProgress,forestStorage} from './progress.js';
    $('overlay').textContent=quiet?'Anzeige · Dezent':'Anzeige · Normal';
    $('overlay').setAttribute('aria-pressed',String(quiet));
    stage.dataset.quiet=String(quiet);
-   if(change)try{storage?.setItem(viewKey,JSON.stringify({cameraId,quiet}))}catch{}
+   $('graphics').textContent='Grafik · '+profiles[profileId];
+   $('graphics').title=['Passt Schärfe und Details an','Bis zu 30 Bilder pro Sekunde','Mehr Details und höhere Auflösung'][profileId];
+   Scene.setQuality?.(profileId);
+   if(change)try{storage?.setItem(viewKey,JSON.stringify({cameraId,quiet,graphics:profileId}))}catch{}
  }
+ $('graphics').onclick=()=>{profileId=(profileId+1)%profiles.length;nextEco=0;viewUI(true);redraw=true};
  $('distance').onclick=()=>{cameraId=(cameraId+1)%3;viewUI(true)};
  $('overlay').onclick=()=>{quiet=!quiet;viewUI(true)};
  viewUI();
@@ -216,6 +225,8 @@ import {createForestProgress,forestStorage} from './progress.js';
  }
  function clear(){turnFinger=null;sighting=null;if(state)state.aimBand=null;keys.clear();orbitFinger=null;center();lastStickTap=-1;held=null;chargingId=null;jumpStart=null;if(state){Trail.cancelCharge(state);state.buffer=0}}
  function set(m){
+   if(mode==='photos'&&closeGallery){closeGallery();closeGallery=null}
+   nextEco=0;
    if(state&&mode==='play'&&m!=='play'&&m!=='nest'){state.vx=state.vz=0;state.pace=0;state.turn=0;state.intent=state.align=null;state.ladder=-1}
    clear();mode=stage.dataset.state=m;$('cameraBar').hidden=m!=='photo';redraw=true;nextHud=0;sheet.hidden=m==='title'||m==='play'||m==='nest'||m==='photo';
    $('range').hidden=m!=='range';
@@ -239,41 +250,61 @@ import {createForestProgress,forestStorage} from './progress.js';
    }catch{}
  }
  const instructions=`<div class="instructions">
-   <p><strong>Wasserfalltal</strong> · Wähle auf dem Startbild oder unter „Karte“ und „Wege“ das Wasserfalltal. Sammle fünf Bachkiesel auf 168 m. Die Aktionstaste oder E lässt dich tauchen, die Brücke senken und an der Ranke schwingen. Mit deiner Zwille kannst du im Tal auch Früchte und Holzschalter treffen.</p>
-   <p><strong>Floß</strong> · Laufe durch den großen Wasserfall. Öffne die Truhe, sammle zweimal Treibholz und eine Ranke und baue am Höhlensee dein Floß. An beiden Gewässern kannst du an Bord gehen. Schau für die Fundorte auf die Karte.</p>
-   <p><strong>Zwille</strong> · Wähle auf der Karte „Bauen“ und „Eiche erklimmen“. Klettere auf 12 m und nimm den Bauplan mit. Die vier Teile erscheinen dann auf der Karte. Bring sie zur fertigen Werkbank. Über „Zwille“ oder Z kannst du mit Eicheln auf drei Holzscheiben zielen. Ziehe über eine Scheibe und lass los. Nach dem Schuss hängt Sammy die Zwille wieder an den Gurt. Dein Vorrat bleibt erhalten.</p>
-   <p>Finde <strong>alle zehn Waldschätze</strong> und kehre zur alten Eiche zurück. Du kannst mehrere Runden gehen.</p>
-   <p>Wähle auf der Karte <strong>Zum Korb</strong> und dann <strong>Ablegen</strong> oder drücke E. Das Holzschild zählt die eingelagerten Eicheln. Über den Vorplatz erreichst du auch den Kobel und die Werkbank.</p>
-   <p><strong>Ziehen oder tippen</strong> · Ziehe auf der linken Bildhälfte oder am Stick. Mit kurzen Bewegungen schleicht Sammy. Ziehe weiter zum Laufen und bis zum Rand zum Rennen. Tippe auf markierte Bäume, Eicheln, Erdhügel oder einen Eingang. Lenke selbst, um den Weg abzubrechen.</p>
-   <p><strong>Umdrehen</strong> · Ziehe den Stick einmal nach unten oder drücke ↓ oder S. Die Kamera schwenkt hinter Sammy. Halte die Richtung oder laufe mit ↑ oder W weiter. Zum erneuten Wenden kurz loslassen und wieder nach unten ziehen. Am Baum steigst du mit ↓ ab.</p>
-   <p><strong>Umschauen</strong> · Wische im 3D-Wald auf der rechten Bildhälfte, auch während du links läufst. Beim Loslassen kehrt die Kamera von selbst zurück. Auf der obersten Plattform der alten Eiche bleibt dein Blick bis zum Abstieg in der gewählten Richtung.</p>
-   <p><strong>Am Teich</strong> · Im 3D-Wald sitzt ein blau-oranger Eisvogel auf einem Zweig über dem Wasser. Tippe ihn an und beobachte seinen Sturzflug.</p>
-   <p><strong>Zu Hause</strong> · Öffne „Zuhause“ oben links. Im Kobel kannst du schlafen und deine Funde im Regal antippen. Wähle „Vor die Tür“ und dann „Rundweg“, um die alte Eiche zu umrunden.</p>
-   <p><strong>Werkbank</strong> · Fünf nummerierte Teile liegen auf den Wilden Pfaden. Tippe ein Teil an oder wähle in der Nähe „Mitnehmen“. Sammy trägt immer nur eines auf dem Rücken. Gehe damit zur alten Eiche oder tippe links auf „Bauplatz“. Wähle dort „Ablegen“ und dann „Zum Wald“. Hast du alle fünf Teile abgelegt, brauchst du den Hammer aus der Moosgrotte zum Bauen. Die Karte zeigt die Fundorte und den Baufortschritt. Ist die Werkbank fertig, kannst du dort „Bau noch mal ansehen“ wählen.</p>
-   <p><strong>Eichenrunde</strong> · Du erreichst den breiten Rundweg auch am Start über „Rundweg“ (F) oder auf der Karte. Laufe an der Lichtung seitlich auf den Rundweg oder zurück in den Wald. Geradeaus bleibst du auf deinem Weg. Das klappt in beiden Richtungen. Der türkis markierte Abzweig führt ins Wasserfalltal. Am Kobel führt „Klettern“ zum Aussichtspunkt. Über „Zum Wald“ kehrst du an deine letzte Stelle im Wald zurück.</p>
-   <p><strong>Wegweiser</strong> · Wähle „Zum Wald“, um den Waldlauf fortzusetzen. Auf dem Rundweg kannst du die alte Eiche umrunden oder zur Aussicht hinaufklettern.</p>
-   <p><strong>Im Kobel</strong> · Tippe auf den Boden oder lenke mit den Pfeiltasten. Am Fenster siehst du die Tageszeit und den Regen. Schlafen beginnt einen neuen Spieltag mit einem neuen Auftrag.</p>
-   <p><strong>Fotos</strong> · Wähle in der Pause den Fotomodus oder drücke B. Wische, um Sammy zu umkreisen. Mit +, − oder Mausrad zoomst du. Tippe auf „Ausblenden“ und anschließend ins Bild, um die Tasten wieder zu sehen. „Foto speichern“ sichert das Bild ohne Tasten.</p>
-   <p><strong>Waldschätze</strong> · Achte auf Sammys Nase und das Funkeln am Weg. Tippe auf Fundstücke oder laufe zu ihnen. „Suchen“ zeigt dir die Spur zu einem fehlenden Schatz. Wähle im Kobel unter „Schätze“ einen leeren Platz. Die Karte markiert dein Ziel. Im 3D-Wald zeigen dir kleine Lichter den Weg. Tippe auf einen deiner Funde und wische, um ihn von allen Seiten anzusehen. Erst mit allen zehn verschiedenen Schätzen kannst du die Runde an der alten Eiche abschließen.</p>
-   <p><strong>Sammy</strong> · Tippe Sammy auf dem Waldweg, auf einem Ast oder im Kobel an. Jeder Tipp zeigt eine andere Bewegung. Sobald du losläufst, hört er auf. Unter „Sammy drehen“ kannst du ihn aus der Nähe sehen.</p>
-   <p><strong>Springen</strong> · Tippe für einen kurzen Satz oder halte die Taste für mehr Weite. Mit Anlauf geht es weiter.</p>
-   <p><strong>Mit einem Finger zielen</strong> · Ziehe auf dem Waldweg oder der Eichenrunde von „Springen“ nach oben. Je höher du ziehst, desto weiter springt Sammy. Lenke seitlich, bis der Ring am Ziel liegt. Lass zum Springen los oder ziehe zurück zur Taste. Du kannst auch mit „Abbrechen“, Esc oder B am Controller abbrechen.</p>
-   <p><strong>Hohle Eiche und Moosgrotte</strong> · Beide Stämme liegen quer über dem Weg. Tippe auf „Hinein“, lauf geradeaus oder spring kurz in die Öffnung. Für den oberen Weg tippe auf das Dach oder halte am Eingang die Sprungtaste, bis „Auf den Stamm“ erscheint. Lauf oben bis zum Rand, dann springt Sammy sanft hinunter. Tippe zweimal kurz auf die Mitte des Sticks, um zu schleichen oder wieder aufzustehen.</p>
-   <p><strong>Klettern</strong> · Lauf oder spring an einen markierten Stamm. Du kannst ihn auch antippen. Lass los, damit Sammy am nächsten Ast anhält. Tippe auf eine Höhe, um am Stamm dorthin zu klettern. Mit dem Stick kannst du jederzeit selbst steuern und den Stamm umrunden.</p>
-   <p><strong>Auf den Ästen</strong> · Schiebe den Stick vor, um zur Astspitze zu laufen. Lass ihn zum Anhalten los. Mit dem Stick nach unten läuft Sammy zum Stamm zurück und klettert dann hinab. Mit „Springen“ nimmt er den Anlauf selbst. Helle grüne Pfeile zeigen den Anlauf, goldene Punkte den Sprung. Bis zur Astspitze kannst du mit „Stopp“, E oder Esc anhalten und neu zielen.</p>
-   <p><strong>Unter dem Ast</strong> · Geh vom Stamm ein Stück auf den dicken Ast. Zieh den Stick nach links oder rechts, bis Sammy seitlich hängt. Halte ihn länger, um ganz nach unten zu klettern. Mit ↑ und ↓ läuft Sammy dort weiter. Zieh zur anderen Seite, um wieder hochzuklettern. Vor einem Sprung klettert er selbst nach oben.</p>
-   <p><strong>Waldkarte</strong> · Tippe auf Karte oder drücke M. Ziehe zwei Finger auseinander, um die Karte zu vergrößern. Mit einem Finger verschiebst du sie. Die Prozentanzeige setzt die Ansicht zurück. Der orange Pfeil zeigt Sammys Blickrichtung.</p>
-   <p><strong>Fundorte</strong> · Wähle ein Bild oder eine Nummer aus. Der grüne Wert zeigt die ungefähre Entfernung. Mit „Spur folgen“ markierst du ein Ziel. Tippe auf „Fähnchen“ und dann auf den Waldweg, um dir zusätzlich einen Ort zu merken. Mit dem Kreuz neben dem Fähnchen entfernst du es wieder.</p>
-   <p><strong>Zum Nachbarbaum</strong> · Halte „Springen“ und ziehe nach oben zur goldenen Höhe rechts. Der Ring zeigt den Zielast. Lass los, um zu springen. Von 12 m kommst du direkt auf 8 m oder 4 m, von 8 m auf 4 m. Ein kurzer Tipp auf „Springen“ führt auf die gleiche Höhe. Du kannst auch direkt auf eine goldene Höhe tippen. Zum Abbrechen ziehst du nach links zur Bildmitte. Die grünen Höhen am eigenen Baum sind zum Klettern. „Hinunter“ führt zum Boden.</p>
-   <p><strong>Zielast wählen</strong> · Halte die Leertaste und wähle mit ↓ oder ↑ einen Ast. Am Controller hältst du A und bewegst den linken Stick einmal pro Ast nach unten oder oben. Lass die Sprungtaste los, wenn der Ring am Ziel liegt. Esc oder B bricht die Auswahl ab.</p>
-   <p><strong>Am Teich</strong> · Der Ast liegt auf dem Hinweg rechts und auf dem Rückweg links. Halte den Stick nach vorn, damit Sammy über die Moossteine hüpft. Bleib auf einem Moosstein stehen und tippe Sammy an oder drücke K, damit er trinkt. Lenke weiter, um loszuspringen. Der Teichpfad führt unter der Holzbrücke zurück auf den Hauptweg.</p>
-   <p><strong>Waldacht</strong> · Lenke vor der Gabelung zum gewünschten Weg. Sammy läuft ohne Pause weiter. Beim Rückweg tauschen die Wege die Bildschirmseiten. Lenke am Steg zur anderen Seite oder wähle „Zum Steg“, um zwischen Farnweg und Pilzpfad zu wechseln. Oben auf der Holzbrücke geht es mit „Zum Bach“ zurück auf die untere Schleife. Bleib oben, um auf den Moosstufen zur alten Eiche hinabzuspringen.</p>
-   <p><strong>Am Wasser</strong> · Wähle den Ast oder den Uferweg und bewege dich vorwärts. Auf dem Ast springt Sammy selbst von Stein zu Stein. Du kannst jederzeit umkehren.</p>
-   <p><strong>Entdecken</strong> · Tippe Schmetterlinge an oder streiche mit Sammy durchs Gras. In der Moosgrotte leuchten die Pilze bei Berührung.</p>
-   <p><strong>Graben</strong> · Tippe auf die goldene Pfote über einem Erdhügel oder drücke in seiner Nähe E. Sammy schnuppert und gräbt den Fund aus. Wenn du wieder lenkst, bricht er ab. In der Hohlen Eiche und der Moosgrotte sind eine kleine Axt und ein Hammer versteckt. Sammy bewahrt beide Werkzeuge bis zum bestätigten Neustart im Rucksack auf. Die Axt kannst du in einem späteren Abenteuer benutzen.</p>
-   <p><strong>Tastatur</strong> · WASD oder Pfeiltasten zum Lenken, Umschalt zum Rennen, R fürs Tempo. Leertaste zum Springen, E für die angezeigte Aktion, Q für das Dach, J zum nächsten Ast hinauf. Mit 1, 2 und 3 wählst du den Zielast auf 4, 8 und 12 Metern. Mit F springst du hinunter oder wechselst den Weg. C duckt Sammy, K löst eine zufällige Reaktion aus. M öffnet die Karte. Mit H kommst du in den Kobel und zurück. P pausiert. In der Pause kannst du den Kameraabstand und die Anzeige wählen.</p>
+   <p>Links lenken, rechts umschauen. Tippe auf einen Fund oder die goldene Aktionstaste.</p>
+   <details name="help"><summary>Die ersten Schritte</summary>
+    <p>Finde <strong>alle zehn Waldschätze</strong> und kehre zur alten Eiche zurück. Du kannst mehrere Runden gehen.</p><p><strong>Goldene Spur</strong> · Hinter der Hohlen Eiche verlaufen goldene Pfotenabdrücke zum Wegrand. Folge ihnen bis zum Farn und wähle „Freilegen“.</p>
+    <p><strong>Ziehen oder tippen</strong> · Ziehe auf der linken Bildhälfte oder am Stick. Mit kurzen Bewegungen schleicht Sammy. Ziehe weiter zum Laufen und bis zum Rand zum Rennen. Tippe auf markierte Bäume, Eicheln, Erdhügel oder einen Eingang. Lenke selbst, um den Weg abzubrechen.</p>
+    <p><strong>Umdrehen</strong> · Ziehe den Stick einmal nach unten oder drücke ↓ oder S. Die Kamera schwenkt hinter Sammy. Halte die Richtung oder laufe mit ↑ oder W weiter. Zum erneuten Wenden kurz loslassen und wieder nach unten ziehen. Am Fels und am Baum steigst du mit ↓ ab.</p>
+    <p><strong>Umschauen</strong> · Wische im 3D-Wald auf der rechten Bildhälfte, auch während du links läufst. Beim Loslassen kehrt die Kamera von selbst zurück. Auf der obersten Plattform der alten Eiche bleibt dein Blick bis zum Abstieg in der gewählten Richtung.</p>
+    <p><strong>Springen</strong> · Tippe für einen kurzen Satz oder halte die Taste für mehr Weite. Mit Anlauf geht es weiter.</p>
+   </details>
+   <details name="help"><summary>Wasserfalltal und Floß</summary>
+    <p><strong>Wasserfalltal</strong> · Wähle auf dem Startbild oder unter „Karte“ und „Wege“ das Wasserfalltal. Sammle fünf Bachkiesel auf 168 m. Die Aktionstaste oder E lässt dich tauchen, die Brücke senken und an der Ranke schwingen. Mit deiner Zwille kannst du im Tal auch Früchte und Holzschalter treffen.</p><p>Am Höhlensee öffnest du mit „Tor öffnen“ oder F den Weg zum fünften Kiesel. Alle fünf zusammen lassen im Kobel einen Kristall leuchten. Pfeile zeigen dir die Laufrichtung und die Entfernung zum nächsten Fund.</p>
+    <p><strong>Floß</strong> · Laufe durch den großen Wasserfall. Öffne die Truhe, sammle zweimal Treibholz und eine Ranke und baue am Höhlensee dein Floß. An beiden Gewässern kannst du an Bord gehen. Schau für die Fundorte auf die Karte.</p>
+   </details>
+   <details name="help"><summary>Schätze, Karte und Wege</summary>
+    <p><strong>Waldschätze</strong> · Achte auf Sammys Nase und das Funkeln am Weg. Tippe auf Fundstücke oder laufe zu ihnen. „Suchen“ zeigt dir die Spur zu einem fehlenden Schatz. Wähle im Kobel unter „Schätze“ einen leeren Platz. Die Karte markiert dein Ziel. Im 3D-Wald zeigen dir kleine Lichter den Weg. Tippe auf einen deiner Funde und wische, um ihn von allen Seiten anzusehen. Erst mit allen zehn verschiedenen Schätzen kannst du die Runde an der alten Eiche abschließen.</p>
+    <p><strong>Waldkarte</strong> · Tippe auf Karte oder drücke M. Ziehe zwei Finger auseinander, um die Karte zu vergrößern. Mit einem Finger verschiebst du sie. Die Prozentanzeige setzt die Ansicht zurück. Der orange Pfeil zeigt Sammys Blickrichtung.</p>
+    <p><strong>Fundorte</strong> · Wähle ein Bild oder eine Nummer aus. Der grüne Wert zeigt die ungefähre Entfernung. Mit „Spur folgen“ markierst du ein Ziel. Tippe auf „Fähnchen“ und dann auf den Waldweg, um dir zusätzlich einen Ort zu merken. Mit dem Kreuz neben dem Fähnchen entfernst du es wieder.</p>
+    <p><strong>Waldacht</strong> · Lenke vor der Gabelung zum gewünschten Weg. Sammy läuft ohne Pause weiter. Beim Rückweg tauschen die Wege die Bildschirmseiten. Lenke am Steg zur anderen Seite oder wähle „Zum Steg“, um zwischen Farnweg und Pilzpfad zu wechseln. Oben auf der Holzbrücke geht es mit „Zum Bach“ zurück auf die untere Schleife. Bleib oben, um auf den Moosstufen zur alten Eiche hinabzuspringen.</p>
+    <p><strong>Entdecken</strong> · Tippe Schmetterlinge an oder streiche mit Sammy durchs Gras. In der Moosgrotte leuchten die Pilze bei Berührung.</p>
+    <p><strong>Graben</strong> · Tippe auf die goldene Pfote über einem Erdhügel oder drücke in seiner Nähe E. Sammy schnuppert und gräbt den Fund aus. Wenn du wieder lenkst, bricht er ab. In der Hohlen Eiche und der Moosgrotte sind eine kleine Axt und ein Hammer versteckt. Sammy bewahrt beide Werkzeuge bis zum bestätigten Neustart im Rucksack auf. Die Axt kannst du in einem späteren Abenteuer benutzen.</p>
+   </details>
+   <details name="help"><summary>Zuhause und Eichenrunde</summary>
+    <p><strong>Zu Hause</strong> · Öffne „Zuhause“ oben links. Im Kobel kannst du schlafen und deine Funde im Regal antippen. Wähle „Vor die Tür“ und dann „Rundweg“, um die alte Eiche zu umrunden.</p>
+    <p>Wähle auf der Karte <strong>Zum Korb</strong> und dann <strong>Ablegen</strong> oder drücke E. Das Holzschild zählt die eingelagerten Eicheln. Über den Vorplatz erreichst du auch den Kobel und die Werkbank.</p>
+    <p><strong>Eichenrunde</strong> · Du erreichst den breiten Rundweg auch am Start über „Rundweg“ (F) oder auf der Karte. Laufe an der Lichtung seitlich auf den Rundweg oder zurück in den Wald. Geradeaus bleibst du auf deinem Weg. Das klappt in beiden Richtungen. Der türkis markierte Abzweig führt ins Wasserfalltal. Am Kobel führt „Klettern“ zum Aussichtspunkt. Über „Zum Wald“ kehrst du an deine letzte Stelle im Wald zurück.</p>
+    <p><strong>Wegweiser</strong> · Wähle „Zum Wald“, um den Waldlauf fortzusetzen. Auf dem Rundweg kannst du die alte Eiche umrunden oder zur Aussicht hinaufklettern.</p>
+    <p><strong>Im Kobel</strong> · Tippe auf den Boden oder lenke mit den Pfeiltasten. Am Fenster siehst du die Tageszeit und den Regen. Schlafen beginnt einen neuen Spieltag mit einem neuen Auftrag.</p>
+   </details>
+   <details name="help"><summary>Werkbank und Zwille</summary>
+    <p><strong>Werkbank</strong> · Fünf nummerierte Teile liegen auf den Wilden Pfaden. Tippe ein Teil an oder wähle in der Nähe „Mitnehmen“. Sammy trägt immer nur eines auf dem Rücken. Gehe damit zur alten Eiche oder tippe links auf „Bauplatz“. Wähle dort „Ablegen“ und dann „Zum Wald“. Hast du alle fünf Teile abgelegt, brauchst du den Hammer aus der Moosgrotte zum Bauen. Die Karte zeigt die Fundorte und den Baufortschritt. Ist die Werkbank fertig, kannst du dort „Bau noch mal ansehen“ wählen.</p>
+    <p><strong>Zwille</strong> · Wähle auf der Karte „Bauen“ und „Eiche erklimmen“. Klettere auf 12 m und nimm den Bauplan mit. Die vier Teile erscheinen dann auf der Karte. Bring sie zur fertigen Werkbank. Über „Zwille“ oder Z kannst du mit Eicheln auf drei Holzscheiben zielen. Ziehe über eine Scheibe und lass los. Nach dem Schuss hängt Sammy die Zwille wieder an den Gurt. Dein Vorrat bleibt erhalten.</p>
+   </details>
+   <details name="help"><summary>Springen und Klettern</summary>
+    <p><strong>Mit einem Finger zielen</strong> · Ziehe auf dem Waldweg oder der Eichenrunde von „Springen“ nach oben. Je höher du ziehst, desto weiter springt Sammy. Lenke seitlich, bis der Ring am Ziel liegt. Lass zum Springen los oder ziehe zurück zur Taste. Du kannst auch mit „Abbrechen“, Esc oder B am Controller abbrechen.</p>
+    <p><strong>Hohle Eiche und Moosgrotte</strong> · Beide Stämme liegen quer über dem Weg. Tippe auf „Hinein“, lauf geradeaus oder spring kurz in die Öffnung. Für den oberen Weg tippe auf das Dach oder halte am Eingang die Sprungtaste, bis „Auf den Stamm“ erscheint. Lauf oben bis zum Rand, dann springt Sammy sanft hinunter. Tippe zweimal kurz auf die Mitte des Sticks, um zu schleichen oder wieder aufzustehen.</p>
+    <p><strong>Klettern</strong> · Lauf oder spring an einen markierten Stamm. Du kannst ihn auch antippen. Lass los, damit Sammy am nächsten Ast anhält. Tippe auf eine Höhe, um am Stamm dorthin zu klettern. Mit dem Stick kannst du jederzeit selbst steuern und den Stamm umrunden.</p>
+    <p><strong>Auf den Ästen</strong> · Schiebe den Stick vor, um zur Astspitze zu laufen. Lass ihn zum Anhalten los. Mit dem Stick nach unten läuft Sammy zum Stamm zurück und klettert dann hinab. Mit „Springen“ nimmt er den Anlauf selbst. Helle grüne Pfeile zeigen den Anlauf, goldene Punkte den Sprung. Bis zur Astspitze kannst du mit „Stopp“, E oder Esc anhalten und neu zielen.</p>
+    <p><strong>Unter dem Ast</strong> · Geh vom Stamm ein Stück auf den dicken Ast. Zieh den Stick nach links oder rechts, bis Sammy seitlich hängt. Halte ihn länger, um ganz nach unten zu klettern. Mit ↑ und ↓ läuft Sammy dort weiter. Zieh zur anderen Seite, um wieder hochzuklettern. Vor einem Sprung klettert er selbst nach oben.</p>
+    <p><strong>Zum Nachbarbaum</strong> · Halte „Springen“ und ziehe nach oben zur goldenen Höhe rechts. Der Ring zeigt den Zielast. Lass los, um zu springen. Von 12 m kommst du direkt auf 8 m oder 4 m, von 8 m auf 4 m. Ein kurzer Tipp auf „Springen“ führt auf die gleiche Höhe. Du kannst auch direkt auf eine goldene Höhe tippen. Zum Abbrechen ziehst du nach links zur Bildmitte. Die grünen Höhen am eigenen Baum sind zum Klettern. „Hinunter“ führt zum Boden.</p>
+    <p><strong>Zielast wählen</strong> · Halte die Leertaste und wähle mit ↓ oder ↑ einen Ast. Am Controller hältst du A und bewegst den linken Stick einmal pro Ast nach unten oder oben. Lass die Sprungtaste los, wenn der Ring am Ziel liegt. Esc oder B bricht die Auswahl ab.</p>
+   </details>
+   <details name="help"><summary>Teich und Tiere</summary>
+    <p><strong>Am Teich</strong> · Im 3D-Wald sitzt ein blau-oranger Eisvogel auf einem Zweig über dem Wasser. Tippe ihn an und beobachte seinen Sturzflug.</p>
+    <p><strong>Sammy</strong> · Tippe Sammy auf dem Waldweg, auf einem Ast oder im Kobel an. Jeder Tipp zeigt eine andere Bewegung. Sobald du losläufst, hört er auf. Unter „Sammy drehen“ kannst du ihn aus der Nähe sehen.</p>
+    <p><strong>Am Teich</strong> · Der Ast liegt auf dem Hinweg rechts und auf dem Rückweg links. Halte den Stick nach vorn, damit Sammy über die Moossteine hüpft. Bleib auf einem Moosstein stehen und tippe Sammy an oder drücke K, damit er trinkt. Lenke weiter, um loszuspringen. Der Teichpfad führt unter der Holzbrücke zurück auf den Hauptweg.</p>
+    <p><strong>Am Wasser</strong> · Wähle den Ast oder den Uferweg und bewege dich vorwärts. Auf dem Ast springt Sammy selbst von Stein zu Stein. Du kannst jederzeit umkehren.</p>
+   </details>
+   <details name="help"><summary>Fotos und Spielstand</summary>
+    <p><strong>Fotos</strong> · Wähle in der Pause den Fotomodus oder drücke B. Wische, um Sammy zu umkreisen. Mit +, − oder Mausrad zoomst du. Tippe auf „Ausblenden“ und anschließend ins Bild, um die Tasten wieder zu sehen. „Ins Fotoalbum“ speichert das Bild ohne Tasten in diesem Browser. „PNG“ lädt es direkt herunter. Über „Pause“ oder die Schätze im Kobel kannst du Bilder ansehen und herunterladen. Die Fotos bleiben außerhalb deiner Spielstandsicherung.</p>
     <p><strong>Spielstand</strong> · Dein Fortschritt bleibt in diesem Browser. Öffne in der Pause „Spielstand“, um eine Sicherung auf deinem Gerät zu speichern oder auf einem anderen Gerät zu laden.</p>
-   <p><strong>Controller</strong> · Linker Stick oder Steuerkreuz zum Bewegen. A springt, X interagiert, B duckt, Y lässt Sammy reagieren. Die rechte Schultertaste beschleunigt, die linke klettert zum nächsten Ast. LT bringt dich hinunter oder über den Steg.</p>
+   </details>
+   <details name="help"><summary>Tastatur und Controller</summary>
+    <p><strong>Tastatur</strong> · WASD oder Pfeiltasten zum Lenken, Umschalt zum Rennen, R fürs Tempo. Leertaste zum Springen, E für die angezeigte Aktion, Q für das Dach, J zum nächsten Ast hinauf. Mit 1, 2 und 3 wählst du den Zielast auf 4, 8 und 12 Metern. Mit F springst du hinunter oder wechselst den Weg. C duckt Sammy, K löst eine zufällige Reaktion aus. M öffnet die Karte. Mit H kommst du in den Kobel und zurück. P pausiert. In der Pause kannst du den Kameraabstand und die Anzeige wählen.</p>
+    <p><strong>Controller</strong> · Linker Stick oder Steuerkreuz zum Bewegen. A springt, X interagiert, B duckt, Y lässt Sammy reagieren. Die rechte Schultertaste beschleunigt, die linke klettert zum nächsten Ast. LT bringt dich hinunter oder über den Steg.</p>
+   </details>
+   <details name="help"><summary>Grafik</summary><p>Unter „Pause“ wechselt „Grafik“ zwischen automatischer Anpassung, Energiesparen mit bis zu 30 Bildern pro Sekunde und hoher Qualität mit mehr Details.</p></details>
  </div>`;
  function dialog(m,line,title,content,label){
    set(m);$('overline').textContent=line;$('heading').textContent=title;
@@ -286,7 +317,7 @@ import {createForestProgress,forestStorage} from './progress.js';
    $('visit').hidden=m!=='pause'&&m!=='won';$('viewOptions').hidden=m!=='pause';
    $('again').hidden=!['pause','won','reset'].includes(m);
    $('again').textContent=m==='won'?'Noch eine Runde':m==='reset'?'Alle Funde zurücksetzen':'Neu starten';
-   $('home').hidden=['way','reset','map','album','won','backup','restore','blueprint'].includes(m);
+   $('home').hidden=['way','reset','map','album','photos','won','backup','restore','blueprint'].includes(m);
    $('home').textContent=m==='help'?'Zurück':'Zum Start';
    sheet.querySelector('section').scrollTop=0;
    $('resume').focus({preventScroll:true})
@@ -300,7 +331,17 @@ import {createForestProgress,forestStorage} from './progress.js';
    const n=Trail.collection({album:book}).length;
    $('record').hidden=!save&&!n;$('mission').hidden=!!(save||n);
    $('record').textContent=n+' von '+total+' Waldschätzen · '+(n===total?(save?'Zurück zur alten Eiche':'Sammlung vollständig'):save?stash(book.pantry+Trail.pocket(save))+' im Vorrat':'Suche im Wald weiter');
-   $('start').querySelector('span').textContent=save?'Weitergehen':campaign.isDone(0)?'Noch eine Runde':'In den Wald'
+   const start=$('start'),title=start.querySelector('span');
+   start.dataset.continue=String(!!save);
+   title.textContent=save?'Weitergehen':campaign.isDone(0)?'Noch eine Runde':'In den Wald';
+   if(save){
+     const here=Trail.create(save);
+     const where=here.valley&&here.z<14?'Wasserfalltal':Trail.place(here);
+     if(here.valley)$('record').textContent=Trail.tally({album:book,region:here.region})+' von 5 Bachkieseln · '+stash(book.pantry)+' im Vorrat';
+     if(title.append){
+       const place=document.createElement('small');place.textContent=where;title.append(place)
+     }else title.textContent+=' · '+where
+   }
  }
  function loading(){
    const value=Scene.progress??0;
@@ -319,7 +360,7 @@ import {createForestProgress,forestStorage} from './progress.js';
    }
    requested=false;progress=-1;
    Scene.reset();state=session(save);state.album=book;state.sky=Trail.sky(book);state.hammer ||= keepsake;state.axe ||= hasAxe;state.camera=distances[cameraId];
-   if(state.homeRun)Object.assign(state.homeRun,{album:book,sky:state.sky,hammer:state.hammer,axe:state.axe});
+   if(state.homeRun)Object.assign(state.homeRun,{album:book,sky:state.sky,gentle:state.gentle,hammer:state.hammer,axe:state.axe});
    set('play');
    stepClock=0;nextDrip=.46;nextSave=1;nextWater=0;expiry=0;
    hud();tone(523,523,.24,.065);tone(784,784,.35,.07,.13)
@@ -387,7 +428,7 @@ import {createForestProgress,forestStorage} from './progress.js';
    if(pet.portrait){
      $('nestTitle').hidden=true;$('exhibitName').hidden=false;
      $('nest').dataset.inspect='false';$('sleep').hidden=$('sleep').disabled=false;
-     setText('daylight','Waldlauf · V35');setText('exhibitName','Sammy');
+     setText('daylight','Waldlauf · V36');setText('exhibitName','Sammy');
      setText('harvest','Zum Drehen wischen · Sammy antippen');
      setText('night','Überraschung');setText('leaveNest','Zurück');
      setText('nestStatus','');
@@ -580,7 +621,9 @@ import {createForestProgress,forestStorage} from './progress.js';
    }).join('');
    const help=count===Trail.curios.length?'Der Kobel ist voll! Wähle einen Fund, um ihn genauer zu betrachten.':
      'Tippe auf einen Ort, um seine Spur zu sehen. Finde alle zehn und kehre zur alten Eiche zurück.';
-   dialog('album',count+' von '+Trail.curios.length+' im Kobel','Waldschätze','<p>'+help+'</p><div class="stored">'+rows+'</div><p>'+gold+' von 8 goldenen Eicheln aus den Baumkronen</p>'+toolNote(),'Zum Kobel')
+   const rewards=[Trail.hasCrystal(book)?'Leuchtkristall vom Höhlensee':'',book.fernStar?'Goldener Farnstern':''].filter(Boolean);
+   const trophies=rewards.length?'<p class="task">'+rewards.join(' · ')+'</p>':'';
+   dialog('album',count+' von '+Trail.curios.length+' im Kobel','Waldschätze','<button class="viewChoice" data-photos>Fotoalbum öffnen</button>'+trophies+'<p>'+help+'</p><div class="stored">'+rows+'</div><p>'+gold+' von 8 goldenen Eicheln aus den Baumkronen</p>'+toolNote(),'Zum Kobel')
  };
  function daily(){
    const a=Trail.dayTask(book);
@@ -686,6 +729,7 @@ import {createForestProgress,forestStorage} from './progress.js';
    ($('sling').hidden?act:$('sling')).focus({preventScroll:true})
  }
  $('copy').onclick=e=>{
+   if(mode==='album'&&e.target.closest?.('[data-photos]')){openPhotos();return}
    if(mode==='map'&&e.target.closest?.('[data-raft]')?.dataset.raft==='open'){raftPattern();return}
    const patternAction=e.target.closest?.('[data-pattern]')?.dataset?.pattern;
    if(patternAction==='open'){pattern();return}
@@ -808,7 +852,7 @@ import {createForestProgress,forestStorage} from './progress.js';
  function backupInfo(message=''){
    candidate=null;
    const note=message?'<p role="alert">'+message+'</p>':'';
-   dialog('backup','Sammy Waldlauf · V35','Spielstand',
+   dialog('backup','Sammy Waldlauf · V36','Spielstand',
      note+'<p>Tag '+book.day+' · '+Trail.collection(state).length+' von '+total+' Waldschätzen</p>'+
      '<p>Eine Sicherung enthält deinen Weg, den Kobel, den Wintervorrat und deine Funde. Sie bleibt auf deinem Gerät.</p>','Zur Pause')
  }
@@ -852,6 +896,11 @@ import {createForestProgress,forestStorage} from './progress.js';
    if(mode==='backup'){pauseInfo();return}
    if(mode==='restore'){backupInfo();return}
    if(mode==='won'){home();return}
+   if(mode==='photos'){
+     if(fromCollection){set('nest');$('album').onclick()}
+     else{pauseInfo();$('photos').focus({preventScroll:true})}
+     return
+   }
    if(mode==='album'){pet.exhibit=null;set('nest');Scene.reset();nestInfo();$('album').focus();return}
    if(mode==='reset'){
      if(resetOrigin==='title'){home();return}
@@ -874,7 +923,7 @@ import {createForestProgress,forestStorage} from './progress.js';
    resetOrigin=mode;
    dialog('reset','Waldlauf · Level 0','Neu anfangen?',
      (mode==='title'&&!save?'<button class="viewChoice" data-trip="continue">Mit allen Funden weiterspielen</button>':'')+
-     '<p>Beim Neustart gehen die Werkbank, ihre fünf Teile, der Hammer, die Axt, die zehn Waldschätze und die Eicheln in der Tasche zurück in den Wald. Auch die Zwille, die Bachkiesel und der Baufortschritt im Wasserfalltal werden zurückgesetzt.</p><p>Dein bisheriger Abschluss, der Waldtag und der eingelagerte Wintervorrat bleiben erhalten.</p>','Abbrechen')
+     '<p>Beim Neustart gehen die Werkbank, ihre fünf Teile, der Hammer, die Axt, die zehn Waldschätze und die Eicheln in der Tasche zurück in den Wald. Auch der Farnstern, die Zwille, die Bachkiesel, der Leuchtkristall und der Baufortschritt im Wasserfalltal werden zurückgesetzt.</p><p>Dein bisheriger Abschluss, der Waldtag, das Fotoalbum und der eingelagerte Wintervorrat bleiben erhalten.</p>','Abbrechen')
  }
  function playButton(){
    if(!save&&campaign.isDone(0)&&Trail.completeSet({album:book}))askRestart();
@@ -908,6 +957,7 @@ import {createForestProgress,forestStorage} from './progress.js';
  function say(txt,seconds){notice=txt;expiry=state.time+seconds}
  function event(k,target){
    const achieved=Trail.recordTask(book,k);
+   if(k==='crafted'||k==='built'||k==='fernStar')state.cheerAt=state.time;
    switch(k){
     case 'latch':rustle(.025,0,.16,980);tone(215,138,.095,.016);break;
     case 'step':rustle(.018,0,.071,1550);break;
@@ -915,9 +965,12 @@ import {createForestProgress,forestStorage} from './progress.js';
       say(target,2.7);tone(528,792,.19,.018);tone(792,960,.16,.012,.09);write();break;
     case 'splash':
       rustle(.083,0,.26,675);rustle(.037,.09,.38,3380);break;
+    case 'fernStar':
+      say('Farnstern gefunden · Er leuchtet jetzt im Kobel!',3.6);
+      Scene.emit('gold');tone(622,831,.26,.025);tone(932,1244,.3,.025,.17);write();break;
     case 'souvenir':{
       const n=Trail.tally(state);
-      say(state.region.item+' · '+n+'/5 · +'+(n===5?'4 Eicheln':'1 Eichel'),2.1);
+      say(n===5&&state.valley?'5/5 · Leuchtkristall im Kobel · +4 Eicheln':state.region.item+' · '+n+'/5 · +'+(n===5?'4 Eicheln':'1 Eichel'),n===5?4.4:2.1);
       tone(741,1120,.25,.037);Scene.emit('gold');write();break
     }
     case 'lookout':say(Trail.hasPlan(state)?'Aussichtspunkt · 12 m über dem Waldboden':'Ein Bauplan auf der Plattform!',3);break;
@@ -938,6 +991,7 @@ import {createForestProgress,forestStorage} from './progress.js';
     case 'birdsong':{
       const side=state.startled&&state.time-state.startled.at<.5?state.startled.bearing:
         .71*Math.sin(.53*state.time-state.yaw-state.orbit.pan);
+      state.heardAt=state.time;state.heardSide=side<0?-1:1;
       tone(1740,2430,.125,.02,0,'sine',side);tone(2100,1800,.13,.016,.15,'sine',side*.94);break
     }
     case 'dry':for(let i=0;i<4;i++)rustle(.041-.006*i,i*.14,.128,1560+463*i);break;
@@ -1040,6 +1094,7 @@ import {createForestProgress,forestStorage} from './progress.js';
    $('waypost').hidden=!!(s.ascent||s.assembly||s.bound||s.charging||s.transit||s.intent||s.mode!=='walk');
    setText('waypost',({bench:'Bauplatz',basket:'Zum Korb',yard:'Vorplatz'})[shortcut(s)]||'Wegweiser');
    const found=s.region?Trail.tally(s):count,goal=s.region?5:total;
+   setText('supplyName',s.valley?'Bachkiesel':'Zuhause');
    setText('score',found+'/'+goal);
    const supply=$('supply'),label=(s.region?s.region.item:'Waldschätze')+' · '+found+' von '+goal;
    if(supply.dataset.found!==label){
@@ -1060,11 +1115,13 @@ import {createForestProgress,forestStorage} from './progress.js';
    const rooftop=door&&!s.intent&&!s.charging&&stage.dataset.spatial!=='true';
    const junction=Trail.homeJunction(s);
    const exit=s.homeRun&&!s.bound&&!s.charging&&Trail.homeBranch(s);
-   const branchPath=Trail.secretGate(s);
+   const route=s.valley?Valley.pathChoice(s):null;
+   const branchPath=s.valley?route:Trail.secretGate(s);
+   $('drop').title=route?route.hint+' (F)':'Hinunterspringen oder den Weg wechseln (F)';
    const entrance=s.homeRun&&!s.region&&!s.ascent&&!s.bound&&!s.charging&&Math.abs(Trail.homeGap(s.z,Trail.HOME_GATE))<2.1;
    $('drop').hidden=!path&&!rooftop&&!junction&&!entrance&&!exit&&!branchPath;
    if(exit||branchPath){
-     setText('dropText',exit?exit.destination.name:s.secret?'Hauptweg':s.valley?'Geheimweg':'Nebenweg');$('drop').dataset.link='left'
+     setText('dropText',exit?exit.destination.name:route?route.name:s.secret?'Hauptweg':'Nebenweg');$('drop').dataset.link='left'
    }
    if(junction||entrance){setText('dropText',junction?'Rundweg':'Hinein');$('drop').dataset.link=Trail.heading(s)<0?'left':'right'}
    else if(rooftop){setText('dropText','Aufs Dach');$('drop').dataset.link='up'}
@@ -1189,7 +1246,7 @@ import {createForestProgress,forestStorage} from './progress.js';
          }
          if(s.valley){
            const item=Valley.point(s);
-           if(item){left=item.name;arrow=''}
+           if(item&&!['secret','path'].includes(item.id)){left=item.name;arrow=''}
            else if(s.z>2&&s.z<s.region.length-1){left='Talkarte';arrow=''}
            if(!txt)txt=Guide.valleyHint(s);
            break
@@ -1261,6 +1318,8 @@ import {createForestProgress,forestStorage} from './progress.js';
          else if(s.z>Trail.dens[0].end&&s.z<Trail.trees[0].z+2&&!s.speed)txt='Lauf auf den markierten Stamm zu'
        }
    }
+   if(Trail.canUnearth(s)){left='Freilegen';arrow='';if(!txt)txt='Etwas glitzert unter dem Farn'}
+   else if(!txt&&Trail.byGoldenTrail(s))txt='Folge den goldenen Pfoten zum Farn';
    if(s.scent&&s.sniffing>.44&&!txt&&!s.speed&&!s.groom)
      txt='Sammy wittert etwas '+(s.scentSide<0?'links':'rechts')+' von sich';
    if(!s.homeRun&&!txt&&ground&&s.still>9&&s.still<13&&!s.intent&&!s.charging)txt='Über „Zuhause“ kommst du in Sammys Kobel';
@@ -1275,7 +1334,7 @@ import {createForestProgress,forestStorage} from './progress.js';
      act.dataset.arrow=arrow;leap.dataset.arrow=arrow2;
      act.dataset.near=left==='Suchen'||s.charging||s.mode==='water'||s.mode==='climb'?'0':'1';
      leap.dataset.gold=['water','fork','climb','top'].includes(s.mode)?'1':'0';
-     $('actIcon').setAttribute('href',arrow==='cancel'?'#cancel':arrow==='back'?'#chev':arrow==='still'?'#pausesym':arrow?'#jump':left==='Graben'?'#paw':left==='Bauen'?'#mallet':work&&work!=='store'?'#board':'#acorn');
+     $('actIcon').setAttribute('href',arrow==='cancel'?'#cancel':arrow==='back'?'#chev':arrow==='still'?'#pausesym':arrow?'#jump':left==='Graben'||left==='Freilegen'?'#paw':left==='Bauen'?'#mallet':work&&work!=='store'?'#board':'#acorn');
      leap.querySelector('use').setAttribute('href',arrow2==='still'?'#pausesym':'#jump')
    }
    const fork=Trail.forkAhead(s),back=Trail.heading(s)<0;
@@ -1325,7 +1384,7 @@ import {createForestProgress,forestStorage} from './progress.js';
      }else if(name==='jump'||name==='pause'||mode==='map'&&name==='map'){
        if(mode==='title')playButton();
        else if(mode==='nest'){if(pet.outside&&name==='jump')inside();else leaveNest()}
-       else if(['pause','map','way','help','album','won','backup','restore'].includes(mode))resume()
+       else if(['pause','map','way','help','album','photos','won','backup','restore'].includes(mode))resume()
      }
    }
  }
@@ -1354,11 +1413,19 @@ import {createForestProgress,forestStorage} from './progress.js';
    if(k==='act'&&(state.seekDoor||state.headToTrail)){
      state.seekDoor=null;state.headToTrail=false;expiry=0;hud();return
    }
+   if(k==='act'&&Trail.unearth(state,event)){hud();return}
+   if(state.valley&&k==='drop'){
+     if(Valley.usePath(state,event)){write();hud()}
+     return
+   }
    if(state.valley&&k==='act'){
      if(state.bound||state.valley.swing!=null||state.valley.diveTime)return;
      const item=Valley.point(state);
      if(item){
-       expiry=0;Valley.act(state,event);write();hud();
+       if(item.id==='secret'||item.id==='path'){overview();return}
+       expiry=0;
+       if(Valley.act(state,event)&&item.id==='built')state.cheerAt=state.time;
+       write();hud();
        if(item.id==='plan')raftPattern(true);
      }else if(state.z<=2||state.z>=state.region.length-1)go('ring');
      else overview();
@@ -1510,11 +1577,21 @@ import {createForestProgress,forestStorage} from './progress.js';
    state.lensZoom=state.photo.startZoom;delete state.photo;photoDrag=null;Scene.reset();
    if(photoOrigin==='pause')pauseInfo();else{set('play');hud()}
  }
+ function openPhotos(){
+   if(mode!=='pause'&&mode!=='album')return;
+   fromCollection=mode==='album';
+   dialog('photos','Sammys Erinnerungen','Fotoalbum','',fromCollection?'Zur Sammlung':'Zur Pause');
+   closeGallery=Photos.gallery($('copy'))
+ }
+ $('photos').onclick=openPhotos;
  $('photo').onclick=startPhoto;$('endPhoto').onclick=finishPhoto;
  $('hidePhoto').onclick=()=>{$('cameraBar').hidden=true};
  $('farther').onclick=()=>zoomBy(-.18);$('closer').onclick=()=>zoomBy(.18);
- $('capture').onclick=()=>{
-   if(mode!=='photo')return;
+ $('capture').onclick=()=>capturePhoto(false);
+ $('downloadPhoto').onclick=()=>capturePhoto(true);
+ function capturePhoto(download){
+   if(mode!=='photo'||blocked()||$('capture').disabled)return;
+   const entry={place:Trail.place(state),day:book.day,date:Date.now()};
    const source=$('game'),gl=document.getElementById('glForest'),snap=document.createElement('canvas');
    snap.width=source.width;snap.height=source.height;
    const c=snap.getContext('2d');
@@ -1522,13 +1599,21 @@ import {createForestProgress,forestStorage} from './progress.js';
    Scene.draw(state,wall);
    if(gl&&stage.dataset.spatial==='true')c.drawImage(gl,0,0,snap.width,snap.height);
    c.drawImage(source,0,0);
-   snap.toBlob(blob=>{
-     if(!blob){setText('cameraTip','Das Foto konnte nicht gespeichert werden.');return}
-     const url=URL.createObjectURL(blob),link=document.createElement('a');
-     link.href=url;link.download='Sammy-Tag-'+book.day+'-'+Date.now()+'.png';link.click();
-     setTimeout(()=>URL.revokeObjectURL(url),20000)
-   },'image/png')
- };
+   $('capture').disabled=$('downloadPhoto').disabled=true;
+   const done=message=>{$('capture').disabled=$('downloadPhoto').disabled=false;if(mode==='photo')setText('cameraTip',message)};
+   try{
+     snap.toBlob(async blob=>{
+       if(!blob){done('Foto fehlgeschlagen. Versuche es erneut.');return}
+       entry.blob=blob;
+       if(!download){
+         try{await Photos.save(entry);done('Im Fotoalbum gespeichert · Über die Pause öffnen');return}
+         catch{} // Browser storage may be disabled or full. Offer the PNG instead.
+       }
+       try{Photos.download(entry);done(download?'Download gestartet':'Album nicht verfügbar · Download gestartet')}
+       catch{done('Foto nicht gespeichert. Bitte prüfe den freien Speicher.')}
+     },'image/png')
+   }catch{done('Foto fehlgeschlagen. Versuche es erneut.')}
+ }
  function move(e){
    if(photoDrag?.id===e.pointerId){
      const f=photoDrag,dx=e.clientX-f.x,dy=e.clientY-f.y;
@@ -1765,6 +1850,7 @@ import {createForestProgress,forestStorage} from './progress.js';
    el.onclick=e=>{if(e.detail===0)trigger(k)};
  }
  document.addEventListener('keydown',e=>{
+   if(Scene.recovering)return;
    if(mode==='play'&&audio?.state!=='running')unlock();
    const k=e.code;
    if(mode==='range'){
@@ -1814,7 +1900,7 @@ import {createForestProgress,forestStorage} from './progress.js';
      return
    }
    if(k==='Tab'&&!sheet.hidden){
-     const nodes=[...sheet.querySelectorAll('button:not([hidden])')].filter(n=>!n.closest?.('[hidden]'));
+     const nodes=[...sheet.querySelectorAll('summary, button:not([hidden]):not([disabled])')].filter(n=>!n.closest?.('[hidden]'));
      if((e.shiftKey&&document.activeElement===nodes[0])||(!e.shiftKey&&document.activeElement===nodes.at(-1))){
        e.preventDefault();nodes[e.shiftKey?nodes.length-1:0].focus()
      }return
@@ -1827,7 +1913,7 @@ import {createForestProgress,forestStorage} from './progress.js';
        if(mode==='pause'&&k==='KeyM')overview();
        else if(mode==='play'){if(k==='KeyM')overview();else pause()}
        else if(mode==='map')closeMap();
-       else if(['pause','way','reset','album','backup','restore','blueprint'].includes(mode))resume();
+       else if(['pause','way','reset','album','photos','backup','restore','blueprint'].includes(mode))resume();
        else if(mode==='help')home()
      }return
    }
@@ -1883,7 +1969,12 @@ import {createForestProgress,forestStorage} from './progress.js';
  window.addEventListener('resize',()=>{redraw=true});
  function tick(t){
    requestAnimationFrame(tick);
-   if(blocked()){last=0;return}
+   if(blocked()){last=nextEco=0;return}
+   // Throttle actual presentation rather than the fixed-step simulation.
+   if(profileId===1&&(mode==='play'||mode==='nest')){
+     if(t+.7<nextEco)return;
+     nextEco=(nextEco&&t-nextEco<33?nextEco:t)+1000/30
+   }else nextEco=0
    if(requested&&!loaded)loading();
    if(mode!=='range')samplePad();
    const dt=last?Math.min(.1,(t-last)/1000):0;last=t;wall+=dt;
@@ -1929,6 +2020,7 @@ import {createForestProgress,forestStorage} from './progress.js';
      const i=input();
      if(sighting)preview();
      if(orbitFinger?.dragged)state.orbit.hold=1.28;
+     if(state.cheerAt!=null&&(Math.hypot(i.x,i.z)>.15||state.charging||state.bound||state.time-state.cheerAt>=1.2))delete state.cheerAt;
      const before=state.time,preparing=state.mode==='swing'&&state.elapsed<state.launch;
      while(acc>=1/120&&mode==='play'){
        acc-=1/120;
@@ -1989,8 +2081,18 @@ import {createForestProgress,forestStorage} from './progress.js';
    }
    if(requested==='nest')visit(true);else if(requested==='way'){start();wayfinder()}else start()
  }
+ Scene.onRecovery?.(status=>{
+   $('recovery').hidden=status==='ready';
+   $('retryGraphics').hidden=status!=='failed';
+   const message=status==='failed'?'Grafik nicht verfügbar. Dein gespeicherter Stand bleibt erhalten.':
+      status==='canvas'?'Die vereinfachte Ansicht wird geladen …':'Der Wald wird neu gezeichnet …';
+   $('recovery').querySelector('p').textContent=message;
+   if(status!=='ready'){clear();document.activeElement?.blur?.();return}
+   last=0;acc=0;redraw=true;
+   if(requested&&loaded&&!blocked())openRequest()
+ });
  Scene.ready.then(()=>{loaded=true;$('model').hidden=false;if(requested&&!blocked())openRequest()}).catch(()=>{
-   requested=false;error=true;dialog('error','Sammy Waldlauf · V35','Wald nicht geladen','<p>Ein Bild fehlt. Prüfe deine Verbindung und lade das Spiel erneut.</p>','Neu laden')
+   requested=false;error=true;dialog('error','Sammy Waldlauf · V36','Wald nicht geladen','<p>Ein Bild fehlt. Prüfe deine Verbindung und lade das Spiel erneut.</p>','Neu laden')
  });
  home();
  $('valleyStart').onclick=()=>{

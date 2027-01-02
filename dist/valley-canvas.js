@@ -5,7 +5,7 @@ import {project} from './follow.js';
 import {groundAt} from './districts.js';
 import {plan,smooth} from './trail.js';
 import {sheets,frames} from './river-poses.js';
-import {findArt} from './sling-art.js';
+import {caveTips,drip,raftMotion} from './valley-wildlife.js';
 import * as V from './valley.js';
 const {floor,min,max,cos,sin,abs,PI}=Math;
 const TAU=2*PI;
@@ -105,8 +105,32 @@ function prop(c,p,item,t,oval){
  case 'lever':
    wash(c,-.102,-.54,.204,.54,['#eda352','#744923']);
    ink(c,[[0,-.49],[.14,-.83]],'#443622',.066);dot(.14,-.83,.099,.098,'#ff7733');break;
- case 'wood':case 'wood2':case 'vine':
-   findArt(c,item.id==='vine'?'vine':'log',0,-.14,.68,.1*sin(t));break;
+ case 'wood':case 'wood2':{
+   c.scale(item.id==='wood'?-1:1,1);
+   const branch=[[-.46,-.08],[-.22,-.146],[.04,-.1],[.28,-.132],[.47,-.201]];
+   ink(c,branch,'#704328',.174);ink(c,branch,'#cb965f',.137);
+   ink(c,[[-.48,-.114],[-.22,-.19],[.04,-.143],[.28,-.176]],'#ffe0a1',.026);
+   for(const side of [-1,1]){
+     const fork=[[side*.126,-.118],[side*.21,-.217],[side*.31,-.282-side*.051]];
+     ink(c,fork,'#835331',.066);ink(c,fork,'#e1ba86',.037)
+   }
+   dot(-.456,-.08,.055,.084,'#ffdea2');dot(-.461,-.079,.024,.047,'#a16c40');
+   break
+ }
+ case 'vine':{
+   const stem=Array.from({length:34},(_,i)=>{
+     const a=i*.45,r=.145+i*.006;return [r*sin(a),-.096+.46*r*cos(a)-.038*i/33]
+   });
+   stem.push([.33,-.184],[.29,-.269],[.36,-.311]);
+   ink(c,stem,'#334a20',.064);ink(c,stem,'#a5bf4a',.036);
+   for(const i of [6,14,21,28,34]){
+     const [a,b]=stem[i];
+     c.save();c.translate(a,b);c.rotate(-.43+sin(i));
+     dot(.072,0,.103,.057,i%2?'#b9da57':'#7fad35');
+     ink(c,[[0,0],[.154,0]],'#e9f692',.009);c.restore()
+   }
+   break
+ }
  case 'fruit':
    ink(c,[[0,0],[.04,-.23]],'#462408',.03);dot(.081,-.172,.092,.039,'#749e15');
    for(const j of [-1,1])dot(.052*j,0,.117,.164,j===1?'#bd1b05':'#e34612');
@@ -143,11 +167,11 @@ function curtain(c,p,width,drop,time,alpha,oval,stamp,spr,photo){
  c.restore();
  stamp(spr.blue,p.x,p.y+.13*h,1.56*u,.46*h,alpha*.29)
 }
-function crystal(c,x,y,r){
+function crystal(c,x,y,r,violet){
  for(const side of [0,1,-1]){
    c.save();c.translate(x,y);c.rotate(side*.52);c.scale(r,side?r*.59:r);
-   ink(c,[[-.096,0],[-.1,-.77],[0,-1],[.125,-.81],[.096,0]],'#247b9e');
-   ink(c,[[-.096,0],[-.1,-.77],[0,-1],[.02,-.746],[.014,-.017]],'#62e8dd');
+   ink(c,[[-.096,0],[-.1,-.77],[0,-1],[.125,-.81],[.096,0]],violet?'#6455ba':'#247b9e');
+   ink(c,[[-.096,0],[-.1,-.77],[0,-1],[.02,-.746],[.014,-.017]],violet?'#bca9ff':'#62e8dd');
    ink(c,[[-.1,-.77],[0,-1],[.125,-.81],[.02,-.746]],'#e4ffff');c.restore()
  }
 }
@@ -159,9 +183,9 @@ function riverPose(c,img,index,hero,sheet){
  const k=hero.u/96;
  c.drawImage(a,x,y,w,h,hero.x+k*dx,hero.y+k*dy,w*k,h*k);return true
 }
-function raft(c,p,t,oval){
+function raft(c,p,roll,oval){
  const {x,y,u}=p;
- c.save();c.translate(x,y+.094*u);c.scale(u,u);c.rotate(.018*sin(3*t));
+ c.save();c.translate(x,y+.094*u);c.scale(u,u);c.rotate(-roll);
  oval(c,0,.032,1.14,.58,'#1236346e');
  for(let i=-3;i<=3;i++){
    const x=i*.213;
@@ -175,6 +199,23 @@ function raft(c,p,t,oval){
    ink(c,[[-.728-.26*i,i],[.728+.26*i,i]],'#859442',.044)
  }
  c.restore()
+}
+function wake(c,at,s,motion){
+ const {dir,speed,phase}=motion;
+ if(speed<.025)return;
+ for(const side of [-1,1])for(let k=0;k<3;k++){
+   const age=(phase+k/3)%1;
+   const points=[];
+   for(let j=0;j<=8;j++){
+     const u=j/8;
+     const x=side*(.37+.41*u+age*(.47+.28*u));
+     const z=s.z-dir*(.77+age*(.57+1.32*speed)+.24*sin(PI*u)-.33*u);
+     if(!V.swimWater(z))continue;
+     const p=at(z,s.x+x,V.waterLevel(z)+.014);
+     if(p)points.push([p.x,p.y])
+   }
+   if(points.length>1)ink(c,points,'rgba(190,251,255,'+.77*speed*sin(PI*age)+')',1.2+speed*2)
+ }
 }
 
 // Quarter-metre strips are fixed in the world. Build their corners once
@@ -213,7 +254,7 @@ export function valleyTrail(s,c,w,h,img,spr,art,tools){
    a.u=focal/a.depth;return a
  };
  const at=(z,x,v=0,secret=false)=>pos(groundAt(s.region,z,x,secret,v));
- const hero=pos(f.body.origin),cave=by(s.z,101.7,124.5);
+ const hero=pos(f.body.origin),cave=by(s.z,102,125);
  const list=[],add=(p,draw,bias=0)=>{
    if(p&&p.x>-3*p.u&&p.x<w+3*p.u)list.push({d:p.depth+bias,draw:()=>draw(p)})
  };
@@ -241,7 +282,13 @@ export function valleyTrail(s,c,w,h,img,spr,art,tools){
      const shift=pool?400+(row+.65*t*32)%384:row;
      tri(c,tex,a,b,d,shift,32,false);tri(c,tex,e,d,b,shift,32,true);
      if(pool||by(z,102,124)){
-       ink(c,[[a.x,a.y],[b.x,b.y],[e.x,e.y],[d.x,d.y]],pool?'#06859383':'#0a1c366d');
+       ink(c,[[a.x,a.y],[b.x,b.y],[e.x,e.y],[d.x,d.y]],pool?(q>100?'#092e62b3':'#06859383'):'#0a1c366d');
+       if(pool&&q>100)for(const side of [-1,1]){
+         const v=.5+side*(.34+.076*sin(q*9.15+.77*t));
+         const x=a.x+(b.x-a.x)*v,y=a.y+(b.y-a.y)*v;
+         const span=.43+.19*cos(q*5.56+t);
+         oval(c,x,y,max(.52,span*a.u),max(.55,.056*a.u),side>0?'#ab85ff6e':'#55eedb65')
+       }
        if(pool)for(let k=0;k<6;k++){
          const v=.48+.43*cos(q*19+5.6*k+t*.64);
          const x=a.x+(b.x-a.x)*v,y=a.y+(b.y-a.y)*v;
@@ -271,8 +318,9 @@ export function valleyTrail(s,c,w,h,img,spr,art,tools){
        const u=(1+.91*k)*p.u;
        if(grotto){
          stamp(spr.rock,p.x,p.y,u,.617*u);
-         stamp(spr.blue,p.x,p.y+.17*u,1.31*u,1.32*u,.62);
-         crystal(c,p.x,p.y-.15*u,.65*u)
+         const light=.76+.12*sin(z*1.41-.78*t);
+         stamp(spr.blue,p.x,p.y+.21*u,1.48*u,1.47*u,light);
+         crystal(c,p.x,p.y-.15*u,.65*u,side>0)
        }else stamp(k<.28?spr.fern:k>.76?spr.rock:spr.moss,p.x,p.y,u,.599*u)
      });
      if(z%3===0&&!grotto)add(at(z,x*1.83,-.2,secret),p=>{
@@ -294,6 +342,29 @@ export function valleyTrail(s,c,w,h,img,spr,art,tools){
    shadow(q.x,q.y+.12*r,2.7*r,.87*r,.74);stamp(spr.rock,q.x,q.y+.29*r,2.2*r,.94*r);
    oval(c,q.x,q.y-.088*r,r*.88,.17*r,'#6d973768')
  });
+ if(by(s.z,95,132))for(const tip of caveTips){
+   if(abs(tip.z-s.z)>12)continue;
+   const {x,z,y}=tip,base=at(z,x,4.64),end=at(z,x,y);
+   if(!base||!end||end.depth<1.6)continue;
+   add(end,p=>{
+     const w=p.u*.31;
+     ink(c,[[base.x-1.6*w,base.y],[base.x+1.6*w,base.y],[p.x+w*.38,p.y-.43*w],[p.x,p.y],[p.x-.48*w,p.y-w]],'#244059');
+     ink(c,[[base.x-.67*w,base.y],[base.x-.24*w,base.y],[p.x,p.y]],'#568395');
+     oval(c,p.x,p.y,.026*p.u,.038*p.u,'#c0faff')
+   });
+   if(s.gentle)continue;
+   const {height,radius,fade}=drip(tip,t);
+   add(at(z,x,height),p=>{
+     if(radius===0)oval(c,p.x,p.y,.021*p.u,.048*p.u,'#e9ffff');
+     else if(fade>0){
+       c.beginPath();c.ellipse(p.x,p.y,radius*p.u,radius*.38*p.u,0,0,TAU);
+       c.strokeStyle='rgba(185,249,255,'+.89*fade+')';c.lineWidth=max(.74,.018*p.u);c.stroke()
+     }
+   },-.16)
+ }
+ if(!v.raft&&V.status(s).built)for(const z of V.docks){
+   if(abs(z-s.z)<8)add(at(z,-1.62,.097+.026*sin(t*1.7)),p=>raft(c,p,.018*sin(t*2.08),oval),-.29)
+ }
  const rope=V.vine(s),a=pos(rope.end),b=pos(rope.top);
  if(a&&b&&a.depth>1.1)add(a,()=>{
    line(c,b,a,.064*a.u,'#1c2a0a');line(c,b,a,.036*a.u,'#9baf3b');
@@ -339,7 +410,8 @@ export function valleyTrail(s,c,w,h,img,spr,art,tools){
    if(!V.visible(s,o))continue;
    const goal=o.h>.8;
    if(goal&&!V.framed(s,o))continue;
-   const p=at(o.z,o.x,o.h+.016);
+   const bob=o.id==='vine'||o.id==='wood2'?.034*sin(3*t+o.z):0;
+   const p=at(o.z,o.x,o.h+.016+bob);
    if(p&&p.depth>1.34)add(p,()=>{
      if(goal)line(c,p,at(o.z,o.x,o.h+1.6),.02*p.u,'#956242');
      else shadow(p.x,p.y,1.21*p.u,.32*p.u,.84);
@@ -364,10 +436,21 @@ export function valleyTrail(s,c,w,h,img,spr,art,tools){
  }
  const {x,y,u}=hero,angle=Math.atan2(f.body.z[0],-f.body.z[2])-yaw;
  const feet=at(s.z,s.x,V.bodyOffset(s),s.secret);
- if(v.raft)raft(c,hero,t,oval);
+ if(v.raft){
+   const motion=raftMotion(s);
+   wake(c,at,s,motion);
+   raft(c,hero,motion.roll*cos(yaw),oval)
+ }
  else if(feet&&!v.swim&&v.swing==null)shadow(feet.x,feet.y,1.52*feet.u,.36*feet.u,.83/(1+abs(s.h)*2));
  art.offer({kind:'sammy'},x,y-u*.41,u*.61,u*.48,.86);
  c.save();
+ if(cave){
+   const side=s.x+.54*sin(1.41*s.z-.78*t)>0?1:-1;
+   c.shadowColor=side>0?'#b098ffcc':'#6cfceec2';
+   c.shadowBlur=min(11,.049*u);
+   c.shadowOffsetX=side*cos(yaw)*min(4,.021*u);
+   c.shadowOffsetY=-.012*u
+ }
  if(v.wet>.038)c.filter='brightness('+(1-.328*v.wet)+') saturate('+(1-.18*v.wet)+')';
  if(v.shake&&!s.gentle){
    const a=1-v.shake;
@@ -388,7 +471,7 @@ export function valleyTrail(s,c,w,h,img,spr,art,tools){
        tint.addColorStop(0,'#1a7375d6');tint.addColorStop(1,'#196c7100');
        c.fillStyle=tint;c.fillRect(x-1.11*u,p.y,2.22*u,1.38*u)
      }
-     for(let i=0;i<3;i++){
+     if(!v.raft)for(let i=0;i<3;i++){
        const q=(t*1.14+i/3)%1;
        c.beginPath();c.ellipse(p.x,p.y,u*(.35+.82*q),u*(.067+.19*q),0,0,PI);
        c.strokeStyle='rgba(225,255,255,'+(.71*(1-q))+')';c.lineWidth=.017*u;c.stroke()
