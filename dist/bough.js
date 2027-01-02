@@ -125,8 +125,11 @@ export function followDrop(rig,s,w,h,reduce=false,floorLine=.64){
 // Reverse that axis on landing so the outgoing tree stays behind the lens.
 export function chaseLens(rig,s,w,h){
  if(!rig.fly&&!rig.rest||s.transit)return rig;
- const outbound=rig.fly&&rig.dt>=-LOAD;
- const weight=outbound?rig.load:1-smooth((rig.land*SETTLE-.22)/.63);
+ // Start crossing the larger vertical gap from the 12 m overview as
+ // the running stride brakes. A standing launch keeps its original beat.
+ const lead=rig.rest?0:min(.16,s.brakeTime||0);
+ const outbound=rig.fly&&rig.dt>=-LOAD-lead;
+ const weight=outbound?smooth(1+rig.dt/(LOAD+lead)):1-smooth((rig.land*SETTLE-.22)/.63);
  if(weight<=0)return rig;
  const direction=outbound?1:-1;
  const framing=rig.detail*(1-.094*crossingRoom(s))*(1-(rig.reduce?0:.055*landingView(s)));

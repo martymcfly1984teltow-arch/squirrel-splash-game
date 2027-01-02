@@ -22,7 +22,7 @@ function dolly(s){
  // incoming trajectory while the lens is still braking on the old one.
  const {duration:span,arc}=flying?s:T.flightPlan(t,s.band+(s.arrivalDrop||0),s.band);
  if(!span)return [0,0,0];
- const dt=flying?s.elapsed-s.launch:span+T.SETTLE-s.impact;
+ const dt=flying?s.elapsed-s.launch:span+T.SETTLE-s.impact+(s.lensOverrun||0);
  // A smooth velocity ramp has zero acceleration at both joins.
  const soft=x=>{
    if(x<=-radius)return 0;
@@ -34,6 +34,16 @@ function dolly(s){
  const offset=times(sub(end,start),b-a);
  offset[1]+=4*arc*(b*(1-b)-a*(1-a));
  return offset
+}
+// Ease into a steady orbit while Sammy turns on planted paws. Following
+// the faster middle beat of the hips directly whips the entire horizon.
+function landingBearing(s,axis,normal,sign){
+ const planted=.093+.036*(s.catchForce||0);
+ // Start easing a fraction early to allow for the follow spring.
+ const t=clamp((T.SETTLE-s.impact-planted+.047)/(T.SETTLE-planted),0,1);
+ const ramp=s.gentle?.14:.18,u=min(t,1-t);
+ const step=(u<ramp?.5*u*u/ramp:u-.5*ramp)/(1-ramp);
+ return rotate(times(axis,-1),times(normal,sign),PI*(t<.5?step:1-step))
 }
 const slope=z=>Math.atan2(T.elevation(z+.4)-T.elevation(z-.4),.8);
 // The pads follow each ridge. Use a longer, weighted footprint for
@@ -192,9 +202,16 @@ export function pose(s){
      // Push with the hocks, stretch, then lower the chest before the paws
      // arrive. Include the elevation change in the vertical velocity.
      const vy=(fall+4*s.arc*(1-2*t))/s.duration;
+     const speed=T.landingDistance(a,k,s.toBand)/s.duration;
      branch=airPoint(branch,target,s.arc,t);
-     air=smooth(t*7.9)*smooth((1-t)*7.1);
-     angle=air*clamp(Math.atan2(vy,5.9)*.81,-.96,.6);
+     // Uncoil on a muscle clock. A short gap still gives the wrists
+     // time to open, while a deep dive starts levelling out earlier.
+     const rise=smooth(elapsed/.145),brake=.153+.071*(s.landingForce||0);
+     const left=s.duration-elapsed;
+     air=rise*smooth(left/brake);
+     const pitch=Math.atan2(vy,2.7+.78*speed);
+     const pitchIn=smooth((elapsed+.066)/.219);
+     angle=.77*pitch*pitchIn*smooth(left/(brake+.049));
      load=T.launchCompression(elapsed)
    }else if(tr){
      const land=track(tr.z,tr.x,tr.side),t=tr.t;
@@ -732,7 +749,7 @@ export function camera(s,aspect,previous=null,dt=0){
    // mid-flight and ease it out before the wrists reach the next limb.
    const sideArc=swing&&!s.gentle?smooth(flight/.48)*smooth((1-flight)/.54)*
      (.46+.54*smooth((s.duration-.61)/.41)):0;
-   const follow=perched===1&&(!s.backing||impact>0)?body.z:axis;
+   const follow=impact>0&&!drop?landingBearing(s,axis,normal,sign):perched===1&&!s.backing?body.z:axis;
    const away=times(follow,-1);
    // Rotate about the trunk when moving up from a climbing hold. Interpolating
    // the two eye positions directly would carry the lens through the trunk.
@@ -784,7 +801,7 @@ export function camera(s,aspect,previous=null,dt=0){
      const steep=tiltTo(fall);
      // Carry the downhill angle through push-off after a held preview.
      // Otherwise the camera looks back up, then down a second time.
-     const held=fall?s.sight*(1-diving):0;
+     const held=fall?lerp(s.sight,1,move)*(1-diving):0;
      pitch=lerp(pitch,steep+.116*held+diving*(fall?.12:.07),move);
      pitch-=sideArc*(fall?.076:.157)*(1-held)
    }
@@ -815,14 +832,21 @@ export function camera(s,aspect,previous=null,dt=0){
    // margin before sighting a landing or reaching the launch point.
    const crown=perched*smooth(run/.92)*(1-flank)*(1-move)*(1-s.sight)*(1-reaction);
    const brushRoom=flank*(2.27+.79*smooth((.51-aspect)/.16))+.86*crown*smooth((.68-aspect)/.24);
-   const range=(4.02+.094*tier-.126*move*(1-landing)+.24*arc+.21*sweep+.78*room+.32*reach+widen+(.39+.38*manual)*vista*(1-move)+brushRoom)*clamp(.46/aspect,.96,1.22)*lerp(1,d,.56);
+   // The brush projects toward the lens on the approach and swings out
+   // again after landing. Make room before the crouch and keep it through
+   // the turn, including a return queued before the rear paws have landed.
+   const recovered=s.landed?(1-smooth(run/.97))*freeView*(1-vista)*(1-reaction)*(1-move):0;
+   const crossingView=max(swing?smooth(s.elapsed/.28):0,smooth(impact/.38),recovered)*perched*(1-flank);
+   const portrait=crossingView*smooth((.79-aspect)/.29);
+   const margin=portrait*(.89+.28*smooth((.5-aspect)/.10)+.42*smooth((1-d)/.18)-.62*room-.32*arc);
+   const range=(4.02+.094*tier-.126*move*(1-landing)+.24*arc+.21*sweep+.78*room+.32*reach+widen+(.39+.38*manual)*vista*(1-move)+brushRoom+margin)*clamp(.46/aspect,.96,1.22)*lerp(1,d,.56);
    const lensUp=rotate(U,radial,-pitch);
    // Shift just enough to separate the lowest perch from Sammy's
    // silhouette. Centre the lens again before his paws leave the wood.
    const peek=min(1,s.depression||0)*(1-move);
    const width=range*cos(pitch);
-   const offset=lerp(min(.97,.29*width),width*.371,sweep);
-   const shoulder=(offset*(1-.48*body.pivot)+(.45+.49*(d-1))*peek*(1-.94*approach))*(1-flank);
+   const offset=lerp(min(.97,.29*width)*(1-.33*crossingView-.38*portrait),width*.341,sweep);
+   const shoulder=(offset*(1-.48*body.pivot)+(.45+.49*(d-1))*peek*(1-.94*approach)*(1-portrait))*(1-flank);
    const chase=add(add(hero,rotate(radial,U,pitch),range),lateral,shoulder);
    // Ease the line of sight toward the selected landing before launch.
    const aim=swing?lerp(s.sight,1,move)*(1-landing):s.sight;
@@ -830,8 +854,10 @@ export function camera(s,aspect,previous=null,dt=0){
    const bridgeRoom=T.bridgeOak(t)?.117*(1-approach)*(1-move)*s.sight:0;
    const clearance=((.065+.19*approach)*peek+bridgeRoom)*(1-smooth((aspect-.45)/.22));
    const tailRoom=.52*flank*cos(PI*smooth(s.backing||0));
-   const lift=.49-.47*flank-.14*crown+.055*aim-.139*room;
-   const centre=(.04+.16*approach)*(1-flank)-.17*crown+clearance-.021*peek-.057*sweep-.048*vista-.07*room;
+   const lift=.49-.47*flank-.14*crown+.055*aim-.139*room-(.19+.13*peek)*portrait;
+   const settle=max(landing,smooth(impact/.74));
+   const centre=(.04+.16*approach)*(1-flank)-.17*crown+clearance*(1-portrait)-.021*peek-.057*sweep-.048*vista-.07*room
+     -portrait*(.15-.10*arc+.15*settle+.09*body.pivot);
    const stare=add(add(add(hero,lensUp,lift),lateral,centre),follow,.22*aim+.092*sweep-tailRoom);
    stare[1]-=.082*(swing?lerp(s.depression,s.band-s.toBand,move)*(1-landing):s.depression);
    // Lead by a handhold, then hold the horizon still as the feet catch

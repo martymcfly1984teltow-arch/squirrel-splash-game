@@ -2180,6 +2180,9 @@ function canopy(s,dt,i,emit){
    if(!left)s.inset=0;
    if(s.elapsed>=s.launch+s.duration){
      const landing=farSide(s)?Math.PI:0;
+     // Keep the lens on the continuous arc when contact falls between
+     // two physics ticks. The paws still get their full settling time.
+     s.lensOverrun=s.elapsed-s.launch-s.duration;
      s.arrivalDrop=s.band-s.toBand;
      mount(s,partner(s.tree));s.band=s.toBand;s.azimuth=landing;s.alt=branchHeight(s.tree,s.band);
      s.mode='top';s.elapsed=s.launch=0;s.perch=1;s.perched=true;s.landed=true;

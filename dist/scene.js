@@ -244,7 +244,7 @@ export const Scene=(()=>{
      a.onload=null;
      if(img[key]===a&&world?.photo)draw(world,world.time)
    };
-   if(gesture){a.decoding='async';a.src=key+'?v=45'}
+   if(gesture){a.decoding='async';a.src=key+'?v=46'}
    else{a.decoding='async';a.src=key}
    return a
  }
@@ -1019,6 +1019,7 @@ export const Scene=(()=>{
  // paw beat from the nearest loaded walking view rather than a frozen pose.
  function resolvePose(n){
    if(n>=EXTRA+clip.start&&n<LEAPS||requestPose(n))return n;
+   if(n>=LEAPS&&n<LEAPS+18&&!world.transit)return 8*40+10;
    if(n>=LEAPS)return n-LEAPS>=202&&n-LEAPS<250?1440:28*40+10;
    if(n>=1944&&n<EXTRA)return 2104+(n-1944)%40;
    if(n>=1704){
@@ -2157,11 +2158,45 @@ export const Scene=(()=>{
    const b=branchTarget;
    return !!b&&Math.hypot((x*scale-b.x)/b.rx,(y*scale-b.y)/b.ry)<=1
  }
+ function sampleLeap(n,weight=1){
+   const i=floor(n),d=poseFraction(n-i);
+   samplePose(LEAPS+i,(1-d)*weight);
+   samplePose(LEAPS+i+1,d*weight)
+ }
  function trackedPose(n,x,y,u,sign){
-   const p=floor(n),d=poseFraction(n-p);
    ctx.save();ctx.translate(x,y);ctx.scale(sign,1);
-   posePair(LEAPS+p,LEAPS+p+1,d);
+   sampleLeap(n);
    showPose(0,0,u/96);
+   ctx.restore()
+ }
+ // Keep the incoming side through the catch even though the two trees
+ // exchange roles. The first and last flight samples are the actual
+ // push and wrist contact, not the crouched ends of the path jump.
+ function crossingPose(rig,x,y,size,leaving){
+   const first=closeFrames.length,ready=requestPose(LEAPS+first);
+   const sign=leaving?rig.side:-rig.side,chase=rig.chase||0;
+   ctx.save();ctx.translate(x,y);ctx.scale(sign,1);
+   if(leaving&&rig.dt<=0){
+     const t=rig.u,turn=smooth(t/.23);
+     if(ready){
+       samplePose(LEAPS,1-turn);
+       sampleLeap(first+7*t,turn)
+     }else{
+       poseGrid(8*40,24*40,chase,10*(1-chase),40)
+     }
+   }else if(leaving){
+     const n=9*rig.t,i=floor(n);
+     const cell=j=>ready&&j===0?LEAPS+first+7:ready&&j===9?LEAPS+first+8:(24+j)*40;
+     posePair(cell(i),cell(min(i+1,9)),poseFraction(n-i))
+   }else{
+     // Keep the first wrist down for the compression. Then turn with
+     // the lens into the new direction, on a standing four-paw pose.
+     const age=SETTLE-rig.rest,turn=smooth((age-.246)/.124);
+     if(ready)sampleLeap(first+8+9*min(1,age/.32),1-turn);
+     else samplePose(33*40,1-turn);
+     poseGrid(16*40,16*40,0,30+10*chase,40,turn)
+   }
+   showPose(0,0,size/96);
    ctx.restore()
  }
  // The chase camera turns from profile to rear during the push-off.
@@ -2427,14 +2462,18 @@ export const Scene=(()=>{
    const b=s.transit,diving=b?.kind==='bough',air=diving?b.elapsed-b.prep:dt;
    const yieldOfWood=branchFlex(s.tree,s.band);
    const pressure=reduce?0:.046*yieldOfWood*launchCompression(air);
-   const flex=.035+bounce+pressure-(reduce?0:branchRelease(yieldOfWood,air));
+   // The receiving tip is unloaded on the last airborne frame. Transfer
+   // the static weight over the first two catches, not at the tree swap.
+   const weight=rest?smooth((SETTLE-rest)/.14):1-smooth(t/.18);
+   const support=.035*weight+bounce+pressure;
+   const flex=support-(reduce?0:branchRelease(yieldOfWood,air));
    const levels=[],goals=[];
    let to;
    const bough=(o,q,isOther)=>{
      const alpha=isOther?rig.spread*(s.transit?1-smooth((s.transit.t-.09)/.34):1):1;
      const visible=isOther?alpha:rig.spread;
      const dir=side*(isOther?-1:1);
-     const obstacle=rig.chase&&isOther!==leaving?rig.chase:0;
+     const obstacle=rig.chase&&isOther!==(leaving||fly&&!rest)?rig.chase:0;
      if(alpha*(1-obstacle)>.004)oak(o,q.x,q.y,q.u,isOther?(farSide(s)?PI:0):a,radius*q.u,alpha*(1-obstacle),v);
      for(const k of [0,1,2]){
        const selected=k===(isOther?rig.dest:s.band);
@@ -2506,7 +2545,10 @@ export const Scene=(()=>{
    // Bind all four paws to the branch until push-off. Continue the
    // tangent through the jump without inheriting the rebounding tip.
    const travel=clamp(1-(s.inset||0)/rig.reach,0,1);
-   const off=v*u*(.021+rig.tierScale*(.035+bounce+pressure)*travel*travel);
+   // Under a steep chase lens the projected bend is foreshortened.
+   // Sample the same ring as limbArt instead of applying the overview scale.
+   const seat=rig.chase&&project(rig.track,alt-support*travel*travel);
+   const off=seat?seat.y+.021*seat.u-cy:v*u*(.021+rig.tierScale*support*travel*travel);
    let py=cy+(diving?off*(1-smooth(f/.24)):off-rig.height*u);
    let px=cx+radius*u*(sin(lag)+.518*profile*side);
    const size=lerp(1.039,.857+.14*smooth(s.band/2)*(1-f)+.14*smooth(rig.dest/2)*f,v)*u;
@@ -2569,15 +2611,14 @@ export const Scene=(()=>{
        bodyPose(px,py,size,side,0,true,false,'top',0,1,yaw)
      }
      else if(s.poise>.002&&(!fly||dt<-LOAD))listen(s,px,py,size/96,side*1.12,s.poise);
-     else if(rig.chase)chasePose(rig,px,py,size,leaving);
-     else if(leaving)trackedPose(17*rig.u,px,py,size,side);
+     else if(leaving||rest&&rig.chase)crossingPose(rig,px,py,size,leaving);
      else if(rest>0&&rig.recovery<1)trackedPose(60+21*rig.recovery,px,py,size,-side);
      else if(rest<=0&&!fly&&!reduce){
        const breath=1+.007*sin(s.time*3.3);
        trackedPose(.94+.94*cos(s.time*2.35),px,py,size*breath,side)
      }else trackedPose(0,px,py,size,side)
    }
-   if(!hanging)pack(s,px,py,size,side*1.12*v,1-v);
+   if(!hanging)pack(s,px,py,size,side*1.12*v*(1-(rig.chase||0)),1-v);
    if(tilt)ctx.restore();
    if(!reduce&&rest>0){
      for(let j=0;j<10;j++){
@@ -3052,7 +3093,10 @@ export const Scene=(()=>{
      s.charging||s.bound||s.flight||s.vault||s.logMount?3:s.rapid>.01?4:0;
    if(primed!==group){
      primed=group;
-     if(group===1)requestPose(LEAPS+closeFrames.length);
+     if(group===1){
+       requestPose(LEAPS+closeFrames.length);
+       for(let i=25;i<=32;i++)requestPose(i*40)
+     }
      else if(group===2){
        requestPose(LEAPS+202);requestPose(LEAPS+226);
        requestPose(1660);
